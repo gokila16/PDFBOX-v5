@@ -1,0 +1,73 @@
+Here is a JUnit 5 test class named `LoaderTest` that tests the `loadPDF` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
+import org.junit.jupiter.api.Test;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.Function;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class LoaderTest {
+
+    @Test
+    void testLoadPDF_ValidFile_ReturnsPDDocument() throws IOException {
+        // Arrange
+        Path tempPdfFile = Files.createTempFile("test", ".pdf");
+        Files.write(tempPdfFile, new byte[]{0x25, 0x50, 0x44, 0x46, 0x2D}); // Writing a simple PDF header
+        File validPdfFile = tempPdfFile.toFile();
+        String password = null; // No password for this test
+        InputStream keyStore = null; // No keystore for this test
+        String alias = null; // No alias for this test
+        Function<Void, Object> streamCacheCreateFunction = (Void) -> new Object(); // Dummy function
+
+        // Act
+        PDDocument loadedDocument = Loader.loadPDF(validPdfFile, password, keyStore, alias, streamCacheCreateFunction);
+
+        // Assert
+        assertNotNull(loadedDocument, "The loaded PDDocument should not be null.");
+        
+        // Clean up
+        loadedDocument.close();
+        Files.delete(tempPdfFile);
+    }
+
+    @Test
+    void testLoadPDF_InvalidFile_ThrowsIOException() {
+        // Arrange
+        File invalidPdfFile = new File("non_existent_file.pdf");
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        Function<Void, Object> streamCacheCreateFunction = (Void) -> new Object(); // Dummy function
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> {
+            Loader.loadPDF(invalidPdfFile, password, keyStore, alias, streamCacheCreateFunction);
+        }, "Loading a non-existent file should throw an IOException.");
+    }
+}
+```
+
+### Explanation:
+1. **Test Method `testLoadPDF_ValidFile_ReturnsPDDocument`**:
+   - This test creates a temporary PDF file with a simple header.
+   - It calls the `loadPDF` method with the valid file and checks that the returned `PDDocument` is not null.
+   - Finally, it cleans up by closing the document and deleting the temporary file.
+
+2. **Test Method `testLoadPDF_InvalidFile_ThrowsIOException`**:
+   - This test checks the behavior when trying to load a non-existent file.
+   - It asserts that an `IOException` is thrown, which is the expected behavior.
+
+### Note:
+- The `streamCacheCreateFunction` is provided as a dummy function since the actual implementation details are not specified.
+- The tests are designed to be compilable and runnable as a standalone JUnit 5 test.
