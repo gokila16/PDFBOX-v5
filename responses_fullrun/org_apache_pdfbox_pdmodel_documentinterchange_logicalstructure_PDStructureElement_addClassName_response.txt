@@ -1,0 +1,135 @@
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent;
+import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.StandardStructureTypes;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDStructureElement_addClassName_Test
+{
+    // Dummy PDStructureElement class for compilation purposes, assuming it has getRevisionNumber()
+    // In a real test environment, this would be the actual PDFBox class.
+    // The test plan assumes getRevisionNumber() returns 0.
+    private static class PDStructureElement extends org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement
+    {
+        private final COSDictionary dictionary;
+
+        public PDStructureElement(COSDictionary dictionary)
+        {
+            super(dictionary);
+            this.dictionary = dictionary;
+        }
+
+        @Override
+        public COSDictionary getCOSObject()
+        {
+            return dictionary;
+        }
+
+        // Assuming getRevisionNumber() returns 0 as per test plan
+        public int getRevisionNumber()
+        {
+            return 0;
+        }
+    }
+
+    @Test
+    void addClassNameWithNullClassName()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        pdStructureElement.addClassName((String) null);
+
+        // Assertions:
+        COSBase result = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void addClassNameWhenCIsNull()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        String className = "MyClass";
+        pdStructureElement.addClassName(className);
+
+        // Assertions:
+        COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNotNull(base);
+        Assertions.assertTrue(base instanceof COSArray);
+        COSArray array = (COSArray) base;
+        Assertions.assertEquals(2, array.size());
+        Assertions.assertEquals(COSName.getPDFName(className), array.getObject(0));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(1));
+    }
+
+    @Test
+    void addClassNameWhenCIsExistingCOSArray()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray existingArray = new COSArray();
+        existingArray.add(COSName.getPDFName("ExistingClass1"));
+        existingArray.add(COSInteger.get(1));
+        dictionary.setItem(COSName.C, existingArray);
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        String className = "NewClass";
+        pdStructureElement.addClassName(className);
+
+        // Assertions:
+        COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNotNull(base);
+        Assertions.assertTrue(base instanceof COSArray);
+        COSArray array = (COSArray) base;
+        Assertions.assertSame(existingArray, array); // Should be the same instance
+        Assertions.assertEquals(4, array.size());
+        Assertions.assertEquals(COSName.getPDFName("ExistingClass1"), array.getObject(0));
+        Assertions.assertEquals(COSInteger.get(1), array.getObject(1));
+        Assertions.assertEquals(COSName.getPDFName(className), array.getObject(2));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(3));
+    }
+
+    @Test
+    void addClassNameWhenCIsExistingNonArrayObject()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName existingNonArrayObject = COSName.getPDFName("ExistingNonArray");
+        dictionary.setItem(COSName.C, existingNonArrayObject);
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        String className = "AnotherClass";
+        pdStructureElement.addClassName(className);
+
+        // Assertions:
+        COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNotNull(base);
+        Assertions.assertTrue(base instanceof COSArray);
+        COSArray array = (COSArray) base;
+        Assertions.assertEquals(4, array.size());
+        Assertions.assertEquals(existingNonArrayObject, array.getObject(0));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(1));
+        Assertions.assertEquals(COSName.getPDFName(className), array.getObject(2));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(3));
+    }
+}

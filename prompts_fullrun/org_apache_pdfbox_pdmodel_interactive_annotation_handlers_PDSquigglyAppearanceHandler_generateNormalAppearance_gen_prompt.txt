@@ -1,0 +1,280 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (rect == null)` → `return` | continue
+Branch 2: `if (pathsArray == null)` → `return` | continue
+Branch 3: `if (color == null)` → `return` | evaluate `color.getComponents().length == 0`
+Branch 4: `if (color.getComponents().length == 0)` → `return` | continue
+Branch 5: `if (Float.compare(ab.width, 0) == 0)` → `ab.width = 1.5f` | continue with original `ab.width`
+Branch 6: `for (int i = 0; i < pathsArray.length / 2; ++i)` loop condition → loop body executes | loop body skipped
+Branch 7: `try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream())` → `try` block completes successfully | `IOException` caught
+Branch 8: `for (int i = 0; i < pathsArray.length / 8; ++i)` loop condition → loop body executes | loop body skipped
+Branch 9: `try (PDFormContentStream formCS = new PDFormContentStream(form))` → `try` block completes successfully | `IOException` caught (by outer catch)
+Branch 10: `try (PDPatternContentStream patternCS = new PDPatternContentStream(pattern))` → `try` block completes successfully | `IOException` caught (by outer catch)
+
+PLANNED IMPORTS:
+- import java.awt.geom.AffineTransform
+- import java.io.IOException
+- import java.lang.Float
+- import java.lang.Math
+- import java.util.Arrays
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- import org.apache.pdfbox.pdmodel.PDFormContentStream
+- import org.apache.pdfbox.pdmodel.PDPatternContentStream
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB
+- import org.apache.pdfbox.pdmodel.graphics.color.PDPattern
+- import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- import org.apache.pdfbox.pdmodel.graphics.pattern.PDTilingPattern
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquiggly
+- import org.apache.pdfbox.util.Matrix
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. testGenerateNormalAppearance_rectIsNull
+   Scenario: Verifies that the method returns early when the annotation's rectangle is null.
+   Covers branches: Branch 1 (Path 1.1)
+   Setup:
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(null);
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     No further method calls on annotation or other dependencies (e.g., getQuadPoints(), getColor()) are observed.
+
+2. testGenerateNormalAppearance_quadPointsIsNull
+   Scenario: Verifies that the method returns early when the annotation's quad points array is null.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.1)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(null);
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     No further method calls on annotation (e.g., getColor()) are observed after getQuadPoints().
+
+3. testGenerateNormalAppearance_colorIsNull
+   Scenario: Verifies that the method returns early when the annotation's color is null.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.1)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     float[] quadPoints = {0, 0, 10, 10};
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(quadPoints);
+     annotation.setColor(null);
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     No further method calls on annotation (e.g., getBorderStyle()) are observed after getColor().
+
+4. testGenerateNormalAppearance_colorComponentsAreEmpty
+   Scenario: Verifies that the method returns early when the annotation's color components array is empty.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.2), Branch 4 (Path 4.1)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     float[] quadPoints = {0, 0, 10, 10};
+     PDColor color = new PDColor(new float[0], PDDeviceRGB.INSTANCE);
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(quadPoints);
+     annotation.setColor(color);
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     No further method calls on annotation (e.g., getBorderStyle()) are observed after getColor().getComponents().
+
+5. testGenerateNormalAppearance_abWidthIsZero
+   Scenario: Verifies that `ab.width` is set to `1.5f` when its initial value is `0.0f`.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.2), Branch 4 (Path 4.2), Branch 5 (Path 5.1), Branch 6 (Path 6.1), Branch 8 (Path 8.2)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     float[] quadPoints = {10, 10, 20, 20}; // Enough for first loop, not for second
+     PDColor color = new PDColor(new float[]{1.0f, 0.0f, 0.0f}, PDDeviceRGB.INSTANCE);
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(quadPoints);
+     annotation.setColor(color);
+     // Configure annotation.getBorderStyle() such that AnnotationBorder.getAnnotationBorder returns an AnnotationBorder with width = 0.0f.
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+     // Configure internal getNormalAppearanceAsContentStream() to return a 'spy' PDAppearanceContentStream.
+     // Configure internal createCOSStream() to return a 'spy' COSStream.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertEquals(Math.min(10 - 1.5f / 2, 0), annotation.getRectangle().getLowerLeftX(), 0.001f);
+     Assertions.assertEquals(Math.min(10 - 1.5f / 2, 0), annotation.getRectangle().getLowerLeftY(), 0.001f);
+     Assertions.assertEquals(Math.max(20 + 1.5f / 2, 100), annotation.getRectangle().getUpperRightX(), 0.001f);
+     Assertions.assertEquals(Math.max(20 + 1.5f / 2, 100), annotation.getRectangle().getUpperRightY(), 0.001f);
+     // Verify that setOpacity() and cs.setStrokingColor() were called on the spy PDAppearanceContentStream.
+     // Verify that no form/pattern stream operations were called (due to pathsArray.length / 8 being 0).
+
+6. testGenerateNormalAppearance_abWidthIsNotZero
+   Scenario: Verifies that `ab.width` retains its original value when it's not `0.0f`.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.2), Branch 4 (Path 4.2), Branch 5 (Path 5.2), Branch 6 (Path 6.1), Branch 8 (Path 8.2)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     float[] quadPoints = {10, 10, 20, 20}; // Enough for first loop, not for second
+     PDColor color = new PDColor(new float[]{1.0f, 0.0f, 0.0f}, PDDeviceRGB.INSTANCE);
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(quadPoints);
+     annotation.setColor(color);
+     // Configure annotation.getBorderStyle() such that AnnotationBorder.getAnnotationBorder returns an AnnotationBorder with width = 1.0f.
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+     // Configure internal getNormalAppearanceAsContentStream() to return a 'spy' PDAppearanceContentStream.
+     // Configure internal createCOSStream() to return a 'spy' COSStream.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertEquals(Math.min(10 - 1.0f / 2, 0), annotation.getRectangle().getLowerLeftX(), 0.001f);
+     Assertions.assertEquals(Math.min(10 - 1.0f / 2, 0), annotation.getRectangle().getLowerLeftY(), 0.001f);
+     Assertions.assertEquals(Math.max(20 + 1.0f / 2, 100), annotation.getRectangle().getUpperRightX(), 0.001f);
+     Assertions.assertEquals(Math.max(20 + 1.0f / 2, 100), annotation.getRectangle().getUpperRightY(), 0.001f);
+     // Verify that setOpacity() and cs.setStrokingColor() were called on the spy PDAppearanceContentStream.
+     // Verify that no form/pattern stream operations were called (due to pathsArray.length / 8 being 0).
+
+7. testGenerateNormalAppearance_emptyQuadPointsArray
+   Scenario: Verifies behavior when `pathsArray` is empty, causing both loops to be skipped.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.2), Branch 4 (Path 4.2), Branch 5 (Path 5.2), Branch 6 (Path 6.2), Branch 8 (Path 8.2)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     float[] quadPoints = {}; // Empty array
+     PDColor color = new PDColor(new float[]{1.0f, 0.0f, 0.0f}, PDDeviceRGB.INSTANCE);
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(quadPoints);
+     annotation.setColor(color);
+     // Configure annotation.getBorderStyle() such that AnnotationBorder.getAnnotationBorder returns an AnnotationBorder with width = 1.0f.
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+     // Configure internal getNormalAppearanceAsContentStream() to return a 'spy' PDAppearanceContentStream.
+     // Configure internal createCOSStream() to return a 'spy' COSStream.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertEquals(0, annotation.getRectangle().getLowerLeftX(), 0.001f); // Rectangle should not change from initial values
+     Assertions.assertEquals(0, annotation.getRectangle().getLowerLeftY(), 0.001f);
+     Assertions.assertEquals(100, annotation.getRectangle().getUpperRightX(), 0.001f);
+     Assertions.assertEquals(100, annotation.getRectangle().getUpperRightY(), 0.001f);
+     // Verify that setOpacity() and cs.setStrokingColor() were called on the spy PDAppearanceContentStream.
+     // Verify that no form/pattern stream operations were called.
+
+8. testGenerateNormalAppearance_happyPathWithSecondLoopSkipped
+   Scenario: Verifies correct behavior when `pathsArray` has elements for the first loop but not enough for the second loop.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.2), Branch 4 (Path 4.2), Branch 5 (Path 5.2), Branch 6 (Path 6.1), Branch 7 (Path 7.1), Branch 8 (Path 8.2), Branch 9 (Path 9.1), Branch 10 (Path 10.1)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     float[] quadPoints = {10, 10, 20, 20, 30, 30, 40, 40}; // 4 elements, pathsArray.length / 2 = 2 (first loop runs), pathsArray.length / 8 = 0 (second loop skipped)
+     PDColor color = new PDColor(new float[]{1.0f, 0.0f, 0.0f}, PDDeviceRGB.INSTANCE);
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(quadPoints);
+     annotation.setColor(color);
+     // Configure annotation.getBorderStyle() such that AnnotationBorder.getAnnotationBorder returns an AnnotationBorder with width = 1.0f.
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+     // Configure internal getNormalAppearanceAsContentStream() to return a 'spy' PDAppearanceContentStream.
+     // Configure internal createCOSStream() to return a 'spy' COSStream.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertEquals(Math.min(10 - 1.0f / 2, 0), annotation.getRectangle().getLowerLeftX(), 0.001f);
+     Assertions.assertEquals(Math.min(10 - 1.0f / 2, 0), annotation.getRectangle().getLowerLeftY(), 0.001f);
+     Assertions.assertEquals(Math.max(40 + 1.0f / 2, 100), annotation.getRectangle().getUpperRightX(), 0.001f);
+     Assertions.assertEquals(Math.max(40 + 1.0f / 2, 100), annotation.getRectangle().getUpperRightY(), 0.001f);
+     // Verify that setOpacity() and cs.setStrokingColor() were called on the spy PDAppearanceContentStream.
+     // Verify that no form/pattern stream operations were called (due to pathsArray.length / 8 being 0).
+
+9. testGenerateNormalAppearance_happyPathWithBothLoops
+   Scenario: Verifies correct behavior when `pathsArray` has enough elements for both loops to execute.
+   Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.2), Branch 4 (Path 4.2), Branch 5 (Path 5.2), Branch 6 (Path 6.1), Branch 7 (Path 7.1), Branch 8 (Path 8.1), Branch 9 (Path 9.1), Branch 10 (Path 10.1)
+   Setup:
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     float[] quadPoints = {10, 10, 20, 20, 30, 30, 40, 40, 50, 50, 60, 60, 70, 70, 80, 80}; // 16 elements, pathsArray.length / 2 = 8, pathsArray.length / 8 = 2
+     PDColor color = new PDColor(new float[]{1.0f, 0.0f, 0.0f}, PDDeviceRGB.INSTANCE);
+     PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(quadPoints);
+     annotation.setColor(color);
+     // Configure annotation.getBorderStyle() such that AnnotationBorder.getAnnotationBorder returns an AnnotationBorder with width = 1.0f.
+     PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+     // Configure internal getAnnotation() to return 'annotation'.
+     // Configure internal getNormalAppearanceAsContentStream() to return a 'spy' PDAppearanceContentStream.
+     // Configure internal createCOSStream() to return a 'spy' COSStream.
+     // Configure 'spy' PDAppearanceContentStream to return 'spy' PDFormContentStream, etc.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertEquals(Math.min(10 - 1.0f / 2, 0), annotation.getRectangle().getLowerLeftX(), 0.001f);
+     Assertions.assertEquals(Math.min(10 - 1.0f / 2, 0), annotation.getRectangle().getLowerLeftY(), 0.001f);
+     Assertions.assertEquals(Math.max(80 + 1.0f / 2, 100), annotation.getRectangle().getUpperRightX(), 0.001f);
+     Assertions.assertEquals(Math.max(80 + 1.0f / 2, 100), annotation.getRectangle().getUpperRightY(), 0.001f);
+     // Verify that setOpacity() and cs.setStrokingColor() were called on the spy PDAppearanceContentStream.
+     // Verify that cs.transform(), form.setBBox(), cs.drawForm() were called twice.
+     // Verify that formCS.setNonStrokingColor(), formCS.addRect(), formCS.fill() were called twice.
+     // Verify that patternCS.setLineCapStyle(), patternCS.moveTo(), patternCS.lineTo(), patternCS.stroke() were called twice.
+
+10. testGenerateNormalAppearance_ioExceptionCaught
+    Scenario: Verifies that an IOException thrown during stream operations is caught and handled internally.
+    Covers branches: Branch 1 (Path 1.2), Branch 2 (Path 2.2), Branch 3 (Path 3.2), Branch 4 (Path 4.2), Branch 5 (Path 5.2
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDSquigglyAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDSquigglyAppearanceHandler_generateNormalAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDSquigglyAppearanceHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDSquigglyAppearanceHandler` (e.g. `PDSquigglyAppearanceHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

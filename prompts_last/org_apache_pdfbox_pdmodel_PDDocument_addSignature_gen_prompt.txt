@@ -1,0 +1,253 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
+- org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
+- org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions
+- org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
+- org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField
+- org.apache.pdfbox.pdmodel.PDDocumentCatalog
+- org.apache.pdfbox.pdmodel.PDPageTree
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. addSignature_happyPath
+   Scenario: Verifies that a signature can be added successfully to a document.
+   Setup: 
+   - PDSignature sigObject = new PDSignature();
+   - SignatureInterface signatureInterface = new SignatureInterface() { /* TODO: Implement methods */ };
+   - SignatureOptions options = new SignatureOptions(); // TODO: Set required options
+   - PDDocumentCatalog catalog = new PDDocumentCatalog(); // TODO: Initialize with a valid document
+   Method calls: 
+   - catalog.getAcroForm(null);
+   - sigObject.setContents(new byte[SignatureOptions.DEFAULT_SIGNATURE_SIZE]);
+   - catalog.setAcroForm(acroForm);
+   - acroForm.getCOSObject().setItem(COSName.FIELDS, new COSArray());
+   - acroForm.getFields().add(signatureField);
+   Assertions: 
+   - Assertions.assertNotNull(signatureField);
+   - Assertions.assertTrue(catalog.getAcroForm(null).getFields().contains(signatureField));
+
+2. addSignature_multipleSignatures
+   Scenario: Verifies that an IllegalStateException is thrown when trying to add a second signature.
+   Setup: 
+   - PDSignature sigObject1 = new PDSignature();
+   - SignatureInterface signatureInterface1 = new SignatureInterface() { /* TODO: Implement methods */ };
+   - SignatureOptions options1 = new SignatureOptions(); // TODO: Set required options
+   - PDSignature sigObject2 = new PDSignature();
+   - SignatureInterface signatureInterface2 = new SignatureInterface() { /* TODO: Implement methods */ };
+   - SignatureOptions options2 = new SignatureOptions(); // TODO: Set required options
+   - PDDocumentCatalog catalog = new PDDocumentCatalog(); // TODO: Initialize with a valid document
+   Method calls: 
+   - catalog.getAcroForm(null);
+   - sigObject1.setContents(new byte[SignatureOptions.DEFAULT_SIGNATURE_SIZE]);
+   - catalog.setAcroForm(acroForm);
+   - acroForm.getCOSObject().setItem(COSName.FIELDS, new COSArray());
+   - acroForm.getFields().add(signatureField);
+   Assertions: 
+   - Assertions.assertThrows(IllegalStateException.class, () -> {
+       // Call addSignature with sigObject2, signatureInterface2, options2
+   });
+
+3. addSignature_emptyDocument
+   Scenario: Verifies that an IllegalStateException is thrown when trying to add a signature to an empty document.
+   Setup: 
+   - PDSignature sigObject = new PDSignature();
+   - SignatureInterface signatureInterface = new SignatureInterface() { /* TODO: Implement methods */ };
+   - SignatureOptions options = new SignatureOptions(); // TODO: Set required options
+   - PDDocumentCatalog catalog = new PDDocumentCatalog(); // TODO: Initialize with an empty document
+   Method calls: 
+   - catalog.getAcroForm(null);
+   - sigObject.setContents(new byte[SignatureOptions.DEFAULT_SIGNATURE_SIZE]);
+   Assertions: 
+   - Assertions.assertThrows(IllegalStateException.class, () -> {
+       // Call addSignature with sigObject, signatureInterface, options
+   });
+
+=== METHOD UNDER TEST ===
+Signature: public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+
+Implementation:
+{
+        if (signatureAdded)
+        {
+            throw new IllegalStateException("Only one signature may be added in a document");
+        }
+        signatureAdded = true;
+
+        // Reserve content
+        // We need to reserve some space for the signature. Some signatures including
+        // big certificate chain and we need enough space to store it.
+        int preferredSignatureSize = options.getPreferredSignatureSize();
+        if (preferredSignatureSize > 0)
+        {
+            sigObject.setContents(new byte[preferredSignatureSize]);
+        }
+        else
+        {
+            sigObject.setContents(new byte[SignatureOptions.DEFAULT_SIGNATURE_SIZE]);
+        }
+
+        // Reserve ByteRange, will be overwritten in COSWriter
+        sigObject.setByteRange(RESERVE_BYTE_RANGE);
+
+        signInterface = signatureInterface;
+
+        // Create SignatureForm for signature and append it to the document
+
+        // Get the first valid page
+        PDPageTree pageTree = getPages();
+        int pageCount = pageTree.getCount();
+        if (pageCount == 0)
+        {
+            throw new IllegalStateException("Cannot sign an empty document");
+        }
+
+        // Get the AcroForm from the Root-Dictionary and append the annotation
+        PDDocumentCatalog catalog = getDocumentCatalog();
+        PDAcroForm acroForm = catalog.getAcroForm(null);
+        catalog.getCOSObject().setNeedToBeUpdated(true);
+
+        if (acroForm == null)
+        {
+            acroForm = new PDAcroForm(this);
+            catalog.setAcroForm(acroForm);
+        }
+        else
+        {
+            acroForm.getCOSObject().setNeedToBeUpdated(true);
+        }
+
+        PDSignatureField signatureField = null;
+        COSArray fieldArray = acroForm.getCOSObject().getCOSArray(COSName.FIELDS);
+        if (fieldArray != null)
+        {
+            fieldArray.setNeedToBeUpdated(true);
+            signatureField = findSignatureField(acroForm.getFieldIterator(), sigObject);
+        }
+        else
+        {
+            acroForm.getCOSObject().setItem(COSName.FIELDS, new COSArray());
+        }
+        PDAnnotationWidget firstWidget;
+        PDPage page;
+        if (signatureField == null)
+        {
+            signatureField = new PDSignatureField(acroForm);
+            // append the signature object
+            signatureField.setValue(sigObject);
+            firstWidget = signatureField.getWidgets().get(0);
+            int startIndex = Math.min(Math.max(options.getPage(), 0), pageCount - 1);
+            page = pageTree.get(startIndex);
+            // backward linking
+            firstWidget.setPage(page);
+        }
+        else
+        {
+            firstWidget = signatureField.getWidgets().get(0);
+            sigObject.getCOSObject().setNeedToBeUpdated(true);
+            page = null;
+        }
+
+        // TODO This "overwrites" the settings of the original signature field which might not be intended by the user
+        // better make it configurable (not all users need/want PDF/A but their own setting):
+
+        // to conform PDF/A-1 requirement:
+        // The /F key's Print flag bit shall be set to 1 and
+        // its Hidden, Invisible and NoView flag bits shall be set to 0
+        firstWidget.setPrinted(true);
+        // This may be troublesome if several form fields are signed,
+        // see thread from PDFBox users mailing list 17.2.2021 - 19.2.2021
+        // https://mail-archives.apache.org/mod_mbox/pdfbox-users/202102.mbox/thread
+        // better set the printed flag in advance
+
+        // Set the AcroForm Fields
+        List<PDField> acroFormFields = acroForm.getFields();
+        acroForm.getCOSObject().setDirect(true);
+        acroForm.setSignaturesExist(true);
+        acroForm.setAppendOnly(true);
+
+        boolean checkFields = checkSignatureField(acroForm.getFieldIterator(), signatureField);
+        if (checkFields)
+        {
+            signatureField.getCOSObject().setNeedToBeUpdated(true);
+        }
+        else
+        {
+            acroFormFields.add(signatureField);
+        }
+
+        // Get the object from the visual signature
+        COSDocument visualSignature = options.getVisualSignature();
+
+        // Distinction of case for visual and non-visual signature
+        if (visualSignature == null)
+        {
+            prepareNonVisibleSignature(firstWidget);
+        }
+        else
+        {
+            prepareVisibleSignature(firstWidget, acroForm, visualSignature);
+        }
+
+        if (page != null)
+        {
+            // Create Annotation / Field for signature
+            List<PDAnnotation> annotations = page.getAnnotations();
+
+            // Get the annotations of the page and append the signature-annotation to it
+            // take care that page and acroforms do not share the same array (if so, we don't need to add it twice)
+            if (!(checkFields &&
+                  annotations instanceof COSArrayList &&
+                  acroFormFields instanceof COSArrayList &&
+                  ((COSArrayList) annotations).toList().
+                          equals(((COSArrayList) acroFormFields).toList())))
+            {
+                // use check to prevent the annotation widget from appearing twice
+                if (checkSignatureAnnotation(annotations, firstWidget))
+                {
+                    firstWidget.getCOSObject().setNeedToBeUpdated(true);
+                }
+                else
+                {
+                    annotations.add(firstWidget);
+                }
+            }
+
+            // Make /Annots a direct object by reassigning it,
+            // to avoid problem if it is an existing indirect object:
+            // it would not be updated in incremental save, and if we'd set the /Annots array "to be updated"
+            // while keeping it indirect, Adobe Reader would claim that the document had been modified.
+            page.setAnnotations(annotations);
+
+            page.getCOSObject().setNeedToBeUpdated(true);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDDocument_addSignature_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

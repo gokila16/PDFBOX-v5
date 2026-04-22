@@ -1,0 +1,178 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `for (Map.Entry<Integer, PDDocument> e : specificPageOverlayDocumentMap.entrySet())` → Loop executes | Loop does not execute (or `specificPageOverlayDocumentMap` is null, leading to NPE)
+Branch 2: `if (doc != null)` → `doc` is not null | `doc` is null
+
+PLANNED IMPORTS:
+- `java.io.File`
+- `java.io.IOException`
+- `java.net.URISyntaxException`
+- `java.util.HashMap`
+- `java.util.Map`
+- `org.apache.pdfbox.Loader`
+- `org.apache.pdfbox.pdmodel.PDDocument`
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.Test`
+
+TEST METHODS:
+1. `overlayDocuments_emptyOverlayMap_returnsOriginalDocument`
+   Scenario: Verifies that when an empty map of overlay documents is provided, the method returns the original input document and no specific page overlays are added.
+   Covers branches: Branch 1 (Loop does not execute)
+   Setup:
+     Overlay overlay = new Overlay();
+     PDDocument inputDoc = new PDDocument();
+     overlay.setInputPDF(inputDoc); // Assuming setInputPDF exists to set the internal inputPDFDocument
+     Map<Integer, PDDocument> specificPageOverlayDocumentMap = new HashMap<Integer, PDDocument>();
+   Method calls:
+     PDDocument result = overlay.overlayDocuments(specificPageOverlayDocumentMap);
+   Assertions:
+     Assertions.assertSame(inputDoc, result);
+     Assertions.assertTrue(overlay.getSpecificPageOverlayLayoutPageMap().isEmpty()); // Assuming a getter for specificPageOverlayLayoutPageMap
+
+2. `overlayDocuments_singleValidOverlay_returnsOriginalDocumentWithOverlay`
+   Scenario: Verifies that when a map with a single valid overlay document is provided, the method returns the original input document and the overlay is processed.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (doc is not null)
+   Setup:
+     Overlay overlay = new Overlay();
+     PDDocument inputDoc = new PDDocument();
+     overlay.setInputPDF(inputDoc);
+     PDDocument overlayDoc = new PDDocument();
+     Map<Integer, PDDocument> specificPageOverlayDocumentMap = new HashMap<Integer, PDDocument>();
+     specificPageOverlayDocumentMap.put(1, overlayDoc);
+   Method calls:
+     PDDocument result = overlay.overlayDocuments(specificPageOverlayDocumentMap);
+   Assertions:
+     Assertions.assertSame(inputDoc, result);
+     Assertions.assertEquals(1, overlay.getSpecificPageOverlayLayoutPageMap().size());
+     Assertions.assertNotNull(overlay.getSpecificPageOverlayLayoutPageMap().get(1));
+
+3. `overlayDocuments_multipleValidOverlays_returnsOriginalDocumentWithOverlays`
+   Scenario: Verifies that when a map with multiple valid overlay documents is provided, the method returns the original input document and all overlays are processed.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (doc is not null)
+   Setup:
+     Overlay overlay = new Overlay();
+     PDDocument inputDoc = new PDDocument();
+     overlay.setInputPDF(inputDoc);
+     PDDocument overlayDoc1 = new PDDocument();
+     PDDocument overlayDoc2 = new PDDocument();
+     Map<Integer, PDDocument> specificPageOverlayDocumentMap = new HashMap<Integer, PDDocument>();
+     specificPageOverlayDocumentMap.put(1, overlayDoc1);
+     specificPageOverlayDocumentMap.put(3, overlayDoc2);
+   Method calls:
+     PDDocument result = overlay.overlayDocuments(specificPageOverlayDocumentMap);
+   Assertions:
+     Assertions.assertSame(inputDoc, result);
+     Assertions.assertEquals(2, overlay.getSpecificPageOverlayLayoutPageMap().size());
+     Assertions.assertNotNull(overlay.getSpecificPageOverlayLayoutPageMap().get(1));
+     Assertions.assertNotNull(overlay.getSpecificPageOverlayLayoutPageMap().get(3));
+
+4. `overlayDocuments_mapWithNullOverlay_returnsOriginalDocumentIgnoringNull`
+   Scenario: Verifies that when a map contains a null overlay document, it is ignored and not added to the specific page overlay map.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (doc is null)
+   Setup:
+     Overlay overlay = new Overlay();
+     PDDocument inputDoc = new PDDocument();
+     overlay.setInputPDF(inputDoc);
+     Map<Integer, PDDocument> specificPageOverlayDocumentMap = new HashMap<Integer, PDDocument>();
+     specificPageOverlayDocumentMap.put(2, (PDDocument) null);
+   Method calls:
+     PDDocument result = overlay.overlayDocuments(specificPageOverlayDocumentMap);
+   Assertions:
+     Assertions.assertSame(inputDoc, result);
+     Assertions.assertTrue(overlay.getSpecificPageOverlayLayoutPageMap().isEmpty());
+
+5. `overlayDocuments_mixedValidAndNullOverlays_returnsOriginalDocumentWithValidOverlays`
+   Scenario: Verifies that when a map contains both valid and null overlay documents, only the valid ones are processed.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (doc is not null), Branch 2 (doc is null)
+   Setup:
+     Overlay overlay = new Overlay();
+     PDDocument inputDoc = new PDDocument();
+     overlay.setInputPDF(inputDoc);
+     PDDocument overlayDoc1 = new PDDocument();
+     Map<Integer, PDDocument> specificPageOverlayDocumentMap = new HashMap<Integer, PDDocument>();
+     specificPageOverlayDocumentMap.put(1, overlayDoc1);
+     specificPageOverlayDocumentMap.put(2, (PDDocument) null);
+     specificPageOverlayDocumentMap.put(3, new PDDocument());
+   Method calls:
+     PDDocument result = overlay.overlayDocuments(specificPageOverlayDocumentMap);
+   Assertions:
+     Assertions.assertSame(inputDoc, result);
+     Assertions.assertEquals(2, overlay.getSpecificPageOverlayLayoutPageMap().size());
+     Assertions.assertNotNull(overlay.getSpecificPageOverlayLayoutPageMap().get(1));
+     Assertions.assertNotNull(overlay.getSpecificPageOverlayLayoutPageMap().get(3));
+     Assertions.assertNull(overlay.getSpecificPageOverlayLayoutPageMap().get(2));
+
+6. `overlayDocuments_withRealPdfDocuments_returnsOriginalDocument`
+   Scenario: Verifies the method works correctly when using real PDF documents loaded from resources.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (doc is not null)
+   Setup:
+     Overlay overlay = new Overlay();
+     PDDocument inputDoc = Loader.loadPDF(new File(getClass().getClassLoader().getResource("document.pdf").toURI()));
+     overlay.setInputPDF(inputDoc);
+     PDDocument overlayDoc = Loader.loadPDF(new File(getClass().getClassLoader().getResource("blank.pdf").toURI()));
+     Map<Integer, PDDocument> specificPageOverlayDocumentMap = new HashMap<Integer, PDDocument>();
+     specificPageOverlayDocumentMap.put(1, overlayDoc);
+   Method calls:
+     PDDocument result = overlay.overlayDocuments(specificPageOverlayDocumentMap);
+   Assertions:
+     Assertions.assertSame(inputDoc, result);
+     Assertions.assertEquals(1, overlay.getSpecificPageOverlayLayoutPageMap().size());
+     Assertions.assertNotNull(overlay.getSpecificPageOverlayLayoutPageMap().get(1));
+     inputDoc.close();
+     overlayDoc.close();
+
+7. `overlayDocuments_nullOverlayMap_throwsNullPointerException`
+   Scenario: Verifies that passing a null map for specific page overlays throws a NullPointerException as per Javadoc contract.
+   Covers branches: Branch 1 (implicit NPE before loop entry)
+   Setup:
+     Overlay overlay = new Overlay();
+     PDDocument inputDoc = new PDDocument();
+     overlay.setInputPDF(inputDoc);
+     Map<Integer, PDDocument> specificPageOverlayDocumentMap = null;
+   Method calls:
+     // No direct call, wrapped in lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(NullPointerException.class, () -> overlay.overlayDocuments(specificPageOverlayDocumentMap));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test `overlayDocuments_emptyOverlayMap_returnsOriginalDocument`, `overlayDocuments_singleValidOverlay_returnsOriginalDocumentWithOverlay`, `overlayDocuments_multipleValidOverlays_returnsOriginalDocumentWithOverlays`, `overlayDocuments_mapWithNullOverlay_returnsOriginalDocumentIgnoringNull`, `overlayDocuments_mixedValidAndNullOverlays_returnsOriginalDocumentWithValidOverlays`, `overlayDocuments_withRealPdfDocuments_returnsOriginalDocument`, `overlayDocuments_nullOverlayMap_throwsNullPointerException`
+- Branch 2: covered by test `overlayDocuments_singleValidOverlay_returnsOriginalDocumentWithOverlay`, `overlayDocuments_multipleValidOverlays_returnsOriginalDocumentWithOverlays`, `overlayDocuments_mapWithNullOverlay_returnsOriginalDocumentIgnoringNull`, `overlayDocuments_mixedValidAndNullOverlays_returnsOriginalDocumentWithValidOverlays`, `overlayDocuments_withRealPdfDocuments_returnsOriginalDocument`
+
+=== METHOD UNDER TEST ===
+Signature: public PDDocument overlayDocuments(Map<Integer, PDDocument> specificPageOverlayDocumentMap) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: Overlay_overlayDocuments_Test
+2. Package MUST be exactly: org.apache.pdfbox.multipdf
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `Overlay_overlayDocuments_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `Overlay`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `Overlay` (e.g. `Overlay obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

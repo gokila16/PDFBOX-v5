@@ -1,0 +1,119 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Rectangle
+- java.awt.image.BufferedImage
+- java.io.IOException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathGetImageTest
+   Scenario: Verifies that a valid region and subsampling return a BufferedImage.
+   Setup: 
+     - Rectangle region = new Rectangle(0, 0, 100, 100);
+     - int subsampling = 1;
+   Method calls: 
+     - BufferedImage image = SampledImageReader.getRGBImage(pdImage, region, subsampling, getColorKeyMask());
+   Assertions: 
+     - Assertions.assertNotNull(image);
+
+2. edgeCaseGetImageTest
+   Scenario: Verifies that a null region with valid subsampling returns a BufferedImage.
+   Setup: 
+     - Rectangle region = null;
+     - int subsampling = 1;
+   Method calls: 
+     - BufferedImage image = SampledImageReader.getRGBImage(pdImage, region, subsampling, getColorKeyMask());
+   Assertions: 
+     - Assertions.assertNotNull(image);
+
+3. nullRegionGetImageTest
+   Scenario: Verifies that passing null as the region throws a NullPointerException.
+   Setup: 
+     - Rectangle region = null;
+     - int subsampling = 1;
+   Method calls: 
+     - // No method calls, as we expect an exception.
+   Assertions: 
+     - Assertions.assertThrows(NullPointerException.class, () -> SampledImageReader.getRGBImage(pdImage, region, subsampling, getColorKeyMask()));
+
+=== METHOD UNDER TEST ===
+Signature: public BufferedImage getImage(Rectangle region, int subsampling) throws IOException
+
+Implementation:
+{
+        if (region == null && subsampling == cachedImageSubsampling && cachedImage != null)
+        {
+            BufferedImage cached = cachedImage.get();
+            if (cached != null)
+            {
+                return cached;
+            }
+        }
+
+        initJPXValues();
+
+        // get RGB image w/o reference because applyMask might modify it, take long time and a lot of memory.
+        final BufferedImage image;
+        final PDImageXObject softMask = getSoftMask();
+        final PDImageXObject mask = getMask();
+        if (jpxSMask != null)
+        {
+            // PDFBOX-5657: handle JPEG2000 SMaskInData
+            image = applyMask(SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask()),
+                    jpxSMask, false, true,
+                    null);
+        }
+        // soft mask (overrides explicit mask)
+        else if (softMask != null)
+        {
+            image = applyMask(SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask()),
+                    softMask.getOpaqueImage(region, subsampling), softMask.getInterpolate(), true,
+                    extractMatte(softMask));
+        }
+        // explicit mask - to be applied only if /ImageMask true
+        else if (mask != null && mask.isStencil())
+        {
+            image = applyMask(SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask()),
+                    mask.getOpaqueImage(region, subsampling), mask.getInterpolate(), false, null);
+        }
+        else
+        {
+            image = SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask());
+        }
+
+        if (region == null && subsampling <= cachedImageSubsampling)
+        {
+            // only cache full-image renders, and prefer lower subsampling frequency, as lower
+            // subsampling means higher quality and longer render times.
+            cachedImageSubsampling = subsampling;
+            cachedImage = new SoftReference<>(image);
+        }
+
+        return image;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDImageXObject_getImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

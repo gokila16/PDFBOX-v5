@@ -1,0 +1,250 @@
+```java
+package org.apache.pdfbox.multipdf;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.net.URISyntaxException;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDDocumentInformation;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageTree;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.PDStructureTreeRoot;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class PDFMergerUtility_appendDocument_Test {
+
+    // Helper method to create dummy PDF files for testing purposes
+    // In a real scenario, these would be pre-existing resource files.
+    // For this exercise, we'll assume they exist and are loaded.
+    // The actual content of these files is not generated here, only their loading is simulated.
+
+    // Note: The test plan specifies using getClass().getClassLoader().getResource("FILENAME").toURI()
+    // For the TODOs, we'll assume these files are available in the test resources.
+    // The content of these files would need to be crafted to specifically trigger the branches.
+
+    // For example, "pdf_with_dynamic_xfa.pdf" would need to be a PDF with an AcroForm dictionary
+    // containing an XFA stream that is dynamic.
+    // "pdf_with_idtree_in_names.pdf" would need a /Names dictionary with an /IDTree entry.
+    // "pdf_with_outline_dest.pdf" and "pdf_with_outline_src.pdf" would need outlines.
+    // "pdf_with_invalid_page_label.pdf" would need a /PageLabels entry with a non-COSNumber index.
+    // "pdf_with_faulty_metadata.pdf" would need a malformed metadata stream.
+    // "pdf_with_struct_tree.pdf", "pdf_with_struct_tree_dest.pdf", "pdf_with_struct_tree_src.pdf"
+    // would need /StructTreeRoot entries.
+
+    // Since the problem statement explicitly says "Use the exact construction code from the plan setup section verbatim",
+    // and "Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.",
+    // we will assume the existence of these files in the test resources and load them as specified.
+    // The actual creation of these specific PDF files is outside the scope of this test class implementation.
+
+    @Test
+    public void appendDocument_sourceClosed_throwsIOException() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        source.close();
+        assertThrows(IOException.class, () -> merger.appendDocument(destination, source));
+        destination.close();
+    }
+
+    @Test
+    public void appendDocument_destinationClosed_throwsIOException() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        destination.close();
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        assertThrows(IOException.class, () -> merger.appendDocument(destination, source));
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_dynamicXfaSource_throwsIOException() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        // TODO: Create or load a source PDF with dynamic XFA content to trigger isDynamicXfa(true)
+        // For now, assume "pdf_with_dynamic_xfa.pdf" exists and triggers the condition.
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_dynamic_xfa.pdf").toURI()))));
+        assertThrows(IOException.class, () -> merger.appendDocument(destination, source));
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_simpleMerge_success() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        int initialDestPageCount = destination.getNumberOfPages();
+        int sourcePageCount = source.getNumberOfPages();
+        merger.appendDocument(destination, source);
+        assertEquals(initialDestPageCount + sourcePageCount, destination.getNumberOfPages());
+        // Verify that basic elements like names, outlines, metadata are handled (e.g., not null if source had them)
+        PDDocumentCatalog destCatalog = destination.getDocumentCatalog();
+        assertNotNull(destCatalog.getNames()); // Assuming simple.pdf has some names or default setup
+        assertNotNull(destCatalog.getDocumentOutline()); // Assuming simple.pdf has an outline or default setup
+        assertNotNull(destCatalog.getPageMode());
+        assertNotNull(destCatalog.getCOSObject().getCOSStream(COSName.METADATA));
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_sourceHasHigherVersion_updatesDestinationVersion() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        destination.setVersion(1.4f);
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        source.setVersion(1.7f);
+        merger.appendDocument(destination, source);
+        assertEquals(1.7f, destination.getVersion(), 0.001f);
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_destinationHasIDTreeInNames_removesIDTree() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        // TODO: Create or load a destination PDF where /Names dictionary contains /IDTree
+        // For now, assume "pdf_with_idtree_in_names.pdf" exists.
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_idtree_in_names.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocumentNameDictionary destNames = destination.getDocumentCatalog().getNames();
+        assertNotNull(destNames);
+        assertTrue(destNames.getCOSObject().containsKey(COSName.ID_TREE));
+        merger.appendDocument(destination, source);
+        PDDocumentNameDictionary updatedDestNames = destination.getDocumentCatalog().getNames();
+        assertNotNull(updatedDestNames);
+        assertFalse(updatedDestNames.getCOSObject().containsKey(COSName.ID_TREE));
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_sourceHasOutline_destHasOutline_mergesOutlines() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        // TODO: Create or load PDFs with outlines.
+        // Assume "pdf_with_outline_dest.pdf" has 1 top-level outline item.
+        // Assume "pdf_with_outline_src.pdf" has 1 top-level outline item.
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_outline_dest.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_outline_src.pdf").toURI()))));
+        PDDocumentOutline initialDestOutline = destination.getDocumentCatalog().getDocumentOutline();
+        assertNotNull(initialDestOutline);
+        assertNotNull(initialDestOutline.getFirstChild());
+        int initialDestOutlineCount = 0;
+        PDOutlineItem current = initialDestOutline.getFirstChild();
+        while (current != null) {
+            initialDestOutlineCount++;
+            current = current.getNextSibling();
+        }
+        PDDocumentOutline srcOutline = source.getDocumentCatalog().getDocumentOutline();
+        assertNotNull(srcOutline);
+        int srcOutlineCount = 0;
+        for (PDOutlineItem item : srcOutline.children()) {
+            srcOutlineCount++;
+        }
+        merger.appendDocument(destination, source);
+        PDDocumentOutline mergedDestOutline = destination.getDocumentCatalog().getDocumentOutline();
+        assertNotNull(mergedDestOutline);
+        int mergedOutlineCount = 0;
+        PDOutlineItem currentMerged = mergedDestOutline.getFirstChild();
+        while (currentMerged != null) {
+            mergedOutlineCount++;
+            currentMerged = currentMerged.getNextSibling();
+        }
+        assertEquals(initialDestOutlineCount + srcOutlineCount, mergedOutlineCount);
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_pageLabelsInvalidCOSNumber_logsErrorAndContinues() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        // TODO: Create or load a source PDF with page labels where one index is not a COSNumber.
+        // This requires direct manipulation of COS objects, which is not allowed in setup.
+        // For this test, we assume "pdf_with_invalid_page_label.pdf" exists and triggers Branch 19.
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_invalid_page_label.pdf").toURI()))));
+        // Mocking LOG is not allowed, so we can only assert that the method doesn't crash.
+        // A real test would use a custom LogFactory to capture logs.
+        merger.appendDocument(destination, source);
+        // Assert that no IOException is thrown, and the document is still valid.
+        // The effect on page labels might be hard to verify without direct COS access.
+        assertDoesNotThrow(() -> destination.getNumberOfPages());
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_metadataMergeFails_logsErrorAndContinues() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        // TODO: Create or load a source PDF with metadata that causes an IOException during stream creation/merging.
+        // This is highly specific and might require a malformed PDF or a custom stream implementation.
+        // For this test, assume "pdf_with_faulty_metadata.pdf" exists and triggers Branch 21.
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_faulty_metadata.pdf").toURI()))));
+        merger.appendDocument(destination, source);
+        // Assert that no IOException is thrown by appendDocument, and the document is still valid.
+        assertDoesNotThrow(() -> destination.getNumberOfPages());
+        // Metadata might be missing or incomplete, but the merge should not halt.
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_mergeStructTree_destHasNone_srcHasOne_createsStructTree() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_struct_tree.pdf").toURI()))));
+        PDStructureTreeRoot initialDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNull(initialDestStructTree);
+        PDStructureTreeRoot srcStructTree = source.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(srcStructTree);
+        merger.appendDocument(destination, source);
+        PDStructureTreeRoot mergedDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(mergedDestStructTree);
+        assertNotNull(mergedDestStructTree.getParentTree());
+        // Further assertions would involve checking the content of the merged structure tree,
+        // which is complex and might require more specific helper methods or direct COS object inspection.
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_mergeStructTree_destHasOne_srcHasOne_mergesStructTrees() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        // TODO: Create or load PDFs with structural trees.
+        // Assume "pdf_with_struct_tree_dest.pdf" and "pdf_with_struct_tree_src.pdf" exist.
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_struct_tree_dest.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_struct_tree_src.pdf").toURI()))));
+        PDStructureTreeRoot initialDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(initialDestStructTree);
+        PDStructureTreeRoot srcStructTree = source.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(srcStructTree);
+        merger.appendDocument(destination, source);
+        PDStructureTreeRoot mergedDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(mergedDestStructTree);
+        assertNotNull(mergedDestStructTree.getParentTree());
+        // Verify that the parent tree next key has been updated and elements from source are present.
+        // This would require inspecting the PDNumberTreeNode, which is complex.
+        destination.close();
+        source.close();
+    }
+}
+```

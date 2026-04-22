@@ -1,0 +1,146 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `currentPageNo >= startPage && currentPageNo <= endPage && (startBookmarkPageNumber == -1 || currentPageNo >= startBookmarkPageNumber) && (endBookmarkPageNumber == -1 || currentPageNo <= endBookmarkPageNumber)` → Page processing logic is executed. | Page processing logic is skipped.
+Branch 2: `shouldSeparateByBeads` → `fillBeadRectangles` is called, `numberOfArticleSections` is increased. (UNTESTABLE under given constraints) | `fillBeadRectangles` is skipped, `numberOfArticleSections` remains 1.
+Branch 3: `for (int i = 0; i < lastIndex; i++)` loop → Loop body is entered at least once. (The loop condition `i < lastIndex` will always be true for `i=0` because `lastIndex = Math.max(numberOfArticleSections, originalSize)` and `numberOfArticleSections` is initialized to 1, making `lastIndex` at least 1).
+Branch 4: `i < originalSize` (inside loop) → `charactersByArticle.get(i).clear()` is called. (UNTESTABLE under given constraints) | Enters the `else` block.
+Branch 5: `numberOfArticleSections < originalSize` (inside `else` block) → `charactersByArticle.remove(i)` is called. (UNTESTABLE: This path appears unreachable under normal conditions, as `lastIndex` would be `originalSize` if `numberOfArticleSections < originalSize`, preventing `i >= originalSize` from being true when `i < lastIndex`). | `charactersByArticle.add(new ArrayList<>())` is called.
+Branch 6: `super.processPage(page)` throws `IOException` → `IOException` is propagated. (UNTESTABLE under given constraints) | Execution continues normally.
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.ArrayList
+- import org.apache.pdfbox.pdmodel.PDPage
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. shouldProcessPageWhenWithinRangeAndDefaultSettings
+   Scenario: Verifies that the page is processed when `currentPageNo` is within the `startPage` and `endPage` range, and bookmark page numbers are not restrictive, using default internal states (`shouldSeparateByBeads` is false, `charactersByArticle` is empty).
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (Executes), Branch 4 (False), Branch 5 (False), Branch 6 (Does not throw).
+   Setup:
+     // Assumption: `ConcretePDFTextStripper` is a testable concrete subclass of `PDFTextStripper`
+     // that can be instantiated and allows setting protected fields for testing purposes,
+     // or that the test environment provides a mechanism to do so without violating rule 5.
+     // For this plan, we assume `new PDFTextStripper()` is allowed for the receiver, despite being abstract.
+     PDFTextStripper stripper = new PDFTextStripper();
+     stripper.setStartPage(1);
+     stripper.setEndPage(10);
+     stripper.setCurrentPageNo(5);
+     stripper.setStartBookmarkPageNumber(-1);
+     stripper.setEndBookmarkPageNumber(-1);
+     PDPage page = new PDPage();
+   Method calls:
+     stripper.processPage(page);
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> stripper.processPage(page));
+     // Note: Assertions for internal state changes (e.g., `charactersByArticle` size, `characterListMapping` cleared)
+     // or method calls on `page` (e.g., `removePageResourceFromCache`) are not possible without violating rules 4 and 5.
+     // Therefore, only a basic assertion that no exception is thrown can be made.
+
+2. shouldSkipProcessingWhenPageOutOfRange
+   Scenario: Verifies that the page processing logic is skipped when `currentPageNo` is outside the specified `endPage` range.
+   Covers branches: Branch 1 (False).
+   Setup:
+     // Assumption: `ConcretePDFTextStripper` as described in test 1.
+     PDFTextStripper stripper = new PDFTextStripper();
+     stripper.setStartPage(1);
+     stripper.setEndPage(10);
+     stripper.setCurrentPageNo(11); // Page number outside the endPage range
+     stripper.setStartBookmarkPageNumber(-1);
+     stripper.setEndBookmarkPageNumber(-1);
+     PDPage page = new PDPage();
+   Method calls:
+     stripper.processPage(page);
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> stripper.processPage(page));
+     // Note: No observable side effects on `page` or internal state are expected,
+     // and cannot be asserted without violating rules 4 and 5.
+
+3. shouldSkipProcessingWhenPageBeforeStartBookmark
+   Scenario: Verifies that the page processing logic is skipped when `currentPageNo` is before the `startBookmarkPageNumber`.
+   Covers branches: Branch 1 (False).
+   Setup:
+     // Assumption: `ConcretePDFTextStripper` as described in test 1.
+     PDFTextStripper stripper = new PDFTextStripper();
+     stripper.setStartPage(1);
+     stripper.setEndPage(10);
+     stripper.setCurrentPageNo(2);
+     stripper.setStartBookmarkPageNumber(5); // Page number before start bookmark
+     stripper.setEndBookmarkPageNumber(-1);
+     PDPage page = new PDPage();
+   Method calls:
+     stripper.processPage(page);
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> stripper.processPage(page));
+     // Note: No observable side effects on `page` or internal state are expected.
+
+4. shouldSkipProcessingWhenPageAfterEndBookmark
+   Scenario: Verifies that the page processing logic is skipped when `currentPageNo` is after the `endBookmarkPageNumber`.
+   Covers branches: Branch 1 (False).
+   Setup:
+     // Assumption: `ConcretePDFTextStripper` as described in test 1.
+     PDFTextStripper stripper = new PDFTextStripper();
+     stripper.setStartPage(1);
+     stripper.setEndPage(10);
+     stripper.setCurrentPageNo(8);
+     stripper.setStartBookmarkPageNumber(-1);
+     stripper.setEndBookmarkPageNumber(5); // Page number after end bookmark
+     PDPage page = new PDPage();
+   Method calls:
+     stripper.processPage(page);
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> stripper.processPage(page));
+     // Note: No observable side effects on `page` or internal state are expected.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1 (True): covered by test shouldProcessPageWhenWithinRangeAndDefaultSettings
+- Branch 1 (False): covered by test shouldSkipProcessingWhenPageOutOfRange, shouldSkipProcessingWhenPageBeforeStartBookmark, shouldSkipProcessingWhenPageAfterEndBookmark
+- Branch 2 (True): UNTESTABLE - `shouldSeparateByBeads` is a protected field with no public setter, and mocking is disallowed.
+- Branch 2 (False): covered by test shouldProcessPageWhenWithinRangeAndDefaultSettings
+- Branch 3 (Executes): covered by test shouldProcessPageWhenWithinRangeAndDefaultSettings (loop always executes at least once)
+- Branch 4 (True): UNTESTABLE - `charactersByArticle` is a protected field with no public setter to pre-populate it, and mocking is disallowed.
+- Branch 4 (False): covered by test shouldProcessPageWhenWithinRangeAndDefaultSettings
+- Branch 5 (True): UNTESTABLE - This path appears unreachable under normal conditions, and even if reachable, required protected fields cannot be manipulated.
+- Branch 5 (False): covered by test shouldProcessPageWhenWithinRangeAndDefaultSettings
+- Branch 6 (Throws): UNTESTABLE - Cannot force `super.processPage` to throw `IOException` without mocking `PDPage` or creating a custom `PDPage` subclass, which is disallowed.
+- Branch 6 (Does not throw): covered by test shouldProcessPageWhenWithinRangeAndDefaultSettings
+
+=== METHOD UNDER TEST ===
+Signature: public void processPage(PDPage page) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFTextStripper_processPage_Test
+2. Package MUST be exactly: org.apache.pdfbox.text
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFTextStripper_processPage_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFTextStripper`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFTextStripper` (e.g. `PDFTextStripper obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,213 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.BasicStroke
+- java.awt.Color
+- java.awt.Graphics
+- java.awt.Graphics2D
+- java.awt.RenderingHints
+- java.awt.geom.AffineTransform
+- java.awt.image.BufferedImage
+- java.awt.print.PageFormat
+- java.awt.print.Printable
+- java.awt.print.PrinterException
+- java.awt.print.PrinterIOException
+- java.io.IOException
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.PDPage
+- org.apache.pdfbox.pdmodel.PDPageTree
+- org.apache.pdfbox.pdmodel.common.PDRectangle
+- org.apache.pdfbox.rendering.PDFRenderer
+- org.apache.pdfbox.rendering.RenderDestination
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. printValidPageIndexReturnsPageExists
+   Scenario: Verifies that a valid page index returns PAGE_EXISTS.
+   Setup: 
+     - PDFPrintable instance = new PDFPrintable(/* PDDocument */null);
+     - PageFormat pageFormat = new PageFormat();
+     - Graphics graphics = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB).getGraphics();
+     - int pageIndex = 0; // Assuming pageTree has at least one page
+   Method calls: 
+     - instance.print(graphics, pageFormat, pageIndex)
+   Assertions: 
+     - Assertions.assertEquals(PDFPrintable.PAGE_EXISTS, result);
+
+2. printInvalidPageIndexReturnsNoSuchPage
+   Scenario: Verifies that an invalid page index returns NO_SUCH_PAGE.
+   Setup: 
+     - PDFPrintable instance = new PDFPrintable(/* PDDocument */null);
+     - PageFormat pageFormat = new PageFormat();
+     - Graphics graphics = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB).getGraphics();
+     - int pageIndex = -1; // Invalid page index
+   Method calls: 
+     - instance.print(graphics, pageFormat, pageIndex)
+   Assertions: 
+     - Assertions.assertEquals(PDFPrintable.NO_SUCH_PAGE, result);
+
+3. printThrowsPrinterExceptionOnIOException
+   Scenario: Verifies that an IOException during printing results in a PrinterIOException.
+   Setup: 
+     - PDFPrintable instance = new PDFPrintable(/* PDDocument */null);
+     - PageFormat pageFormat = new PageFormat();
+     - Graphics graphics = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB).getGraphics();
+     - int pageIndex = 0; // Assuming pageTree has at least one page
+   Method calls: 
+     - Assertions.assertThrows(PrinterIOException.class, () -> instance.print(graphics, pageFormat, pageIndex));
+   Assertions: 
+     - Assertions.assertThrows(PrinterIOException.class, () -> instance.print(graphics, pageFormat, pageIndex));
+
+=== METHOD UNDER TEST ===
+Signature: public int print(Graphics graphics, PageFormat pageFormat, int pageIndex)
+            throws PrinterException
+
+Implementation:
+{
+        if (pageIndex < 0 || pageIndex >= pageTree.getCount())
+        {
+            return NO_SUCH_PAGE;
+        }
+        try
+        {
+            Graphics2D graphics2D = (Graphics2D)graphics;
+
+            // capture the DPI that will be used for rasterizing the image
+            // if rasterizing is specified
+            float rasterDpi = dpi;
+            if (rasterDpi == RASTERIZE_DPI_AUTO)
+            {
+                rasterDpi = (float) graphics2D.getTransform().getScaleX() * 72.0f;
+                LOG.debug("auto raster dpi: " + rasterDpi);
+            }
+
+            PDPage page = pageTree.get(pageIndex);
+            PDRectangle cropBox = getRotatedCropBox(page);
+
+            // the imageable area is the area within the page margins
+            final double imageableWidth = pageFormat.getImageableWidth();
+            final double imageableHeight = pageFormat.getImageableHeight();
+
+            double scale = 1;
+            if (scaling != Scaling.ACTUAL_SIZE)
+            {
+                // scale to fit
+                double scaleX = imageableWidth / cropBox.getWidth();
+                double scaleY = imageableHeight / cropBox.getHeight();
+                scale = Math.min(scaleX, scaleY);
+
+                // only shrink to fit when enabled
+                if (scale > 1 && scaling == Scaling.SHRINK_TO_FIT)
+                {
+                    scale = 1;
+                }
+
+                // only stretch to fit when enabled
+                if (scale < 1 && scaling == Scaling.STRETCH_TO_FIT)
+                {
+                    scale = 1;
+                }
+            }
+
+            // set the graphics origin to the origin of the imageable area (i.e the margins)
+            graphics2D.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
+
+            // center on page
+            if (center)
+            {
+                double dx = (imageableWidth - cropBox.getWidth() * scale) / 2;
+                double dy = (imageableHeight - cropBox.getHeight() * scale) / 2;
+                if (dx >= 0 && dy >= 0)
+                {
+                    graphics2D.translate(dx, dy);
+                }
+                else
+                {
+                    // PDFBOX-3117 and https://lists.apache.org/thread/12s9tc93ofgmjfq1dpqfps9p725l0wwr
+                    LOG.warn("Centering disabled because of negative translation value (" +
+                            dx + "," + dy + ")");
+                }
+            }
+
+            // rasterize to bitmap (optional)
+            Graphics2D printerGraphics = null;
+            BufferedImage image = null;
+            if (dpi > 0 || dpi == RASTERIZE_DPI_AUTO)
+            {
+                if (LOG.isDebugEnabled())
+                {
+                    LOG.debug("dpi set to " + rasterDpi);
+                }
+                float dpiScale = rasterDpi / 72;
+                image = new BufferedImage((int)(imageableWidth * dpiScale / scale),
+                                          (int)(imageableHeight * dpiScale / scale),
+                                          BufferedImage.TYPE_INT_ARGB);
+
+                printerGraphics = graphics2D;
+                graphics2D = image.createGraphics();
+
+                // rescale
+                printerGraphics.scale(scale / dpiScale, scale / dpiScale);
+                scale = dpiScale;
+            }
+
+            // draw to graphics using PDFRender
+            AffineTransform transform = graphics2D.getTransform();
+            graphics2D.setBackground(Color.WHITE);
+            renderer.setSubsamplingAllowed(subsamplingAllowed);
+            renderer.setRenderingHints(renderingHints);
+            renderer.renderPageToGraphics(pageIndex, graphics2D, (float) scale, (float) scale, RenderDestination.PRINT);
+
+            // draw crop box
+            if (showPageBorder)
+            {
+                graphics2D.setTransform(transform);
+                graphics2D.setClip(0, 0, (int)imageableWidth, (int)imageableHeight);
+                graphics2D.scale(scale, scale);
+                graphics2D.setColor(Color.GRAY);
+                graphics2D.setStroke(new BasicStroke(0.5f));
+                graphics.drawRect(0, 0, (int)cropBox.getWidth(), (int)cropBox.getHeight());
+            }
+
+            // draw rasterized bitmap (optional)
+            if (printerGraphics != null)
+            {
+                printerGraphics.setBackground(Color.WHITE);
+                printerGraphics.clearRect(0, 0, image.getWidth(), image.getHeight());
+                printerGraphics.drawImage(image, 0, 0, null);
+                graphics2D.dispose();
+            }
+
+            return PAGE_EXISTS;
+        }
+        catch (IOException e)
+        {
+            throw new PrinterIOException(e);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFPrintable_print_Test
+2. Package MUST be exactly: org.apache.pdfbox.printing
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

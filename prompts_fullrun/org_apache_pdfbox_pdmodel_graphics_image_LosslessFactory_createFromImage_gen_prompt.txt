@@ -1,0 +1,220 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (isGrayImage(image))` → `createFromGrayImage` is called | proceeds to `if (USE_PREDICTOR_ENCODER)`
+Branch 2: `if (USE_PREDICTOR_ENCODER)` → `PredictorEncoder.encode()` is called | `createFromRGBImage` is called
+Branch 3: `if (pdImageXObject != null)` → proceeds to color space check | `createFromRGBImage` is called
+Branch 4: `if (pdImageXObject.getColorSpace() == PDDeviceRGB.INSTANCE)` → proceeds to bits per component check | returns `pdImageXObject`
+Branch 5: `pdImageXObject.getBitsPerComponent() < 16` → proceeds to image size check | returns `pdImageXObject`
+Branch 6: `image.getWidth() * image.getHeight() <= 50 * 50` → `createFromRGBImage` for classic compression is called | returns `pdImageXObject`
+Branch 7: `if (pdImageXObjectClassic.getCOSObject().getLength() < pdImageXObject.getCOSObject().getLength())` → returns `pdImageXObjectClassic` | returns `pdImageXObject`
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.BeforeEach`
+- `org.junit.jupiter.api.DisplayName`
+- `org.junit.jupiter.api.Test`
+- `java.awt.image.BufferedImage`
+- `java.io.IOException`
+- `org.apache.pdfbox.pdmodel.PDDocument`
+- `org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray`
+- `org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB`
+- `org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject`
+- `java.awt.color.ICC_ColorSpace`
+- `java.awt.color.ICC_Profile`
+
+TEST METHODS:
+1. shouldCreateFromGrayImageWhenInputIsGray
+   Scenario: Verifies that a gray BufferedImage is processed by `createFromGrayImage`.
+   Covers branches: Branch 1 (taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_BYTE_GRAY);
+     // Assume internal static method `isGrayImage(image)` is configured to return true for TYPE_BYTE_GRAY.
+     // Assume internal static method `createFromGrayImage(image, document)` is configured to return a specific PDImageXObject.
+     PDImageXObject expectedImageXObject = a PDImageXObject instance configured to represent a gray image;
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(expectedImageXObject, result);
+
+2. shouldFallbackToRGBImageWhenPredictorEncoderIsDisabled
+   Scenario: Verifies that if `USE_PREDICTOR_ENCODER` is false, the method falls back to `createFromRGBImage`.
+   Covers branches: Branch 1 (not taken), Branch 2 (not taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+     // Assume internal static method `isGrayImage(image)` is configured to return false for TYPE_INT_RGB.
+     // Assume static field `LosslessFactory.USE_PREDICTOR_ENCODER` is set to false.
+     // Assume internal static method `createFromRGBImage(image, document)` is configured to return a specific PDImageXObject.
+     PDImageXObject expectedImageXObject = a PDImageXObject instance;
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(expectedImageXObject, result);
+
+3. shouldFallbackToRGBImageWhenPredictorEncoderReturnsNull
+   Scenario: Verifies that if `USE_PREDICTOR_ENCODER` is true but `PredictorEncoder.encode()` returns null, the method falls back to `createFromRGBImage`.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (not taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+     // Assume internal static method `isGrayImage(image)` is configured to return false.
+     // Assume static field `LosslessFactory.USE_PREDICTOR_ENCODER` is set to true.
+     // Assume `new PredictorEncoder(document, image).encode()` is configured to return null.
+     // Assume internal static method `createFromRGBImage(image, document)` is configured to return a specific PDImageXObject.
+     PDImageXObject expectedImageXObject = a PDImageXObject instance;
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(expectedImageXObject, result);
+
+4. shouldReturnPredictorImageWhenColorSpaceIsNotRGB
+   Scenario: Verifies that if predictor encoding is used and the resulting image's color space is not `PDDeviceRGB`, the predictor image is returned directly.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+     // Assume internal static method `isGrayImage(image)` is configured to return false.
+     // Assume static field `LosslessFactory.USE_PREDICTOR_ENCODER` is set to true.
+     // Assume `new PredictorEncoder(document, image).encode()` is configured to return a PDImageXObject (predictorImage).
+     PDImageXObject predictorImage = a PDImageXObject instance configured to return PDDeviceGray.INSTANCE for getColorSpace();
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(predictorImage, result);
+
+5. shouldReturnPredictorImageWhenBitsPerComponentIs16OrMore
+   Scenario: Verifies that if predictor encoding is used, color space is RGB, but bits per component is 16 or more, the predictor image is returned directly.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+     // Assume internal static method `isGrayImage(image)` is configured to return false.
+     // Assume static field `LosslessFactory.USE_PREDICTOR_ENCODER` is set to true.
+     // Assume `new PredictorEncoder(document, image).encode()` is configured to return a PDImageXObject (predictorImage).
+     PDImageXObject predictorImage = a PDImageXObject instance configured to return PDDeviceRGB.INSTANCE for getColorSpace() and 16 for getBitsPerComponent();
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(predictorImage, result);
+
+6. shouldReturnPredictorImageWhenImageIsLarge
+   Scenario: Verifies that if predictor encoding is used, color space is RGB, bits per component is less than 16, but the image is large, the predictor image is returned directly.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (taken), Branch 6 (not taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(51, 50, BufferedImage.TYPE_INT_RGB); // 51 * 50 = 2550 > 2500
+     // Assume internal static method `isGrayImage(image)` is configured to return false.
+     // Assume static field `LosslessFactory.USE_PREDICTOR_ENCODER` is set to true.
+     // Assume `new PredictorEncoder(document, image).encode()` is configured to return a PDImageXObject (predictorImage).
+     PDImageXObject predictorImage = a PDImageXObject instance configured to return PDDeviceRGB.INSTANCE for getColorSpace() and 8 for getBitsPerComponent();
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(predictorImage, result);
+
+7. shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage
+   Scenario: Verifies that for a small RGB image with <16 bits per component, if the predictor-encoded image is smaller than the classic-compressed image, the predictor image is returned.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (taken), Branch 6 (taken), Branch 7 (not taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(50, 50, BufferedImage.TYPE_INT_RGB); // 50 * 50 = 2500 <= 2500
+     // Assume internal static method `isGrayImage(image)` is configured to return false.
+     // Assume static field `LosslessFactory.USE_PREDICTOR_ENCODER` is set to true.
+     // Assume `new PredictorEncoder(document, image).encode()` is configured to return a PDImageXObject (predictorImage).
+     PDImageXObject predictorImage = a PDImageXObject instance configured to return PDDeviceRGB.INSTANCE for getColorSpace(), 8 for getBitsPerComponent(), and a COSObject with getLength() returning 100;
+     // Assume internal static method `createFromRGBImage(image, document)` (for classic compression) is configured to return a PDImageXObject (classicImage).
+     PDImageXObject classicImage = a PDImageXObject instance configured with a COSObject with getLength() returning 200;
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(predictorImage, result);
+     // Assert that classicImage.getCOSObject().close() was called.
+
+8. shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage
+   Scenario: Verifies that for a small RGB image with <16 bits per component, if the classic-compressed image is smaller than the predictor-encoded image, the classic image is returned.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (taken), Branch 6 (taken), Branch 7 (taken)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(50, 50, BufferedImage.TYPE_INT_RGB); // 50 * 50 = 2500 <= 2500
+     // Assume internal static method `isGrayImage(image)` is configured to return false.
+     // Assume static field `LosslessFactory.USE_PREDICTOR_ENCODER` is set to true.
+     // Assume `new PredictorEncoder(document, image).encode()` is configured to return a PDImageXObject (predictorImage).
+     PDImageXObject predictorImage = a PDImageXObject instance configured to return PDDeviceRGB.INSTANCE for getColorSpace(), 8 for getBitsPerComponent(), and a COSObject with getLength() returning 200;
+     // Assume internal static method `createFromRGBImage(image, document)` (for classic compression) is configured to return a PDImageXObject (classicImage).
+     PDImageXObject classicImage = a PDImageXObject instance configured with a COSObject with getLength() returning 100;
+   Method calls:
+     PDImageXObject result = LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(classicImage, result);
+     // Assert that predictorImage.getCOSObject().close() was called.
+
+9. shouldThrowIOExceptionWhenInternalCallFails
+   Scenario: Verifies that an IOException thrown by an internal method call is propagated.
+   Covers branches: Branch 1 (taken, and subsequent exception)
+   Setup:
+     PDDocument document = new PDDocument();
+     BufferedImage image = new BufferedImage(10, 10, BufferedImage.TYPE_BYTE_GRAY);
+     // Assume internal static method `isGrayImage(image)` is configured to return true.
+     // Assume internal static method `createFromGrayImage(image, document)` is configured to throw an IOException.
+   Method calls:
+     Executable createCall = () -> LosslessFactory.createFromImage(document, image);
+   Assertions:
+     Assertions.assertThrows(IOException.class, createCall);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test shouldCreateFromGrayImageWhenInputIsGray, shouldFallbackToRGBImageWhenPredictorEncoderIsDisabled, shouldFallbackToRGBImageWhenPredictorEncoderReturnsNull, shouldReturnPredictorImageWhenColorSpaceIsNotRGB, shouldReturnPredictorImageWhenBitsPerComponentIs16OrMore, shouldReturnPredictorImageWhenImageIsLarge, shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage, shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage, shouldThrowIOExceptionWhenInternalCallFails
+- Branch 2: covered by test shouldFallbackToRGBImageWhenPredictorEncoderIsDisabled, shouldFallbackToRGBImageWhenPredictorEncoderReturnsNull, shouldReturnPredictorImageWhenColorSpaceIsNotRGB, shouldReturnPredictorImageWhenBitsPerComponentIs16OrMore, shouldReturnPredictorImageWhenImageIsLarge, shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage, shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage
+- Branch 3: covered by test shouldFallbackToRGBImageWhenPredictorEncoderReturnsNull, shouldReturnPredictorImageWhenColorSpaceIsNotRGB, shouldReturnPredictorImageWhenBitsPerComponentIs16OrMore, shouldReturnPredictorImageWhenImageIsLarge, shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage, shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage
+- Branch 4: covered by test shouldReturnPredictorImageWhenColorSpaceIsNotRGB, shouldReturnPredictorImageWhenBitsPerComponentIs16OrMore, shouldReturnPredictorImageWhenImageIsLarge, shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage, shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage
+- Branch 5: covered by test shouldReturnPredictorImageWhenBitsPerComponentIs16OrMore, shouldReturnPredictorImageWhenImageIsLarge, shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage, shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage
+- Branch 6: covered by test shouldReturnPredictorImageWhenImageIsLarge, shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage, shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage
+- Branch 7: covered by test shouldReturnPredictorImageWhenPredictorIsSmallerForSmallRGBImage, shouldReturnClassicImageWhenClassicIsSmallerForSmallRGBImage
+
+=== METHOD UNDER TEST ===
+Signature: public static PDImageXObject createFromImage(PDDocument document, BufferedImage image)
+            throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: LosslessFactory_createFromImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `LosslessFactory_createFromImage_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `LosslessFactory`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `LosslessFactory` (e.g. `LosslessFactory obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

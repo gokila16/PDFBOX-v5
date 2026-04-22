@@ -1,0 +1,81 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: SecurityHandler_decryptStream_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.encryption
+
+// Method Signature:
+public void decryptStream(COSStream stream, long objNum, long genNum) throws IOException
+
+// Method Implementation:
+{
+        // Stream encrypted with identity filter
+        if (COSName.IDENTITY.equals(streamFilterName))
+        {
+            return;
+        }
+
+        COSBase type = stream.getCOSName(COSName.TYPE);
+        if (!decryptMetadata && COSName.METADATA.equals(type))
+        {
+            return;
+        }
+        // "The cross-reference stream shall not be encrypted"
+        if (COSName.XREF.equals(type))
+        {
+            return;
+        }
+        if (COSName.METADATA.equals(type))
+        {
+            byte[] buf;
+            // PDFBOX-3229 check case where metadata is not encrypted despite /EncryptMetadata missing
+            try (InputStream is = stream.createRawInputStream())
+            {
+                buf = new byte[10];
+                long isResult = IOUtils.populateBuffer(is, buf);
+
+                if (Long.compare(isResult, buf.length) != 0)
+                {
+                    LOG.debug("Tried reading " + buf.length + " bytes but only " + isResult + " bytes read");
+                }
+            }
+            if (Arrays.equals(buf, "<?xpacket ".getBytes(StandardCharsets.ISO_8859_1)))
+            {
+                LOG.warn("Metadata is not encrypted, but was expected to be");
+                LOG.warn("Read PDF specification about EncryptMetadata (default value: true)");
+                return;
+            }
+        }
+        decryptDictionary(stream, objNum, genNum);
+        // the input and the output stream of a still encrypted COSStream aren't no longer based
+        // on the same object so that it is safe to omit the intermediate ByteArrayStream
+        try (InputStream encryptedStream = stream.createRawInputStream(); //
+                OutputStream output = stream.createRawOutputStream())
+        {
+            encryptData(objNum, genNum, encryptedStream, output, true /* decrypt */);
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex.getClass().getSimpleName() + " thrown when decrypting object " +
+                    objNum + " " + genNum + " obj");
+            throw ex;
+        }
+    }
+
+// Documentation Comment:
+/**
+     * This will decrypt a stream.
+     *
+     * @param stream The stream to decrypt.
+     * @param objNum The object number.
+     * @param genNum The object generation number.
+     *
+     * @throws IOException If there is an error getting the stream data.
+     */
+
+Now generate the JUnit 5 test:

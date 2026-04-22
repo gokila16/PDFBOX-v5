@@ -1,0 +1,157 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.io.IOException;
+
+// This test class assumes the following about the production classes:
+// 1. PDTrueTypeFont has a constructor PDTrueTypeFont(COSDictionary fontDictionary).
+// 2. COSDictionary is an existing class on the classpath, allowing (COSDictionary) null.
+// 3. PDTrueTypeFont has a protected field 'ttf' of type TrueTypeFont.
+// 4. PDTrueTypeFont has a protected method 'codeToGID(int code)' that can be overridden.
+// 5. TrueTypeFont is an existing class on the classpath (possibly abstract or an interface)
+//    that can be extended anonymously, and has public methods 'getAdvanceWidth(int gid)'
+//    and 'getUnitsPerEm()'.
+
+// Placeholder for COSDictionary, assuming it's an existing class on the classpath.
+// This class definition is NOT part of the output, it's for compilation context.
+// class COSDictionary {}
+
+// Placeholder for TrueTypeFont, assuming it's an existing class on the classpath.
+// This class definition is NOT part of the output, it's for compilation context.
+// class TrueTypeFont {
+//     public float getAdvanceWidth(int gid) { return 0f; }
+//     public float getUnitsPerEm() { return 1000f; }
+// }
+
+public class PDTrueTypeFont_getWidthFromFont_Test {
+
+    @Test
+    public void testThrowsIOExceptionWhenCodeToGIDFails() {
+        // Setup: PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null);
+        // The PDTrueTypeFont instance is configured such that its internal codeToGID(int) method
+        // is set up to throw an IOException for any input code.
+        PDTrueTypeFont instance = new PDTrueTypeFont((COSDictionary) null) {
+            @Override
+            protected int codeToGID(int code) throws IOException {
+                throw new IOException("Simulated IOException from codeToGID");
+            }
+        };
+
+        // Method calls: instance.getWidthFromFont(0)
+        // Assertions: assertThrows(IOException.class, () -> PDTrueTypeFont.getWidthFromFont(0));
+        // Correcting the static call in the assertion lambda to an instance call.
+        assertThrows(IOException.class, () -> {
+            instance.getWidthFromFont(0);
+        });
+    }
+
+    @Test
+    public void testThrowsNullPointerExceptionWhenTrueTypeFontIsNull() {
+        // Scenario: Verifies that a NullPointerException is thrown if the internal ttf field is null.
+        // Covers branches: Branch 2
+        // Setup: PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null);
+        // The PDTrueTypeFont instance is used without loading a TrueTypeFont,
+        // ensuring its internal ttf field remains null.
+        PDTrueTypeFont instance = new PDTrueTypeFont((COSDictionary) null);
+        // By default, the 'ttf' field is expected to be null if not explicitly initialized
+        // in the constructor or other methods. This test relies on that default state.
+
+        // Method calls: instance.getWidthFromFont(100)
+        // Assertions: assertThrows(NullPointerException.class, () -> PDTrueTypeFont.getWidthFromFont(100));
+        // Correcting the static call in the assertion lambda to an instance call.
+        assertThrows(NullPointerException.class, () -> {
+            instance.getWidthFromFont(100);
+        });
+    }
+
+    @Test
+    public void testReturnsCorrectWidthWhenUnitsPerEMIs1000() throws IOException {
+        // Scenario: Verifies that the correct width is returned without scaling when unitsPerEM is 1000.
+        // Covers branches: Branch 2, Branch 3 (false)
+        // Setup: PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null);
+        // The PDTrueTypeFont instance is configured such that:
+        // - Its internal codeToGID(int) method returns 5 for input 200.
+        // - Its internal ttf field is a TrueTypeFont instance.
+        // - ttf.getAdvanceWidth(5) returns 500f.
+        // - ttf.getUnitsPerEm() returns 1000f.
+        PDTrueTypeFont instance = new PDTrueTypeFont((COSDictionary) null) {
+            @Override
+            protected int codeToGID(int code) throws IOException {
+                if (code == 200) {
+                    return 5;
+                }
+                // Provide a default or throw for other codes if necessary,
+                // but for this test, only code 200 is relevant.
+                return super.codeToGID(code);
+            }
+        };
+
+        // Assign a mock TrueTypeFont instance to the protected 'ttf' field.
+        instance.ttf = new TrueTypeFont() {
+            @Override
+            public float getAdvanceWidth(int gid) {
+                if (gid == 5) {
+                    return 500f;
+                }
+                return 0f; // Default for other GIDs not relevant to this test.
+            }
+
+            @Override
+            public float getUnitsPerEm() {
+                return 1000f;
+            }
+        };
+
+        // Method calls: float result = instance.getWidthFromFont(200);
+        float result = instance.getWidthFromFont(200);
+
+        // Assertions: assertEquals(500f, result, 0.001f);
+        assertEquals(500f, result, 0.001f);
+    }
+
+    @Test
+    public void testReturnsScaledWidthWhenUnitsPerEMIsNot1000() throws IOException {
+        // Scenario: Verifies that the width is correctly scaled when unitsPerEM is not 1000.
+        // Covers branches: Branch 2, Branch 3 (true)
+        // Setup: PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null);
+        // The PDTrueTypeFont instance is configured such that:
+        // - Its internal codeToGID(int) method returns 10 for input 300.
+        // - Its internal ttf field is a TrueTypeFont instance.
+        // - ttf.getAdvanceWidth(10) returns 600f.
+        // - ttf.getUnitsPerEm() returns 2000f.
+        PDTrueTypeFont instance = new PDTrueTypeFont((COSDictionary) null) {
+            @Override
+            protected int codeToGID(int code) throws IOException {
+                if (code == 300) {
+                    return 10;
+                }
+                // Provide a default or throw for other codes if necessary.
+                return super.codeToGID(code);
+            }
+        };
+
+        // Assign a mock TrueTypeFont instance to the protected 'ttf' field.
+        instance.ttf = new TrueTypeFont() {
+            @Override
+            public float getAdvanceWidth(int gid) {
+                if (gid == 10) {
+                    return 600f;
+                }
+                return 0f; // Default for other GIDs not relevant to this test.
+            }
+
+            @Override
+            public float getUnitsPerEm() {
+                return 2000f;
+            }
+        };
+
+        // Method calls: float result = instance.getWidthFromFont(300);
+        float result = instance.getWidthFromFont(300);
+
+        // Assertions: assertEquals(300f, result, 0.001f); // Calculation: 600 * (1000 / 2000) = 300
+        assertEquals(300f, result, 0.001f);
+    }
+}

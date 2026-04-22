@@ -1,0 +1,328 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (rect == null)` → `return` | continue
+Branch 2: `if (pathsArray == null)` → `return` | continue
+Branch 3: `if (pathsArray.length < 4)` → `return` | continue
+Branch 4: `if (color == null)` → `return` | continue
+Branch 5: `if (color.getComponents().length == 0)` → `return` | continue
+Branch 6: `if (Float.compare(ab.width, 0) == 0)` → `return` | continue
+Branch 7: `for (int i = 0; i < pathsArray.length / 2; ++i)` loop condition (rect adjustment) → loop body executes | loop terminates
+Branch 8: `try` block execution → `try` block completes successfully | `catch` block is entered
+Branch 9: `if (ab.dashArray != null)` → `cs.setLineDashPattern` called | `cs.setLineDashPattern` skipped
+Branch 10: `for (int i = 0; i < pathsArray.length / 2; ++i)` loop condition (polyline drawing) → loop body executes | loop terminates
+Branch 11: `if (i == 0)` (inside polyline drawing loop) → `cs.moveTo` path | `cs.lineTo` path
+Branch 12: `if (SHORT_STYLES.contains(annotation.getStartPointEndingStyle()))` (inside `i == 0` block) → shorten segment | do not shorten segment
+Branch 13: `if (Float.compare(len, 0) != 0)` (inside start point shortening) → modify coordinates | do not modify coordinates (len is 0)
+Branch 14: `if (i == pathsArray.length / 2 - 1)` (inside `i != 0` block) → last point logic | not last point logic
+Branch 15: `if (SHORT_STYLES.contains(annotation.getEndPointEndingStyle()))` (inside last point logic) → shorten segment | do not shorten segment
+Branch 16: `if (Float.compare(len, 0) != 0)` (inside end point shortening) → modify coordinates | do not modify coordinates (len is 0)
+Branch 17: `if (!LE_NONE.equals(annotation.getStartPointEndingStyle()))` → draw start style | skip drawing start style
+Branch 18: `if (ANGLED_STYLES.contains(annotation.getStartPointEndingStyle()))` (inside start style drawing) → rotate transform | translate transform
+Branch 19: `if (!LE_NONE.equals(annotation.getEndPointEndingStyle()))` → draw end style | skip drawing end style
+Branch 20: `if (ANGLED_STYLES.contains(annotation.getEndPointEndingStyle()))` (inside end style drawing) → rotate transform | translate transform
+Branch 21: `catch (IOException ex)` → `LOG.error(ex)` called | `catch` block skipped
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Test`
+- `org.junit.jupiter.api.Assertions`
+- `java.io.IOException`
+- `org.apache.commons.logging.Log`
+- `org.apache.commons.logging.LogFactory`
+- `org.apache.pdfbox.pdmodel.common.PDRectangle`
+- `org.apache.pdfbox.pdmodel.graphics.color.PDColor`
+- `org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation`
+- `org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationPolyline`
+- `org.apache.pdfbox.pdmodel.PDAppearanceContentStream`
+- `org.apache.pdfbox.pdmodel.PDDocument`
+- `static org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLine.LE_NONE`
+- `org.apache.pdfbox.util.Matrix`
+- `java.util.Arrays`
+- `java.util.HashSet`
+- `java.util.Set`
+- `java.util.List`
+- `java.util.ArrayList`
+
+TEST METHODS:
+1. testReturnWhenRectangleIsNull
+   Scenario: Verifies that the method returns early if the annotation's rectangle is null.
+   Covers branches: Branch 1 (true)
+   Setup:
+     PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+         @Override public PDRectangle getRectangle() { return null; }
+         // Override other methods to return non-null defaults if called, though they shouldn't be
+         @Override public float[] getVertices() { return new float[]{0,0,1,1,2,2,3,3}; }
+         @Override public PDColor getColor() { return new PDColor(new float[]{0}, null); }
+         @Override public String getBorderStyle() { return "S"; }
+         @Override public PDColor getInteriorColor() { return null; }
+         @Override public float getConstantOpacity() { return 1.0f; }
+         @Override public String getStartPointEndingStyle() { return LE_NONE; }
+         @Override public String getEndPointEndingStyle() { return LE_NONE; }
+     };
+     PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(mockAnnotation);
+     // Assume AnnotationBorder.getAnnotationBorder is stubbed to return a valid object if called
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     Verify that no further methods on mockAnnotation or other dependencies are called after getRectangle(). (This would typically be done with a mocking framework, but here implies no state changes on other mocks).
+
+2. testReturnWhenPathsArrayIsNull
+   Scenario: Verifies that the method returns early if the annotation's vertices array is null.
+   Covers branches: Branch 1 (false), Branch 2 (true)
+   Setup:
+     PDRectangle mockRect = new PDRectangle();
+     PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+         @Override public PDRectangle getRectangle() { return mockRect; }
+         @Override public float[] getVertices() { return null; }
+         @Override public PDColor getColor() { return new PDColor(new float[]{0}, null); }
+         @Override public String getBorderStyle() { return "S"; }
+         @Override public PDColor getInteriorColor() { return null; }
+         @Override public float getConstantOpacity() { return 1.0f; }
+         @Override public String getStartPointEndingStyle() { return LE_NONE; }
+         @Override public String getEndPointEndingStyle() { return LE_NONE; }
+     };
+     PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(mockAnnotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     Verify that no further methods on mockAnnotation or other dependencies are called after getVertices().
+
+3. testReturnWhenPathsArrayLengthIsLessThanFour
+   Scenario: Verifies that the method returns early if the annotation's vertices array has less than 4 elements.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true)
+   Setup:
+     PDRectangle mockRect = new PDRectangle();
+     PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+         @Override public PDRectangle getRectangle() { return mockRect; }
+         @Override public float[] getVertices() { return new float[]{10, 20}; } // Length 2
+         @Override public PDColor getColor() { return new PDColor(new float[]{0}, null); }
+         @Override public String getBorderStyle() { return "S"; }
+         @Override public PDColor getInteriorColor() { return null; }
+         @Override public float getConstantOpacity() { return 1.0f; }
+         @Override public String getStartPointEndingStyle() { return LE_NONE; }
+         @Override public String getEndPointEndingStyle() { return LE_NONE; }
+     };
+     PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(mockAnnotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     Verify that no further methods on mockAnnotation or other dependencies are called after getVertices().
+
+4. testReturnWhenColorIsNull
+   Scenario: Verifies that the method returns early if the annotation's color is null.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false), Branch 4 (true)
+   Setup:
+     PDRectangle mockRect = new PDRectangle();
+     PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+         @Override public PDRectangle getRectangle() { return mockRect; }
+         @Override public float[] getVertices() { return new float[]{10, 20, 30, 40}; }
+         @Override public PDColor getColor() { return null; }
+         @Override public String getBorderStyle() { return "S"; }
+         @Override public PDColor getInteriorColor() { return null; }
+         @Override public float getConstantOpacity() { return 1.0f; }
+         @Override public String getStartPointEndingStyle() { return LE_NONE; }
+         @Override public String getEndPointEndingStyle() { return LE_NONE; }
+     };
+     PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(mockAnnotation);
+     // Assume AnnotationBorder.getAnnotationBorder is stubbed to return a valid object if called
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     Verify that no further methods on mockAnnotation or other dependencies are called after getColor().
+
+5. testReturnWhenColorComponentsAreEmpty
+   Scenario: Verifies that the method returns early if the annotation's color components array is empty.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false), Branch 4 (false), Branch 5 (true)
+   Setup:
+     PDRectangle mockRect = new PDRectangle();
+     PDColor mockColor = new PDColor(new float[]{}, null) {
+         @Override public float[] getComponents() { return new float[]{}; }
+     };
+     PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+         @Override public PDRectangle getRectangle() { return mockRect; }
+         @Override public float[] getVertices() { return new float[]{10, 20, 30, 40}; }
+         @Override public PDColor getColor() { return mockColor; }
+         @Override public String getBorderStyle() { return "S"; }
+         @Override public PDColor getInteriorColor() { return null; }
+         @Override public float getConstantOpacity() { return 1.0f; }
+         @Override public String getStartPointEndingStyle() { return LE_NONE; }
+         @Override public String getEndPointEndingStyle() { return LE_NONE; }
+     };
+     PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(mockAnnotation);
+     // Assume AnnotationBorder.getAnnotationBorder is stubbed to return a valid object if called
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     Verify that no further methods on mockAnnotation or other dependencies are called after color.getComponents().
+
+6. testReturnWhenAnnotationBorderWidthIsZero
+   Scenario: Verifies that the method returns early if the annotation border width is zero.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false), Branch 4 (false), Branch 5 (false), Branch 6 (true)
+   Setup:
+     PDRectangle mockRect = new PDRectangle();
+     PDColor mockColor = new PDColor(new float[]{0}, null) {
+         @Override public float[] getComponents() { return new float[]{0.5f}; }
+     };
+     // Mock AnnotationBorder and its static getter
+     class MockAnnotationBorder {
+         public float width = 0.0f;
+         public COSArray dashArray = null;
+         public static MockAnnotationBorder getAnnotationBorder(PDAnnotation annotation, String borderStyle) {
+             return new MockAnnotationBorder();
+         }
+     }
+     PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+         @Override public PDRectangle getRectangle() { return mockRect; }
+         @Override public float[] getVertices() { return new float[]{10, 20, 30, 40}; }
+         @Override public PDColor getColor() { return mockColor; }
+         @Override public String getBorderStyle() { return "S"; }
+         @Override public PDColor getInteriorColor() { return null; }
+         @Override public float getConstantOpacity() { return 1.0f; }
+         @Override public String getStartPointEndingStyle() { return LE_NONE; }
+         @Override public String getEndPointEndingStyle() { return LE_NONE; }
+     };
+     PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(mockAnnotation);
+     // Inject mock AnnotationBorder.getAnnotationBorder behavior (assuming static method can be stubbed)
+     // For this test, assume MockAnnotationBorder.getAnnotationBorder is called and returns an instance with width = 0.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     No exceptions are thrown.
+     Verify that no further methods on mockAnnotation or other dependencies are called after checking ab.width.
+
+7. testHappyPathWithBasicPolylineAndNoEndingStyles
+   Scenario: Verifies the method correctly generates appearance for a simple polyline with valid inputs and no special ending styles or dash patterns.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false), Branch 4 (false), Branch 5 (false), Branch 6 (false), Branch 7 (executes), Branch 8 (success), Branch 9 (false), Branch 10 (executes), Branch 11 (true, false), Branch 12 (false), Branch 13 (N/A), Branch 14 (true, false), Branch 15 (false), Branch 16 (N/A), Branch 17 (false), Branch 18 (N/A), Branch 19 (false), Branch 20 (N/A)
+   Setup:
+     float[] vertices = new float[]{10, 20, 30, 40, 50, 60}; // 3 points
+     PDRectangle mockRect = new PDRectangle(0, 0, 100, 100) {
+         private float llx = 0, lly = 0, urx = 100, ury = 100;
+         @Override public float getLowerLeftX() { return llx; }
+         @Override public float getLowerLeftY() { return lly; }
+         @Override public float getUpperRightX() { return urx; }
+         @Override public float getUpperRightY() { return ury; }
+         @Override public void setLowerLeftX(float x) { this.llx = x; }
+         @Override public void setLowerLeftY(float y) { this.lly = y; }
+         @Override public void setUpperRightX(float x) { this.urx = x; }
+         @Override public void setUpperRightY(float y) { this.ury = y; }
+     };
+     PDColor mockColor = new PDColor(new float[]{0.1f, 0.2f, 0.3f}, null) {
+         @Override public float[] getComponents() { return new float[]{0.1f, 0.2f, 0.3f}; }
+     };
+     PDColor mockInteriorColor = new PDColor(new float[]{0.9f}, null) {
+         @Override public float[] getComponents() { return new float[]{0.9f}; }
+     };
+     // Mock AnnotationBorder
+     class MockAnnotationBorder {
+         public float width = 1.0f;
+         public COSArray dashArray = null;
+         public static MockAnnotationBorder getAnnotationBorder(PDAnnotation annotation, String borderStyle) {
+             return new MockAnnotationBorder();
+         }
+     }
+     List<String> csCalls = new ArrayList<>();
+     PDAppearanceContentStream mockContentStream = new PDAppearanceContentStream(null, null) {
+         @Override public boolean setNonStrokingColorOnDemand(PDColor color) { csCalls.add("setNonStrokingColorOnDemand"); return true; }
+         @Override public boolean setStrokingColorOnDemand(PDColor color) { csCalls.add("setStrokingColorOnDemand"); return true; }
+         @Override public void setLineDashPattern(COSArray dashArray, float phase) { csCalls.add("setLineDashPattern"); }
+         @Override public void setLineWidth(float lineWidth) { csCalls.add("setLineWidth:" + lineWidth); }
+         @Override public void moveTo(float x, float y) { csCalls.add("moveTo:" + x + "," + y); }
+         @Override public void lineTo(float x, float y) { csCalls.add("lineTo:" + x + "," + y); }
+         @Override public void stroke() { csCalls.add("stroke"); }
+         @Override public void saveGraphicsState() { csCalls.add("saveGraphicsState"); }
+         @Override public void transform(Matrix matrix) { csCalls.add("transform"); }
+         @Override public void restoreGraphicsState() { csCalls.add("restoreGraphicsState"); }
+         @Override public void close() throws IOException { /* no-op */ }
+     };
+     PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+         @Override public PDRectangle getRectangle() { return mockRect; }
+         @Override public float[] getVertices() { return vertices; }
+         @Override public PDColor getColor() { return mockColor; }
+         @Override public String getBorderStyle() { return "S"; }
+         @Override public PDColor getInteriorColor() { return mockInteriorColor; }
+         @Override public float getConstantOpacity() { return 0.8f; }
+         @Override public String getStartPointEndingStyle() { return LE_NONE; }
+         @Override public String getEndPointEndingStyle() { return LE_NONE; }
+     };
+     // Custom PDPolylineAppearanceHandler to inject mocks for protected methods
+     class TestablePDPolylineAppearanceHandler extends PDPolylineAppearanceHandler {
+         public PDAppearanceContentStream injectedContentStream;
+         public List<String> setOpacityCalls = new ArrayList<>();
+         public List<String> drawStyleCalls = new ArrayList<>();
+         public TestablePDPolylineAppearanceHandler(PDAnnotationPolyline annotation) { super(annotation); }
+         @Override protected PDAnnotation getAnnotation() { return mockAnnotation; }
+         @Override protected PDAppearanceContentStream getNormalAppearanceAsContentStream() throws IOException { return injectedContentStream; }
+         @Override protected void setOpacity(PDAppearanceContentStream cs, float opacity) { setOpacityCalls.add("setOpacity:" + opacity); }
+         @Override protected void drawStyle(String style, PDAppearanceContentStream cs, float x, float y, float width, boolean hasStroke, boolean hasBackground, boolean isEndPoint) throws IOException { drawStyleCalls.add("drawStyle:" + style); }
+     }
+     TestablePDPolylineAppearanceHandler instance = new TestablePDPolylineAppearanceHandler(mockAnnotation);
+     instance.injectedContentStream = mockContentStream;
+     // Assume MockAnnotationBorder.getAnnotationBorder is called and returns an instance with width = 1.0f, dashArray = null.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertEquals(1, instance.setOpacityCalls.size());
+     Assertions.assertTrue(instance.setOpacityCalls.contains("setOpacity:0.8"));
+     Assertions.assertTrue(csCalls.contains("setNonStrokingColorOnDemand"));
+     Assertions.assertTrue(csCalls.contains("setStrokingColorOnDemand"));
+     Assertions.assertFalse(csCalls.contains("setLineDashPattern"));
+     Assertions.assertTrue(csCalls.contains("setLineWidth:1.0"));
+     Assertions.assertTrue(csCalls.contains("moveTo:10.0,20.0"));
+     Assertions.assertTrue(csCalls.contains("lineTo:30.0,40.0"));
+     Assertions.assertTrue(csCalls.contains("lineTo:50.0,60.0"));
+     Assertions.assertTrue(csCalls.contains("stroke"));
+     Assertions.assertEquals(0, instance.drawStyleCalls.size()); // No ending styles
+     Assertions.assertEquals(mockRect.getLowerLeftX(), Math.min(10 - 1.0f * 10, 0.0f)); // Verify rect adjustment
+     Assertions.assertEquals(mockRect.getLowerLeftY(), Math.min(20 - 1.0f * 10, 0.0f));
+     Assertions.assertEquals(mockRect.getUpperRightX(), Math.max(50 + 1.0f * 10, 100.0f));
+     Assertions.assertEquals(mockRect.getUpperRightY(), Math.max(60 + 1.0f * 10, 100.0f));
+
+8. testIOExceptionHandling
+   Scenario: Verifies that an IOException during content stream operations is caught and logged.
+   Covers branches: Branch 8 (catch), Branch 21 (true)
+   Setup:
+     float[] vertices = new float[]{10, 20, 30, 40, 50, 60};
+     PDRectangle mockRect = new P
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDPolylineAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDPolylineAppearanceHandler_generateNormalAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDPolylineAppearanceHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDPolylineAppearanceHandler` (e.g. `PDPolylineAppearanceHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

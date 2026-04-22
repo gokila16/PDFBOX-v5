@@ -1,0 +1,274 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `try` (outermost) → normal execution | exception during buffer operations
+Branch 2: `if (buffer != null)` → `buffer` is not null | `buffer` is null
+Branch 3: `try` (inner, around filter loop) → normal execution | exception during filter application
+Branch 4: `for (int i = filters.size() - 1; i >= 0; i--)` → loop body executes (filters not empty) | loop body does not execute (filters empty)
+Branch 5: `try (InputStream unfilteredIn = ...)` → `unfilteredIn` created and used successfully | `unfilteredIn` creation or use throws exception
+Branch 6: `if (i == 0)` → `i` is 0 (last filter) | `i` is not 0 (intermediate filter)
+Branch 7: `else` (for `if (i == 0)`) → `i` is not 0 (intermediate filter)
+Branch 8: `try (OutputStream filteredOut = ...)` → `filteredOut` created and used successfully | `filteredOut` creation or use throws exception
+Branch 9: `finally` (for `try (OutputStream filteredOut = ...)`) → executes
+Branch 10: `finally` (for `try (InputStream unfilteredIn = ...)`) → executes
+Branch 11: `finally` (for inner `try` around filter loop) → executes
+Branch 12: `finally` (outermost) → executes
+
+PLANNED IMPORTS:
+- import java.io.FilterOutputStream
+- import java.io.IOException
+- import java.io.InputStream
+- import java.io.OutputStream
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.filter.Filter
+- import org.apache.pdfbox.io.RandomAccess
+- import org.apache.pdfbox.io.RandomAccessInputStream
+- import org.apache.pdfbox.io.RandomAccessOutputStream
+- import org.apache.pdfbox.io.RandomAccessStreamCache
+- import org.junit.jupiter.api.Assertions.assertNull
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import org.junit.jupiter.api.Assertions.assertTrue
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+NOTE: The receiver `COSOutputStream` cannot be constructed based on the provided "HOW TO CONSTRUCT EACH INPUT" section. The following test plan assumes a hypothetical constructor `COSOutputStream(OutputStream out, RandomAccessStreamCache streamCache, List<Filter> filters, RandomAccess buffer, Object parameters)` and that internal fields are accessible for assertion or can be verified via side effects on mock-like test doubles. If the receiver cannot be constructed, these tests cannot be implemented.
+
+1. closeWhenBufferIsNull
+   Scenario: Verify `close()` correctly handles the case where the internal `buffer` is null, ensuring `super.close()` is called and no `NullPointerException` occurs.
+   Covers branches: Branch 2 (buffer is null), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assuming a constructor like: COSOutputStream(OutputStream out, RandomAccessStreamCache streamCache, List<Filter> filters, RandomAccess buffer, Object parameters)
+     TestOutputStream testOut = new TestOutputStream();
+     COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, (List<Filter>) null, (RandomAccess) null, (Object) null);
+   Method calls:
+     receiver.close()
+   Assertions:
+     assertTrue(testOut.isClosed());
+     assertNull(receiver.buffer); // Assuming buffer field is accessible for assertion
+
+2. closeWhenFiltersIsEmpty
+   Scenario: Verify `close()` correctly handles an empty list of filters, ensuring the buffer is closed and `super.close()` is called.
+   Covers branches: Branch 2 (buffer is not null), Branch 4 (loop body does not execute), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess testBuffer = new TestRandomAccess();
+     COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, new ArrayList<>(), testBuffer, (Object) null);
+   Method calls:
+     receiver.close()
+   Assertions:
+     assertTrue(testBuffer.isClosed());
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+3. closeWithSingleLastFilter
+   Scenario: Verify `close()` correctly processes a single filter, which acts as the last filter, encoding directly to the output stream.
+   Covers branches: Branch 2 (buffer is not null), Branch 4 (loop body executes), Branch 5 (unfilteredIn created and used successfully), Branch 6 (i is 0), Branch 7 (encode for last filter), Branch 10 (finally for unfilteredIn), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess testBuffer = new TestRandomAccess();
+     TestFilter lastFilter = new TestFilter();
+     List<Filter> filters = new ArrayList<>();
+     filters.add(lastFilter);
+     COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, filters, testBuffer, (Object) null);
+   Method calls:
+     receiver.close()
+   Assertions:
+     assertTrue(lastFilter.wasEncodeCalledWith(testOut));
+     assertTrue(testBuffer.isClosed());
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+4. closeWithMultipleFiltersIntermediateAndLast
+   Scenario: Verify `close()` correctly processes multiple filters, including an intermediate filter that writes to a new buffer and a last filter that writes to the final output stream.
+   Covers branches: Branch 2 (buffer is not null), Branch 4 (loop body executes), Branch 5 (unfilteredIn created and used successfully), Branch 6 (i is not 0), Branch 7 (else for i==0), Branch 8 (filteredOut created and used successfully), Branch 9 (finally for filteredOut), Branch 10 (finally for unfilteredIn), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess originalBuffer = new TestRandomAccess();
+     TestRandomAccess intermediateFilteredBuffer = new TestRandomAccess();
+     TestRandomAccessStreamCache testStreamCache = new TestRandomAccessStreamCache(intermediateFilteredBuffer);
+     TestFilter intermediateFilter = new TestFilter();
+     TestFilter lastFilter = new TestFilter();
+     List<Filter> filters = new ArrayList<>();
+     filters.add(intermediateFilter);
+     filters.add(lastFilter);
+     COSOutputStream receiver = new COSOutputStream(testOut, testStreamCache, filters, originalBuffer, (Object) null);
+   Method calls:
+     receiver.close()
+   Assertions:
+     assertTrue(intermediateFilter.wasEncodeCalledWith(new RandomAccessOutputStream(intermediateFilteredBuffer))); // Assuming TestFilter can verify OutputStream type
+     assertTrue(lastFilter.wasEncodeCalledWith(testOut));
+     assertTrue(originalBuffer.isClosed());
+     assertTrue(intermediateFilteredBuffer.isClosed());
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+5. closeThrowsIOExceptionWhenFilterEncodeFails
+   Scenario: Verify `close()` throws an `IOException` when a filter's `encode` method throws an `IOException`, and that finally blocks are still executed.
+   Covers branches: Branch 1 (outer try exception), Branch 2 (buffer is not null), Branch 3 (inner try exception), Branch 4 (loop body executes), Branch 5 (unfilteredIn created and used successfully), Branch 6 (i is 0 or i is not 0), Branch 7 or 10 (encode throws exception), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess testBuffer = new TestRandomAccess();
+     TestFilter failingFilter = new TestFilter(true); // Configure to throw IOException
+     List<Filter> filters = new ArrayList<>();
+     filters.add(failingFilter);
+     COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, filters, testBuffer, (Object) null);
+   Method calls:
+     assertThrows(IOException.class, () -> receiver.close());
+   Assertions:
+     assertTrue(testBuffer.isClosed());
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+6. closeThrowsIOExceptionWhenRandomAccessInputStreamFails
+   Scenario: Verify `close()` throws an `IOException` when `RandomAccessInputStream` creation or use fails, and that finally blocks are still executed.
+   Covers branches: Branch 1 (outer try exception), Branch 2 (buffer is not null), Branch 3 (inner try exception), Branch 4 (loop body executes), Branch 5 (unfilteredIn creation or use throws exception), Branch 10 (finally for unfilteredIn), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess failingBuffer = new TestRandomAccess(true); // Configure to fail when used by RandomAccessInputStream
+     TestFilter filter = new TestFilter();
+     List<Filter> filters = new ArrayList<>();
+     filters.add(filter);
+     COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, filters, failingBuffer, (Object) null);
+   Method calls:
+     assertThrows(IOException.class, () -> receiver.close());
+   Assertions:
+     assertTrue(failingBuffer.isClosed());
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+7. closeThrowsIOExceptionWhenRandomAccessOutputStreamFails
+   Scenario: Verify `close()` throws an `IOException` when `RandomAccessOutputStream` creation or use fails for an intermediate filter, and that finally blocks are still executed.
+   Covers branches: Branch 1 (outer try exception), Branch 2 (buffer is not null), Branch 3 (inner try exception), Branch 4 (loop body executes), Branch 5 (unfilteredIn created and used successfully), Branch 6 (i is not 0), Branch 7 (else for i==0), Branch 8 (filteredOut creation or use throws exception), Branch 9 (finally for filteredOut), Branch 10 (finally for unfilteredIn), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess originalBuffer = new TestRandomAccess();
+     TestRandomAccess failingFilteredBuffer = new TestRandomAccess(true); // Configure to fail when used by RandomAccessOutputStream
+     TestRandomAccessStreamCache testStreamCache = new TestRandomAccessStreamCache(failingFilteredBuffer);
+     TestFilter intermediateFilter = new TestFilter();
+     TestFilter lastFilter = new TestFilter();
+     List<Filter> filters = new ArrayList<>();
+     filters.add(intermediateFilter);
+     filters.add(lastFilter);
+     COSOutputStream receiver = new COSOutputStream(testOut, testStreamCache, filters, originalBuffer, (Object) null);
+   Method calls:
+     assertThrows(IOException.class, () -> receiver.close());
+   Assertions:
+     assertTrue(originalBuffer.isClosed());
+     assertTrue(failingFilteredBuffer.isClosed()); // filteredBuffer should still be closed by its try-with-resources
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+8. closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+   Scenario: Verify `close()` throws an `IOException` when `buffer.close()` fails within the `filteredOut` try-with-resources' `finally` block, and that subsequent finally blocks are still executed.
+   Covers branches: Branch 1 (outer try exception), Branch 2 (buffer is not null), Branch 3 (inner try exception), Branch 4 (loop body executes), Branch 5 (unfilteredIn created and used successfully), Branch 6 (i is not 0), Branch 7 (else for i==0), Branch 8 (filteredOut created and used successfully), Branch 9 (finally for filteredOut), Branch 10 (finally for unfilteredIn), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess originalBuffer = new TestRandomAccess();
+     originalBuffer.setCloseThrowsException(true); // Configure original buffer to throw on close
+     TestRandomAccess intermediateFilteredBuffer = new TestRandomAccess();
+     TestRandomAccessStreamCache testStreamCache = new TestRandomAccessStreamCache(intermediateFilteredBuffer);
+     TestFilter intermediateFilter = new TestFilter();
+     TestFilter lastFilter = new TestFilter();
+     List<Filter> filters = new ArrayList<>();
+     filters.add(intermediateFilter);
+     filters.add(lastFilter);
+     COSOutputStream receiver = new COSOutputStream(testOut, testStreamCache, filters, originalBuffer, (Object) null);
+   Method calls:
+     assertThrows(IOException.class, () -> receiver.close());
+   Assertions:
+     assertTrue(originalBuffer.isClosed()); // Should be called, then throws
+     assertTrue(intermediateFilteredBuffer.isClosed());
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+9. closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally
+   Scenario: Verify `close()` throws an `IOException` when `buffer.close()` fails within the inner `finally` block (after the filter loop), and that the outermost finally block is still executed.
+   Covers branches: Branch 1 (outer try exception), Branch 2 (buffer is not null), Branch 3 (inner try normal), Branch 4 (loop body executes or not), Branch 11 (inner finally executes), Branch 12 (outermost finally executes)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     TestOutputStream testOut = new TestOutputStream();
+     TestRandomAccess testBuffer = new TestRandomAccess();
+     testBuffer.setCloseThrowsException(true); // Configure buffer to throw on close in inner finally
+     COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, new ArrayList<>(), testBuffer, (Object) null);
+   Method calls:
+     assertThrows(IOException.class, () -> receiver.close());
+   Assertions:
+     assertTrue(testBuffer.isClosed()); // Should be called, then throws
+     assertNull(receiver.buffer);
+     assertTrue(testOut.isClosed());
+
+10. closeThrowsIOExceptionWhenSuperCloseFails
+    Scenario: Verify `close()` throws an `IOException` when `super.close()` fails, and that the buffer is still nullified if it was not null.
+    Covers branches: Branch 1 (outer try normal), Branch 2 (buffer null or not), Branch 12 (outermost finally executes)
+    Setup:
+      // TODO: receiver could not be resolved — do not guess construction code.
+      TestOutputStream testOut = new TestOutputStream(true); // Configure to throw IOException on close
+      TestRandomAccess testBuffer = new TestRandomAccess();
+      COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, new ArrayList<>(), testBuffer, (Object) null);
+    Method calls:
+      assertThrows(IOException.class, () -> receiver.close());
+    Assertions:
+      assertTrue(testBuffer.isClosed());
+      assertNull(receiver.buffer);
+      assertTrue(testOut.isClosed()); // Should be called, then throws
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally, closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally, closeThrowsIOExceptionWhenSuperCloseFails
+- Branch 2: covered by test closeWhenBufferIsNull, closeWhenFiltersIsEmpty, closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally, closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally, closeThrowsIOExceptionWhenSuperCloseFails
+- Branch 3: covered by test closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally, closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally
+- Branch 4: covered by test closeWhenFiltersIsEmpty, closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally, closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally
+- Branch 5: covered by test closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+- Branch 6: covered by test closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+- Branch 7: covered by test closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+- Branch 8: covered by test closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+- Branch 9: covered by test closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+- Branch 10: covered by test closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+- Branch 11: covered by test closeWhenFiltersIsEmpty, closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally, closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally
+- Branch 12: covered by test closeWhenBufferIsNull, closeWhenFiltersIsEmpty, closeWithSingleLastFilter, closeWithMultipleFiltersIntermediateAndLast, closeThrowsIOExceptionWhenFilterEncodeFails, closeThrowsIOExceptionWhenRandomAccessInputStreamFails, closeThrowsIOExceptionWhenRandomAccessOutputStreamFails, closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally, closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally, closeThrowsIOExceptionWhenSuperCloseFails
+
+=== METHOD UNDER TEST ===
+Signature: public void close() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSOutputStream_close_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSOutputStream_close_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSOutputStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSOutputStream` (e.g. `COSOutputStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

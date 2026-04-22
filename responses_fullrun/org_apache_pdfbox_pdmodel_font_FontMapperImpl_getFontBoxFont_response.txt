@@ -1,0 +1,59 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.fontbox.FontBoxFont;
+import org.apache.pdfbox.pdmodel.font.PDFontDescriptor;
+
+public class FontMapperImpl_getFontBoxFont_Test {
+
+    @Test
+    void getFontBoxFont_baseFontFound() {
+        // Setup:
+        FontMapperImpl instance = new FontMapperImpl();
+        String baseFont = "KnownFont"; // Assumed to be found by findFontBoxFont
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(/* COSDictionary */null);
+
+        // Method calls:
+        FontMapping<FontBoxFont> result = instance.getFontBoxFont(baseFont, fontDescriptor);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getFont());
+        Assertions.assertEquals(false, result.isFallback());
+    }
+
+    @Test
+    void getFontBoxFont_baseFontNotFound_fallbackFound() {
+        // Setup:
+        FontMapperImpl instance = new FontMapperImpl();
+        String baseFont = "UnknownFont"; // Assumed to be NOT found by findFontBoxFont
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(/* COSDictionary */null);
+        fontDescriptor.setFontName("FallbackTriggerKnown"); // Assumed to make getFallbackFontName return a known font name
+
+        // Method calls:
+        FontMapping<FontBoxFont> result = instance.getFontBoxFont(baseFont, fontDescriptor);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getFont());
+        Assertions.assertEquals(true, result.isFallback());
+    }
+
+    @Test
+    void getFontBoxFont_baseFontNotFound_fallbackNotFound_lastResortUsed() {
+        // Setup:
+        FontMapperImpl instance = new FontMapperImpl();
+        String baseFont = "UnknownFont"; // Assumed to be NOT found by findFontBoxFont
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(/* COSDictionary */null);
+        fontDescriptor.setFontName("FallbackTriggerUnknown"); // Assumed to make getFallbackFontName return an unknown font name
+
+        // Method calls:
+        FontMapping<FontBoxFont> result = instance.getFontBoxFont(baseFont, fontDescriptor);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getFont()); // Should be the lastResortFont, which is non-null
+        Assertions.assertEquals(true, result.isFallback());
+    }
+}

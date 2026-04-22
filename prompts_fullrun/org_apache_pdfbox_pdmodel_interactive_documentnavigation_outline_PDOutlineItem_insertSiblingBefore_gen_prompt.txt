@@ -1,0 +1,153 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `requireSingleNode(newSibling)` throws `IllegalArgumentException` because `newSibling.getPreviousSibling() != null`.
+Branch 2: `requireSingleNode(newSibling)` throws `IllegalArgumentException` because `newSibling.getNextSibling() != null`.
+Branch 3: `getPreviousSibling()` returns a non-null `PDOutlineItem` (i.e., `previous != null` is true).
+Branch 4: `getPreviousSibling()` returns null AND `getParent()` returns a non-null `PDOutlineNode` (i.e., `previous == null` is true, `parent != null` is true).
+Branch 5: `getPreviousSibling()` returns null AND `getParent()` returns null (i.e., `previous == null` is true, `parent == null` is true).
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
+- org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode
+- java.lang.IllegalArgumentException
+
+TEST METHODS:
+1. insertSiblingBefore_newSiblingHasPrevious_throwsIllegalArgumentException
+   Scenario: Verifies that inserting a new sibling that already has a previous sibling throws an IllegalArgumentException.
+   Covers branches: Branch 1
+   Setup:
+     PDOutlineItem receiver = new PDOutlineItem()
+     PDOutlineItem newSibling = new PDOutlineItem()
+     PDOutlineItem existingPrevious = new PDOutlineItem()
+     newSibling.setPreviousSibling(existingPrevious)
+     existingPrevious.setNextSibling(newSibling)
+   Method calls:
+     receiver.insertSiblingBefore(newSibling)
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> receiver.insertSiblingBefore(newSibling))
+
+2. insertSiblingBefore_newSiblingHasNext_throwsIllegalArgumentException
+   Scenario: Verifies that inserting a new sibling that already has a next sibling throws an IllegalArgumentException.
+   Covers branches: Branch 2
+   Setup:
+     PDOutlineItem receiver = new PDOutlineItem()
+     PDOutlineItem newSibling = new PDOutlineItem()
+     PDOutlineItem existingNext = new PDOutlineItem()
+     newSibling.setNextSibling(existingNext)
+     existingNext.setPreviousSibling(newSibling)
+   Method calls:
+     receiver.insertSiblingBefore(newSibling)
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> receiver.insertSiblingBefore(newSibling))
+
+3. insertSiblingBefore_receiverHasPreviousSibling_insertsBetweenPreviousAndReceiver
+   Scenario: Verifies that when the receiver has a previous sibling, the new sibling is correctly inserted between them.
+   Covers branches: Branch 3
+   Setup:
+     PDOutlineNode parent = new PDOutlineNode()
+     PDOutlineItem receiver = new PDOutlineItem()
+     PDOutlineItem newSibling = new PDOutlineItem()
+     PDOutlineItem previousOfReceiver = new PDOutlineItem()
+     receiver.setParent(parent)
+     receiver.setPreviousSibling(previousOfReceiver)
+     previousOfReceiver.setNextSibling(receiver)
+     previousOfReceiver.setParent(parent)
+     parent.setFirstChild(previousOfReceiver) // Assume previousOfReceiver was the first child
+     newSibling.setPreviousSibling((PDOutlineItem) null) // Ensure newSibling is a single node
+     newSibling.setNextSibling((PDOutlineItem) null)
+   Method calls:
+     receiver.insertSiblingBefore(newSibling)
+   Assertions:
+     Assertions.assertSame(parent, newSibling.getParent())
+     Assertions.assertSame(previousOfReceiver, newSibling.getPreviousSibling())
+     Assertions.assertSame(receiver, newSibling.getNextSibling())
+     Assertions.assertSame(newSibling, receiver.getPreviousSibling())
+     Assertions.assertSame(newSibling, previousOfReceiver.getNextSibling())
+     Assertions.assertSame(previousOfReceiver, parent.getFirstChild()) // First child should remain previousOfReceiver
+
+4. insertSiblingBefore_receiverIsFirstChild_updatesParentFirstChild
+   Scenario: Verifies that when the receiver is the first child of its parent, the new sibling becomes the new first child.
+   Covers branches: Branch 4
+   Setup:
+     PDOutlineNode parent = new PDOutlineNode()
+     PDOutlineItem receiver = new PDOutlineItem()
+     PDOutlineItem newSibling = new PDOutlineItem()
+     receiver.setParent(parent)
+     parent.setFirstChild(receiver)
+     receiver.setPreviousSibling((PDOutlineItem) null) // Explicitly ensure no previous sibling
+     newSibling.setPreviousSibling((PDOutlineItem) null) // Ensure newSibling is a single node
+     newSibling.setNextSibling((PDOutlineItem) null)
+   Method calls:
+     receiver.insertSiblingBefore(newSibling)
+   Assertions:
+     Assertions.assertSame(parent, newSibling.getParent())
+     Assertions.assertNull(newSibling.getPreviousSibling())
+     Assertions.assertSame(receiver, newSibling.getNextSibling())
+     Assertions.assertSame(newSibling, receiver.getPreviousSibling())
+     Assertions.assertSame(newSibling, parent.getFirstChild())
+
+5. insertSiblingBefore_receiverIsRootAndNoPrevious_insertsWithoutParentInteraction
+   Scenario: Verifies that when the receiver has no parent and no previous sibling, the new sibling is inserted correctly without involving a parent.
+   Covers branches: Branch 5
+   Setup:
+     PDOutlineItem receiver = new PDOutlineItem()
+     PDOutlineItem newSibling = new PDOutlineItem()
+     receiver.setParent((PDOutlineNode) null) // Explicitly ensure no parent
+     receiver.setPreviousSibling((PDOutlineItem) null) // Explicitly ensure no previous sibling
+     newSibling.setPreviousSibling((PDOutlineItem) null) // Ensure newSibling is a single node
+     newSibling.setNextSibling((PDOutlineItem) null)
+   Method calls:
+     receiver.insertSiblingBefore(newSibling)
+   Assertions:
+     Assertions.assertNull(newSibling.getParent())
+     Assertions.assertNull(newSibling.getPreviousSibling())
+     Assertions.assertSame(receiver, newSibling.getNextSibling())
+     Assertions.assertSame(newSibling, receiver.getPreviousSibling())
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test insertSiblingBefore_newSiblingHasPrevious_throwsIllegalArgumentException
+- Branch 2: covered by test insertSiblingBefore_newSiblingHasNext_throwsIllegalArgumentException
+- Branch 3: covered by test insertSiblingBefore_receiverHasPreviousSibling_insertsBetweenPreviousAndReceiver
+- Branch 4: covered by test insertSiblingBefore_receiverIsFirstChild_updatesParentFirstChild
+- Branch 5: covered by test insertSiblingBefore_receiverIsRootAndNoPrevious_insertsWithoutParentInteraction
+
+=== METHOD UNDER TEST ===
+Signature: public void insertSiblingBefore(PDOutlineItem newSibling)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDOutlineItem_insertSiblingBefore_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDOutlineItem_insertSiblingBefore_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDOutlineItem`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDOutlineItem` (e.g. `PDOutlineItem obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

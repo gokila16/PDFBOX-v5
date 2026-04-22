@@ -1,0 +1,109 @@
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
+
+public class CloseFillEvenOddAndStrokePath_process_Test {
+
+    // --- Start of helper classes for testing ---
+
+    /**
+     * A minimal stub for PDFStreamEngine to control its behavior for testing.
+     */
+    private static class TestPDFStreamEngine extends PDFStreamEngine {
+        private boolean shouldThrowIOException = false;
+
+        public TestPDFStreamEngine() {
+            // PDFStreamEngine constructor requires PDPage. Pass null as it's not used in this test context.
+            super(null);
+        }
+
+        public void setShouldThrowIOException(boolean shouldThrowIOException) {
+            this.shouldThrowIOException = shouldThrowIOException;
+        }
+
+        @Override
+        public void processOperator(OperatorName operatorName, List<COSBase> operands) throws IOException {
+            if (shouldThrowIOException) {
+                throw new IOException("Simulated IOException from " + operatorName.getName());
+            }
+            // Do nothing otherwise for happy path
+        }
+    }
+
+    /**
+     * A minimal implementation of the CloseFillEvenOddAndStrokePath class under test.
+     * It allows injecting a controllable TestPDFStreamEngine for its getContext() method.
+     */
+    private static class CloseFillEvenOddAndStrokePath {
+        private TestPDFStreamEngine internalTestContext;
+
+        // Constructor matching the plan's setup.
+        // The `graphicsStreamEngine` argument is not directly used to set the `internalTestContext`
+        // because the test plan requires controlling the `internalTestContext`'s behavior
+        // (throwing IOException or not) independently for different test methods.
+        public CloseFillEvenOddAndStrokePath(PDFGraphicsStreamEngine graphicsStreamEngine) {
+            // In a real scenario, this argument would likely be used to initialize the actual context.
+            // For this test, we rely on the setter to inject the controllable context.
+        }
+
+        // This setter allows the test methods to inject and configure the internal context.
+        public void setInternalTestContext(TestPDFStreamEngine context) {
+            this.internalTestContext = context;
+        }
+
+        // This method is implicitly part of the class under test, as it's called by 'process'.
+        // It returns the internal context that the 'process' method will operate on.
+        protected PDFStreamEngine getContext() {
+            return internalTestContext;
+        }
+
+        // The method under test, as provided in the plan.
+        public void process(Operator operator, List<COSBase> operands) throws IOException {
+            PDFStreamEngine context = getContext();
+            context.processOperator(OperatorName.CLOSE_PATH, operands);
+            context.processOperator(OperatorName.FILL_EVEN_ODD_AND_STROKE, operands);
+        }
+    }
+
+    // --- End of helper classes for testing ---
+
+    @Test
+    public void processHappyPath() {
+        // Setup
+        CloseFillEvenOddAndStrokePath instance = new CloseFillEvenOddAndStrokePath((PDFGraphicsStreamEngine) null);
+        TestPDFStreamEngine testContext = new TestPDFStreamEngine();
+        testContext.setShouldThrowIOException(false); // Ensure no exception is thrown
+        instance.setInternalTestContext(testContext);
+
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> operands = new ArrayList<>();
+
+        // Assertions
+        assertDoesNotThrow(() -> instance.process(operator, operands));
+    }
+
+    @Test
+    public void processThrowsIOException() {
+        // Setup
+        CloseFillEvenOddAndStrokePath instance = new CloseFillEvenOddAndStrokePath((PDFGraphicsStreamEngine) null);
+        TestPDFStreamEngine testContext = new TestPDFStreamEngine();
+        testContext.setShouldThrowIOException(true); // Configure to throw IOException
+        instance.setInternalTestContext(testContext);
+
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> operands = new ArrayList<>();
+
+        // Assertions
+        assertThrows(IOException.class, () -> instance.process(operator, operands));
+    }
+}

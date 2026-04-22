@@ -1,0 +1,290 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `fs != null` → `output.write("<f href=...")` is executed | `output.write("<f href=...")` is skipped
+Branch 2: `ids != null` → `output.write("<ids original=...")` is executed | `output.write("<ids original=...")` is skipped
+Branch 3: `fields != null && fields.size() > 0` → `output.write("<fields>\n")` and loop are executed | `output.write("<fields>\n")` and loop are skipped
+Branch 4: `for (FDFField field : fields)` loop condition → `field.writeXML(output)` is executed | `field.writeXML(output)` is skipped (loop not entered)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.io.StringWriter
+- import java.io.Writer
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSString
+- import org.apache.pdfbox.pdmodel.common.filespecification.PDFileSpecification
+- import org.apache.pdfbox.pdmodel.common.filespecification.PDSimpleFileSpecification
+- import org.apache.pdfbox.pdmodel.fdf.FDFField
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.DisplayName
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. writeXML_allNulls_writesNothing
+   Scenario: Verifies that when `getFile()`, `getID()`, and `getFields()` all return null, no XML is written to the output.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     StringWriter writer = new StringWriter();
+   Method calls:
+     instance.writeXML(writer);
+   Assertions:
+     Assertions.assertEquals("", writer.toString());
+
+2. writeXML_withFileSpecification_writesFileTag
+   Scenario: Verifies that when `getFile()` returns a `PDFileSpecification` and other elements are null, the correct `<f href=...` tag is written.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     PDSimpleFileSpecification simpleFs = new PDSimpleFileSpecification("document.pdf");
+     instance.setFile(simpleFs);
+     StringWriter writer = new StringWriter();
+   Method calls:
+     instance.writeXML(writer);
+   Assertions:
+     Assertions.assertEquals("<f href=\"document.pdf\" />\n", writer.toString());
+
+3. writeXML_withIDs_writesIDsTag
+   Scenario: Verifies that when `getID()` returns a `COSArray` with two `COSString`s and other elements are null, the correct `<ids original=... modified=...` tag is written.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (false)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     COSString originalId = new COSString("original_id");
+     COSString modifiedId = new COSString("modified_id");
+     COSArray ids = new COSArray();
+     ids.add(originalId);
+     ids.add(modifiedId);
+     instance.setID(ids);
+     StringWriter writer = new StringWriter();
+   Method calls:
+     instance.writeXML(writer);
+   Assertions:
+     String actualOutput = writer.toString();
+     Assertions.assertTrue(actualOutput.startsWith("<ids original=\""));
+     Assertions.assertTrue(actualOutput.contains("\" modified=\""));
+     Assertions.assertTrue(actualOutput.endsWith("\" />\n"));
+     // Cannot assert exact hex values as COSString.toHexString() is not in allowed dependency signatures.
+
+4. writeXML_withEmptyFieldsList_writesNothing
+   Scenario: Verifies that when `getFields()` returns an empty list and other elements are null, no XML related to fields is written.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     List<FDFField> fields = new ArrayList<>();
+     instance.setFields(fields);
+     StringWriter writer = new StringWriter();
+   Method calls:
+     instance.writeXML(writer);
+   Assertions:
+     Assertions.assertEquals("", writer.toString());
+
+5. writeXML_withSingleField_writesFieldsTagAndFieldXML
+   Scenario: Verifies that when `getFields()` returns a list with one `FDFField` and other elements are null, the `<fields>` tags are written, and `FDFField.writeXML` is called once.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true), Branch 4 (taken once)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     FDFField field1 = new FDFField();
+     field1.setValue("testValue1"); // Assuming this makes FDFField.writeXML output predictable.
+     List<FDFField> fields = new ArrayList<>();
+     fields.add(field1);
+     instance.setFields(fields);
+     StringWriter writer = new StringWriter();
+   Method calls:
+     instance.writeXML(writer);
+   Assertions:
+     // Assumption: FDFField.writeXML for a field with value "testValue1" writes "<field value=\"testValue1\"/>\n"
+     Assertions.assertEquals("<fields>\n<field value=\"testValue1\"/>\n</fields>\n", writer.toString());
+
+6. writeXML_withMultipleFields_writesFieldsTagAndMultipleFieldXMLs
+   Scenario: Verifies that when `getFields()` returns a list with multiple `FDFField`s and other elements are null, the `<fields>` tags are written, and `FDFField.writeXML` is called for each field.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true), Branch 4 (taken multiple times)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     FDFField field1 = new FDFField();
+     field1.setValue("valueA");
+     FDFField field2 = new FDFField();
+     field2.setValue("valueB");
+     List<FDFField> fields = new ArrayList<>();
+     fields.add(field1);
+     fields.add(field2);
+     instance.setFields(fields);
+     StringWriter writer = new StringWriter();
+   Method calls:
+     instance.writeXML(writer);
+   Assertions:
+     // Assumption: FDFField.writeXML for fields with values "valueA" and "valueB" writes "<field value=\"valueA\"/>\n" and "<field value=\"valueB\"/>\n"
+     Assertions.assertEquals("<fields>\n<field value=\"valueA\"/>\n<field value=\"valueB\"/>\n</fields>\n", writer.toString());
+
+7. writeXML_allElementsPresent_writesAllTags
+   Scenario: Verifies that when `getFile()`, `getID()`, and `getFields()` all return non-null values, all corresponding XML tags are written in the correct order.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (taken once)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     PDSimpleFileSpecification simpleFs = new PDSimpleFileSpecification("all.pdf");
+     instance.setFile(simpleFs);
+     COSString originalId = new COSString("orig");
+     COSString modifiedId = new COSString("mod");
+     COSArray ids = new COSArray();
+     ids.add(originalId);
+     ids.add(modifiedId);
+     instance.setID(ids);
+     FDFField field1 = new FDFField();
+     field1.setValue("field_val");
+     List<FDFField> fields = new ArrayList<>();
+     fields.add(field1);
+     instance.setFields(fields);
+     StringWriter writer = new StringWriter();
+   Method calls:
+     instance.writeXML(writer);
+   Assertions:
+     String actualOutput = writer.toString();
+     String expectedFilePart = "<f href=\"all.pdf\" />\n";
+     String expectedFieldsPart = "<fields>\n<field value=\"field_val\"/>\n</fields>\n"; // Assumption for FDFField.writeXML
+     Assertions.assertTrue(actualOutput.startsWith(expectedFilePart));
+     Assertions.assertTrue(actualOutput.endsWith(expectedFieldsPart));
+     int idsStartIndex = actualOutput.indexOf("<ids original=\"");
+     int idsEndIndex = actualOutput.indexOf("\" />\n", idsStartIndex);
+     Assertions.assertTrue(idsStartIndex > expectedFilePart.length() - 1);
+     Assertions.assertTrue(idsEndIndex > idsStartIndex);
+     Assertions.assertTrue(actualOutput.substring(idsStartIndex, idsEndIndex).contains("modified=\""));
+     // Cannot assert exact hex values for IDs due to dependency signature constraints.
+
+8. writeXML_ioExceptionDuringFileSpecWrite_throwsIOException
+   Scenario: Verifies that an `IOException` is thrown if `output.write` fails when writing the file specification tag.
+   Covers branches: Branch 1 (true)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     PDSimpleFileSpecification simpleFs = new PDSimpleFileSpecification("error.pdf");
+     instance.setFile(simpleFs);
+     Writer throwingWriter = new Writer() {
+         @Override public void write(char[] cbuf, int off, int len) throws IOException { throw new IOException("Test IO Exception during file spec write"); }
+         @Override public void flush() throws IOException { }
+         @Override public void close() throws IOException { }
+     };
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> instance.writeXML(throwingWriter));
+   Assertions:
+     IOException is thrown.
+
+9. writeXML_ioExceptionDuringIDsWrite_throwsIOException
+   Scenario: Verifies that an `IOException` is thrown if `output.write` fails when writing the IDs tag.
+   Covers branches: Branch 2 (true)
+   Setup:
+     FDFDictionary instance = new FDFDictionary();
+     COSString originalId = new COSString("orig");
+     COSString modifiedId = new COSString("mod");
+     COSArray ids = new COSArray();
+     ids.add(originalId);
+     ids.add(modifiedId);
+     instance.setID(ids);
+     Writer throwingWriter = new Writer() {
+         @Override public void write(char[] cbuf, int off, int len) throws IOException {
+             // This is the first write call, for the IDs tag
+             throw new IOException("Test IO Exception during IDs write");
+         }
+         @Override public void flush() throws IOException { }
+         @Override public void close() throws IOException { }
+     };
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> instance.writeXML(throwingWriter));
+   Assertions:
+     IOException is thrown.
+
+10. writeXML_ioExceptionDuringFieldsStartTagWrite_throwsIOException
+    Scenario: Verifies that an `IOException` is thrown if `output.write` fails when writing the `<fields>` start tag.
+    Covers branches: Branch 3 (true)
+    Setup:
+      FDFDictionary instance = new FDFDictionary();
+      FDFField field1 = new FDFField();
+      field1.setValue("field_val");
+      List<FDFField> fields = new ArrayList<>();
+      fields.add(field1);
+      instance.setFields(fields);
+      Writer throwingWriter = new Writer() {
+          @Override public void write(char[] cbuf, int off, int len) throws IOException {
+              String s = new String(cbuf, off, len);
+              if (s.equals("<fields>\n")) {
+                  throw new IOException("Test IO Exception during <fields> start tag write");
+              }
+          }
+          @Override public void flush() throws IOException { }
+          @Override public void close() throws IOException { }
+      };
+    Method calls:
+      Assertions.assertThrows(IOException.class, () -> instance.writeXML(throwingWriter));
+    Assertions:
+      IOException is thrown.
+
+11. writeXML_ioExceptionDuringFieldXMLWrite_throwsIOException
+    Scenario: Verifies that an `IOException` is thrown if `output.write` fails during `FDFField.writeXML`.
+    Covers branches: Branch 4 (taken)
+    Setup:
+      FDFDictionary instance = new FDFDictionary();
+      FDFField field1 = new FDFField();
+      field1.setValue("field_val");
+      List<FDFField> fields = new ArrayList<>();
+      fields.add(field1);
+      instance.setFields(fields);
+      Writer throwingWriter = new Writer() {
+          private boolean fieldsTagWritten = false;
+          @Override public void write(char[] cbuf, int off, int len) throws IOException {
+              String s = new String(cbuf, off, len);
+              if (s.equals("<fields>\n")) {
+                  fieldsTagWritten = true;
+              } else if (fieldsTagWritten) { // This write is from field.writeXML
+                  throw new IOException("Test IO Exception during field XML write");
+              }
+          }
+          @Override public void flush() throws IOException { }
+          @Override public void close() throws IOException { }
+      };
+    Method calls:
+      Assertions.assertThrows(IOException.class, () -> instance.writeXML(throwingWriter));
+    Assertions:
+      IOException is thrown.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test writeXML_allNulls_writesNothing, writeXML_withFileSpecification_writesFileTag, writeXML_ioExceptionDuringFileSpecWrite_throwsIOException
+- Branch 2: covered by test writeXML_allNulls_writesNothing, writeXML_withIDs_writesIDsTag, writeXML_ioExceptionDuringIDsWrite_throwsIOException
+- Branch 3: covered by test writeXML_allNulls_writesNothing, writeXML_withSingleField_writesFieldsTagAndFieldXML, writeXML_ioExceptionDuringFieldsStartTagWrite_throwsIOException
+- Branch 4: covered by test writeXML_withSingleField_writesFieldsTagAndFieldXML, writeXML_withMultipleFields_writesFieldsTagAndMultipleFieldXMLs, writeXML_allElementsPresent_writesAllTags, writeXML_ioExceptionDuringFieldXMLWrite_throwsIOException
+
+=== METHOD UNDER TEST ===
+Signature: public void writeXML(Writer output) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: FDFDictionary_writeXML_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.fdf
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `FDFDictionary_writeXML_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `FDFDictionary`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `FDFDictionary` (e.g. `FDFDictionary obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

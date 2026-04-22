@@ -1,0 +1,166 @@
+package org.apache.pdfbox.pdmodel.graphics;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSArray; // Implicitly needed for COSBase, but not explicitly in planned imports. COSBase covers it.
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.ResourceCache;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.graphics.PDPostScriptXObject;
+import java.io.IOException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+public class PDXObject_createXObject_Test
+{
+    @Test
+    void createXObjectWithNullBase() throws IOException
+    {
+        // Scenario: Verifies that passing a null COSBase returns null.
+        // Covers branches: Branch 1
+        // Setup:
+        COSBase base = null;
+        PDResources resources = new PDResources();
+        // Method calls:
+        PDXObject result = PDXObject.createXObject(base, resources);
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void createXObjectWithNonStreamBase()
+    {
+        // Scenario: Verifies that passing a non-COSStream COSBase (e.g., COSArray) throws an IOException.
+        // Covers branches: Branch 1, Branch 2
+        // Setup:
+        COSBase base = new COSArray();
+        PDResources resources = new PDResources();
+        // Method calls:
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> PDXObject.createXObject(base, resources));
+        // Assertions:
+        Assertions.assertEquals("Unexpected object type: org.apache.pdfbox.cos.COSArray", thrown.getMessage());
+    }
+
+    @Test
+    void createXObjectWithImageSubtype() throws IOException
+    {
+        // Scenario: Verifies that a COSStream with Subtype /Image creates a PDImageXObject.
+        // Covers branches: Branch 1, Branch 2, Branch 3
+        // Setup:
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.SUBTYPE, COSName.IMAGE);
+        PDResources resources = new PDResources();
+        // Method calls:
+        PDXObject result = PDXObject.createXObject(stream, resources);
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDImageXObject);
+    }
+
+    @Test
+    void createXObjectWithFormSubtypeAndNullResources() throws IOException
+    {
+        // Scenario: Verifies that a COSStream with Subtype /Form and null resources creates a PDFormXObject.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+        // Setup:
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.SUBTYPE, COSName.FORM);
+        PDResources resources = null;
+        // Method calls:
+        PDXObject result = PDXObject.createXObject(stream, resources);
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDFormXObject);
+    }
+
+    @Test
+    void createXObjectWithFormSubtypeAndNoGroup() throws IOException
+    {
+        // Scenario: Verifies that a COSStream with Subtype /Form and no Group dictionary creates a PDFormXObject.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+        // Setup:
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.SUBTYPE, COSName.FORM);
+        PDResources resources = new PDResources();
+        // Method calls:
+        PDXObject result = PDXObject.createXObject(stream, resources);
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDFormXObject);
+    }
+
+    @Test
+    void createXObjectWithFormSubtypeAndNonTransparencyGroup() throws IOException
+    {
+        // Scenario: Verifies that a COSStream with Subtype /Form and a Group dictionary whose 'S' entry is not /Transparency creates a PDFormXObject.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+        // Setup:
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.SUBTYPE, COSName.FORM);
+        COSDictionary groupDict = new COSDictionary();
+        groupDict.setItem(COSName.S, COSName.IMAGE);
+        stream.setItem(COSName.GROUP, groupDict);
+        PDResources resources = new PDResources();
+        // Method calls:
+        PDXObject result = PDXObject.createXObject(stream, resources);
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDFormXObject);
+    }
+
+    @Test
+    void createXObjectWithFormSubtypeAndTransparencyGroup() throws IOException
+    {
+        // Scenario: Verifies that a COSStream with Subtype /Form and a Group dictionary whose 'S' entry is /Transparency creates a PDTransparencyGroup.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+        // Setup:
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.SUBTYPE, COSName.FORM);
+        COSDictionary groupDict = new COSDictionary();
+        groupDict.setItem(COSName.S, COSName.TRANSPARENCY);
+        stream.setItem(COSName.GROUP, groupDict);
+        PDResources resources = new PDResources();
+        // Method calls:
+        PDXObject result = PDXObject.createXObject(stream, resources);
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDTransparencyGroup);
+    }
+
+    @Test
+    void createXObjectWithPSSubtype() throws IOException
+    {
+        // Scenario: Verifies that a COSStream with Subtype /PS creates a PDPostScriptXObject.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 7
+        // Setup:
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.SUBTYPE, COSName.PS);
+        PDResources resources = new PDResources();
+        // Method calls:
+        PDXObject result = PDXObject.createXObject(stream, resources);
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDPostScriptXObject);
+    }
+
+    @Test
+    void createXObjectWithUnknownSubtype()
+    {
+        // Scenario: Verifies that a COSStream with an unknown Subtype throws an IOException.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 7, Branch 8
+        // Setup:
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.SUBTYPE, COSName.GROUP); // Using COSName.GROUP as an unknown subtype for this context
+        PDResources resources = new PDResources();
+        // Method calls:
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> PDXObject.createXObject(stream, resources));
+        // Assertions:
+        Assertions.assertEquals("Invalid XObject Subtype: /Group", thrown.getMessage());
+    }
+}

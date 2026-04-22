@@ -1,0 +1,73 @@
+package org.apache.pdfbox.text;
+
+import org.junit.jupiter.api.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent;
+
+public class PDFMarkedContentExtractor_beginMarkedContentSequence_Test {
+
+    // Note: This test class assumes the existence of PDFMarkedContentExtractor
+    // with the following public API:
+    // - A default constructor: public PDFMarkedContentExtractor()
+    // - The method under test: public void beginMarkedContentSequence(COSName tag, COSDictionary properties)
+    // - Public getters for internal state:
+    //   public Deque<PDMarkedContent> getCurrentMarkedContents()
+    //   public List<PDMarkedContent> getMarkedContents()
+    //
+    // It also assumes that PDMarkedContent.create(tag, properties) returns the *same instance*
+    // when called with identical tag and properties, to satisfy the 'assertSame' assertions
+    // without the use of mocking frameworks, as specified in the test plan.
+
+    @Test
+    void beginMarkedContentSequence_emptyCurrentMarkedContents() {
+        // Setup
+        PDFMarkedContentExtractor instance = new PDFMarkedContentExtractor();
+        COSName tag = COSName.getPDFName("test");
+        COSDictionary properties = new COSDictionary();
+        // Assuming PDMarkedContent.create returns a new instance each time for comparison
+        // (For 'assertSame' to pass, it must return the *same* instance if called with identical args)
+        PDMarkedContent expectedMarkedContent = PDMarkedContent.create(tag, properties);
+
+        // Method calls
+        instance.beginMarkedContentSequence(tag, properties);
+
+        // Assertions
+        Assertions.assertEquals(1, instance.getCurrentMarkedContents().size());
+        Assertions.assertSame(expectedMarkedContent, instance.getCurrentMarkedContents().peek());
+        Assertions.assertEquals(1, instance.getMarkedContents().size());
+        Assertions.assertSame(expectedMarkedContent, instance.getMarkedContents().get(0));
+    }
+
+    @Test
+    void beginMarkedContentSequence_nonEmptyCurrentMarkedContents() {
+        // Setup
+        PDFMarkedContentExtractor instance = new PDFMarkedContentExtractor();
+        COSName parentTag = COSName.getPDFName("parent");
+        COSDictionary parentProperties = new COSDictionary();
+        // Simulate a previous call to populate the stack and list
+        // For 'assertSame' to pass, this 'parentMarkedContent' must be the same instance
+        // that 'instance.beginMarkedContentSequence' will store.
+        PDMarkedContent parentMarkedContent = PDMarkedContent.create(parentTag, parentProperties);
+        instance.beginMarkedContentSequence(parentTag, parentProperties); // This populates the stack and list with parentMarkedContent
+        
+        COSName childTag = COSName.getPDFName("child");
+        COSDictionary childProperties = new COSDictionary();
+        // Assuming PDMarkedContent.create returns a new instance each time for comparison
+        // (For 'assertSame' to pass, it must return the *same* instance if called with identical args)
+        PDMarkedContent expectedChildMarkedContent = PDMarkedContent.create(childTag, childProperties);
+
+        // Method calls
+        instance.beginMarkedContentSequence(childTag, childProperties);
+
+        // Assertions
+        Assertions.assertEquals(2, instance.getCurrentMarkedContents().size());
+        Assertions.assertSame(expectedChildMarkedContent, instance.getCurrentMarkedContents().peek());
+        Assertions.assertEquals(1, instance.getMarkedContents().size()); // markedContents should still only contain the parent
+        Assertions.assertSame(parentMarkedContent, instance.getMarkedContents().get(0)); // Verify it's still the parent
+    }
+}

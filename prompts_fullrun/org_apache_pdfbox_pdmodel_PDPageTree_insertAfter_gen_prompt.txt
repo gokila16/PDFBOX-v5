@@ -1,0 +1,205 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `COSDictionary prevPageDict = prevPage.getCOSObject();` → Always executed.
+Branch 2: `COSDictionary parentDict = prevPageDict.getCOSDictionary(COSName.PARENT, COSName.P);` → Always executed.
+Branch 3: `COSArray kids = parentDict.getCOSArray(COSName.KIDS);` → Always executed.
+Branch 4: `for (int i = 0; i < kids.size(); ++i)` loop condition → Loop executes (kids.size() > 0) | Loop does not execute (kids.size() == 0)
+Branch 5: `if (pageDict == prevPage.getCOSObject())` → Condition is true (prevPage found) | Condition is false (prevPage not found in current iteration)
+Branch 6: `break;` statement → Loop terminates early | Loop continues
+Branch 7: `if (!found)` → Condition is true (prevPage not found in loop) | Condition is false (prevPage found in loop)
+Branch 8: `throw new IllegalArgumentException("attempted to insert before orphan page");` → Exception is thrown | No exception is thrown
+Branch 9: `increaseParents(parentDict);` → Method is called | Method is not called
+
+PLANNED IMPORTS:
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.PDPage
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. insertAfter_prevPageFoundInMiddle_insertsPageCorrectly
+   Scenario: Verifies that a new page is correctly inserted after an existing page when the existing page is in the middle of the page tree's kids array.
+   Covers branches: 1, 2, 3, 4 (Loop executes), 5 (Condition is false, then true), 6, 7 (Condition is false), 9
+   Setup:
+     PDPage newPage = new PDPage();
+     PDPage prevPage = new PDPage();
+     PDPage page1 = new PDPage();
+     PDPage page3 = new PDPage();
+     COSDictionary newPageDict = newPage.getCOSObject();
+     COSDictionary prevPageDict = prevPage.getCOSObject();
+     COSDictionary page1Dict = page1.getCOSObject();
+     COSDictionary page3Dict = page3.getCOSObject();
+     COSDictionary parentDict = new COSDictionary();
+     COSArray kidsArray = new COSArray();
+     kidsArray.add(page1Dict);
+     kidsArray.add(prevPageDict);
+     kidsArray.add(page3Dict);
+     parentDict.setItem(COSName.KIDS, kidsArray);
+     prevPageDict.setItem(COSName.PARENT, parentDict);
+     page1Dict.setItem(COSName.PARENT, parentDict);
+     page3Dict.setItem(COSName.PARENT, parentDict);
+     PDPageTree pageTree = new PDPageTree();
+   Method calls:
+     pageTree.insertAfter(newPage, prevPage);
+   Assertions:
+     Assertions.assertEquals(4, kidsArray.size());
+     Assertions.assertSame(page1Dict, kidsArray.getObject(0));
+     Assertions.assertSame(prevPageDict, kidsArray.getObject(1));
+     Assertions.assertSame(newPageDict, kidsArray.getObject(2));
+     Assertions.assertSame(page3Dict, kidsArray.getObject(3));
+     Assertions.assertSame(parentDict, newPageDict.getCOSDictionary(COSName.PARENT, COSName.P));
+
+2. insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly
+   Scenario: Verifies that a new page is correctly inserted after an existing page when the existing page is the first element in the page tree's kids array.
+   Covers branches: 1, 2, 3, 4 (Loop executes), 5 (Condition is true), 6, 7 (Condition is false), 9
+   Setup:
+     PDPage newPage = new PDPage();
+     PDPage prevPage = new PDPage();
+     PDPage page1 = new PDPage();
+     COSDictionary newPageDict = newPage.getCOSObject();
+     COSDictionary prevPageDict = prevPage.getCOSObject();
+     COSDictionary page1Dict = page1.getCOSObject();
+     COSDictionary parentDict = new COSDictionary();
+     COSArray kidsArray = new COSArray();
+     kidsArray.add(prevPageDict);
+     kidsArray.add(page1Dict);
+     parentDict.setItem(COSName.KIDS, kidsArray);
+     prevPageDict.setItem(COSName.PARENT, parentDict);
+     page1Dict.setItem(COSName.PARENT, parentDict);
+     PDPageTree pageTree = new PDPageTree();
+   Method calls:
+     pageTree.insertAfter(newPage, prevPage);
+   Assertions:
+     Assertions.assertEquals(3, kidsArray.size());
+     Assertions.assertSame(prevPageDict, kidsArray.getObject(0));
+     Assertions.assertSame(newPageDict, kidsArray.getObject(1));
+     Assertions.assertSame(page1Dict, kidsArray.getObject(2));
+     Assertions.assertSame(parentDict, newPageDict.getCOSDictionary(COSName.PARENT, COSName.P));
+
+3. insertAfter_prevPageFoundAtEnd_insertsPageCorrectly
+   Scenario: Verifies that a new page is correctly inserted after an existing page when the existing page is the last element in the page tree's kids array.
+   Covers branches: 1, 2, 3, 4 (Loop executes), 5 (Condition is false, then true), 6, 7 (Condition is false), 9
+   Setup:
+     PDPage newPage = new PDPage();
+     PDPage prevPage = new PDPage();
+     PDPage page1 = new PDPage();
+     COSDictionary newPageDict = newPage.getCOSObject();
+     COSDictionary prevPageDict = prevPage.getCOSObject();
+     COSDictionary page1Dict = page1.getCOSObject();
+     COSDictionary parentDict = new COSDictionary();
+     COSArray kidsArray = new COSArray();
+     kidsArray.add(page1Dict);
+     kidsArray.add(prevPageDict);
+     parentDict.setItem(COSName.KIDS, kidsArray);
+     prevPageDict.setItem(COSName.PARENT, parentDict);
+     page1Dict.setItem(COSName.PARENT, parentDict);
+     PDPageTree pageTree = new PDPageTree();
+   Method calls:
+     pageTree.insertAfter(newPage, prevPage);
+   Assertions:
+     Assertions.assertEquals(3, kidsArray.size());
+     Assertions.assertSame(page1Dict, kidsArray.getObject(0));
+     Assertions.assertSame(prevPageDict, kidsArray.getObject(1));
+     Assertions.assertSame(newPageDict, kidsArray.getObject(2));
+     Assertions.assertSame(parentDict, newPageDict.getCOSDictionary(COSName.PARENT, COSName.P));
+
+4. insertAfter_prevPageNotFound_throwsIllegalArgumentException
+   Scenario: Verifies that an IllegalArgumentException is thrown when the `prevPage` is not found in the `kids` array of its parent.
+   Covers branches: 1, 2, 3, 4 (Loop executes), 5 (Condition is false), 7 (Condition is true), 8
+   Setup:
+     PDPage newPage = new PDPage();
+     PDPage prevPage = new PDPage();
+     PDPage page1 = new PDPage();
+     COSDictionary newPageDict = newPage.getCOSObject();
+     COSDictionary prevPageDict = prevPage.getCOSObject(); // This dictionary is not added to kidsArray
+     COSDictionary page1Dict = page1.getCOSObject();
+     COSDictionary parentDict = new COSDictionary();
+     COSArray kidsArray = new COSArray();
+     kidsArray.add(page1Dict);
+     parentDict.setItem(COSName.KIDS, kidsArray);
+     // prevPageDict's parent is set, but prevPageDict is not in parentDict's kids array
+     prevPageDict.setItem(COSName.PARENT, parentDict);
+     page1Dict.setItem(COSName.PARENT, parentDict);
+     PDPageTree pageTree = new PDPageTree();
+   Method calls:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> pageTree.insertAfter(newPage, prevPage));
+   Assertions:
+     // The exception message is checked by assertThrows.
+     // No change to kidsArray or newPageDict parent.
+
+5. insertAfter_emptyKidsArray_throwsIllegalArgumentException
+   Scenario: Verifies that an IllegalArgumentException is thrown when the `kids` array of the parent dictionary is empty, meaning `prevPage` cannot be found.
+   Covers branches: 1, 2, 3, 4 (Loop does not execute), 7 (Condition is true), 8
+   Setup:
+     PDPage newPage = new PDPage();
+     PDPage prevPage = new PDPage();
+     COSDictionary newPageDict = newPage.getCOSObject();
+     COSDictionary prevPageDict = prevPage.getCOSObject();
+     COSDictionary parentDict = new COSDictionary();
+     COSArray kidsArray = new COSArray(); // Empty kids array
+     parentDict.setItem(COSName.KIDS, kidsArray);
+     prevPageDict.setItem(COSName.PARENT, parentDict);
+     PDPageTree pageTree = new PDPageTree();
+   Method calls:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> pageTree.insertAfter(newPage, prevPage));
+   Assertions:
+     // The exception message is checked by assertThrows.
+     // No change to kidsArray or newPageDict parent.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly, insertAfter_prevPageNotFound_throwsIllegalArgumentException, insertAfter_emptyKidsArray_throwsIllegalArgumentException
+- Branch 2: covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly, insertAfter_prevPageNotFound_throwsIllegalArgumentException, insertAfter_emptyKidsArray_throwsIllegalArgumentException
+- Branch 3: covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly, insertAfter_prevPageNotFound_throwsIllegalArgumentException, insertAfter_emptyKidsArray_throwsIllegalArgumentException
+- Branch 4: Loop executes (kids.size() > 0): covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly, insertAfter_prevPageNotFound_throwsIllegalArgumentException
+- Branch 4: Loop does not execute (kids.size() == 0): covered by test insertAfter_emptyKidsArray_throwsIllegalArgumentException
+- Branch 5: Condition is true (prevPage found): covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly
+- Branch 5: Condition is false (prevPage not found in current iteration): covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly, insertAfter_prevPageNotFound_throwsIllegalArgumentException
+- Branch 6: Loop terminates early: covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly
+- Branch 6: Loop continues: covered by test insertAfter_prevPageNotFound_throwsIllegalArgumentException
+- Branch 7: Condition is true (prevPage not found in loop): covered by test insertAfter_prevPageNotFound_throwsIllegalArgumentException, insertAfter_emptyKidsArray_throwsIllegalArgumentException
+- Branch 7: Condition is false (prevPage found in loop): covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly
+- Branch 8: Exception is thrown: covered by test insertAfter_prevPageNotFound_throwsIllegalArgumentException, insertAfter_emptyKidsArray_throwsIllegalArgumentException
+- Branch 8: No exception is thrown: covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly
+- Branch 9: Method is called: covered by test insertAfter_prevPageFoundInMiddle_insertsPageCorrectly, insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly, insertAfter_prevPageFoundAtEnd_insertsPageCorrectly
+- Branch 9: Method is not called: covered by test insertAfter_prevPageNotFound_throwsIllegalArgumentException, insertAfter_emptyKidsArray_throwsIllegalArgumentException
+
+=== METHOD UNDER TEST ===
+Signature: public void insertAfter(PDPage newPage, PDPage prevPage)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDPageTree_insertAfter_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDPageTree_insertAfter_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDPageTree`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDPageTree` (e.g. `PDPageTree obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

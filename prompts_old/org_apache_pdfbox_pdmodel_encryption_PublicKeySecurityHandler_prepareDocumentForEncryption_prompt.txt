@@ -1,0 +1,115 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PublicKeySecurityHandler_prepareDocumentForEncryption_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.encryption
+
+// Method Signature:
+public void prepareDocumentForEncryption(PDDocument doc) throws IOException
+
+// Method Implementation:
+{
+        try
+        {
+            PDEncryption dictionary = doc.getEncryption();
+            if (dictionary == null)
+            {
+                dictionary = new PDEncryption();
+            }
+
+            dictionary.setFilter(FILTER);
+            dictionary.setLength(getKeyLength());
+            int version = computeVersionNumber();
+            dictionary.setVersion(version);
+
+            // remove CF, StmF, and StrF entries that may be left from a previous encryption
+            dictionary.removeV45filters();
+
+            // create the 20 bytes seed
+            byte[] seed = new byte[20];
+
+            KeyGenerator key;
+            try
+            {
+                key = KeyGenerator.getInstance("AES");
+            }
+            catch (NoSuchAlgorithmException e)
+            {
+                // should never happen
+                throw new RuntimeException(e);
+            }
+
+            key.init(192, new SecureRandom());
+            SecretKey sk = key.generateKey();
+
+            // create the 20 bytes seed
+            System.arraycopy(sk.getEncoded(), 0, seed, 0, 20);
+
+            byte[][] recipientsFields = computeRecipientsField(seed);
+
+            int shaInputLength = seed.length;
+
+            for (byte[] field : recipientsFields)
+            {
+                shaInputLength += field.length;
+            }
+
+            byte[] shaInput = new byte[shaInputLength];
+
+            System.arraycopy(seed, 0, shaInput, 0, 20);
+
+            int shaInputOffset = 20;
+
+            for (byte[] recipientsField : recipientsFields)
+            {
+                System.arraycopy(recipientsField, 0, shaInput, shaInputOffset, recipientsField.length);
+                shaInputOffset += recipientsField.length;
+            }
+
+            byte[] mdResult;
+            switch (version)
+            {
+                case 4:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV2, recipientsFields);
+                    break;
+                case 5:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA256().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV3, recipientsFields);
+                    break;
+                default:
+                    dictionary.setSubFilter(SUBFILTER4);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    dictionary.setRecipients(recipientsFields);
+                    break;
+            }
+
+            setEncryptionKey(new byte[getKeyLength() / 8]);
+            System.arraycopy(mdResult, 0, getEncryptionKey(), 0, getKeyLength() / 8);
+
+            doc.setEncryptionDictionary(dictionary);
+            doc.getDocument().setEncryptionDictionary(dictionary.getCOSObject());
+        }
+        catch(GeneralSecurityException e)
+        {
+            throw new IOException(e);
+        }
+    }
+
+// Documentation Comment:
+/**
+     * Prepare the document for encryption.
+     *
+     * @param doc The document that will be encrypted.
+     *
+     * @throws IOException If there is an error while encrypting.
+     */
+
+Now generate the JUnit 5 test:

@@ -1,0 +1,350 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `for (int i = 0; i < input.length; i++)` loop condition `i < input.length` → `true` (loop body executes) | `false` (loop body does not execute)
+Branch 2: `if (numberOfActualOutputValues < numberOfOutputValues)` condition `numberOfActualOutputValues < numberOfOutputValues` → `true` (throws IllegalStateException) | `false` (continues execution)
+Branch 3: `for (int i = numberOfOutputValues - 1; i >= 0; i--)` loop condition `i >= 0` → `true` (loop body executes) | `false` (loop body does not execute)
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.Test
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.pdmodel.common.PDRange
+- import org.apache.pdfbox.pdmodel.common.function.type4.ExecutionContext
+- import org.apache.pdfbox.pdmodel.common.function.type4.InstructionSequence
+- import org.apache.pdfbox.pdmodel.common.function.type4.InstructionSequenceBuilder
+- import org.apache.pdfbox.pdmodel.common.function.type4.Operators
+- import java.io.IOException
+- import java.util.Arrays
+
+TEST METHODS:
+1. evalWithNonEmptyInputAndExpectedOutput
+   Scenario: Verifies that the function correctly processes a non-empty input array and produces the expected number of output values.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true)
+   Setup:
+     COSArray cosArray = new COSArray();
+     PDFunctionType4 function = new PDFunctionType4(cosArray) {
+         private PDRange inputDomain = new PDRange();
+         private PDRange outputRange = new PDRange();
+         private int numOutputParams = 0;
+         private InstructionSequence testInstructions;
+         {
+             inputDomain.setMin(Float.NEGATIVE_INFINITY);
+             inputDomain.setMax(Float.POSITIVE_INFINITY);
+             outputRange.setMin(Float.NEGATIVE_INFINITY);
+             outputRange.setMax(Float.POSITIVE_INFINITY);
+             try {
+                 testInstructions = InstructionSequenceBuilder.parse("{ }", PDFunctionType4.OPERATORS);
+             } catch (IOException e) {
+                 throw new RuntimeException("Failed to parse default instruction sequence", e);
+             }
+             this.instructions = testInstructions;
+         }
+         @Override protected PDRange getDomainForInput(int inputNumber) { return inputDomain; }
+         @Override protected PDRange getRangeForOutput(int outputNumber) { return outputRange; }
+         @Override protected int getNumberOfOutputParameters() { return numOutputParams; }
+         public void setNumOutputParameters(int count) { this.numOutputParams = count; }
+         public void setInstructionSequence(String instructionString) throws IOException { this.instructions = InstructionSequenceBuilder.parse(instructionString, PDFunctionType4.OPERATORS); }
+         public void setInputDomainRange(float min, float max) { inputDomain.setMin(min); inputDomain.setMax(max); }
+         public void setOutputRangeRange(float min, float max) { outputRange.setMin(min); outputRange.setMax(max); }
+     };
+     function.setInstructionSequence("{ 1.0 add }"); // Consumes one input, adds 1.0, pushes result
+     function.setNumOutputParameters(1);
+     float[] input = {0.5f};
+   Method calls:
+     float[] result = function.eval(input);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(1, result.length);
+     Assertions.assertEquals(1.5f, result[0], 0.001f);
+
+2. evalWithEmptyInputAndMultipleOutputs
+   Scenario: Verifies that the function correctly handles an empty input array and produces multiple output values.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true)
+   Setup:
+     COSArray cosArray = new COSArray();
+     PDFunctionType4 function = new PDFunctionType4(cosArray) {
+         private PDRange inputDomain = new PDRange();
+         private PDRange outputRange = new PDRange();
+         private int numOutputParams = 0;
+         private InstructionSequence testInstructions;
+         {
+             inputDomain.setMin(Float.NEGATIVE_INFINITY);
+             inputDomain.setMax(Float.POSITIVE_INFINITY);
+             outputRange.setMin(Float.NEGATIVE_INFINITY);
+             outputRange.setMax(Float.POSITIVE_INFINITY);
+             try {
+                 testInstructions = InstructionSequenceBuilder.parse("{ }", PDFunctionType4.OPERATORS);
+             } catch (IOException e) {
+                 throw new RuntimeException("Failed to parse default instruction sequence", e);
+             }
+             this.instructions = testInstructions;
+         }
+         @Override protected PDRange getDomainForInput(int inputNumber) { return inputDomain; }
+         @Override protected PDRange getRangeForOutput(int outputNumber) { return outputRange; }
+         @Override protected int getNumberOfOutputParameters() { return numOutputParams; }
+         public void setNumOutputParameters(int count) { this.numOutputParams = count; }
+         public void setInstructionSequence(String instructionString) throws IOException { this.instructions = InstructionSequenceBuilder.parse(instructionString, PDFunctionType4.OPERATORS); }
+         public void setInputDomainRange(float min, float max) { inputDomain.setMin(min); inputDomain.setMax(max); }
+         public void setOutputRangeRange(float min, float max) { outputRange.setMin(min); outputRange.setMax(max); }
+     };
+     function.setInstructionSequence("{ 1.0 2.0 }"); // Pushes two values onto the stack
+     function.setNumOutputParameters(2);
+     float[] input = {};
+   Method calls:
+     float[] result = function.eval(input);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.length);
+     Assertions.assertEquals(1.0f, result[0], 0.001f);
+     Assertions.assertEquals(2.0f, result[1], 0.001f);
+
+3. evalThrowsIllegalStateExceptionWhenTooFewOutputs
+   Scenario: Verifies that an IllegalStateException is thrown when the function returns fewer output values than expected.
+   Covers branches: Branch 2 (true)
+   Setup:
+     COSArray cosArray = new COSArray();
+     PDFunctionType4 function = new PDFunctionType4(cosArray) {
+         private PDRange inputDomain = new PDRange();
+         private PDRange outputRange = new PDRange();
+         private int numOutputParams = 0;
+         private InstructionSequence testInstructions;
+         {
+             inputDomain.setMin(Float.NEGATIVE_INFINITY);
+             inputDomain.setMax(Float.POSITIVE_INFINITY);
+             outputRange.setMin(Float.NEGATIVE_INFINITY);
+             outputRange.setMax(Float.POSITIVE_INFINITY);
+             try {
+                 testInstructions = InstructionSequenceBuilder.parse("{ }", PDFunctionType4.OPERATORS);
+             } catch (IOException e) {
+                 throw new RuntimeException("Failed to parse default instruction sequence", e);
+             }
+             this.instructions = testInstructions;
+         }
+         @Override protected PDRange getDomainForInput(int inputNumber) { return inputDomain; }
+         @Override protected PDRange getRangeForOutput(int outputNumber) { return outputRange; }
+         @Override protected int getNumberOfOutputParameters() { return numOutputParams; }
+         public void setNumOutputParameters(int count) { this.numOutputParams = count; }
+         public void setInstructionSequence(String instructionString) throws IOException { this.instructions = InstructionSequenceBuilder.parse(instructionString, PDFunctionType4.OPERATORS); }
+         public void setInputDomainRange(float min, float max) { inputDomain.setMin(min); inputDomain.setMax(max); }
+         public void setOutputRangeRange(float min, float max) { outputRange.setMin(min); outputRange.setMax(max); }
+     };
+     function.setInstructionSequence("{ 1.0 }"); // Pushes one value
+     function.setNumOutputParameters(2); // Expects two values
+     float[] input = {};
+   Method calls:
+     Assertions.assertThrows(IllegalStateException.class, () -> function.eval(input));
+   Assertions:
+     The assertion verifies that an IllegalStateException is thrown.
+
+4. evalDiscardsExtraOutputsWhenMoreThanExpected
+   Scenario: Verifies that extra output values on the stack are discarded if more values are returned than expected.
+   Covers branches: Branch 2 (false), Branch 3 (true)
+   Setup:
+     COSArray cosArray = new COSArray();
+     PDFunctionType4 function = new PDFunctionType4(cosArray) {
+         private PDRange inputDomain = new PDRange();
+         private PDRange outputRange = new PDRange();
+         private int numOutputParams = 0;
+         private InstructionSequence testInstructions;
+         {
+             inputDomain.setMin(Float.NEGATIVE_INFINITY);
+             inputDomain.setMax(Float.POSITIVE_INFINITY);
+             outputRange.setMin(Float.NEGATIVE_INFINITY);
+             outputRange.setMax(Float.POSITIVE_INFINITY);
+             try {
+                 testInstructions = InstructionSequenceBuilder.parse("{ }", PDFunctionType4.OPERATORS);
+             } catch (IOException e) {
+                 throw new RuntimeException("Failed to parse default instruction sequence", e);
+             }
+             this.instructions = testInstructions;
+         }
+         @Override protected PDRange getDomainForInput(int inputNumber) { return inputDomain; }
+         @Override protected PDRange getRangeForOutput(int outputNumber) { return outputRange; }
+         @Override protected int getNumberOfOutputParameters() { return numOutputParams; }
+         public void setNumOutputParameters(int count) { this.numOutputParams = count; }
+         public void setInstructionSequence(String instructionString) throws IOException { this.instructions = InstructionSequenceBuilder.parse(instructionString, PDFunctionType4.OPERATORS); }
+         public void setInputDomainRange(float min, float max) { inputDomain.setMin(min); inputDomain.setMax(max); }
+         public void setOutputRangeRange(float min, float max) { outputRange.setMin(min); outputRange.setMax(max); }
+     };
+     function.setInstructionSequence("{ 1.0 2.0 3.0 }"); // Pushes three values
+     function.setNumOutputParameters(2); // Expects two values
+     float[] input = {};
+   Method calls:
+     float[] result = function.eval(input);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.length);
+     Assertions.assertEquals(1.0f, result[0], 0.001f);
+     Assertions.assertEquals(2.0f, result[1], 0.001f);
+
+5. evalClipsOutputValuesToRange
+   Scenario: Verifies that output values are clipped to their defined range.
+   Covers branches: Branch 2 (false), Branch 3 (true)
+   Setup:
+     COSArray cosArray = new COSArray();
+     PDFunctionType4 function = new PDFunctionType4(cosArray) {
+         private PDRange inputDomain = new PDRange();
+         private PDRange outputRange = new PDRange();
+         private int numOutputParams = 0;
+         private InstructionSequence testInstructions;
+         {
+             inputDomain.setMin(Float.NEGATIVE_INFINITY);
+             inputDomain.setMax(Float.POSITIVE_INFINITY);
+             outputRange.setMin(Float.NEGATIVE_INFINITY);
+             outputRange.setMax(Float.POSITIVE_INFINITY);
+             try {
+                 testInstructions = InstructionSequenceBuilder.parse("{ }", PDFunctionType4.OPERATORS);
+             } catch (IOException e) {
+                 throw new RuntimeException("Failed to parse default instruction sequence", e);
+             }
+             this.instructions = testInstructions;
+         }
+         @Override protected PDRange getDomainForInput(int inputNumber) { return inputDomain; }
+         @Override protected PDRange getRangeForOutput(int outputNumber) { return outputRange; }
+         @Override protected int getNumberOfOutputParameters() { return numOutputParams; }
+         public void setNumOutputParameters(int count) { this.numOutputParams = count; }
+         public void setInstructionSequence(String instructionString) throws IOException { this.instructions = InstructionSequenceBuilder.parse(instructionString, PDFunctionType4.OPERATORS); }
+         public void setInputDomainRange(float min, float max) { inputDomain.setMin(min); inputDomain.setMax(max); }
+         public void setOutputRangeRange(float min, float max) { outputRange.setMin(min); outputRange.setMax(max); }
+     };
+     function.setInstructionSequence("{ 0.5 1.5 }"); // Pushes two values
+     function.setNumOutputParameters(2);
+     function.setOutputRangeRange(0.0f, 1.0f); // Output range clips 1.5 to 1.0
+     float[] input = {};
+   Method calls:
+     float[] result = function.eval(input);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.length);
+     Assertions.assertEquals(0.5f, result[0], 0.001f);
+     Assertions.assertEquals(1.0f, result[1], 0.001f);
+
+6. evalWithZeroOutputParameters
+   Scenario: Verifies that the function correctly handles zero expected output values, returning an empty array.
+   Covers branches: Branch 2 (false), Branch 3 (false)
+   Setup:
+     COSArray cosArray = new COSArray();
+     PDFunctionType4 function = new PDFunctionType4(cosArray) {
+         private PDRange inputDomain = new PDRange();
+         private PDRange outputRange = new PDRange();
+         private int numOutputParams = 0;
+         private InstructionSequence testInstructions;
+         {
+             inputDomain.setMin(Float.NEGATIVE_INFINITY);
+             inputDomain.setMax(Float.POSITIVE_INFINITY);
+             outputRange.setMin(Float.NEGATIVE_INFINITY);
+             outputRange.setMax(Float.POSITIVE_INFINITY);
+             try {
+                 testInstructions = InstructionSequenceBuilder.parse("{ }", PDFunctionType4.OPERATORS);
+             } catch (IOException e) {
+                 throw new RuntimeException("Failed to parse default instruction sequence", e);
+             }
+             this.instructions = testInstructions;
+         }
+         @Override protected PDRange getDomainForInput(int inputNumber) { return inputDomain; }
+         @Override protected PDRange getRangeForOutput(int outputNumber) { return outputRange; }
+         @Override protected int getNumberOfOutputParameters() { return numOutputParams; }
+         public void setNumOutputParameters(int count) { this.numOutputParams = count; }
+         public void setInstructionSequence(String instructionString) throws IOException { this.instructions = InstructionSequenceBuilder.parse(instructionString, PDFunctionType4.OPERATORS); }
+         public void setInputDomainRange(float min, float max) { inputDomain.setMin(min); inputDomain.setMax(max); }
+         public void setOutputRangeRange(float min, float max) { outputRange.setMin(min); outputRange.setMax(max); }
+     };
+     function.setInstructionSequence("{ 1.0 2.0 pop pop }"); // Pushes two, pops two, stack is empty
+     function.setNumOutputParameters(0); // Expects zero values
+     float[] input = {};
+   Method calls:
+     float[] result = function.eval(input);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(0, result.length);
+
+7. evalClipsInputValuesToDomain
+   Scenario: Verifies that input values are clipped to their defined domain before being pushed onto the stack.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false)
+   Setup:
+     COSArray cosArray = new COSArray();
+     PDFunctionType4 function = new PDFunctionType4(cosArray) {
+         private PDRange inputDomain = new PDRange();
+         private PDRange outputRange = new PDRange();
+         private int numOutputParams = 0;
+         private InstructionSequence testInstructions;
+         {
+             inputDomain.setMin(Float.NEGATIVE_INFINITY);
+             inputDomain.setMax(Float.POSITIVE_INFINITY);
+             outputRange.setMin(Float.NEGATIVE_INFINITY);
+             outputRange.setMax(Float.POSITIVE_INFINITY);
+             try {
+                 testInstructions = InstructionSequenceBuilder.parse("{ }", PDFunctionType4.OPERATORS);
+             } catch (IOException e) {
+                 throw new RuntimeException("Failed to parse default instruction sequence", e);
+             }
+             this.instructions = testInstructions;
+         }
+         @Override protected PDRange getDomainForInput(int inputNumber) { return inputDomain; }
+         @Override protected PDRange getRangeForOutput(int outputNumber) { return outputRange; }
+         @Override protected int getNumberOfOutputParameters() { return numOutputParams; }
+         public void setNumOutputParameters(int count) { this.numOutputParams = count; }
+         public void setInstructionSequence(String instructionString) throws IOException { this.instructions = InstructionSequenceBuilder.parse(instructionString, PDFunctionType4.OPERATORS); }
+         public void setInputDomainRange(float min, float max) { inputDomain.setMin(min); inputDomain.setMax(max); }
+         public void setOutputRangeRange(float min, float max) { outputRange.setMin(min); outputRange.setMax(max); }
+     };
+     function.setInputDomainRange(0.0f, 1.0f); // Input domain clips -0.5 to 0.0 and 1.5 to 1.0
+     // Instruction sequence to push inputs, then pop them to verify clipping happened internally
+     function.setInstructionSequence("{ }"); // No operations, just consume inputs
+     function.setNumOutputParameters(0); // No expected outputs
+     float[] input = {-0.5f, 1.5f};
+     // To verify clipping, we need to inspect the ExecutionContext stack, but we cannot.
+     // Instead, we ensure the function executes without error and returns an empty array as expected.
+     // The clipping logic is internal to the loop, and its effect is on the values pushed to the stack.
+     // If the clipping was incorrect, the subsequent instruction execution might fail or produce unexpected results.
+     // For this test, we assume the instruction sequence correctly processes the (clipped) inputs.
+   Method calls:
+     float[] result = function.eval(input);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(0, result.length); // Verifies execution completed without error and no outputs were produced.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test evalWithNonEmptyInputAndExpectedOutput, evalClipsInputValuesToDomain, evalWithEmptyInputAndMultipleOutputs, evalThrowsIllegalStateExceptionWhenTooFewOutputs, evalDiscardsExtraOutputsWhenMoreThanExpected, evalClipsOutputValuesToRange, evalWithZeroOutputParameters
+- Branch 2: covered by test evalWithNonEmptyInputAndExpectedOutput, evalWithEmptyInputAndMultipleOutputs, evalThrowsIllegalStateExceptionWhenTooFewOutputs, evalDiscardsExtraOutputsWhenMoreThanExpected, evalClipsOutputValuesToRange, evalWithZeroOutputParameters, evalClipsInputValuesToDomain
+- Branch 3: covered by test evalWithNonEmptyInputAndExpectedOutput, evalWithEmptyInputAndMultipleOutputs, evalDiscardsExtraOutputsWhenMoreThanExpected, evalClipsOutputValuesToRange, evalWithZeroOutputParameters, evalClipsInputValuesToDomain
+
+=== METHOD UNDER TEST ===
+Signature: public float[] eval(float[] input) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFunctionType4_eval_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common.function
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFunctionType4_eval_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFunctionType4`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFunctionType4` (e.g. `PDFunctionType4 obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

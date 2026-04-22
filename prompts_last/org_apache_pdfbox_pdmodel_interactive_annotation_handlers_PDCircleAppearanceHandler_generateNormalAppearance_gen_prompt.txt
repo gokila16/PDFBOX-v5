@@ -1,0 +1,145 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSNumber
+- org.apache.pdfbox.pdmodel.common.PDRectangle
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationCircle
+- org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. generateNormalAppearance_happyPath
+   Scenario: Verifies that the normal appearance is generated correctly for a valid PDAnnotationCircle.
+   Setup: 
+     - PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation(); // TODO: Provide a valid PDAnnotationCircle instance
+     - PDCircleAppearanceHandler instance = new PDCircleAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertNotNull(annotation.getNormalAppearanceStream()) // Check that the normal appearance stream is not null
+
+2. generateNormalAppearance_withCloudyBorderEffect
+   Scenario: Verifies that the normal appearance is generated correctly when a cloudy border effect is applied.
+   Setup: 
+     - PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation(); // TODO: Provide a valid PDAnnotationCircle instance with cloudy border effect
+     - PDCircleAppearanceHandler instance = new PDCircleAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertEquals(PDBorderEffectDictionary.STYLE_CLOUDY, annotation.getBorderEffect().getStyle()) // Check that the border effect style is cloudy
+
+3. generateNormalAppearance_ioException
+   Scenario: Verifies that an IOException is handled correctly when an error occurs during appearance generation.
+   Setup: 
+     - PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation(); // TODO: Provide a valid PDAnnotationCircle instance that triggers IOException
+     - PDCircleAppearanceHandler instance = new PDCircleAppearanceHandler(annotation);
+   Method calls: 
+     - Assertions.assertThrows(IOException.class, () -> instance.generateNormalAppearance())
+   Assertions: 
+     - Assertions.assertTrue(LOG.isErrorEnabled()) // Check that an error was logged during the IOException handling
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+Implementation:
+{
+        float lineWidth = getLineWidth();
+        PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation();
+        try (PDAppearanceContentStream contentStream = getNormalAppearanceAsContentStream())
+        {
+            boolean hasStroke = contentStream.setStrokingColorOnDemand(getColor());
+            boolean hasBackground = contentStream
+                    .setNonStrokingColorOnDemand(annotation.getInteriorColor());
+
+            setOpacity(contentStream, annotation.getConstantOpacity());
+
+            contentStream.setBorderLine(lineWidth, annotation.getBorderStyle(), annotation.getBorder());
+            PDBorderEffectDictionary borderEffect = annotation.getBorderEffect();
+
+            if (borderEffect != null && borderEffect.getStyle().equals(PDBorderEffectDictionary.STYLE_CLOUDY))
+            {
+                CloudyBorder cloudyBorder = new CloudyBorder(contentStream,
+                    borderEffect.getIntensity(), lineWidth, getRectangle());
+                cloudyBorder.createCloudyEllipse(annotation.getRectDifference());
+                annotation.setRectangle(cloudyBorder.getRectangle());
+                annotation.setRectDifference(cloudyBorder.getRectDifference());
+                PDAppearanceStream appearanceStream = annotation.getNormalAppearanceStream();
+                appearanceStream.setBBox(cloudyBorder.getBBox());
+                appearanceStream.setMatrix(cloudyBorder.getMatrix());
+            }
+            else
+            {
+                // Acrobat applies a padding to each side of the bbox so the line is completely within
+                // the bbox.
+
+                PDRectangle borderBox = handleBorderBox(annotation, lineWidth);
+
+                // lower left corner
+                float x0 = borderBox.getLowerLeftX();
+                float y0 = borderBox.getLowerLeftY();
+                // upper right corner
+                float x1 = borderBox.getUpperRightX();
+                float y1 = borderBox.getUpperRightY();
+                // mid points
+                float xm = x0 + borderBox.getWidth() / 2;
+                float ym = y0 + borderBox.getHeight() / 2;
+                // see http://spencermortensen.com/articles/bezier-circle/
+                // the below number was calculated from sampling content streams
+                // generated using Adobe Reader
+                float magic = 0.55555417f;
+                // control point offsets
+                float vOffset = borderBox.getHeight() / 2 * magic;
+                float hOffset = borderBox.getWidth() / 2 * magic;
+
+                contentStream.moveTo(xm, y1);
+                contentStream.curveTo((xm + hOffset), y1, x1, (ym + vOffset), x1, ym);
+                contentStream.curveTo(x1, (ym - vOffset), (xm + hOffset), y0, xm, y0);
+                contentStream.curveTo((xm - hOffset), y0, x0, (ym - vOffset), x0, ym);
+                contentStream.curveTo(x0, (ym + vOffset), (xm - hOffset), y1, xm, y1);
+                contentStream.closePath();
+            }
+
+            contentStream.drawShape(lineWidth, hasStroke, hasBackground);
+        }
+        catch (IOException e)
+        {
+            LOG.error(e);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDCircleAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

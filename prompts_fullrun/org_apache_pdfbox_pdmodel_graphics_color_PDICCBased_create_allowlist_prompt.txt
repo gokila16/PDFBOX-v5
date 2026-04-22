@@ -1,0 +1,248 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDResources.setResourceCache
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.ResourceCache;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDICCBased_create_Test {
+
+    @Test
+    public void createWithNullIccArrayThrowsIOException() throws Exception {
+        COSArray iccArray = (COSArray) null;
+        PDResources resources = (PDResources) null;
+        Assertions.assertThrows(IOException.class, () -> PDICCBased.create(iccArray, resources));
+    }
+
+    @Test
+    public void createWithIccArrayTooSmallThrowsIOException() throws Exception {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED); // Only one element
+        PDResources resources = (PDResources) null;
+        Assertions.assertThrows(IOException.class, () -> PDICCBased.create(iccArray, resources));
+    }
+
+    @Test
+    public void createWithoutResourcesReturnsNewInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        iccArray.add(cosStream);
+        PDResources resources = (PDResources) null;
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+    }
+
+    @Test
+    public void createWithNonCOSObjectBaseReturnsNewInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        iccArray.add(COSName.DEFAULT); // COSName is not a COSObject
+        PDResources resources = new PDResources();
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+    }
+
+    @Test
+    public void createWithResourcesAndNullResourceCacheReturnsNewInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        COSObject indirect = new COSObject(cosStream);
+        iccArray.add(indirect);
+        PDResources resources = new PDResources();
+        // PDResources constructor initializes resourceCache to null by default,
+        // so getResourceCache() will return null.
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+    }
+
+    @Test
+    public void createWithCachedPDICCBasedReturnsCachedInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        COSObject indirect = new COSObject(cosStream);
+        iccArray.add(indirect);
+        PDICCBased cachedSpace = new PDICCBased(iccArray); // Accessible because test class is in same package
+        
+        ResourceCache resourceCache = new ResourceCache();
+        resourceCache.put(indirect, cachedSpace);
+        
+        PDResources resources = new PDResources();
+        resources.setResourceCache(resourceCache);
+        
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertSame(cachedSpace, result);
+    }
+
+    @Test
+    public void createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        COSObject indirect = new COSObject(cosStream);
+        iccArray.add(indirect);
+        PDColorSpace nonIccSpace = PDColorSpace.create(COSName.DEVICERGB, (PDResources) null, false); // Example non-ICC PDColorSpace
+        
+        ResourceCache resourceCache = new ResourceCache();
+        resourceCache.put(indirect, nonIccSpace); // Put a non-ICCBased instance into the cache
+        
+        PDResources resources = new PDResources();
+        resources.setResourceCache(resourceCache);
+        
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+        Assertions.assertNotSame(nonIccSpace, result);
+        // Verify ResourceCache.put was called with 'indirect' and 'result'
+        Assertions.assertSame(result, resourceCache.getColorSpace(indirect));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public static PDICCBased create(COSArray iccArray, PDResources resources) throws IOException
+
+// Implementation:
+{
+        checkArray(iccArray);
+        COSBase base = iccArray.get(1);
+        if (base instanceof COSObject && resources != null)
+        {
+            ResourceCache resourceCache = resources.getResourceCache();
+            if (resourceCache != null)
+            {
+                COSObject indirect = (COSObject) base;
+                PDColorSpace space = resourceCache.getColorSpace(indirect);
+                if (space instanceof PDICCBased)
+                {
+                    return (PDICCBased) space;
+                }
+                else
+                {
+                    PDICCBased newSpace = new PDICCBased(iccArray);
+                    resourceCache.put(indirect, newSpace);
+                    return newSpace;
+                }
+            }
+        }
+        return new PDICCBased(iccArray);
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDICCBased_create_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Transparency
+//   import java.awt.color.CMMException
+//   import java.awt.color.ColorSpace
+//   import java.awt.color.ICC_ColorSpace
+//   import java.awt.color.ICC_Profile
+//   import java.awt.color.ProfileDataException
+//   import java.awt.image.BufferedImage
+//   import java.awt.image.ComponentColorModel
+//   import java.awt.image.DataBuffer
+//   import java.awt.image.WritableRaster
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.nio.charset.StandardCharsets
+//   import java.util.Arrays
+//   import java.util.List
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSFloat
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.ResourceCache
+//   import org.apache.pdfbox.pdmodel.common.PDRange
+//   import org.apache.pdfbox.pdmodel.common.PDStream
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSArray
+//     [Public Method] public void add( COSBase object )
+//     [Public Method] public void add( COSObjectable object )
+//     [Public Method] public void add( int i, COSBase object)
+//     [Public Method] public void addAll( Collection<COSBase> objectsList )
+//     [Public Method] public void addAll( COSArray objectList )
+//     [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+//     [Public Method] public void clear()
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public int getInt( int index, int defaultValue )
+//     [Public Method] public String getName( int index, String defaultValue )
+//     [Public Method] public COSBase getObject( int index )
+//     [Public Method] public String getString( int index, String defaultValue )
+//     [Public Method] public void growToSize( int size, COSBase object )
+//     [Public Method] public int indexOf(COSBase object)
+//     [Public Method] public int indexOfObject(COSBase object)
+//     [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+//     [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+//     [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+//     [Public Method] public COSBase remove( int i )
+//     [Public Method] public boolean remove( COSBase o )
+//     [Public Method] public void removeAll( Collection<COSBase> objectsList )
+//     [Public Method] public boolean removeObject(COSBase o)
+//     [Public Method] public void retainAll( Collection<COSBase> objectsList )
+//     [Public Method] public void set( int index, COSBase object )
+//     [Public Method] public void set( int index, COSObjectable object )
+//     [Public Method] public void setFloatArray( float[] value )
+//     [Public Method] public void setString( int index, String string )
+//     [Public Method] public List<String> toCOSNameStringList()
+//     [Public Method] public List<Float> toCOSNumberFloatList()
+//     [Public Method] public List<Integer> toCOSNumberIntegerList()
+//     [Public Method] public List<String> toCOSStringStringList()
+//     [Public Method] public float[] toFloatArray()
+//   Class: COSObject
+//     [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+//     [Public Method] public COSBase getObject()
+//     [Public Final Method] public final void setToNull()
+//   Class: PDColorSpace
+//     [Public Static Method] public static PDColorSpace create(COSBase colorSpace,
+                                      PDResources resources,
+                                      boolean wasDefault)
+                                      throws IOException
+//   Class: PDResources
+//     [Public Method] public COSName add(PDPropertyList properties)
+//     [Public Method] public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+//     [Public Method] public PDExtendedGraphicsState getExtGState(COSName name)
+//     [Public Method] public PDFont getFont(COSName name) throws IOException
+//     [Public Method] public PDAbstractPattern getPattern(COSName name) throws IOException
+//     [Public Method] public PDPropertyList getProperties(COSName name)
+//     [Public Method] public PDShading getShading(COSName name) throws IOException
+//     [Public Method] public PDXObject getXObject(COSName name) throws IOException
+//     [Public Method] public boolean isImageXObject(COSName name)
+//     [Public Method] private void put(COSName kind, COSName name, COSObjectable object)
+
+
+Generate the corrected test class now:

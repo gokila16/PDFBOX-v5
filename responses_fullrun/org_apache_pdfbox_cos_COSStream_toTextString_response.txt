@@ -1,0 +1,55 @@
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSStream;
+
+public class COSStream_toTextString_Test {
+
+    @Test
+    public void toTextString_happyPath_simpleContent() {
+        byte[] contentBytes = "Hello World".getBytes(StandardCharsets.UTF_8);
+        COSStream cosStream = new COSStream(contentBytes);
+        String result = cosStream.toTextString();
+        assertEquals("Hello World", result);
+    }
+
+    @Test
+    public void toTextString_happyPath_emptyContent() {
+        byte[] contentBytes = new byte[0];
+        COSStream cosStream = new COSStream(contentBytes);
+        String result = cosStream.toTextString();
+        assertEquals("", result);
+    }
+
+    @Test
+    public void toTextString_exceptionPath_ioExceptionDuringRead() {
+        InputStream throwingInputStream = new InputStream() {
+            private boolean firstReadAttempt = true;
+
+            @Override
+            public int read() throws IOException {
+                if (firstReadAttempt) {
+                    firstReadAttempt = false;
+                    throw new IOException("Simulated IOException during read()");
+                }
+                return -1; // End of stream after the first attempt
+            }
+
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                if (firstReadAttempt) {
+                    firstReadAttempt = false;
+                    throw new IOException("Simulated IOException during read(byte[], int, int)");
+                }
+                return -1; // End of stream after the first attempt
+            }
+        };
+        COSStream cosStream = new COSStream(throwingInputStream);
+        String result = cosStream.toTextString();
+        assertEquals("", result);
+    }
+}

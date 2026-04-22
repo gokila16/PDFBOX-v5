@@ -1,0 +1,106 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: AppearanceGeneratorHelper_setAppearanceValue_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.interactive.form
+
+// Method Signature:
+public void setAppearanceValue(String apValue) throws IOException
+
+// Method Implementation:
+{
+        value = getFormattedValue(apValue);
+
+        // Treat multiline field values in single lines as single lime values.
+        // This is in line with how Adobe Reader behaves when entering text
+        // interactively but NOT how it behaves when the field value has been
+        // set programmatically and Reader is forced to generate the appearance
+        // using PDAcroForm.setNeedAppearances
+        // see PDFBOX-3911
+        if (field instanceof PDTextField && !((PDTextField) field).isMultiline())
+        {
+            value = value.replaceAll("\\u000D\\u000A|[\\u000A\\u000B\\u000C\\u000D\\u0085\\u2028\\u2029]", " ");
+        }
+
+        for (PDAnnotationWidget widget : field.getWidgets())
+        {
+            if (widget.getCOSObject().containsKey("PMD"))
+            {
+                LOG.warn("widget of field " + field.getFullyQualifiedName() + " is a PaperMetaData widget, no appearance stream created");
+                continue;
+            }
+
+            // some fields have the /Da at the widget level if the
+            // widgets differ in layout.
+            PDDefaultAppearanceString acroFormAppearance = defaultAppearance;
+
+            if (widget.getCOSObject().getDictionaryObject(COSName.DA) != null)
+            {
+                defaultAppearance = getWidgetDefaultAppearanceString(widget);
+            }
+
+            PDRectangle rect = widget.getRectangle();
+            if (rect == null)
+            {
+                widget.getCOSObject().removeItem(COSName.AP);
+                LOG.warn("widget of field " + field.getFullyQualifiedName() + " has no rectangle, no appearance stream created");
+                continue;
+            }
+
+            PDAppearanceDictionary appearanceDict = widget.getAppearance();
+            if (appearanceDict == null)
+            {
+                appearanceDict = new PDAppearanceDictionary();
+                widget.setAppearance(appearanceDict);
+            }
+
+            PDAppearanceEntry appearance = appearanceDict.getNormalAppearance();
+            // TODO support appearances other than "normal"
+
+            PDAppearanceStream appearanceStream;
+            if (isValidAppearanceStream(appearance))
+            {
+                appearanceStream = appearance.getAppearanceStream();
+            }
+            else
+            {
+                appearanceStream = prepareNormalAppearanceStream(widget);
+                appearanceDict.setNormalAppearance(appearanceStream);
+                // TODO support appearances other than "normal"
+            }
+            PDAppearanceCharacteristicsDictionary appearanceCharacteristics =
+                    widget.getAppearanceCharacteristics();
+
+            /*
+             * Adobe Acrobat always recreates the complete appearance stream if there is an appearance characteristics
+             * entry (the widget dictionaries MK entry). In addition if there is no content yet also create the appearance
+             * stream from the entries.
+             *
+             */
+            if (appearanceCharacteristics != null || appearanceStream.getContentStream().getLength() == 0)
+            {
+                initializeAppearanceContent(widget, appearanceCharacteristics, appearanceStream);
+            }
+
+            setAppearanceContent(widget, appearanceStream);
+
+
+            // restore the field level appearance
+            defaultAppearance =  acroFormAppearance;
+        }
+    }
+
+// Documentation Comment:
+/**
+     * This is the public method for setting the appearance stream.
+     *
+     * @param apValue the String value which the appearance should represent
+     * @throws IOException If there is an error creating the stream.
+     */
+
+Now generate the JUnit 5 test:

@@ -1,0 +1,102 @@
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDPage;
+import java.util.ArrayList;
+import java.util.List;
+
+public class PDPageTree_add_Test {
+
+    @Test
+    @DisplayName("addPageToSingleLevelTree: Verifies that a page is correctly added to a page tree where the root has no parent, and ancestor counts are updated correctly.")
+    void addPageToSingleLevelTree() {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        rootDictionary.setItem(COSName.KIDS, kidsArray);
+        rootDictionary.setInt(COSName.COUNT, 0);
+        // rootDictionary has no parent, so getCOSDictionary(COSName.PARENT, COSName.P) will return null after the first iteration.
+        PDPageTree pageTree = new PDPageTree(rootDictionary); // Assuming constructor PDPageTree(COSDictionary)
+        COSDictionary pageCOSObject = new COSDictionary();
+        PDPage page = new PDPage(pageCOSObject);
+
+        // Method calls:
+        pageTree.add(page);
+
+        // Assertions:
+        COSDictionary actualPageParent = rootDictionary.getCOSDictionary(COSName.PARENT, (COSDictionary) null);
+        Assertions.assertSame(rootDictionary, actualPageParent);
+        COSArray actualKids = rootDictionary.getCOSArray(COSName.KIDS);
+        Assertions.assertSame(kidsArray, actualKids);
+        Assertions.assertEquals(1, ((ArrayList) actualKids).size()); // Using ArrayList.size() due to COSArray dependency signature limitation
+        Assertions.assertSame(pageCOSObject, actualKids.getObject(0));
+        Assertions.assertEquals(1, rootDictionary.getInt(COSName.COUNT, 0));
+    }
+
+    @Test
+    @DisplayName("addPageToMultiLevelTree: Verifies that a page is correctly added to a page tree with multiple levels of ancestors, and all ancestor counts are updated.")
+    void addPageToMultiLevelTree() {
+        // Setup:
+        COSDictionary grandparentDictionary = new COSDictionary();
+        grandparentDictionary.setInt(COSName.COUNT, 10);
+        COSDictionary parentOfRootDictionary = new COSDictionary();
+        parentOfRootDictionary.setItem(COSName.PARENT, grandparentDictionary);
+        parentOfRootDictionary.setInt(COSName.COUNT, 5);
+        COSDictionary rootDictionary = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        rootDictionary.setItem(COSName.KIDS, kidsArray);
+        rootDictionary.setItem(COSName.PARENT, parentOfRootDictionary);
+        rootDictionary.setInt(COSName.COUNT, 0);
+        PDPageTree pageTree = new PDPageTree(rootDictionary);
+        COSDictionary pageCOSObject = new COSDictionary();
+        PDPage page = new PDPage(pageCOSObject);
+
+        // Method calls:
+        pageTree.add(page);
+
+        // Assertions:
+        COSDictionary actualPageParent = pageCOSObject.getCOSDictionary(COSName.PARENT, (COSDictionary) null);
+        Assertions.assertSame(rootDictionary, actualPageParent);
+        COSArray actualKids = rootDictionary.getCOSArray(COSName.KIDS);
+        Assertions.assertSame(kidsArray, actualKids);
+        Assertions.assertEquals(1, ((ArrayList) actualKids).size()); // Using ArrayList.size() due to COSArray dependency signature limitation
+        Assertions.assertSame(pageCOSObject, actualKids.getObject(0));
+        Assertions.assertEquals(1, rootDictionary.getInt(COSName.COUNT, 0));
+        Assertions.assertEquals(6, parentOfRootDictionary.getInt(COSName.COUNT, 0));
+        Assertions.assertEquals(11, grandparentDictionary.getInt(COSName.COUNT, 0));
+    }
+
+    @Test
+    @DisplayName("addNullPageThrowsNullPointerException: Verifies that adding a null PDPage object throws a NullPointerException.")
+    void addNullPageThrowsNullPointerException() {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        rootDictionary.setItem(COSName.KIDS, new COSArray());
+        PDPageTree pageTree = new PDPageTree(rootDictionary);
+        PDPage page = (PDPage) null;
+
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> pageTree.add(page));
+    }
+
+    @Test
+    @DisplayName("addPageWhenRootKidsArrayIsNullThrowsNullPointerException: Verifies that adding a page throws a NullPointerException if the root's KIDS array is not initialized.")
+    void addPageWhenRootKidsArrayIsNullThrowsNullPointerException() {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        // Do NOT set COSName.KIDS item, so root.getCOSArray(COSName.KIDS) will return null.
+        PDPageTree pageTree = new PDPageTree(rootDictionary);
+        COSDictionary pageCOSObject = new COSDictionary();
+        PDPage page = new PDPage(pageCOSObject);
+
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> pageTree.add(page));
+    }
+}
+```

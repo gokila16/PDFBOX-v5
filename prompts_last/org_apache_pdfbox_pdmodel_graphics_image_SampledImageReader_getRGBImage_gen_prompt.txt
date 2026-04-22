@@ -1,0 +1,117 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Rectangle
+- java.awt.image.BufferedImage
+- java.io.IOException
+- org.apache.pdfbox.cos.COSArray
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathTest
+   Scenario: Verifies that a valid PDImage returns a non-null BufferedImage.
+   Setup: 
+     - PDImage pdImage = // TODO: parameter could not be resolved
+     - Rectangle region = new Rectangle(0, 0, 100, 100);
+     - int subsampling = 1;
+     - COSArray colorKey = new COSArray();
+   Method calls: BufferedImage result = SampledImageReader.getRGBImage(pdImage, region, subsampling, colorKey);
+   Assertions: Assertions.assertNotNull(result);
+
+2. emptyImageTest
+   Scenario: Verifies that an IOException is thrown when the PDImage is empty.
+   Setup: 
+     - PDImage pdImage = // TODO: parameter could not be resolved
+     - Rectangle region = new Rectangle(0, 0, 100, 100);
+     - int subsampling = 1;
+     - COSArray colorKey = new COSArray();
+   Method calls: 
+     - Assertions.assertThrows(IOException.class, () -> SampledImageReader.getRGBImage(pdImage, region, subsampling, colorKey));
+
+3. invalidSubsamplingTest
+   Scenario: Verifies that an IOException is thrown when subsampling is zero.
+   Setup: 
+     - PDImage pdImage = // TODO: parameter could not be resolved
+     - Rectangle region = new Rectangle(0, 0, 100, 100);
+     - int subsampling = 0;
+     - COSArray colorKey = new COSArray();
+   Method calls: 
+     - Assertions.assertThrows(IOException.class, () -> SampledImageReader.getRGBImage(pdImage, region, subsampling, colorKey));
+
+=== METHOD UNDER TEST ===
+Signature: public static BufferedImage getRGBImage(PDImage pdImage, Rectangle region, int subsampling,
+                                            COSArray colorKey) throws IOException
+
+Implementation:
+{
+        if (pdImage.isEmpty())
+        {
+            throw new IOException("Image stream is empty");
+        }
+        Rectangle clipped = clipRegion(pdImage, region);
+
+        // get parameters, they must be valid or have been repaired
+        final PDColorSpace colorSpace = pdImage.getColorSpace();
+        final int numComponents = colorSpace.getNumberOfComponents();
+        final int width = (int) Math.ceil(clipped.getWidth() / subsampling);
+        final int height = (int) Math.ceil(clipped.getHeight() / subsampling);
+        final int bitsPerComponent = pdImage.getBitsPerComponent();
+
+        if (width <= 0 || height <= 0 || pdImage.getWidth() <= 0 || pdImage.getHeight() <= 0)
+        {
+            throw new IOException("image width and height must be positive");
+        }
+
+        try
+        {
+            if (bitsPerComponent == 1 && colorKey == null && numComponents == 1)
+            {
+                return from1Bit(pdImage, clipped, subsampling, width, height);
+            }
+
+            // An AWT raster must use 8/16/32 bits per component. Images with < 8bpc
+            // will be unpacked into a byte-backed raster. Images with 16bpc will be reduced
+            // in depth to 8bpc as they will be drawn to TYPE_INT_RGB images anyway. All code
+            // in PDColorSpace#toRGBImage expects an 8-bit range, i.e. 0-255.
+            // Interleaved raster allows chunk-copying for 8-bit images.
+            WritableRaster raster = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, width, height,
+                    numComponents, new Point(0, 0));
+            final float[] defaultDecode = pdImage.getColorSpace().getDefaultDecode(8);
+            final float[] decode = getDecodeArray(pdImage);
+            if (bitsPerComponent == 8 && colorKey == null && Arrays.equals(decode, defaultDecode))
+            {
+                // convert image, faster path for non-decoded, non-colormasked 8-bit images
+                return from8bit(pdImage, raster, clipped, subsampling, width, height);
+            }
+            return fromAny(pdImage, raster, colorKey, clipped, subsampling, width, height);
+        }
+        catch (NegativeArraySizeException | IllegalArgumentException ex)
+        {
+            throw new IOException(ex);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: SampledImageReader_getRGBImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

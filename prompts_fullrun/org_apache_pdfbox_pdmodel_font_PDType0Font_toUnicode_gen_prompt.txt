@@ -1,0 +1,347 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (unicode != null)` → `return unicode` | continue
+Branch 2: `if (getToUnicodeCMap() != null)` → `return Character.toString((char) code)` | continue
+Branch 3: `if ((isCMapPredefined || isDescendantCJK) && cMapUCS2 != null)` → execute block | continue
+Branch 4: `(isCMapPredefined || isDescendantCJK)` → evaluate `cMapUCS2 != null` | Branch 3 condition fails
+Branch 5: `if (descendantFont instanceof PDCIDFontType2)` → execute block | continue
+Branch 6: `if (font != null)` → execute `try` block | skip `try-catch` block
+Branch 7: `try` block → normal execution | `catch (IOException e)`
+Branch 8: `catch (IOException e)` → `LOG.warn(...)` | normal execution
+Branch 9: `if (cmap != null)` → execute block | skip inner block
+Branch 10: `if (descendantFont.isEmbedded())` → `gid = descendantFont.codeToGID(code)` | `gid = descendantFont.codeToCID(code)`
+Branch 11: `if (codes != null && !codes.isEmpty())` → `return Character.toString((char) (int) codes.get(0))` | continue
+Branch 12: `if (LOG.isWarnEnabled() && !noUnicode.contains(code))` → `LOG.warn(...)` and `noUnicode.add(code)` | skip block
+Branch 13: `LOG.isWarnEnabled()` → evaluate `!noUnicode.contains(code)` | Branch 12 condition fails
+Branch 14: `!noUnicode.contains(code)` → Branch 12 condition passes | Branch 12 condition fails
+Branch 15: Final `return null;` → `return null` | (not applicable)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.List
+- import java.util.Set
+- import org.apache.commons.logging.Log
+- import org.apache.fontbox.cmap.CMap
+- import org.apache.fontbox.ttf.CmapLookup
+- import org.apache.fontbox.ttf.TrueTypeFont
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.pdmodel.font.PDCIDFontType2
+- import org.apache.pdfbox.pdmodel.font.PDType0Font
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. toUnicode_superReturnsNonNull
+   Scenario: Verifies that if the superclass's toUnicode method returns a non-null string, it is immediately returned.
+   Covers branches: Branch 1
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 65; // ASCII 'A'
+     // Assume receiver.super.toUnicode(code) is configured to return "A"
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertEquals("A", result);
+
+2. toUnicode_getToUnicodeCMapReturnsNonNull
+   Scenario: Verifies that if super.toUnicode returns null, but getToUnicodeCMap returns a non-null CMap, identity mapping is used.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 66; // ASCII 'B'
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return a non-null CMap instance
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertEquals("B", result);
+
+3. toUnicode_cMapUCS2PredefinedOrDescendantCJK
+   Scenario: Verifies that if super.toUnicode and getToUnicodeCMap are null, but isCMapPredefined is true and cMapUCS2 is non-null, the cMapUCS2 path is taken.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 12345;
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return null
+     // Assume receiver.isCMapPredefined is true
+     // Assume receiver.isDescendantCJK is false
+     // Assume receiver.cMapUCS2 is configured to be a non-null CMap instance
+     // Assume receiver.codeToCID(code) is configured to return 100
+     // Assume receiver.cMapUCS2.toUnicode(100) is configured to return "你好"
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertEquals("你好", result);
+
+4. toUnicode_cMapUCS2NotPredefinedOrDescendantCJK
+   Scenario: Verifies that if super.toUnicode and getToUnicodeCMap are null, and the cMapUCS2 condition is false, execution proceeds to descendantFont check.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 67; // ASCII 'C'
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return null
+     // Assume receiver.isCMapPredefined is false
+     // Assume receiver.isDescendantCJK is false
+     // Assume receiver.cMapUCS2 is configured to return null
+     // Assume receiver.descendantFont is configured to be null or not PDCIDFontType2
+     // Assume LOG.isWarnEnabled() is true
+     // Assume receiver.noUnicode does not contain code
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertNull(result);
+
+5. toUnicode_descendantFontType2EmbeddedFont
+   Scenario: Verifies unicode mapping when descendantFont is PDCIDFontType2, embedded, and a valid cmap lookup is found.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 6, Branch 7, Branch 9, Branch 10, Branch 11
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 100;
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return null
+     // Assume receiver.isCMapPredefined is false
+     // Assume receiver.isDescendantCJK is false
+     // Assume receiver.cMapUCS2 is configured to return null
+     // Assume receiver.descendantFont is configured as a PDCIDFontType2 instance
+     // Assume PDCIDFontType2.getTrueTypeFont() returns a non-null TrueTypeFont instance
+     // Assume TrueTypeFont.getUnicodeCmapLookup(false) returns a non-null CmapLookup instance
+     // Assume PDCIDFontType2.isEmbedded() returns true
+     // Assume PDCIDFontType2.codeToGID(code) returns 50
+     // Assume CmapLookup.getCharCodes(50) returns a List containing 0x0044 (char 'D')
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertEquals("D", result);
+
+6. toUnicode_descendantFontType2NonEmbeddedFont
+   Scenario: Verifies unicode mapping when descendantFont is PDCIDFontType2, non-embedded, and a valid cmap lookup is found.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 6, Branch 7, Branch 9, Branch 10, Branch 11
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 101;
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return null
+     // Assume receiver.isCMapPredefined is false
+     // Assume receiver.isDescendantCJK is false
+     // Assume receiver.cMapUCS2 is configured to return null
+     // Assume receiver.descendantFont is configured as a PDCIDFontType2 instance
+     // Assume PDCIDFontType2.getTrueTypeFont() returns a non-null TrueTypeFont instance
+     // Assume TrueTypeFont.getUnicodeCmapLookup(false) returns a non-null CmapLookup instance
+     // Assume PDCIDFontType2.isEmbedded() returns false
+     // Assume PDCIDFontType2.codeToCID(code) returns 51
+     // Assume CmapLookup.getCharCodes(51) returns a List containing 0x0045 (char 'E')
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertEquals("E", result);
+
+7. toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty
+   Scenario: Verifies that if cmap lookup returns null or empty list, the method proceeds to logging.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 6, Branch 7, Branch 9, Branch 11
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 102;
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return null
+     // Assume receiver.isCMapPredefined is false
+     // Assume receiver.isDescendantCJK is false
+     // Assume receiver.cMapUCS2 is configured to return null
+     // Assume receiver.descendantFont is configured as a PDCIDFontType2 instance
+     // Assume PDCIDFontType2.getTrueTypeFont() returns a non-null TrueTypeFont instance
+     // Assume TrueTypeFont.getUnicodeCmapLookup(false) returns a non-null CmapLookup instance
+     // Assume PDCIDFontType2.isEmbedded() returns true
+     // Assume PDCIDFontType2.codeToGID(code) returns 52
+     // Assume CmapLookup.getCharCodes(52) returns an empty List
+     // Assume LOG.isWarnEnabled() is true
+     // Assume receiver.noUnicode does not contain code
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertNull(result);
+
+8. toUnicode_descendantFontType2CmapLookupIsNull
+   Scenario: Verifies that if TrueTypeFont.getUnicodeCmapLookup returns null, the method proceeds to logging.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 6, Branch 7, Branch 9
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 103;
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return null
+     // Assume receiver.isCMapPredefined is false
+     // Assume receiver.isDescendantCJK is false
+     // Assume receiver.cMapUCS2 is configured to return null
+     // Assume receiver.descendantFont is configured as a PDCIDFontType2 instance
+     // Assume PDCIDFontType2.getTrueTypeFont() returns a non-null TrueTypeFont instance
+     // Assume TrueTypeFont.getUnicodeCmapLookup(false) returns null
+     // Assume LOG.isWarnEnabled() is true
+     // Assume receiver.noUnicode does not contain code
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertNull(result);
+
+9. toUnicode_descendantFontType2TrueTypeFontIsNull
+   Scenario: Verifies that if PDCIDFontType2.getTrueTypeFont returns null, the method proceeds to logging.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 6
+   Setup:
+     PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+     int code = 104;
+     // Assume receiver.super.toUnicode(code) is configured to return null
+     // Assume receiver.getToUnicodeCMap() is configured to return null
+     // Assume receiver.isCMapPredefined is false
+     // Assume receiver.isDescendantCJK is false
+     // Assume receiver.cMapUCS2 is configured to return null
+     // Assume receiver.descendantFont is configured as a PDCIDFontType2 instance
+     // Assume PDCIDFontType2.getTrueTypeFont() returns null
+     // Assume LOG.isWarnEnabled() is true
+     // Assume receiver.noUnicode does not contain code
+   Method calls:
+     String result = instance.toUnicode(code);
+   Assertions:
+     Assertions.assertNull(result);
+
+10. toUnicode_descendantFontNotPDCIDFontType2
+    Scenario: Verifies that if descendantFont is not PDCIDFontType2, the method proceeds to logging.
+    Covers branches: Branch 1, Branch 2, Branch 3, Branch 5
+    Setup:
+      PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+      int code = 105;
+      // Assume receiver.super.toUnicode(code) is configured to return null
+      // Assume receiver.getToUnicodeCMap() is configured to return null
+      // Assume receiver.isCMapPredefined is false
+      // Assume receiver.isDescendantCJK is false
+      // Assume receiver.cMapUCS2 is configured to return null
+      // Assume receiver.descendantFont is configured to be null or an instance of a class other than PDCIDFontType2
+      // Assume LOG.isWarnEnabled() is true
+      // Assume receiver.noUnicode does not contain code
+    Method calls:
+      String result = instance.toUnicode(code);
+    Assertions:
+      Assertions.assertNull(result);
+
+11. toUnicode_descendantFontType2CmapLookupThrowsIOException
+    Scenario: Verifies that if cmap lookup throws IOException, the method catches it and proceeds to logging.
+    Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 6, Branch 7, Branch 8
+    Setup:
+      PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+      int code = 106;
+      // Assume receiver.super.toUnicode(code) is configured to return null
+      // Assume receiver.getToUnicodeCMap() is configured to return null
+      // Assume receiver.isCMapPredefined is false
+      // Assume receiver.isDescendantCJK is false
+      // Assume receiver.cMapUCS2 is configured to return null
+      // Assume receiver.descendantFont is configured as a PDCIDFontType2 instance
+      // Assume PDCIDFontType2.getTrueTypeFont() returns a non-null TrueTypeFont instance
+      // Assume TrueTypeFont.getUnicodeCmapLookup(false) returns a non-null CmapLookup instance
+      // Assume PDCIDFontType2.isEmbedded() returns true
+      // Assume PDCIDFontType2.codeToGID(code) returns 53
+      // Assume CmapLookup.getCharCodes(53) is configured to throw an IOException
+      // Assume LOG.isWarnEnabled() is true
+      // Assume receiver.noUnicode does not contain code
+    Method calls:
+      String result = instance.toUnicode(code);
+    Assertions:
+      Assertions.assertNull(result);
+
+12. toUnicode_noMappingFoundLogsWarning
+    Scenario: Verifies that if no mapping is found and logging is enabled and code is not in noUnicode set, a warning is logged and null is returned.
+    Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 12, Branch 13, Branch 14, Branch 15
+    Setup:
+      PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+      int code = 107;
+      // Assume all preceding conditions (super.toUnicode, getToUnicodeCMap, cMapUCS2, descendantFont) lead to no unicode mapping being found.
+      // Assume LOG.isWarnEnabled() is true
+      // Assume receiver.noUnicode does not contain code
+      // Assume receiver.codeToCID(code) returns 107 (for logging message)
+    Method calls:
+      String result = instance.toUnicode(code);
+    Assertions:
+      Assertions.assertNull(result);
+      // Assertions for LOG.warn and noUnicode.add(code) cannot be made without mocking or private field access.
+
+13. toUnicode_noMappingFoundNoWarningIfAlreadyLogged
+    Scenario: Verifies that if no mapping is found and logging is enabled but code is already in noUnicode set, no new warning is logged and null is returned.
+    Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 12, Branch 13, Branch 14, Branch 15
+    Setup:
+      PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+      int code = 108;
+      // Assume all preceding conditions lead to no unicode mapping being found.
+      // Assume LOG.isWarnEnabled() is true
+      // Assume receiver.noUnicode already contains code
+    Method calls:
+      String result = instance.toUnicode(code);
+    Assertions:
+      Assertions.assertNull(result);
+      // Assertions for LOG.warn cannot be made without mocking.
+
+14. toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+    Scenario: Verifies that if no mapping is found and logging is disabled, no warning is logged and null is returned.
+    Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 12, Branch 13, Branch 15
+    Setup:
+      PDType0Font instance = new PDType0Font(/* COSDictionary */null);
+      int code = 109;
+      // Assume all preceding conditions lead to no unicode mapping being found.
+      // Assume LOG.isWarnEnabled() is false
+    Method calls:
+      String result = instance.toUnicode(code);
+    Assertions:
+      Assertions.assertNull(result);
+      // Assertions for LOG.warn cannot be made without mocking.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test toUnicode_superReturnsNonNull, toUnicode_getToUnicodeCMapReturnsNonNull, toUnicode_cMapUCS2PredefinedOrDescendantCJK, toUnicode_cMapUCS2NotPredefinedOrDescendantCJK, toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty, toUnicode_descendantFontType2CmapLookupIsNull, toUnicode_descendantFontType2TrueTypeFontIsNull, toUnicode_descendantFontNotPDCIDFontType2, toUnicode_descendantFontType2CmapLookupThrowsIOException, toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged, toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+- Branch 2: covered by test toUnicode_getToUnicodeCMapReturnsNonNull, toUnicode_cMapUCS2PredefinedOrDescendantCJK, toUnicode_cMapUCS2NotPredefinedOrDescendantCJK, toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty, toUnicode_descendantFontType2CmapLookupIsNull, toUnicode_descendantFontType2TrueTypeFontIsNull, toUnicode_descendantFontNotPDCIDFontType2, toUnicode_descendantFontType2CmapLookupThrowsIOException, toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged, toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+- Branch 3: covered by test toUnicode_cMapUCS2PredefinedOrDescendantCJK, toUnicode_cMapUCS2NotPredefinedOrDescendantCJK, toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty, toUnicode_descendantFontType2CmapLookupIsNull, toUnicode_descendantFontType2TrueTypeFontIsNull, toUnicode_descendantFontNotPDCIDFontType2, toUnicode_descendantFontType2CmapLookupThrowsIOException, toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged, toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+- Branch 4: covered by test toUnicode_cMapUCS2PredefinedOrDescendantCJK, toUnicode_cMapUCS2NotPredefinedOrDescendantCJK
+- Branch 5: covered by test toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty, toUnicode_descendantFontType2CmapLookupIsNull, toUnicode_descendantFontType2TrueTypeFontIsNull, toUnicode_descendantFontNotPDCIDFontType2, toUnicode_descendantFontType2CmapLookupThrowsIOException, toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged, toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+- Branch 6: covered by test toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty, toUnicode_descendantFontType2CmapLookupIsNull, toUnicode_descendantFontType2TrueTypeFontIsNull, toUnicode_descendantFontType2CmapLookupThrowsIOException
+- Branch 7: covered by test toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty, toUnicode_descendantFontType2CmapLookupIsNull, toUnicode_descendantFontType2CmapLookupThrowsIOException
+- Branch 8: covered by test toUnicode_descendantFontType2CmapLookupThrowsIOException
+- Branch 9: covered by test toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty, toUnicode_descendantFontType2CmapLookupIsNull
+- Branch 10: covered by test toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont
+- Branch 11: covered by test toUnicode_descendantFontType2EmbeddedFont, toUnicode_descendantFontType2NonEmbeddedFont, toUnicode_descendantFontType2CmapLookupReturnsNullOrEmpty
+- Branch 12: covered by test toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged, toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+- Branch 13: covered by test toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged, toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+- Branch 14: covered by test toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged
+- Branch 15: covered by test toUnicode_noMappingFoundLogsWarning, toUnicode_noMappingFoundNoWarningIfAlreadyLogged, toUnicode_noMappingFoundNoWarningIfLoggingDisabled
+
+=== METHOD UNDER TEST ===
+Signature: public String toUnicode(int code)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDType0Font_toUnicode_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDType0Font_toUnicode_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDType0Font`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDType0Font` (e.g. `PDType0Font obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

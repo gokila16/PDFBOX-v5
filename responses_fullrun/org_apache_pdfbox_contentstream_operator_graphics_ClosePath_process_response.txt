@@ -1,0 +1,75 @@
+```java
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.awt.geom.Point2D;
+import java.awt.geom.Point2D.Float;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.contentstream.GraphicsState;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class ClosePath_process_Test {
+
+    // Helper class to allow setting GraphicsState for testing purposes
+    // This is necessary because OperatorProcessor.getGraphicsContext() relies on a non-null engine,
+    // but the test plan specifies a null engine.
+    // This anonymous subclass allows us to inject a GraphicsState directly.
+    private static class TestableClosePath extends ClosePath {
+        private GraphicsState testGraphicsState;
+
+        public TestableClosePath(PDFGraphicsStreamEngine context, GraphicsState gs) {
+            super(context);
+            this.testGraphicsState = gs;
+        }
+
+        @Override
+        protected GraphicsState getGraphicsContext() {
+            return testGraphicsState;
+        }
+    }
+
+    @Test
+    void processWhenCurrentPointIsNull() throws IOException {
+        // Setup:
+        PDFGraphicsStreamEngine engineParam = (PDFGraphicsStreamEngine) null;
+        GraphicsState gs = new GraphicsState(); // Use a real GraphicsState object
+        TestableClosePath instance = new TestableClosePath(engineParam, gs); // Inject the GraphicsState
+        gs.setCurrentPoint(null);
+        Point2D pathStartPoint = new Point2D.Float(10, 20);
+        gs.setPathStartPoint(pathStartPoint);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> operands = new ArrayList<>();
+
+        // Method calls:
+        instance.process(operator, operands);
+
+        // Assertions:
+        Assertions.assertNull(gs.getCurrentPoint());
+    }
+
+    @Test
+    void processWhenCurrentPointIsNotNull() throws IOException {
+        // Setup:
+        PDFGraphicsStreamEngine engineParam = (PDFGraphicsStreamEngine) null;
+        GraphicsState gs = new GraphicsState(); // Use a real GraphicsState object
+        TestableClosePath instance = new TestableClosePath(engineParam, gs); // Inject the GraphicsState
+        Point2D initialCurrentPoint = new Point2D.Float(100, 200);
+        Point2D pathStartPoint = new Point2D.Float(10, 20);
+        gs.setCurrentPoint(initialCurrentPoint);
+        gs.setPathStartPoint(pathStartPoint);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> operands = new ArrayList<>();
+
+        // Method calls:
+        instance.process(operator, operands);
+
+        // Assertions:
+        Assertions.assertSame(pathStartPoint, gs.getCurrentPoint());
+    }
+}
+```

@@ -1,0 +1,364 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public Object parseNextToken() throws IOException
+Javadoc: /**
+     * This will parse the next token in the stream.
+     *
+     * @return The next token in the stream or null if there are no more tokens in the stream.
+     *
+     * @throws IOException If an io error occurs while parsing the stream.
+     */
+
+Implementation:
+{
+        if (source.isClosed())
+        {
+            return null;
+        }
+        skipSpaces();
+        if (source.isEOF())
+        {
+            close();
+            return null;
+        }
+        char c = (char) source.peek();
+        switch (c)
+        {
+            case '<':
+                // pull off first left bracket
+                source.read();
+
+                // check for second left bracket
+                c = (char) source.peek();
+
+                // put back first bracket
+                source.rewind(1);
+
+                if (c == '<')
+                {
+                    try
+                    {
+                        return parseCOSDictionary(true);
+                    }
+                    catch (IOException exception)
+                    {
+                        LOG.warn("Stop reading invalid dictionary from content stream at offset "
+                                + source.getPosition());
+                        close();
+                        return null;
+                    }
+                }
+                else
+                {
+                    return parseCOSString();
+                }
+            case '[':
+                // array
+                try
+                {
+                    return parseCOSArray();
+                }
+                catch (IOException exception)
+                {
+                    LOG.warn("Stop reading invalid array from content stream at offset "
+                            + source.getPosition());
+                    close();
+                    return null;
+                }
+            case '(':
+                // string
+                return parseCOSString();
+            case '/':
+                // name
+                return parseCOSName();
+            case 'n':
+                // null
+                String nullString = readString();
+                if( nullString.equals( "null") )
+                {
+                    return COSNull.NULL;
+                }
+                else
+                {
+                    return Operator.getOperator(nullString);
+                }
+            case 't':
+            case 'f':
+                String next = readString();
+                if( next.equals( "true" ) )
+                {
+                    return COSBoolean.TRUE;
+                }
+                else if( next.equals( "false" ) )
+                {
+                    return COSBoolean.FALSE;
+                }
+                else
+                {
+                    return Operator.getOperator(next);
+                }
+            case '0':
+            case '1':
+            case '2':
+            case '3':
+            case '4':
+            case '5':
+            case '6':
+            case '7':
+            case '8':
+            case '9':
+            case '-':
+            case '+':
+            case '.':
+                /* We will be filling buf with the rest of the number.  Only
+                 * allow 1 "." and "-" and "+" at start of number. */
+                StringBuilder buf = new StringBuilder();
+                buf.append( c );
+                source.read();
+
+                // Ignore double negative (this is consistent with Adobe Reader)
+                if (c == '-' && source.peek() == c)
+                {
+                    source.read();
+                }
+
+                boolean dotNotRead = c != '.';
+                while (Character.isDigit(c = (char) source.peek()) || dotNotRead && c == '.'
+                        || c == '-')
+                {
+                    if (c != '-')
+                    {
+                        // PDFBOX-4064: ignore "-" in the middle of a number
+                        buf.append(c);
+                    }
+                    source.read();
+
+                    if (dotNotRead && c == '.')
+                    {
+                        dotNotRead = false;
+                    }
+                }
+                String s = buf.toString();
+                if ("+".equals(s))
+                {
+                    // PDFBOX-5906
+                    LOG.warn("isolated '+' is ignored");
+                    return COSNull.NULL;
+                }
+                return COSNumber.get(s);
+            case 'B':
+                String nextOperator = readString();
+                Operator beginImageOP = Operator.getOperator(nextOperator);
+                if (nextOperator.equals(OperatorName.BEGIN_INLINE_IMAGE))
+                {
+                    COSDictionary imageParams = new COSDictionary();
+                    beginImageOP.setImageParameters( imageParams );
+                    Object nextToken = null;
+                    while( (nextToken = parseNextToken()) instanceof COSName )
+                    {
+                        Object value = parseNextToken();
+                        if (!(value instanceof COSBase))
+                        {
+                            LOG.warn("Unexpected token in inline image dictionary at offset " +
+                                    (source.isClosed() ? "EOF" : source.getPosition()));
+                            break;
+                        }
+                        imageParams.setItem( (COSName)nextToken, (COSBase)value );
+                    }
+                    //final token will be the image data, maybe??
+                    if (nextToken instanceof Operator)
+                    {
+                        Operator imageData = (Operator) nextToken;
+                        if (imageData.getImageData() == null || imageData.getImageData().length == 0)
+                        {
+                            LOG.warn("empty inline image at stream offset " + source.getPosition());
+                        }
+                        beginImageOP.setImageData(imageData.getImageData());
+                    }
+                }
+                return beginImageOP;
+            case 'I':
+                //Special case for ID operator
+                String id = Character.toString((char) source.read()) + (char) source.read();
+                if (!id.equals(OperatorName.BEGIN_INLINE_IMAGE_DATA))
+                {
+                    long currentPosition = source.getPosition();
+                    close();
+                    throw new IOException( "Error: Expected operator 'ID' actual='" + id +
+                            "' at stream offset " + currentPosition);
+                }
+                ByteArrayOutputStream imageData = new ByteArrayOutputStream();
+                if( isWhitespace() )
+                {
+                    //pull off the whitespace character
+                    source.read();
+                }
+                int lastByte = source.read();
+                int currentByte = source.read();
+                // PDF spec is kinda unclear about this. Should a whitespace
+                // always appear before EI? Not sure, so that we just read
+                // until EI<whitespace>.
+                // Be aware not all kind of whitespaces are allowed here. see PDFBOX-1561
+                while( !(lastByte == 'E' &&
+                         currentByte == 'I' &&
+                         hasNextSpaceOrReturn() &&
+                    hasNoFollowingBinData()) &&
+                    !isEOF())
+                {
+                    imageData.write( lastByte );
+                    lastByte = currentByte;
+                    currentByte = source.read();
+                }
+                // the EI operator isn't unread, as it won't be processed anyway
+                Operator beginImageDataOP = Operator
+                        .getOperator(OperatorName.BEGIN_INLINE_IMAGE_DATA);
+                // save the image data to the operator, so that it can be accessed later
+                beginImageDataOP.setImageData(imageData.toByteArray());
+                return beginImageDataOP;
+            case ']':
+                // some ']' around without its previous '['
+                // this means a PDF is somewhat corrupt but we will continue to parse.
+                source.read();
+
+                // must be a better solution than null...
+                return COSNull.NULL;
+            default:
+                // we must be an operator
+                String operator = readOperator().trim();
+                if (operator.length() > 0)
+                {
+                    return Operator.getOperator(operator);
+                }
+        }
+        return null;
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.util.ArrayList
+//   import java.util.List
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.contentstream.PDContentStream
+//   import org.apache.pdfbox.contentstream.operator.Operator
+//   import org.apache.pdfbox.contentstream.operator.OperatorName
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSBoolean
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNull
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.io.RandomAccessReadBuffer
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: COSBoolean
+    [Public Method] public void writePDF( OutputStream output ) throws IOException
+  Class: COSDictionary
+    [Public Method] public void clear()
+    [Public Method] public boolean containsValue(Object value)
+    [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+    [Public Method] public COSArray getCOSArray(COSName key)
+    [Public Method] public COSName getCOSName(COSName key)
+    [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+    [Public Method] public COSObject getCOSObject(COSName key)
+    [Public Method] public COSStream getCOSStream(COSName key)
+    [Public Method] public Calendar getDate(COSName key)
+    [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+    [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+    [Public Method] public float getFloat(COSName key, float defaultValue)
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public COSName getKeyForValue(Object value)
+    [Public Method] public long getLong(COSName key, long defaultValue)
+    [Public Method] public String getNameAsString(COSName key)
+    [Public Method] public String getNameAsString(COSName key, String defaultValue)
+    [Public Method] public COSBase getObjectFromPath(String objPath)
+    [Public Method] public String getString(COSName key)
+    [Public Method] public void removeItem(COSName key)
+    [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+    [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+    [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+    [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+    [Public Method] public void setItem(COSName key, COSBase value)
+    [Public Method] public void setItem(COSName key, COSObjectable value)
+    [Public Method] public void setName(COSName key, String value)
+    [Public Method] public void setString(COSName key, String value)
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: COSNumber
+    [Public Static Method] public static COSNumber get( String number ) throws IOException
+  Class: Not
+    [Public Method] public void execute(ExecutionContext context)
+  Class: Operator
+    [Public Static Method] public static Operator getOperator( String operator )
+
+## REAL USAGE EXAMPLES FROM CODEBASE
+The following snippets show how this method is actually called in the PDFBox codebase.
+Use these as reference for realistic test inputs and assertions.
+
+Example 1 (from org.apache.pdfbox.pdfparser.PDFStreamParser.parse, line 82):
+*/
+    public List<Object> parse() throws IOException
+    {
+        List<Object> streamObjects = new ArrayList<>(100);
+        Object token;
+        while( (token = parseNextToken()) != null )
+        {
+            streamObjects.add( token );
+        }
+        return streamObjects;
+    }
+
+Example 2 (from org.apache.pdfbox.pdfparser.PDFStreamParser.parseNextToken, line 241):
+if (nextOperator.equals(OperatorName.BEGIN_INLINE_IMAGE))
+                {
+                    COSDictionary imageParams = new COSDictionary();
+                    beginImageOP.setImageParameters( imageParams );
+                    Object nextToken = null;
+                    while( (nextToken = parseNextToken()) instanceof COSName )
+                    {
+                        Object value = parseNextToken();
+                        if (!(value instanceof COSBase))
+                        {
+                            LOG.warn("Unexpected token in inline image dictionary at offset " +
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

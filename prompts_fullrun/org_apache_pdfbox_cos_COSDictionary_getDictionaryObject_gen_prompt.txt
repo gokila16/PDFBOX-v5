@@ -1,0 +1,164 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `COSBase retval = getDictionaryObject(firstKey);` → `getDictionaryObject(firstKey)` returns non-null | `getDictionaryObject(firstKey)` returns null
+Branch 2: `if (retval == null && secondKey != null)` → Condition is true (execute if block) | Condition is false (skip if block)
+Branch 3: `retval = getDictionaryObject(secondKey);` → `getDictionaryObject(secondKey)` returns non-null | `getDictionaryObject(secondKey)` returns null
+Branch 4: `return retval;` → Returns the final `retval`
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSString
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSNull
+
+TEST METHODS:
+1.  `shouldReturnFirstKeyValueWhenPresent`
+    Scenario: Verifies that the method returns the value associated with `firstKey` when it exists in the dictionary, ignoring `secondKey`.
+    Covers branches: Branch 1 (firstKey returns non-null), Branch 2 (false path: `retval != null`), Branch 4.
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName firstKey = COSName.getPDFName("Key1");
+        COSName secondKey = COSName.getPDFName("Key2");
+        COSString expectedValue = new COSString("Value1");
+        dictionary.put(firstKey, expectedValue);
+        dictionary.put(secondKey, new COSString("Value2")); // Ensure secondKey also has a value
+    Method calls:
+        COSBase result = dictionary.getDictionaryObject(firstKey, secondKey);
+    Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertSame(expectedValue, result);
+
+2.  `shouldReturnSecondKeyValueWhenFirstKeyNotPresent`
+    Scenario: Verifies that the method returns the value associated with `secondKey` when `firstKey` is not found (returns null) and `secondKey` exists.
+    Covers branches: Branch 1 (firstKey returns null), Branch 2 (true path), Branch 3 (secondKey returns non-null), Branch 4.
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName firstKey = COSName.getPDFName("Key1");
+        COSName secondKey = COSName.getPDFName("Key2");
+        COSString expectedValue = new COSString("Value2");
+        // firstKey is not put, so getDictionaryObject(firstKey) will return null
+        dictionary.put(secondKey, expectedValue);
+    Method calls:
+        COSBase result = dictionary.getDictionaryObject(firstKey, secondKey);
+    Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertSame(expectedValue, result);
+
+3.  `shouldReturnNullWhenNeitherKeyIsPresent`
+    Scenario: Verifies that the method returns null when neither `firstKey` nor `secondKey` are found in the dictionary.
+    Covers branches: Branch 1 (firstKey returns null), Branch 2 (true path), Branch 3 (secondKey returns null), Branch 4.
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName firstKey = COSName.getPDFName("Key1");
+        COSName secondKey = COSName.getPDFName("Key2");
+        // Neither key is put, so both getDictionaryObject(key) calls will return null
+    Method calls:
+        COSBase result = dictionary.getDictionaryObject(firstKey, secondKey);
+    Assertions:
+        Assertions.assertNull(result);
+
+4.  `shouldReturnNullWhenFirstKeyNotPresentAndSecondKeyParameterIsNull`
+    Scenario: Verifies that the method returns null when `firstKey` is not found and `secondKey` parameter is null.
+    Covers branches: Branch 1 (firstKey returns null), Branch 2 (false path: `secondKey == null`), Branch 4.
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName firstKey = COSName.getPDFName("Key1");
+        COSName secondKey = null;
+        // firstKey is not put, so getDictionaryObject(firstKey) will return null
+    Method calls:
+        COSBase result = dictionary.getDictionaryObject(firstKey, secondKey);
+    Assertions:
+        Assertions.assertNull(result);
+
+5.  `shouldReturnSecondKeyValueWhenFirstKeyIsCOSNull`
+    Scenario: Verifies that the method returns the value associated with `secondKey` when `firstKey` is present but its value is `COSNull`, and `secondKey` exists.
+    Covers branches: Branch 1 (firstKey returns null due to COSNull), Branch 2 (true path), Branch 3 (secondKey returns non-null), Branch 4.
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName firstKey = COSName.getPDFName("Key1");
+        COSName secondKey = COSName.getPDFName("Key2");
+        COSString expectedValue = new COSString("Value2");
+        dictionary.put(firstKey, COSNull.COS_NULL); // getDictionaryObject(firstKey) will return null
+        dictionary.put(secondKey, expectedValue);
+    Method calls:
+        COSBase result = dictionary.getDictionaryObject(firstKey, secondKey);
+    Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertSame(expectedValue, result);
+
+6.  `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyNotPresent`
+    Scenario: Verifies that the method returns null when `firstKey` is present with `COSNull` value and `secondKey` is not present.
+    Covers branches: Branch 1 (firstKey returns null due to COSNull), Branch 2 (true path), Branch 3 (secondKey returns null), Branch 4.
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName firstKey = COSName.getPDFName("Key1");
+        COSName secondKey = COSName.getPDFName("Key2");
+        dictionary.put(firstKey, COSNull.COS_NULL); // getDictionaryObject(firstKey) will return null
+        // secondKey is not put, so getDictionaryObject(secondKey) will return null
+    Method calls:
+        COSBase result = dictionary.getDictionaryObject(firstKey, secondKey);
+    Assertions:
+        Assertions.assertNull(result);
+
+7.  `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyIsCOSNull`
+    Scenario: Verifies that the method returns null when `firstKey` is present with `COSNull` value and `secondKey` is also present with `COSNull` value.
+    Covers branches: Branch 1 (firstKey returns null due to COSNull), Branch 2 (true path), Branch 3 (secondKey returns null due to COSNull), Branch 4.
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName firstKey = COSName.getPDFName("Key1");
+        COSName secondKey = COSName.getPDFName("Key2");
+        dictionary.put(firstKey, COSNull.COS_NULL); // getDictionaryObject(firstKey) will return null
+        dictionary.put(secondKey, COSNull.COS_NULL); // getDictionaryObject(secondKey) will return null
+    Method calls:
+        COSBase result = dictionary.getDictionaryObject(firstKey, secondKey);
+    Assertions:
+        Assertions.assertNull(result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test `shouldReturnFirstKeyValueWhenPresent`, `shouldReturnSecondKeyValueWhenFirstKeyNotPresent`, `shouldReturnNullWhenNeitherKeyIsPresent`, `shouldReturnNullWhenFirstKeyNotPresentAndSecondKeyParameterIsNull`, `shouldReturnSecondKeyValueWhenFirstKeyIsCOSNull`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyNotPresent`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyIsCOSNull`
+- Branch 2: covered by test `shouldReturnFirstKeyValueWhenPresent`, `shouldReturnSecondKeyValueWhenFirstKeyNotPresent`, `shouldReturnNullWhenNeitherKeyIsPresent`, `shouldReturnNullWhenFirstKeyNotPresentAndSecondKeyParameterIsNull`, `shouldReturnSecondKeyValueWhenFirstKeyIsCOSNull`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyNotPresent`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyIsCOSNull`
+- Branch 3: covered by test `shouldReturnSecondKeyValueWhenFirstKeyNotPresent`, `shouldReturnNullWhenNeitherKeyIsPresent`, `shouldReturnSecondKeyValueWhenFirstKeyIsCOSNull`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyNotPresent`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyIsCOSNull`
+- Branch 4: covered by test `shouldReturnFirstKeyValueWhenPresent`, `shouldReturnSecondKeyValueWhenFirstKeyNotPresent`, `shouldReturnNullWhenNeitherKeyIsPresent`, `shouldReturnNullWhenFirstKeyNotPresentAndSecondKeyParameterIsNull`, `shouldReturnSecondKeyValueWhenFirstKeyIsCOSNull`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyNotPresent`, `shouldReturnNullWhenFirstKeyIsCOSNullAndSecondKeyIsCOSNull`
+
+=== METHOD UNDER TEST ===
+Signature: public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSDictionary_getDictionaryObject_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSDictionary_getDictionaryObject_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSDictionary`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSDictionary` (e.g. `COSDictionary obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

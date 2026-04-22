@@ -1,0 +1,71 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.util.ArrayDeque;
+import java.util.Iterator;
+import java.util.Queue;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.COSObjectable;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PDPageTree_insertAfter_Test {
+
+    @Test
+    public void insertAfter_validPages_insertsPageSuccessfully() {
+        PDPage newPage = new PDPage(); // TODO: Provide necessary constructor parameters
+        PDPage prevPage = new PDPage(); // TODO: Provide necessary constructor parameters
+        COSDictionary parentDict = new COSDictionary(); // TODO: Provide necessary constructor parameters
+        COSArray kids = new COSArray(); // TODO: Provide necessary constructor parameters
+        parentDict.setItem(COSName.KIDS, kids);
+        prevPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+
+        insertAfter(newPage, prevPage);
+
+        Assertions.assertEquals(1, kids.size()); // Check that the size of kids has increased
+        Assertions.assertEquals(newPage.getCOSObject(), kids.getObject(1)); // Check that newPage is at the correct index
+    }
+
+    @Test
+    public void insertAfter_orphanPage_throwsIllegalArgumentException() {
+        PDPage newPage = new PDPage(); // TODO: Provide necessary constructor parameters
+        PDPage prevPage = new PDPage(); // TODO: Provide necessary constructor parameters
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> insertAfter(newPage, prevPage));
+    }
+
+    public void insertAfter(PDPage newPage, PDPage prevPage) {
+        COSDictionary prevPageDict = prevPage.getCOSObject();
+        COSDictionary parentDict = prevPageDict.getCOSDictionary(COSName.PARENT, COSName.P);
+        COSArray kids = parentDict.getCOSArray(COSName.KIDS);
+        boolean found = false;
+        for (int i = 0; i < kids.size(); ++i) {
+            COSDictionary pageDict = (COSDictionary) kids.getObject(i);
+            if (pageDict == prevPage.getCOSObject()) {
+                kids.add(i + 1, newPage.getCOSObject());
+                newPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            throw new IllegalArgumentException("attempted to insert before orphan page");
+        }
+        increaseParents(parentDict);
+    }
+
+    private void increaseParents(COSDictionary parentDict) {
+        // Implementation of increaseParents method
+    }
+}

@@ -1,0 +1,314 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `color == null` → `return;` | `color != null`
+Branch 2: `color != null` AND `color.getComponents().length == 0` → `return;` | `color.getComponents().length != 0`
+Branch 3: `color != null` AND `color.getComponents().length != 0` → continue execution.
+Branch 4: `Float.compare(ab.width, 0) == 0` (ab.width is 0) → `return;` | `ab.width is not 0`
+Branch 5: `Float.compare(ab.width, 0) == 0` (ab.width is not 0) → continue execution.
+Branch 6: `ink.getInkList()` is empty or null (first loop) → loop body never executes. | loop body executes at least once.
+Branch 7: `ink.getInkList()` is not empty (first loop) → loop body executes at least once.
+Branch 8: `rect == null` → `return;` | `rect != null`
+Branch 9: `rect != null` → continue execution.
+Branch 10: `try` block executes successfully (no `IOException`). | `catch (IOException ex)` block executes.
+Branch 11: `catch (IOException ex)` block executes.
+Branch 12: `ab.dashArray != null` (inside try block) → `cs.setLineDashPattern(...)` is called. | `cs.setLineDashPattern(...)` is skipped.
+Branch 13: `ab.dashArray == null` (inside try block) → `cs.setLineDashPattern(...)` is skipped.
+Branch 14: `ink.getInkList()` is empty or null (second loop) → loop body never executes. | loop body executes at least once.
+Branch 15: `ink.getInkList()` is not empty (second loop) → loop body executes at least once.
+Branch 16: `i == 0` (inside inner drawing loop) → `cs.moveTo(x, y)` is called. | `cs.lineTo(x, y)` is called.
+Branch 17: `i != 0` (inside inner drawing loop) → `cs.lineTo(x, y)` is called.
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.Arrays
+- import java.util.List
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationInk
+- import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.DisplayName
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. colorIsNullReturnsEarly
+   Scenario: Verifies that the method returns early if the ink annotation's color is null.
+   Covers branches: Branch 1
+   Setup:
+     // Mock PDAnnotationInk to control its behavior
+     static class MockPDAnnotationInk extends PDAnnotationInk {
+         private PDColor color;
+         MockPDAnnotationInk() { super(); }
+         @Override public PDColor getColor() { return color; }
+         public void setColor(PDColor color) { this.color = color; }
+         // Other methods not called in this scenario can be left as default or throw UnsupportedOperationException
+     }
+     // Mock PDAppearanceContentStream to verify no calls are made
+     static class MockPDAppearanceContentStream extends PDAppearanceContentStream {
+         boolean anyMethodCalled = false;
+         MockPDAppearanceContentStream() { super(null); }
+         @Override public void setStrokingColor(float[] components) { anyMethodCalled = true; }
+         @Override public void setLineDashPattern(float[] pattern, float phase) { anyMethodCalled = true; }
+         @Override public void setLineWidth(float lineWidth) { anyMethodCalled = true; }
+         public void moveTo(float x, float y) { anyMethodCalled = true; }
+         public void lineTo(float x, float y) { anyMethodCalled = true; }
+         public void stroke() { anyMethodCalled = true; }
+         @Override public void close() {}
+     }
+     // Testable subclass of PDInkAppearanceHandler to override internal methods
+     static class TestablePDInkAppearanceHandler extends PDInkAppearanceHandler {
+         private PDAnnotationInk mockInk;
+         private MockPDAppearanceContentStream mockContentStream;
+         TestablePDInkAppearanceHandler(PDAnnotationInk ink) { super(ink); this.mockInk = ink; }
+         @Override protected PDAnnotation getAnnotation() { return mockInk; }
+         @Override protected PDAppearanceContentStream getNormalAppearanceAsContentStream() { return mockContentStream; }
+     }
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(null);
+     MockPDAppearanceContentStream mockContentStream = new MockPDAppearanceContentStream();
+     TestablePDInkAppearanceHandler instance = new TestablePDInkAppearanceHandler(mockInk);
+     instance.mockContentStream = mockContentStream;
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertFalse(mockContentStream.anyMethodCalled, "No content stream methods should be called.");
+
+2. colorComponentsEmptyReturnsEarly
+   Scenario: Verifies that the method returns early if the ink annotation's color has no components.
+   Covers branches: Branch 2, Branch 3 (partially, `color != null` is true)
+   Setup:
+     // Using MockPDAnnotationInk, MockPDColor, MockPDAppearanceContentStream, TestablePDInkAppearanceHandler from above
+     static class MockPDColor extends PDColor {
+         private float[] components;
+         MockPDColor(float[] components) { super(components); this.components = components; }
+         @Override public float[] getComponents() { return components; }
+     }
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(new MockPDColor(new float[]{})); // Empty components
+     MockPDAppearanceContentStream mockContentStream = new MockPDAppearanceContentStream();
+     TestablePDInkAppearanceHandler instance = new TestablePDInkAppearanceHandler(mockInk);
+     instance.mockContentStream = mockContentStream;
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertFalse(mockContentStream.anyMethodCalled, "No content stream methods should be called.");
+
+3. borderWidthIsZeroReturnsEarly
+   Scenario: Verifies that the method returns early if the calculated border width is zero.
+   Covers branches: Branch 3, Branch 4
+   Setup:
+     // Using MockPDAnnotationInk, MockPDColor, MockPDAppearanceContentStream, TestablePDInkAppearanceHandler from above
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(new MockPDColor(new float[]{0.1f, 0.2f, 0.3f})); // Valid color
+     // Assumption: PDAnnotationInk can be configured such that AnnotationBorder.getAnnotationBorder returns an AnnotationBorder with width = 0.
+     // This is a necessary assumption as AnnotationBorder is not in DEPENDENCY SIGNATURES and cannot be mocked directly.
+     mockInk.setAssumedBorderWidth(0.0f); // Simulate internal state for AnnotationBorder.width
+     MockPDAppearanceContentStream mockContentStream = new MockPDAppearanceContentStream();
+     TestablePDInkAppearanceHandler instance = new TestablePDInkAppearanceHandler(mockInk);
+     instance.mockContentStream = mockContentStream;
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertFalse(mockContentStream.anyMethodCalled, "No content stream methods should be called.");
+
+4. inkListIsEmptyNoRectangleAdjustmentOrDrawing
+   Scenario: Verifies that no rectangle adjustment or drawing occurs if the ink list is empty.
+   Covers branches: Branch 3, Branch 5, Branch 6, Branch 9, Branch 14
+   Setup:
+     // Using MockPDAnnotationInk, MockPDColor, MockPDRectangle, MockPDAppearanceContentStream, TestablePDInkAppearanceHandler from above
+     static class MockPDRectangle extends PDRectangle {
+         private float llx, lly, urx, ury;
+         MockPDRectangle(float llx, float lly, float urx, float ury) { super(llx, lly, urx, ury); this.llx = llx; this.lly = lly; this.urx = urx; this.ury = ury; }
+         @Override public float getLowerLeftX() { return llx; } @Override public float getLowerLeftY() { return lly; }
+         @Override public float getUpperRightX() { return urx; } @Override public float getUpperRightY() { return ury; }
+         @Override public void setLowerLeftX(float x) { this.llx = x; } @Override public void setLowerLeftY(float y) { this.lly = y; }
+         @Override public void setUpperRightX(float x) { this.urx = x; } @Override public void setUpperRightY(float y) { this.ury = y; }
+         boolean setRectangleCalled = false;
+         // Override set methods to track calls
+         @Override public void setLowerLeftX(float x) { setRectangleCalled = true; super.setLowerLeftX(x); }
+         @Override public void setLowerLeftY(float y) { setRectangleCalled = true; super.setLowerLeftY(y); }
+         @Override public void setUpperRightX(float x) { setRectangleCalled = true; super.setUpperRightX(x); }
+         @Override public void setUpperRightY(float y) { setRectangleCalled = true; super.setUpperRightY(y); }
+     }
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(new MockPDColor(new float[]{0.1f, 0.2f, 0.3f})); // Valid color
+     mockInk.setAssumedBorderWidth(1.0f); // Non-zero border width
+     mockInk.setInkList(new float[][]{}); // Empty ink list
+     MockPDRectangle mockRect = new MockPDRectangle(0, 0, 100, 100);
+     mockInk.setRectangle(mockRect);
+     MockPDAppearanceContentStream mockContentStream = new MockPDAppearanceContentStream();
+     TestablePDInkAppearanceHandler instance = new TestablePDInkAppearanceHandler(mockInk);
+     instance.mockContentStream = mockContentStream;
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertFalse(mockRect.setRectangleCalled, "Rectangle should not be adjusted.");
+     Assertions.assertFalse(mockContentStream.setStrokingColorCalled, "setStrokingColor should not be called.");
+     Assertions.assertFalse(mockContentStream.setLineWidthCalled, "setLineWidth should not be called.");
+     Assertions.assertTrue(mockContentStream.moveToCalls.isEmpty(), "moveTo should not be called.");
+     Assertions.assertTrue(mockContentStream.lineToCalls.isEmpty(), "lineTo should not be called.");
+     Assertions.assertEquals(0, mockContentStream.strokeCalls, "stroke should not be called.");
+
+5. rectangleIsNullReturnsEarly
+   Scenario: Verifies that the method returns early if the ink annotation's rectangle is null.
+   Covers branches: Branch 3, Branch 5, Branch 7, Branch 8
+   Setup:
+     // Using MockPDAnnotationInk, MockPDColor, MockPDAppearanceContentStream, TestablePDInkAppearanceHandler from above
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(new MockPDColor(new float[]{0.1f, 0.2f, 0.3f})); // Valid color
+     mockInk.setAssumedBorderWidth(1.0f); // Non-zero border width
+     mockInk.setInkList(new float[][]{{10, 10, 20, 20}}); // Non-empty ink list
+     mockInk.setRectangle(null); // Null rectangle
+     MockPDAppearanceContentStream mockContentStream = new MockPDAppearanceContentStream();
+     TestablePDInkAppearanceHandler instance = new TestablePDInkAppearanceHandler(mockInk);
+     instance.mockContentStream = mockContentStream;
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertFalse(mockContentStream.anyMethodCalled, "No content stream methods should be called.");
+
+6. successfulGenerationWithDashPattern
+   Scenario: Verifies successful appearance generation with a dash pattern, including rectangle adjustment and drawing commands.
+   Covers branches: Branch 3, Branch 5, Branch 7, Branch 9, Branch 10, Branch 12, Branch 15, Branch 16, Branch 17
+   Setup:
+     // Using MockPDAnnotationInk, MockPDColor, MockPDRectangle, MockPDAppearanceContentStream, TestablePDInkAppearanceHandler from above
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(new MockPDColor(new float[]{0.1f, 0.2f, 0.3f})); // Valid color
+     mockInk.setAssumedBorderWidth(2.0f); // Non-zero border width
+     mockInk.setAssumedDashArray(new float[]{3.0f, 2.0f}); // Dash pattern
+     mockInk.setConstantOpacity(0.5f);
+     float[][] inkList = {{10, 10, 20, 20, 30, 10}, {50, 50, 60, 60}}; // Two paths, first with 3 points, second with 2
+     mockInk.setInkList(inkList);
+     MockPDRectangle mockRect = new MockPDRectangle(0, 0, 100, 100);
+     mockInk.setRectangle(mockRect);
+     MockPDAppearanceContentStream mockContentStream = new MockPDAppearanceContentStream();
+     TestablePDInkAppearanceHandler instance = new TestablePDInkAppearanceHandler(mockInk);
+     instance.mockContentStream = mockContentStream;
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertTrue(mockRect.setRectangleCalled, "Rectangle should be adjusted.");
+     // Verify rectangle adjustment (minX - ab.width * 2, minY - ab.width * 2, maxX + ab.width * 2, maxY + ab.width * 2)
+     // minX=10, minY=10, maxX=60, maxY=60. ab.width=2.0
+     // Expected: (10 - 4, 10 - 4, 60 + 4, 60 + 4) = (6, 6, 64, 64)
+     // Original rect: (0,0,100,100)
+     // Final rect: (min(6,0), min(6,0), max(64,100), max(64,100)) = (0,0,100,100)
+     // This means the rectangle might not change if the ink is within the original bounds.
+     // Let's adjust the initial rectangle to be smaller than the ink path.
+     mockInk.setRectangle(new MockPDRectangle(5, 5, 40, 40)); // Initial rect smaller than ink path
+     // Expected adjusted rect: (min(6,5), min(6,5), max(64,40), max(64,40)) = (5,5,64,64)
+     instance.generateNormalAppearance(); // Re-run with new rect
+     Assertions.assertEquals(5.0f, mockInk.getRectangle().getLowerLeftX(), 0.001f, "LowerLeftX should be adjusted.");
+     Assertions.assertEquals(5.0f, mockInk.getRectangle().getLowerLeftY(), 0.001f, "LowerLeftY should be adjusted.");
+     Assertions.assertEquals(64.0f, mockInk.getRectangle().getUpperRightX(), 0.001f, "UpperRightX should be adjusted.");
+     Assertions.assertEquals(64.0f, mockInk.getRectangle().getUpperRightY(), 0.001f, "UpperRightY should be adjusted.");
+
+     Assertions.assertTrue(mockContentStream.setStrokingColorCalled, "setStrokingColor should be called.");
+     Assertions.assertArrayEquals(mockInk.getColor().getComponents(), mockContentStream.strokingColorComponents, "Stroking color components should match.");
+     Assertions.assertTrue(mockContentStream.setLineDashPatternCalled, "setLineDashPattern should be called.");
+     Assertions.assertArrayEquals(mockInk.getAssumedDashArray(), mockContentStream.lineDashPatternArray, "Dash pattern should match.");
+     Assertions.assertEquals(0, mockContentStream.lineDashPatternPhase, 0.001f, "Dash pattern phase should be 0.");
+     Assertions.assertTrue(mockContentStream.setLineWidthCalled, "setLineWidth should be called.");
+     Assertions.assertEquals(mockInk.getAssumedBorderWidth(), mockContentStream.lineWidth, 0.001f, "Line width should match.");
+
+     Assertions.assertEquals(2, mockContentStream.moveToCalls.size(), "moveTo should be called once per path.");
+     Assertions.assertArrayEquals(new float[]{10, 10}, mockContentStream.moveToCalls.get(0), 0.001f, "First moveTo point incorrect.");
+     Assertions.assertArrayEquals(new float[]{50, 50}, mockContentStream.moveToCalls.get(1), 0.001f, "Second moveTo point incorrect.");
+
+     Assertions.assertEquals(3, mockContentStream.lineToCalls.size(), "lineTo should be called for subsequent points in paths.");
+     Assertions.assertArrayEquals(new float[]{20, 20}, mockContentStream.lineToCalls.get(0), 0.001f, "First lineTo point incorrect.");
+     Assertions.assertArrayEquals(new float[]{30, 10}, mockContentStream.lineToCalls.get(1), 0.001f, "Second lineTo point incorrect.");
+     Assertions.assertArrayEquals(new float[]{60, 60}, mockContentStream.lineToCalls.get(2), 0.001f, "Third lineTo point incorrect.");
+
+     Assertions.assertEquals(2, mockContentStream.strokeCalls, "stroke should be called once per path.");
+
+7. successfulGenerationNoDashPattern
+   Scenario: Verifies successful appearance generation without a dash pattern.
+   Covers branches: Branch 3, Branch 5, Branch 7, Branch 9, Branch 10, Branch 13, Branch 15, Branch 16, Branch 17
+   Setup:
+     // Using MockPDAnnotationInk, MockPDColor, MockPDRectangle, MockPDAppearanceContentStream, TestablePDInkAppearanceHandler from above
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(new MockPDColor(new float[]{0.1f, 0.2f, 0.3f})); // Valid color
+     mockInk.setAssumedBorderWidth(2.0f); // Non-zero border width
+     mockInk.setAssumedDashArray(null); // No dash pattern
+     mockInk.setConstantOpacity(0.5f);
+     float[][] inkList = {{10, 10, 20, 20}}; // Single path with multiple points
+     mockInk.setInkList(inkList);
+     MockPDRectangle mockRect = new MockPDRectangle(5, 5, 40, 40);
+     mockInk.setRectangle(mockRect);
+     MockPDAppearanceContentStream mockContentStream = new MockPDAppearanceContentStream();
+     TestablePDInkAppearanceHandler instance = new TestablePDInkAppearanceHandler(mockInk);
+     instance.mockContentStream = mockContentStream;
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertTrue(mockRect.setRectangleCalled, "Rectangle should be adjusted.");
+     Assertions.assertFalse(mockContentStream.setLineDashPatternCalled, "setLineDashPattern should not be called.");
+     Assertions.assertTrue(mockContentStream.setStrokingColorCalled, "setStrokingColor should be called.");
+     Assertions.assertTrue(mockContentStream.setLineWidthCalled, "setLineWidth should be called.");
+     Assertions.assertEquals(1, mockContentStream.moveToCalls.size(), "moveTo should be called once.");
+     Assertions.assertEquals(1, mockContentStream.lineToCalls.size(), "lineTo should be called once.");
+     Assertions.assertEquals(1, mockContentStream.strokeCalls, "stroke should be called once.");
+
+8. ioExceptionDuringContentStreamOperationsLogsError
+   Scenario: Verifies that an IOException during content stream operations is caught and handled (logged).
+   Covers branches: Branch 3, Branch 5, Branch 7, Branch 9, Branch 11, Branch 13 (assuming no dash array)
+   Setup:
+     // Using MockPDAnnotationInk, MockPDColor, MockPDRectangle, MockPDAppearanceContentStream, TestablePDInkAppearanceHandler from above
+     MockPDAnnotationInk mockInk = new MockPDAnnotationInk();
+     mockInk.setColor(new MockPDColor(new float[]{0.1f, 0.2f, 0.3f})); // Valid color
+     mockInk.setAssumedBorderWidth(1.0f); // Non-zero border width
+     mockInk.setAssumedDashArray(null); // No dash pattern
+     mockInk.setConstantOpacity(0.5f);
+     float[][] inkList = {{10, 10, 20, 20}};
+     mockInk.setInkList(inkList);
+     MockPDRectangle mockRect = new MockPDRectangle(0, 0, 100, 100);
+     mockInk.setRectangle(mockRect);
+     // Mock PDAppearanceContentStream to throw IOException
+     static class ThrowingPDAppearanceContentStream extends MockPDAppearanceContentStream {
+         @Override
+         public void setStrokingColor(float[] components) throws IOException {
+             super.setStrokingColor(components);
+             throw new IOException("
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDInkAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDInkAppearanceHandler_generateNormalAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDInkAppearanceHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDInkAppearanceHandler` (e.g. `PDInkAppearanceHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

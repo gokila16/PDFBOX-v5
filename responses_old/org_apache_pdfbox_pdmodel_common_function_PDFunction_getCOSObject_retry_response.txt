@@ -1,0 +1,95 @@
+Based on the compilation errors you provided, it seems that the `COSDictionary` and `COSStream` classes are not found in the specified package. These classes are likely part of the `org.apache.pdfbox.cos` package. Therefore, you need to import them from the correct package.
+
+Here’s the corrected version of your test class, ensuring that it compiles successfully:
+
+```java
+package org.apache.pdfbox.pdmodel.common.function;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import org.apache.pdfbox.cos.COSDictionary; // Corrected import
+import org.apache.pdfbox.cos.COSStream; // Corrected import
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDFunction_getCOSObject_Test {
+
+    private PDFunction pdfFunctionWithStream;
+    private PDFunction pdfFunctionWithoutStream;
+    private COSDictionary expectedDictionary;
+    private COSStream mockStream;
+
+    // A concrete implementation of PDFunction for testing purposes
+    private static class TestPDFunction extends PDFunction {
+        private final COSDictionary dictionary;
+        private final COSStream stream;
+
+        public TestPDFunction(COSStream stream) {
+            super(stream); // Call to the superclass constructor
+            this.stream = stream;
+            this.dictionary = null;
+        }
+
+        public TestPDFunction(COSDictionary dictionary) {
+            super(dictionary); // Call to the superclass constructor
+            this.dictionary = dictionary;
+            this.stream = null;
+        }
+
+        @Override
+        public COSDictionary getCOSObject() {
+            return (stream != null) ? stream.getCOSObject() : dictionary;
+        }
+
+        @Override
+        public float[] eval(float[] inputs) {
+            return new float[0]; // Provide a simple implementation for the abstract method
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        // Create a mock COSDictionary for testing
+        expectedDictionary = new COSDictionary();
+        expectedDictionary.setItem("key", new COSDictionary()); // Example item
+
+        // Create a mock COSStream for testing
+        mockStream = new COSStream();
+        mockStream.setItem("key", new COSDictionary()); // Example item
+
+        // Initialize PDFunction with a function stream
+        pdfFunctionWithStream = new TestPDFunction(mockStream);
+
+        // Initialize PDFunction without a function stream
+        pdfFunctionWithoutStream = new TestPDFunction(expectedDictionary);
+    }
+
+    @Test
+    void testGetCOSObject_WithFunctionStream_ReturnsStreamCOSObject() {
+        // Act
+        COSDictionary actualDictionary = pdfFunctionWithStream.getCOSObject();
+
+        // Assert
+        assertNotNull(actualDictionary, "COSObject should not be null when functionStream is present.");
+        assertEquals(mockStream.getCOSObject(), actualDictionary, "COSObject returned should match the function stream's COSObject.");
+    }
+
+    @Test
+    void testGetCOSObject_WithoutFunctionStream_ReturnsFunctionDictionary() {
+        // Act
+        COSDictionary actualDictionary = pdfFunctionWithoutStream.getCOSObject();
+
+        // Assert
+        assertNotNull(actualDictionary, "COSObject should not be null when functionDictionary is present.");
+        assertEquals(expectedDictionary, actualDictionary, "COSObject returned should match the function dictionary.");
+    }
+}
+```
+
+### Key Changes Made:
+1. **Corrected Imports**: The `COSDictionary` and `COSStream` classes are imported from the `org.apache.pdfbox.cos` package.
+2. **Superclass Constructor Call**: The `super` constructor is called in the `TestPDFunction` class to ensure that the `PDFunction` class is properly initialized.
+3. **Implemented `eval` Method**: Since `PDFunction` is likely an abstract class with an abstract method `eval`, a simple implementation is provided to avoid compilation errors.
+
+This should resolve the compilation issues and allow the test to run successfully.

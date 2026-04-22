@@ -1,0 +1,115 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- java.io.OutputStream
+- java.nio.charset.StandardCharsets
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSStream
+- org.apache.pdfbox.pdmodel.PDPage
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. wrapInSaveRestore_happyPath
+   Scenario: Verifies that the method correctly wraps existing page content in a save/restore pair.
+   Setup: 
+     - PDPage page = new PDPage(); // Assuming PDPage has a default constructor
+   Method calls: 
+     - wrapInSaveRestore(page)
+   Assertions: 
+     - Assertions.assertNotNull(page.getCOSObject().getDictionaryObject(COSName.CONTENTS)); // Check that contents are not null
+     - Assertions.assertTrue(page.getCOSObject().getCOSArray(COSName.CONTENTS).size() > 2); // Check that the contents array has more than 2 elements
+
+2. wrapInSaveRestore_contentsIsCOSStream
+   Scenario: Verifies that the method correctly handles the case when the contents are a COSStream.
+   Setup: 
+     - PDPage page = new PDPage(); // Assuming PDPage has a default constructor
+     - COSStream contentsStream = new COSStream(); // Assuming COSStream has a default constructor
+     - page.getCOSObject().setItem(COSName.CONTENTS, contentsStream); // Set the contents to a COSStream
+   Method calls: 
+     - wrapInSaveRestore(page)
+   Assertions: 
+     - Assertions.assertEquals(3, page.getCOSObject().getCOSArray(COSName.CONTENTS).size()); // Check that the contents array has exactly 3 elements
+
+3. wrapInSaveRestore_invalidContentsType
+   Scenario: Verifies that the method throws an IOException when the contents are of an unknown type.
+   Setup: 
+     - PDPage page = new PDPage(); // Assuming PDPage has a default constructor
+     - page.getCOSObject().setItem(COSName.CONTENTS, new COSBase() {}); // Set the contents to an unknown type
+   Method calls: 
+     - Assertions.assertThrows(IOException.class, () -> wrapInSaveRestore(page));
+   Assertions: 
+     - Assertions.assertThrows(IOException.class, () -> wrapInSaveRestore(page)); // Check that IOException is thrown
+
+=== METHOD UNDER TEST ===
+Signature: public void wrapInSaveRestore(PDPage page) throws IOException
+
+Implementation:
+{
+        COSStream saveGraphicsStateStream = getDocument().getDocument().createCOSStream();
+        try (OutputStream saveStream = saveGraphicsStateStream.createOutputStream())
+        {
+            saveStream.write("q\n".getBytes(StandardCharsets.ISO_8859_1));
+        }
+
+        COSStream restoreGraphicsStateStream = getDocument().getDocument().createCOSStream();
+        try (OutputStream restoreStream = restoreGraphicsStateStream.createOutputStream())
+        {
+            restoreStream.write("Q\n".getBytes(StandardCharsets.ISO_8859_1));
+        }
+
+        //Wrap the existing page's content in a save/restore pair (q/Q) to have a controlled
+        //environment to add additional content.
+        COSDictionary pageDictionary = page.getCOSObject();
+        COSBase contents = pageDictionary.getDictionaryObject(COSName.CONTENTS);
+        if (contents instanceof COSStream)
+        {
+            COSStream contentsStream = (COSStream)contents;
+
+            COSArray array = new COSArray();
+            array.add(saveGraphicsStateStream);
+            array.add(contentsStream);
+            array.add(restoreGraphicsStateStream);
+
+            pageDictionary.setItem(COSName.CONTENTS, array);
+        }
+        else if( contents instanceof COSArray )
+        {
+            COSArray contentsArray = (COSArray)contents;
+
+            contentsArray.add(0, saveGraphicsStateStream);
+            contentsArray.add(restoreGraphicsStateStream);
+        }
+        else
+        {
+            throw new IOException("Contents are unknown type: " + contents.getClass().getName());
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: LayerUtility_wrapInSaveRestore_Test
+2. Package MUST be exactly: org.apache.pdfbox.multipdf
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

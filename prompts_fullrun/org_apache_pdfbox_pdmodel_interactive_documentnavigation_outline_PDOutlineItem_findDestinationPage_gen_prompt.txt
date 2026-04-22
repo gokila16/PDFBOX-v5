@@ -1,0 +1,279 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (dest == null)` → `dest is null` | `dest is not null`
+Branch 2: `if (outlineAction instanceof PDActionGoTo)` → `outlineAction is PDActionGoTo` | `outlineAction is not PDActionGoTo`
+Branch 3: `if (dest == null)` (after action processing) → `dest is null` | `dest is not null`
+Branch 4: `if (dest instanceof PDNamedDestination)` → `dest is PDNamedDestination` | `dest is not PDNamedDestination`
+    *   **NOTE**: This branch and its sub-branches (Branch 5) cannot be fully tested due to restrictions on interacting with `PDDocumentCatalog`. The `findNamedDestinationPage` method cannot be mocked or called as `PDDocumentCatalog` is not listed in DEPENDENCY SIGNATURES or AVAILABLE PROJECT CLASSES.
+Branch 5: `if (pageDestination == null)` (result of `findNamedDestinationPage`) → `findNamedDestinationPage returns null` | `findNamedDestinationPage returns non-null`
+    *   **NOTE**: This branch cannot be tested due to restrictions on interacting with `PDDocumentCatalog`.
+Branch 6: `else if (dest instanceof PDPageDestination)` → `dest is PDPageDestination` | `dest is neither PDNamedDestination nor PDPageDestination`
+Branch 7: `else` (unknown destination type) → `throw new IOException`
+Branch 8: `if (page == null)` (from `pageDestination.getPage()`) → `page is null` | `page is not null`
+Branch 9: `if (pageNumber != -1)` → `pageNumber is valid` | `pageNumber is -1`
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.List
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions.*
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.PDPage
+- import org.apache.pdfbox.pdmodel.interactive.action.PDAction
+- import org.apache.pdfbox.pdmodel.interactive.action.PDActionFactory
+- import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo
+- import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination
+- import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
+- import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
+
+TEST METHODS:
+1. findDestinationPage_nullDestinationAndNullAction_returnsNull
+   Scenario: The outline item has no destination and no action.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true)
+   Setup:
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return null; }
+         @Override public PDAction getAction() { return null; }
+     };
+     PDDocument doc = new PDDocument();
+   Method calls:
+     outlineItem.findDestinationPage(doc)
+   Assertions:
+     assertNull(PDPage, actualPage);
+
+2. findDestinationPage_nullDestinationAndNonGoToAction_returnsNull
+   Scenario: The outline item has no destination but has a non-GoTo action.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true)
+   Setup:
+     PDAction nonGoToAction = PDActionFactory.create(new COSDictionary()); // Creates a generic PDAction
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return null; }
+         @Override public PDAction getAction() { return nonGoToAction; }
+     };
+     PDDocument doc = new PDDocument();
+   Method calls:
+     outlineItem.findDestinationPage(doc)
+   Assertions:
+     assertNull(PDPage, actualPage);
+
+3. findDestinationPage_nullDestinationAndGoToActionWithNullDestination_returnsNull
+   Scenario: The outline item has no destination but has a GoTo action whose destination is null.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true)
+   Setup:
+     PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+     goTo.setDestination(null);
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return null; }
+         @Override public PDAction getAction() { return goTo; }
+     };
+     PDDocument doc = new PDDocument();
+   Method calls:
+     outlineItem.findDestinationPage(doc)
+   Assertions:
+     assertNull(PDPage, actualPage);
+
+4. findDestinationPage_directPageDestinationWithValidPage_returnsPage
+   Scenario: The outline item has a direct PDPageDestination that points to a valid PDPage.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 4 (false), Branch 6 (true), Branch 8 (false)
+   Setup:
+     PDPage expectedPage = new PDPage();
+     PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+         @Override public PDPage getPage() { return expectedPage; }
+         @Override public int getPageNumber() { return 0; } // Not used in this path
+     };
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return pageDest; }
+         @Override public PDAction getAction() { return null; }
+     };
+     PDDocument doc = new PDDocument();
+   Method calls:
+     PDPage actualPage = outlineItem.findDestinationPage(doc);
+   Assertions:
+     assertSame(expectedPage, actualPage);
+
+5. findDestinationPage_directPageDestinationWithNullPageAndValidPageNumber_returnsPageFromDoc
+   Scenario: The outline item has a direct PDPageDestination whose page is null, but page number is valid.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 4 (false), Branch 6 (true), Branch 8 (true), Branch 9 (true)
+   Setup:
+     PDPage expectedPage = new PDPage();
+     int pageNum = 5;
+     PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+         @Override public PDPage getPage() { return null; }
+         @Override public int getPageNumber() { return pageNum; }
+     };
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return pageDest; }
+         @Override public PDAction getAction() { return null; }
+     };
+     PDDocument doc = new PDDocument() {
+         private List<PDPage> pages = new ArrayList<>();
+         {
+             for (int i = 0; i <= pageNum; i++) { pages.add(new PDPage()); } // Populate pages
+             pages.set(pageNum, expectedPage); // Set the expected page at the correct index
+         }
+         @Override public PDPage getPage(int number) {
+             return (number >= 0 && number < pages.size()) ? pages.get(number) : null;
+         }
+     };
+   Method calls:
+     PDPage actualPage = outlineItem.findDestinationPage(doc);
+   Assertions:
+     assertSame(expectedPage, actualPage);
+
+6. findDestinationPage_directPageDestinationWithNullPageAndInvalidPageNumber_returnsNull
+   Scenario: The outline item has a direct PDPageDestination whose page is null and page number is -1.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 4 (false), Branch 6 (true), Branch 8 (true), Branch 9 (false)
+   Setup:
+     PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+         @Override public PDPage getPage() { return null; }
+         @Override public int getPageNumber() { return -1; }
+     };
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return pageDest; }
+         @Override public PDAction getAction() { return null; }
+     };
+     PDDocument doc = new PDDocument();
+   Method calls:
+     PDPage actualPage = outlineItem.findDestinationPage(doc);
+   Assertions:
+     assertNull(actualPage);
+
+7. findDestinationPage_unknownDestinationType_throwsIOException
+   Scenario: The outline item has a destination of an unknown type (neither PDNamedDestination nor PDPageDestination).
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 4 (false), Branch 6 (false), Branch 7 (true)
+   Setup:
+     PDDestination unknownDest = PDDestination.create(new COSDictionary()); // Creates a generic PDDestination
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return unknownDest; }
+         @Override public PDAction getAction() { return null; }
+     };
+     PDDocument doc = new PDDocument();
+   Method calls:
+     assertThrows(IOException.class, () -> outlineItem.findDestinationPage(doc));
+   Assertions:
+     // Exception type and message checked by assertThrows
+     // Message should contain "Error: Unknown destination type"
+
+8. findDestinationPage_goToActionWithValidPageDestination_returnsPage
+   Scenario: The outline item has no direct destination but a GoTo action pointing to a valid PDPageDestination.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 4 (false), Branch 6 (true), Branch 8 (false)
+   Setup:
+     PDPage expectedPage = new PDPage();
+     PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+         @Override public PDPage getPage() { return expectedPage; }
+         @Override public int getPageNumber() { return 0; }
+     };
+     PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+     goTo.setDestination(pageDest);
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return null; }
+         @Override public PDAction getAction() { return goTo; }
+     };
+     PDDocument doc = new PDDocument();
+   Method calls:
+     PDPage actualPage = outlineItem.findDestinationPage(doc);
+   Assertions:
+     assertSame(expectedPage, actualPage);
+
+9. findDestinationPage_goToActionWithNullPageAndValidPageNumber_returnsPageFromDoc
+   Scenario: The outline item has no direct destination but a GoTo action pointing to a PDPageDestination with null page and valid page number.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 4 (false), Branch 6 (true), Branch 8 (true), Branch 9 (true)
+   Setup:
+     PDPage expectedPage = new PDPage();
+     int pageNum = 3;
+     PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+         @Override public PDPage getPage() { return null; }
+         @Override public int getPageNumber() { return pageNum; }
+     };
+     PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+     goTo.setDestination(pageDest);
+     PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+         @Override public PDDestination getDestination() { return null; }
+         @Override public PDAction getAction() { return goTo; }
+     };
+     PDDocument doc = new PDDocument() {
+         private List<PDPage> pages = new ArrayList<>();
+         {
+             for (int i = 0; i <= pageNum; i++) { pages.add(new PDPage()); }
+             pages.set(pageNum, expectedPage);
+         }
+         @Override public PDPage getPage(int number) {
+             return (number >= 0 && number < pages.size()) ? pages.get(number) : null;
+         }
+     };
+   Method calls:
+     PDPage actualPage = outlineItem.findDestinationPage(doc);
+   Assertions:
+     assertSame(expectedPage, actualPage);
+
+10. findDestinationPage_goToActionWithNullPageAndInvalidPageNumber_returnsNull
+    Scenario: The outline item has no direct destination but a GoTo action pointing to a PDPageDestination with null page and invalid page number (-1).
+    Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 4 (false), Branch 6 (true), Branch 8 (true), Branch 9 (false)
+    Setup:
+      PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+          @Override public PDPage getPage() { return null; }
+          @Override public int getPageNumber() { return -1; }
+      };
+      PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+      goTo.setDestination(pageDest);
+      PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+          @Override public PDDestination getDestination() { return null; }
+          @Override public PDAction getAction() { return goTo; }
+      };
+      PDDocument doc = new PDDocument();
+    Method calls:
+      PDPage actualPage = outlineItem.findDestinationPage(doc);
+    Assertions:
+      assertNull(actualPage);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test findDestinationPage_nullDestinationAndNullAction_returnsNull, findDestinationPage_directPageDestinationWithValidPage_returnsPage
+- Branch 2: covered by test findDestinationPage_nullDestinationAndNullAction_returnsNull, findDestinationPage_nullDestinationAndGoToActionWithNullDestination_returnsNull
+- Branch 3: covered by test findDestinationPage_nullDestinationAndNullAction_returnsNull, findDestinationPage_directPageDestinationWithValidPage_returnsPage
+- Branch 4: NOT COVERED (due to `PDDocumentCatalog` interaction restrictions)
+- Branch 5: NOT COVERED (due to `PDDocumentCatalog` interaction restrictions)
+- Branch 6: covered by test findDestinationPage_directPageDestinationWithValidPage_returnsPage, findDestinationPage_unknownDestinationType_throwsIOException
+- Branch 7: covered by test findDestinationPage_unknownDestinationType_throwsIOException
+- Branch 8: covered by test findDestinationPage_directPageDestinationWithValidPage_returnsPage, findDestinationPage_directPageDestinationWithNullPageAndValidPageNumber_returnsPageFromDoc
+- Branch 9: covered by test findDestinationPage_directPageDestinationWithNullPageAndValidPageNumber_returnsPageFromDoc, findDestinationPage_directPageDestinationWithNullPageAndInvalidPageNumber_returnsNull
+
+=== METHOD UNDER TEST ===
+Signature: public PDPage findDestinationPage(PDDocument doc) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDOutlineItem_findDestinationPage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDOutlineItem_findDestinationPage_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDOutlineItem`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDOutlineItem` (e.g. `PDOutlineItem obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,162 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDImageXObject.createFromImage
+
+=== GENERATED TEST (contains hallucinated calls) ===
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+class LosslessFactory_createFromImage_Test {
+
+    @Test
+    void createFromImage_happyPath() throws IOException, URISyntaxException {
+        PDDocument document = new PDDocument();
+        BufferedImage image = javax.imageio.ImageIO.read(getClass().getClassLoader().getResource("valid_image.png").toURI().toURL());
+        PDImageXObject pdImageXObject = PDImageXObject.createFromImage(document, image);
+        Assertions.assertNotNull(pdImageXObject);
+        Assertions.assertEquals(PDDeviceRGB.INSTANCE, pdImageXObject.getColorSpace());
+    }
+
+    @Test
+    void createFromImage_nullDocument() throws IOException, URISyntaxException {
+        BufferedImage image = javax.imageio.ImageIO.read(getClass().getClassLoader().getResource("valid_image.png").toURI().toURL());
+        Assertions.assertThrows(NullPointerException.class, () -> PDImageXObject.createFromImage(null, image));
+    }
+
+    @Test
+    void createFromImage_emptyImage() throws IOException {
+        PDDocument document = new PDDocument();
+        BufferedImage image = new BufferedImage(0, 0, BufferedImage.TYPE_INT_RGB); // Empty image
+        Assertions.assertThrows(IOException.class, () -> PDImageXObject.createFromImage(document, image));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public static PDImageXObject createFromImage(PDDocument document, BufferedImage image)
+            throws IOException
+
+// Implementation:
+{
+        if (isGrayImage(image))
+        {
+            return createFromGrayImage(image, document);
+        }
+
+        // We try to encode the image with predictor
+        if (USE_PREDICTOR_ENCODER)
+        {
+            PDImageXObject pdImageXObject = new PredictorEncoder(document, image).encode();
+            if (pdImageXObject != null)
+            {
+                if (pdImageXObject.getColorSpace() == PDDeviceRGB.INSTANCE &&
+                    pdImageXObject.getBitsPerComponent() < 16 &&
+                    image.getWidth() * image.getHeight() <= 50 * 50)
+                {
+                    // also create classic compressed image, compare sizes
+                    PDImageXObject pdImageXObjectClassic = createFromRGBImage(image, document);
+                    if (pdImageXObjectClassic.getCOSObject().getLength() <
+                        pdImageXObject.getCOSObject().getLength())
+                    {
+                        pdImageXObject.getCOSObject().close();
+                        return pdImageXObjectClassic;
+                    }
+                    else
+                    {
+                        pdImageXObjectClassic.getCOSObject().close();
+                    }
+                }
+                return pdImageXObject;
+            }
+        }
+
+        // Fallback: We export the image as 8-bit sRGB and might lose color information
+        return createFromRGBImage(image, document);
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: LosslessFactory_createFromImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Transparency
+//   import java.awt.color.ColorSpace
+//   import java.awt.color.ICC_ColorSpace
+//   import java.awt.color.ICC_Profile
+//   import java.awt.image.BufferedImage
+//   import java.awt.image.DataBuffer
+//   import java.awt.image.Raster
+//   import java.io.ByteArrayInputStream
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.io.OutputStream
+//   import java.util.Arrays
+//   import java.util.zip.Deflater
+//   import java.util.zip.DeflaterOutputStream
+//   import javax.imageio.stream.MemoryCacheImageOutputStream
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSInteger
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.filter.Filter
+//   import org.apache.pdfbox.filter.FilterFactory
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceCMYK
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDICCBased
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDDeviceRGB
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+//   Class: PDDocument
+//     [Public Method] public void addPage(PDPage page)
+//     [Public Method] public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public AccessPermission getCurrentAccessPermission()
+//     [Public Method] public PDDocumentInformation getDocumentInformation()
+//     [Public Method] public PDEncryption getEncryption()
+//     [Public Method] public PDSignature getLastSignatureDictionary()
+//     [Public Method] public List<PDSignatureField> getSignatureFields()
+//     [Public Method] public float getVersion()
+//     [Public Method] public PDPage importPage(PDPage page) throws IOException
+//     [Public Method] public void protect(ProtectionPolicy policy) throws IOException
+//     [Public Method] public void save(File file, CompressParameters compressParameters) throws IOException
+//     [Public Method] public void save(OutputStream output, CompressParameters compressParameters)
+            throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output) throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output, Set<COSDictionary> objectsToWrite) throws IOException
+//     [Public Method] public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+//     [Public Method] public void setVersion(float newVersion)
+//   Class: PDImageXObject
+//     [Public Static Method] public static PDImageXObject createFromByteArray(PDDocument document, byte[] byteArray, String name) throws IOException
+//     [Public Static Method] public static PDImageXObject createFromFileByContent(File file, PDDocument doc) throws IOException
+//     [Public Static Method] public static PDImageXObject createFromFileByExtension(File file, PDDocument doc) throws IOException
+//     [Public Static Method] public static PDImageXObject createThumbnail(COSStream cosStream) throws IOException
+//     [Public Method] public int getBitsPerComponent()
+//     [Public Method] public PDColorSpace getColorSpace() throws IOException
+//     [Public Method] public BufferedImage getImage(Rectangle region, int subsampling) throws IOException
+//     [Public Method] public PDMetadata getMetadata()
+//     [Public Method] public BufferedImage getStencilImage(Paint paint) throws IOException
+//     [Public Method] public String getSuffix()
+
+
+Generate the corrected test class now:

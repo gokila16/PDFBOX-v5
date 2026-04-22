@@ -1,0 +1,321 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (incrementalUpdate)` → `trailer.toIncrement().exclude(trailer).forEach(...)` | skip incremental update logic
+Branch 2: `if (base instanceof COSObject)` → `actualsAdded.add(((COSObject) base).getObject());` | `actualsAdded.add(base);`
+Branch 3: `if (incrementalUpdate)` → `prepareIncrement();` | skip `prepareIncrement()`.
+Branch 4: `pdDocument.getDocumentId() == null` → `idTime = System.currentTimeMillis()` | `idTime = pdDocument.getDocumentId()`
+Branch 5: `if (doc.isAllSecurityToBeRemoved())` → `willEncrypt = false;`, `trailer.removeItem(COSName.ENCRYPT);` | `else` block
+Branch 6: `if (pdDocument.getEncryption() != null)` → encryption logic | `willEncrypt = false;`
+Branch 7: `if (!incrementalUpdate)` → `SecurityHandler` and `ProtectionPolicy` checks | skip security handler checks
+Branch 8: `if (!securityHandler.hasProtectionPolicy())` → `throw new IllegalStateException(...)` | `securityHandler.prepareDocumentForEncryption(pdDocument);`
+Branch 9: `base instanceof COSArray` → `idArray = (COSArray) base;` | `idArray = new COSArray();`
+Branch 10: `if (idArray.size() == 2)` → `missingID = false;` | `missingID` remains true.
+Branch 11: `if( missingID || incrementalUpdate)` → ID generation logic | skip ID generation.
+Branch 12: `try-catch` for `MessageDigest.getInstance("SHA-256")` → `sha256 = MessageDigest.getInstance("SHA-256");` | `throw new RuntimeException(e);`
+Branch 13: `if( info != null )` → loop through `info.getValues()` | skip loop.
+Branch 14: `missingID ? new COSString(sha256.digest()) : (COSString) idArray.get(0);` → `new COSString(sha256.digest())` | `(COSString) idArray.get(0)`
+Branch 15: `missingID ? firstID : new COSString(sha256.digest());` → `firstID` | `new COSString(sha256.digest())`
+Branch 16: `if (!incrementalUpdate)` → `cosDoc.setHighestXRefObjectNumber(number);` | skip setting highest XRef object number.
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.ByteArrayOutputStream
+- java.io.IOException
+- java.io.InputStream
+- java.nio.charset.StandardCharsets
+- java.security.MessageDigest
+- java.security.NoSuchAlgorithmException
+- java.util.Set
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSDocument
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSObject
+- org.apache.pdfbox.cos.COSString
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.PDPage
+- org.apache.pdfbox.pdmodel.encryption.PDEncryption
+- org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy
+- org.apache.pdfbox.pdmodel.encryption.SecurityHandler
+- org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
+
+TEST METHODS:
+1.  `write_noIncrementalNoEncryptionNoSignature_generatesPdf`
+    Scenario: Verifies that writing a basic PDDocument without incremental updates, encryption, or signature interface generates a PDF. This covers the default paths for ID generation and no encryption.
+    Covers branches: Branch 1 (false), Branch 3 (false), Branch 4 (true), Branch 5 (false), Branch 6 (false), Branch 9 (false), Branch 10 (false), Branch 11 (true), Branch 12 (true), Branch 13 (false), Branch 14 (true), Branch 15 (true), Branch 16 (true).
+    Setup:
+        // Custom PDDocument subclass to allow setting test-specific behaviors
+        class TestPDDocument extends PDDocument {
+            private boolean allSecurityToBeRemoved = false;
+            private PDEncryption encryption = null;
+            public TestPDDocument() throws IOException { super(); }
+            @Override public boolean isAllSecurityToBeRemoved() { return allSecurityToBeRemoved; }
+            public void setAllSecurityToBeRemoved(boolean value) { this.allSecurityToBeRemoved = value; }
+            @Override public PDEncryption getEncryption() { return encryption; }
+            public void setEncryption(PDEncryption encryption) { this.encryption = encryption; }
+            // Note: getDocumentId() is not in the allowed PDDocument methods, so its value cannot be controlled.
+            // It will effectively always be null for this test setup, covering Branch 4 (true).
+        }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos); // incrementalUpdate = false by default
+        PDDocument doc = new TestPDDocument();
+        SignatureInterface signInterface = null;
+    Method calls:
+        writer.write(doc, signInterface);
+        doc.close();
+    Assertions:
+        Assertions.assertTrue(baos.size() > 0, "Output stream should not be empty.");
+
+2.  `write_incrementalUpdateNoEncryptionNoSignature_generatesPdf`
+    Scenario: Verifies that writing a PDDocument with incremental updates, no encryption, and no signature interface generates a PDF. This also covers the internal `forEach` loop for `COSObject` and non-`COSObject` bases (Branch 2) by adding a page.
+    Covers branches: Branch 1 (true), Branch 2 (true, false), Branch 3 (true), Branch 4 (true), Branch 5 (false), Branch 6 (false), Branch 9 (false), Branch 10 (false), Branch 11 (true), Branch 12 (true), Branch 13 (false), Branch 14 (true), Branch 15 (true), Branch 16 (false).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        // COSWriter constructor with incrementalUpdate = true
+        COSWriter writer = new COSWriter(baos, (RandomAccessRead) null, (COSWriterCompressionPool) null, true);
+        TestPDDocument doc = new TestPDDocument();
+        // Make a change to the document to trigger incremental update logic and populate objects for Branch 2
+        doc.addPage(new PDPage());
+        SignatureInterface signInterface = null;
+    Method calls:
+        writer.write(doc, signInterface);
+        doc.close();
+    Assertions:
+        Assertions.assertTrue(baos.size() > 0, "Output stream should not be empty.");
+
+3.  `write_encryptionNoProtectionPolicyNoIncremental_throwsIllegalStateException`
+    Scenario: Verifies that writing an encrypted document without a protection policy and not in incremental mode throws an IllegalStateException.
+    Covers branches: Branch 5 (false), Branch 6 (true), Branch 7 (true), Branch 8 (true).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        // Custom SecurityHandler for testing
+        class TestSecurityHandler extends SecurityHandler<ProtectionPolicy> {
+            private boolean hasProtectionPolicy = false;
+            public TestSecurityHandler(boolean hasProtectionPolicy) { this.hasProtectionPolicy = hasProtectionPolicy; }
+            @Override public boolean hasProtectionPolicy() { return hasProtectionPolicy; }
+            @Override public void prepareDocumentForEncryption(PDDocument doc) throws IOException { /* no-op */ }
+            @Override public void decrypt(COSBase obj, long objNum, long genNum) throws IOException { /* no-op */ }
+            @Override public void decryptStream(COSStream stream, long objNum, long genNum) throws IOException { /* no-op */ }
+            @Override public void encryptStream(COSStream stream, long objNum, int genNum) throws IOException { /* no-op */ }
+            @Override public void encryptString(COSString string, long objNum, int genNum) throws IOException { /* no-op */ }
+        }
+        // Custom PDEncryption for testing
+        class TestPDEncryption extends PDEncryption {
+            private SecurityHandler<? extends ProtectionPolicy> securityHandler;
+            public TestPDEncryption(SecurityHandler<? extends ProtectionPolicy> securityHandler) {
+                super(new COSDictionary()); // Minimal COSDictionary for super constructor
+                this.securityHandler = securityHandler;
+            }
+            @Override public SecurityHandler<? extends ProtectionPolicy> getSecurityHandler() { return securityHandler; }
+        }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos); // incrementalUpdate = false by default
+        TestPDDocument doc = new TestPDDocument();
+        TestSecurityHandler securityHandler = new TestSecurityHandler(false); // hasProtectionPolicy = false
+        TestPDEncryption encryption = new TestPDEncryption(securityHandler);
+        doc.setEncryption(encryption);
+        SignatureInterface signInterface = null;
+    Method calls:
+        // No direct method call, assertion is on the exception
+    Assertions:
+        Assertions.assertThrows(IllegalStateException.class, () -> writer.write(doc, signInterface),
+            "Should throw IllegalStateException when encryption is present but no protection policy.");
+
+4.  `write_encryptionWithProtectionPolicyNoIncremental_generatesPdf`
+    Scenario: Verifies that writing an encrypted document with a protection policy and not in incremental mode generates a PDF.
+    Covers branches: Branch 5 (false), Branch 6 (true), Branch 7 (true), Branch 8 (false), Branch 16 (true).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        // Custom SecurityHandler for testing
+        class TestSecurityHandler extends SecurityHandler<ProtectionPolicy> {
+            private boolean hasProtectionPolicy = false;
+            private boolean prepareDocumentForEncryptionCalled = false;
+            public TestSecurityHandler(boolean hasProtectionPolicy) { this.hasProtectionPolicy = hasProtectionPolicy; }
+            @Override public boolean hasProtectionPolicy() { return hasProtectionPolicy; }
+            @Override public void prepareDocumentForEncryption(PDDocument doc) throws IOException { this.prepareDocumentForEncryptionCalled = true; }
+            @Override public void decrypt(COSBase obj, long objNum, long genNum) throws IOException { /* no-op */ }
+            @Override public void decryptStream(COSStream stream, long objNum, long genNum) throws IOException { /* no-op */ }
+            @Override public void encryptStream(COSStream stream, long objNum, int genNum) throws IOException { /* no-op */ }
+            @Override public void encryptString(COSString string, long objNum, int genNum) throws IOException { /* no-op */ }
+            public boolean isPrepareDocumentForEncryptionCalled() { return prepareDocumentForEncryptionCalled; }
+        }
+        // Custom PDEncryption for testing
+        class TestPDEncryption extends PDEncryption { /* ... same as above ... */ }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos); // incrementalUpdate = false by default
+        TestPDDocument doc = new TestPDDocument();
+        TestSecurityHandler securityHandler = new TestSecurityHandler(true); // hasProtectionPolicy = true
+        TestPDEncryption encryption = new TestPDEncryption(securityHandler);
+        doc.setEncryption(encryption);
+        SignatureInterface signInterface = null;
+    Method calls:
+        writer.write(doc, signInterface);
+        doc.close();
+    Assertions:
+        Assertions.assertTrue(baos.size() > 0, "Output stream should not be empty.");
+        Assertions.assertTrue(securityHandler.isPrepareDocumentForEncryptionCalled(),
+            "prepareDocumentForEncryption should have been called.");
+
+5.  `write_encryptionWithIncremental_generatesPdf`
+    Scenario: Verifies that writing an encrypted document with incremental updates (bypassing protection policy check) generates a PDF.
+    Covers branches: Branch 5 (false), Branch 6 (true), Branch 7 (false), Branch 16 (false).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        // Custom SecurityHandler for testing
+        class TestSecurityHandler extends SecurityHandler<ProtectionPolicy> {
+            private boolean hasProtectionPolicy = false;
+            private boolean prepareDocumentForEncryptionCalled = false;
+            public TestSecurityHandler(boolean hasProtectionPolicy) { this.hasProtectionPolicy = hasProtectionPolicy; }
+            @Override public boolean hasProtectionPolicy() { return hasProtectionPolicy; }
+            @Override public void prepareDocumentForEncryption(PDDocument doc) throws IOException { this.prepareDocumentForEncryptionCalled = true; }
+            @Override public void decrypt(COSBase obj, long objNum, long genNum) throws IOException { /* no-op */ }
+            @Override public void decryptStream(COSStream stream, long objNum, long genNum) throws IOException { /* no-op */ }
+            @Override public void encryptStream(COSStream stream, long objNum, int genNum) throws IOException { /* no-op */ }
+            @Override public void encryptString(COSString string, long objNum, int genNum) throws IOException { /* no-op */ }
+            public boolean isPrepareDocumentForEncryptionCalled() { return prepareDocumentForEncryptionCalled; }
+        }
+        // Custom PDEncryption for testing
+        class TestPDEncryption extends PDEncryption { /* ... same as above ... */ }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos, (RandomAccessRead) null, (COSWriterCompressionPool) null, true); // incrementalUpdate = true
+        TestPDDocument doc = new TestPDDocument();
+        TestSecurityHandler securityHandler = new TestSecurityHandler(false); // Policy doesn't matter here
+        TestPDEncryption encryption = new TestPDEncryption(securityHandler);
+        doc.setEncryption(encryption);
+        SignatureInterface signInterface = null;
+    Method calls:
+        writer.write(doc, signInterface);
+        doc.close();
+    Assertions:
+        Assertions.assertTrue(baos.size() > 0, "Output stream should not be empty.");
+        Assertions.assertFalse(securityHandler.isPrepareDocumentForEncryptionCalled(),
+            "prepareDocumentForEncryption should NOT have been called in incremental mode.");
+
+6.  `write_allSecurityToBeRemoved_generatesPdfRemovesEncryptEntry`
+    Scenario: Verifies that when `isAllSecurityToBeRemoved()` is true, encryption is disabled and the /Encrypt entry is removed from the trailer.
+    Covers branches: Branch 5 (true).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos);
+        TestPDDocument doc = new TestPDDocument();
+        doc.setAllSecurityToBeRemoved(true);
+        // Optionally, set up encryption to ensure it's ignored
+        // Custom SecurityHandler and PDEncryption as in test 3/4
+        class TestSecurityHandler extends SecurityHandler<ProtectionPolicy> { /* ... same as above ... */ }
+        class TestPDEncryption extends PDEncryption { /* ... same as above ... */ }
+        TestSecurityHandler securityHandler = new TestSecurityHandler(true);
+        TestPDEncryption encryption = new TestPDEncryption(securityHandler);
+        doc.setEncryption(encryption);
+        SignatureInterface signInterface = null;
+    Method calls:
+        writer.write(doc, signInterface);
+        doc.close();
+    Assertions:
+        Assertions.assertTrue(baos.size() > 0, "Output stream should not be empty.");
+        // Verifying trailer.removeItem(COSName.ENCRYPT) is difficult without parsing the output or mocking COSDictionary.
+        // The primary assertion is that it completes without error and produces output, implying the branch was taken.
+
+7.  `write_withExistingIdArraySize2_skipsIdGeneration`
+    Scenario: Verifies that if the document trailer already contains an ID array of size 2, new IDs are not generated.
+    Covers branches: Branch 9 (true), Branch 10 (true), Branch 11 (false), Branch 14 (false), Branch 15 (false).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos);
+        TestPDDocument doc = new TestPDDocument();
+        COSDocument cosDoc = doc.getDocument();
+        COSDictionary trailer = cosDoc.getTrailer();
+        COSArray existingIdArray = new COSArray();
+        existingIdArray.add(new COSString("id1"));
+        existingIdArray.add(new COSString("id2"));
+        trailer.setItem(COSName.ID, existingIdArray);
+        SignatureInterface signInterface = null;
+    Method calls:
+        writer.write(doc, signInterface);
+        doc.close();
+    Assertions:
+        Assertions.assertTrue(baos.size() > 0, "Output stream should not be empty.");
+        // Asserting that the ID array in the output is the original one is difficult without parsing.
+        // The primary assertion is that it completes without error and produces output.
+
+8.  `write_withExistingIdArraySizeNot2_generatesNewId`
+    Scenario: Verifies that if the document trailer contains an ID array but its size is not 2, new IDs are generated.
+    Covers branches: Branch 9 (true), Branch 10 (false), Branch 11 (true), Branch 14 (true), Branch 15 (true).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos);
+        TestPDDocument doc = new TestPDDocument();
+        COSDocument cosDoc = doc.getDocument();
+        COSDictionary trailer = cosDoc.getTrailer();
+        COSArray existingIdArray = new COSArray();
+        existingIdArray.add(new COSString("id1")); // Size is 1, not 2
+        trailer.setItem(COSName.ID, existingIdArray);
+        SignatureInterface signInterface = null;
+    Method calls:
+        writer.write(doc, signInterface);
+        doc.close();
+    Assertions:
+        Assertions.assertTrue(baos.size() > 0, "Output stream should not be empty.");
+        // Asserting new IDs are generated is difficult without parsing.
+        // The primary assertion is that it completes without error and produces output.
+
+9.  `write_withInfoDictionary_updatesSha256`
+    Scenario: Verifies that if an Info dictionary is present, its values are used in SHA-256 ID generation.
+    Covers branches: Branch 13 (true).
+    Setup:
+        // Custom PDDocument subclass as in test 1
+        class TestPDDocument extends PDDocument { /* ... same as above ... */ }
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(baos);
+        TestPDDocument doc
+
+=== METHOD UNDER TEST ===
+Signature: public void write(PDDocument doc, SignatureInterface signInterface) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSWriter_write_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfwriter
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSWriter_write_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSWriter`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSWriter` (e.g. `COSWriter obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

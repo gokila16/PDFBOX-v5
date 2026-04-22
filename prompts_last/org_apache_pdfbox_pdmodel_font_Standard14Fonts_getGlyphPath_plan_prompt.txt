@@ -1,0 +1,160 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public static GeneralPath getGlyphPath(FontName baseName, String glyphName) throws IOException
+Javadoc: /**
+     * Returns the path for the character with the given name for the specified Standard 14 font. The mapped font is
+     * cached. The path may differ in different environments as it depends on the mapped font.
+     *
+     * @param baseName name of the standard 14 font
+     * @param glyphName name of glyph
+     * @return the mapped font
+     *
+     * @throws IOException if the data could not be read
+     */
+
+Implementation:
+{
+        // copied and adapted from PDType1Font.getNameInFont(String)
+        if (!glyphName.equals(".notdef"))
+        {
+            FontBoxFont mappedFont = getMappedFont(baseName);
+            if (mappedFont != null)
+            {
+                if (mappedFont.hasGlyph(glyphName))
+                {
+                    return mappedFont.getPath(glyphName);
+                }
+                String unicodes = getGlyphList(baseName).toUnicode(glyphName);
+                if (unicodes != null && unicodes.length() == 1)
+                {
+                    String uniName = getUniNameOfCodePoint(unicodes.codePointAt(0));
+                    if (mappedFont.hasGlyph(uniName))
+                    {
+                        return mappedFont.getPath(uniName);
+                    }
+                }
+                if ("SymbolMT".equals(mappedFont.getName()))
+                {
+                    Integer code = SymbolEncoding.INSTANCE.getNameToCodeMap().get(glyphName);
+                    if (code != null)
+                    {
+                        String uniName = getUniNameOfCodePoint(code + 0xF000);
+                        if (mappedFont.hasGlyph(uniName))
+                        {
+                            return mappedFont.getPath(uniName);
+                        }
+                    }
+                }
+            }
+        }
+        return new GeneralPath();
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import static org.apache.pdfbox.pdmodel.font.UniUtil.getUniNameOfCodePoint
+//   import java.awt.geom.GeneralPath
+//   import java.io.BufferedInputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.Collections
+//   import java.util.EnumMap
+//   import java.util.HashMap
+//   import java.util.Map
+//   import java.util.Set
+//   import org.apache.fontbox.FontBoxFont
+//   import org.apache.fontbox.afm.AFMParser
+//   import org.apache.fontbox.afm.FontMetrics
+//   import org.apache.pdfbox.pdmodel.font.encoding.GlyphList
+//   import org.apache.pdfbox.pdmodel.font.encoding.SymbolEncoding
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: PDType1Font
+    [Public Method] public float getAverageFontWidth()
+    [Public Method] public BoundingBox getBoundingBox() throws IOException
+    [Public Final Method] public final Matrix getFontMatrix()
+    [Public Method] public float getHeight(int code) throws IOException
+    [Public Method] public GeneralPath getNormalizedPath(int code) throws IOException
+    [Public Method] public GeneralPath getPath(String name) throws IOException
+    [Public Method] public float getWidthFromFont(int code) throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Parameter 1: FontName baseName
+  Strategy: enum
+  Construction: FontName baseName = FontName.values()[0];
+
+Parameter 2: String glyphName
+  Strategy: simple
+  Construction: String glyphName = "test";
+
+
+## REAL USAGE EXAMPLES FROM CODEBASE
+The following snippets show how this method is actually called in the PDFBox codebase.
+Use these as reference for realistic test inputs and assertions.
+
+Example 1 (from org.apache.pdfbox.pdmodel.interactive.annotation.handlers.PDTextAppearanceHandler.drawCrossHairs, line 411):
+contentStream.transform(Matrix.getScaleInstance(xScale * min * 1.3333f, yScale * min * 1.3333f));
+        contentStream.transform(Matrix.getTranslateInstance(0, 50));
+
+        // we get the shape of a Symbol crosshair (0x2295) and use that one.
+        // Adobe uses a different font (which one?), or created the shape from scratch.
+        GeneralPath path = Standard14Fonts.getGlyphPath(FontName.SYMBOL, "circleplus");
+        addPath(contentStream, path);
+        contentStream.fillAndStroke();
+    }
+
+    private void drawUpArrow(PDAnnotationText annotation, final PDAppearanceContentStream contentStream)
+
+Example 2 (from org.apache.pdfbox.pdmodel.interactive.annotation.handlers.PDTextAppearanceHandler.drawHelp, line 312):
+contentStream.transform(Matrix.getScaleInstance(0.001f * min / 2.25f, 0.001f * min / 2.25f));
+        contentStream.transform(Matrix.getTranslateInstance(500, 375));
+
+        // we get the shape of an Helvetica bold "?" and use that one.
+        // Adobe uses a different font (which one?), or created the shape from scratch.
+        GeneralPath path = Standard14Fonts.getGlyphPath(FontName.HELVETICA_BOLD, "question");
+        addPath(contentStream, path);
+        contentStream.restoreGraphicsState();
+        // draw the outer circle counterclockwise to fill area between circle and "?"
+        drawCircle2(contentStream, min / 2, min / 2, min / 2 - 1);
+        contentStream.fillAndStroke();
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

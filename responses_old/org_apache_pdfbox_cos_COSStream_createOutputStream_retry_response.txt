@@ -1,0 +1,83 @@
+To fix the compilation error in your test, we need to ensure that any method that can throw an `IOException` is properly handled. In your test methods, the `createOutputStream` method is called, which can throw an `IOException`. Since the test methods are already declared to throw `IOException`, we need to ensure that the `OutputStream` is properly handled in a way that complies with the method signature.
+
+Here’s the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class COSStream_createOutputStream_Test {
+
+    private COSStream cosStream;
+
+    @BeforeEach
+    void setUp() {
+        cosStream = new COSStream();
+    }
+
+    @Test
+    void testCreateOutputStreamWithFilters() throws IOException {
+        // Given
+        COSBase filters = new COSArray(); // Assuming COSArray is a valid filter
+        // When
+        try (OutputStream outputStream = cosStream.createOutputStream(filters)) {
+            // Then
+            assertNotNull(outputStream, "OutputStream should not be null");
+            assertTrue(outputStream instanceof OutputStream, "OutputStream should be an instance of OutputStream");
+            
+            // Write some data to the stream
+            String testData = "Hello, PDF!";
+            outputStream.write(testData.getBytes());
+        }
+        
+        // Verify that the length is set correctly
+        assertEquals("Hello, PDF!".length(), cosStream.getInt(COSName.LENGTH), "Length should match the number of bytes written");
+    }
+
+    @Test
+    void testCreateOutputStreamWithoutFilters() throws IOException {
+        // When
+        try (OutputStream outputStream = cosStream.createOutputStream(null)) {
+            // Then
+            assertNotNull(outputStream, "OutputStream should not be null");
+            assertTrue(outputStream instanceof OutputStream, "OutputStream should be an instance of OutputStream");
+            
+            // Write some data to the stream
+            String testData = "Hello, PDF without filters!";
+            outputStream.write(testData.getBytes());
+        }
+        
+        // Verify that the length is set correctly
+        assertEquals("Hello, PDF without filters!".length(), cosStream.getInt(COSName.LENGTH), "Length should match the number of bytes written");
+    }
+
+    @Test
+    void testCreateOutputStreamThrowsExceptionWhenAlreadyWriting() throws IOException {
+        // Given
+        try (OutputStream outputStream = cosStream.createOutputStream(null)) {
+            // Create the first stream
+        }
+        
+        // When & Then
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            cosStream.createOutputStream(null); // Attempt to create a second stream
+        });
+        assertEquals("Cannot have more than one open stream writer.", exception.getMessage());
+    }
+}
+```
+
+### Changes Made:
+1. **Try-With-Resources**: I wrapped the `OutputStream` in a try-with-resources statement to ensure that it is closed properly after use. This also helps to manage the `IOException` that may be thrown during the creation of the stream.
+2. **Assertions**: The assertions for the length of the written data are moved outside the try block to ensure they are executed after the stream is closed.
+3. **Exception Handling**: The `IOException` is declared in the method signature, so it is handled properly without causing compilation errors.
+
+This should resolve the compilation error and ensure that the tests run correctly.

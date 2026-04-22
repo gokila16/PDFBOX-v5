@@ -1,0 +1,94 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: LayerUtility_importPageAsForm_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.multipdf
+
+// Method Signature:
+public PDFormXObject importPageAsForm(PDDocument sourceDoc, PDPage page) throws IOException
+
+// Method Implementation:
+{
+        importOcProperties(sourceDoc);
+
+        PDStream newStream = new PDStream(targetDoc, page.getContents(), COSName.FLATE_DECODE);
+        PDFormXObject form = new PDFormXObject(newStream);
+
+        //Copy resources
+        PDResources pageRes = page.getResources();
+        PDResources formRes = new PDResources();
+        cloner.cloneMerge(pageRes, formRes);
+        form.setResources(formRes);
+
+        //Transfer some values from page to form
+        transferDict(page.getCOSObject(), form.getCOSObject(), PAGE_TO_FORM_FILTER);
+
+        Matrix matrix = form.getMatrix();
+        AffineTransform at = matrix.createAffineTransform();
+        PDRectangle mediaBox = page.getMediaBox();
+        PDRectangle cropBox = page.getCropBox();
+        PDRectangle viewBox = (cropBox != null ? cropBox : mediaBox);
+
+        //Handle the /Rotation entry on the page dict
+        int rotation = page.getRotation();
+
+        //Transform to FOP's user space
+        //at.scale(1 / viewBox.getWidth(), 1 / viewBox.getHeight());
+        at.translate(mediaBox.getLowerLeftX() - viewBox.getLowerLeftX(),
+                mediaBox.getLowerLeftY() - viewBox.getLowerLeftY());
+        switch (rotation)
+        {
+        case 90:
+            at.scale(viewBox.getWidth() / viewBox.getHeight(), viewBox.getHeight() / viewBox.getWidth());
+            at.translate(0, viewBox.getWidth());
+            at.rotate(-Math.PI / 2.0);
+            break;
+        case 180:
+            at.translate(viewBox.getWidth(), viewBox.getHeight());
+            at.rotate(-Math.PI);
+            break;
+        case 270:
+            at.scale(viewBox.getWidth() / viewBox.getHeight(), viewBox.getHeight() / viewBox.getWidth());
+            at.translate(viewBox.getHeight(), 0);
+            at.rotate(-Math.PI * 1.5);
+            break;
+        default:
+            //no additional transformations necessary
+        }
+        //Compensate for Crop Boxes not starting at 0,0
+        at.translate(-viewBox.getLowerLeftX(), -viewBox.getLowerLeftY());
+        if (!at.isIdentity())
+        {
+            form.setMatrix(at);
+        }
+
+        BoundingBox bbox = new BoundingBox();
+        bbox.setLowerLeftX(viewBox.getLowerLeftX());
+        bbox.setLowerLeftY(viewBox.getLowerLeftY());
+        bbox.setUpperRightX(viewBox.getUpperRightX());
+        bbox.setUpperRightY(viewBox.getUpperRightY());
+        form.setBBox(new PDRectangle(bbox));
+
+        return form;
+    }
+
+// Documentation Comment:
+/**
+     * Imports a page from some PDF file as a Form XObject so it can be placed on another page
+     * in the target document.
+     * <p>
+     * You may want to call {@link #wrapInSaveRestore(PDPage) wrapInSaveRestore(PDPage)} before invoking the Form XObject to
+     * make sure that the graphics state is reset.
+     *
+     * @param sourceDoc the source PDF document that contains the page to be copied
+     * @param page the page in the source PDF document to be copied
+     * @return a Form XObject containing the original page's content
+     * @throws IOException if an I/O error occurs
+     */
+
+Now generate the JUnit 5 test:

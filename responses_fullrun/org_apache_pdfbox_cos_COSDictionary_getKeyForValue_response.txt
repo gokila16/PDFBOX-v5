@@ -1,0 +1,159 @@
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertNull;
+import java.util.Map;
+
+class COSDictionary_getKeyForValue_Test
+{
+    @Test
+    void getKeyForValue_emptyDictionary_returnsNull()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        Object searchValue = COSName.getPDFName("AnyValue");
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_valueNotFound_returnsNull()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1"));
+        dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+        Object searchValue = COSName.getPDFName("NonExistentValue");
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_directMatch_returnsCorrectKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.getPDFName("Key1");
+        COSName matchingValue = COSName.getPDFName("Value1");
+        dictionary.setItem(expectedKey, matchingValue);
+        dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+        Object searchValue = matchingValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_directMatch_multipleEntries_returnsFirstKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("OtherValue"));
+        COSName expectedKey = COSName.getPDFName("Key2");
+        COSName matchingValue = COSName.getPDFName("ValueToFind");
+        dictionary.setItem(expectedKey, matchingValue);
+        dictionary.setItem(COSName.getPDFName("Key3"), COSName.getPDFName("AnotherValue"));
+        Object searchValue = matchingValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_cosObjectMatch_returnsCorrectKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.getPDFName("Key1");
+        COSName innerValue = COSName.getPDFName("InnerValue");
+        COSObject cosObjectWithValue = new COSObject(innerValue);
+        dictionary.setItem(expectedKey, cosObjectWithValue);
+        dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+        Object searchValue = innerValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("OtherValue"));
+        COSName expectedKey = COSName.getPDFName("Key2");
+        COSName innerValue = COSName.getPDFName("InnerValueToFind");
+        COSObject cosObjectWithValue = new COSObject(innerValue);
+        dictionary.setItem(expectedKey, cosObjectWithValue);
+        dictionary.setItem(COSName.getPDFName("Key3"), new COSObject(COSName.getPDFName("AnotherInnerValue")));
+        Object searchValue = innerValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsNull_noMatch_returnsNull()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1"));
+        dictionary.setItem(COSName.getPDFName("Key2"), new COSObject(COSName.getPDFName("InnerValue2")));
+        Object searchValue = null;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsNull_directMatch_returnsCorrectKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.getPDFName("Key1");
+        dictionary.setItem(expectedKey, (COSBase) null);
+        dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+        Object searchValue = null;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.getPDFName("Key1");
+        COSObject cosObjectWithNull = new COSObject(null);
+        dictionary.setItem(expectedKey, cosObjectWithNull);
+        dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+        Object searchValue = null;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_mixedTypes_noMatch_returnsNull()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1"));
+        dictionary.setItem(COSName.getPDFName("Key2"), new COSObject(COSName.getPDFName("InnerValue2")));
+        dictionary.setItem(COSName.getPDFName("Key3"), COSName.getPDFName("Value3"));
+        Object searchValue = COSName.getPDFName("NonExistent");
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsCOSObject_directMatch_returnsCorrectKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.getPDFName("Key1");
+        COSObject searchValue = new COSObject(COSName.getPDFName("SearchObject"));
+        dictionary.setItem(expectedKey, searchValue);
+        dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey()
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.getPDFName("Key1");
+        COSObject innerSearchValue = new COSObject(COSName.getPDFName("InnerSearchObject"));
+        COSObject dictionaryEntry = new COSObject(innerSearchValue);
+        dictionary.setItem(expectedKey, dictionaryEntry);
+        dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+        Object searchValue = innerSearchValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+}

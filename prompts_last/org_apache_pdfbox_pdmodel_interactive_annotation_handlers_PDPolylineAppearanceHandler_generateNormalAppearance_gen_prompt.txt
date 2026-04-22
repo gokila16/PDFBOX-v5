@@ -1,0 +1,241 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.pdmodel.common.PDRectangle
+- org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationPolyline
+- org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- org.apache.pdfbox.pdmodel.PDDocument
+- static org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLine.LE_NONE
+- org.apache.pdfbox.util.Matrix
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. generateNormalAppearance_happyPath
+   Scenario: Verifies that the method generates the normal appearance for a valid polyline annotation.
+   Setup: 
+   - PDAnnotationPolyline annotation = new PDAnnotationPolyline();
+   - PDRectangle rect = new PDRectangle();
+   - PDColor color = new PDColor(new float[]{0.0f, 0.0f, 0.0f});
+   - float[] pathsArray = new float[]{0.0f, 0.0f, 10.0f, 10.0f, 20.0f, 20.0f, 30.0f, 30.0f};
+   - AnnotationBorder ab = new AnnotationBorder(); // TODO: Initialize with appropriate values
+   Method calls: 
+   - PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(annotation);
+   - annotation.setRectangle(rect);
+   - annotation.setColor(color);
+   - annotation.setVertices(pathsArray);
+   - annotation.setBorderStyle(ab); // TODO: Set appropriate border style
+   - instance.generateNormalAppearance();
+   Assertions: 
+   - Assertions.assertNotNull(rect); // Check that rectangle is updated
+   - Assertions.assertTrue(rect.contains(0.0f, 0.0f)); // Check that rectangle contains the starting point
+
+2. generateNormalAppearance_edgeCase_nullRectangle
+   Scenario: Verifies that the method does nothing when the rectangle is null.
+   Setup: 
+   - PDAnnotationPolyline annotation = new PDAnnotationPolyline();
+   - PDRectangle rect = null; // Rectangle is null
+   Method calls: 
+   - PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(annotation);
+   - annotation.setRectangle(rect);
+   - instance.generateNormalAppearance();
+   Assertions: 
+   - Assertions.assertNull(annotation.getRectangle()); // Check that rectangle remains null
+
+3. generateNormalAppearance_edgeCase_insufficientVertices
+   Scenario: Verifies that the method does nothing when there are insufficient vertices.
+   Setup: 
+   - PDAnnotationPolyline annotation = new PDAnnotationPolyline();
+   - PDRectangle rect = new PDRectangle();
+   - PDColor color = new PDColor(new float[]{0.0f, 0.0f, 0.0f});
+   - float[] pathsArray = new float[]{0.0f, 0.0f}; // Only two points
+   Method calls: 
+   - PDPolylineAppearanceHandler instance = new PDPolylineAppearanceHandler(annotation);
+   - annotation.setRectangle(rect);
+   - annotation.setColor(color);
+   - annotation.setVertices(pathsArray);
+   - instance.generateNormalAppearance();
+   Assertions: 
+   - Assertions.assertEquals(rect, annotation.getRectangle()); // Check that rectangle remains unchanged
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+Implementation:
+{
+        PDAnnotationPolyline annotation = (PDAnnotationPolyline) getAnnotation();
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null)
+        {
+            return;
+        }
+        float[] pathsArray = annotation.getVertices();
+        if (pathsArray == null || pathsArray.length < 4)
+        {
+            return;
+        }
+        AnnotationBorder ab = AnnotationBorder.getAnnotationBorder(annotation, annotation.getBorderStyle());
+        PDColor color = annotation.getColor();
+        if (color == null || color.getComponents().length == 0 || Float.compare(ab.width, 0) == 0)
+        {
+            return;
+        }
+
+        // Adjust rectangle even if not empty
+        // CTAN-example-Annotations.pdf and pdf_commenting_new.pdf p11
+        //TODO in a class structure this should be overridable
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = Float.MIN_VALUE;
+        float maxY = Float.MIN_VALUE;
+        for (int i = 0; i < pathsArray.length / 2; ++i)
+        {
+            float x = pathsArray[i * 2];
+            float y = pathsArray[i * 2 + 1];
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+        }
+        // arrow length is 9 * width at about 30° => 10 * width seems to be enough
+        rect.setLowerLeftX(Math.min(minX - ab.width * 10, rect.getLowerLeftX()));
+        rect.setLowerLeftY(Math.min(minY - ab.width * 10, rect.getLowerLeftY()));
+        rect.setUpperRightX(Math.max(maxX + ab.width * 10, rect.getUpperRightX()));
+        rect.setUpperRightY(Math.max(maxY + ab.width * 10, rect.getUpperRightY()));
+        annotation.setRectangle(rect);
+
+        try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream())
+        {
+            boolean hasBackground = cs.setNonStrokingColorOnDemand(annotation.getInteriorColor());
+            setOpacity(cs, annotation.getConstantOpacity());
+            boolean hasStroke = cs.setStrokingColorOnDemand(color);
+
+            if (ab.dashArray != null)
+            {
+                cs.setLineDashPattern(ab.dashArray, 0);
+            }
+            cs.setLineWidth(ab.width);
+
+            for (int i = 0; i < pathsArray.length / 2; ++i)
+            {
+                float x = pathsArray[i * 2];
+                float y = pathsArray[i * 2 + 1];
+                if (i == 0)
+                {
+                    if (SHORT_STYLES.contains(annotation.getStartPointEndingStyle()))
+                    {
+                        // modify coordinate to shorten the segment
+                        // https://stackoverflow.com/questions/7740507/extend-a-line-segment-a-specific-distance
+                        float x1 = pathsArray[2];
+                        float y1 = pathsArray[3];
+                        float len = (float) (Math.sqrt(Math.pow(x - x1, 2) + Math.pow(y - y1, 2)));
+                        if (Float.compare(len, 0) != 0)
+                        {
+                            x += (x1 - x) / len * ab.width;
+                            y += (y1 - y) / len * ab.width;
+                        }
+                    }
+                    cs.moveTo(x, y);
+                }
+                else
+                {
+                    if (i == pathsArray.length / 2 - 1 &&
+                        SHORT_STYLES.contains(annotation.getEndPointEndingStyle()))
+                    {
+                        // modify coordinate to shorten the segment
+                        // https://stackoverflow.com/questions/7740507/extend-a-line-segment-a-specific-distance
+                        float x0 = pathsArray[pathsArray.length - 4];
+                        float y0 = pathsArray[pathsArray.length - 3];
+                        float len = (float) (Math.sqrt(Math.pow(x0 - x, 2) + Math.pow(y0 - y, 2)));
+                        if (Float.compare(len, 0) != 0)
+                        {
+                            x -= (x - x0) / len * ab.width;
+                            y -= (y - y0) / len * ab.width;
+                        }
+                    }
+                    cs.lineTo(x, y);
+                }
+            }
+            cs.stroke();
+
+            // do a transform so that first and last "arms" are imagined flat, like in line handler
+            // the alternative would be to apply the transform to the LE shapes directly,
+            // which would be more work and produce code difficult to understand
+
+            // paint the styles here and after polyline draw, to avoid line crossing a filled shape
+            if (!LE_NONE.equals(annotation.getStartPointEndingStyle()))
+            {
+                // check only needed to avoid q cm Q if LE_NONE
+                float x2 = pathsArray[2];
+                float y2 = pathsArray[3];
+                float x1 = pathsArray[0];
+                float y1 = pathsArray[1];
+                cs.saveGraphicsState();
+                if (ANGLED_STYLES.contains(annotation.getStartPointEndingStyle()))
+                {
+                    double angle = Math.atan2(y2 - y1, x2 - x1);
+                    cs.transform(Matrix.getRotateInstance(angle, x1, y1));
+                }
+                else
+                {
+                    cs.transform(Matrix.getTranslateInstance(x1, y1));
+                }
+                drawStyle(annotation.getStartPointEndingStyle(), cs, 0, 0, ab.width, hasStroke, hasBackground, false);
+                cs.restoreGraphicsState();
+            }
+
+            if (!LE_NONE.equals(annotation.getEndPointEndingStyle()))
+            {
+                // check only needed to avoid q cm Q if LE_NONE
+                float x1 = pathsArray[pathsArray.length - 4];
+                float y1 = pathsArray[pathsArray.length - 3];
+                float x2 = pathsArray[pathsArray.length - 2];
+                float y2 = pathsArray[pathsArray.length - 1];
+                // save / restore not needed because it's the last one
+                if (ANGLED_STYLES.contains(annotation.getEndPointEndingStyle()))
+                {
+                    double angle = Math.atan2(y2 - y1, x2 - x1);
+                    cs.transform(Matrix.getRotateInstance(angle, x2, y2));
+                }
+                else
+                {
+                    cs.transform(Matrix.getTranslateInstance(x2, y2));
+                }
+                drawStyle(annotation.getEndPointEndingStyle(), cs, 0, 0, ab.width, hasStroke, hasBackground, true);
+            }
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDPolylineAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

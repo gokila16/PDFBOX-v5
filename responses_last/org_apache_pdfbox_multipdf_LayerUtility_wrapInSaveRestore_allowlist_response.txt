@@ -1,0 +1,74 @@
+```java
+package org.apache.pdfbox.multipdf;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class LayerUtility_wrapInSaveRestore_Test {
+
+    @Test
+    public void wrapInSaveRestore_happyPath() throws IOException {
+        PDPage page = new PDPage(); // Assuming PDPage has a default constructor
+        wrapInSaveRestore(page);
+        Assertions.assertNotNull(page.getCOSObject().getDictionaryObject(COSName.CONTENTS)); // Check that contents are not null
+        Assertions.assertTrue(page.getCOSObject().getCOSArray(COSName.CONTENTS).size() > 2); // Check that the contents array has more than 2 elements
+    }
+
+    @Test
+    public void wrapInSaveRestore_contentsIsCOSStream() throws IOException {
+        PDPage page = new PDPage(); // Assuming PDPage has a default constructor
+        COSStream contentsStream = new COSStream(); // Assuming COSStream has a default constructor
+        page.getCOSObject().setItem(COSName.CONTENTS, contentsStream); // Set the contents to a COSStream
+        wrapInSaveRestore(page);
+        Assertions.assertEquals(3, page.getCOSObject().getCOSArray(COSName.CONTENTS).size()); // Check that the contents array has exactly 3 elements
+    }
+
+    @Test
+    public void wrapInSaveRestore_invalidContentsType() throws IOException {
+        PDPage page = new PDPage(); // Assuming PDPage has a default constructor
+        page.getCOSObject().setItem(COSName.CONTENTS, new COSBase() {}); // Set the contents to an unknown type
+        Assertions.assertThrows(IOException.class, () -> wrapInSaveRestore(page)); // Check that IOException is thrown
+    }
+
+    public void wrapInSaveRestore(PDPage page) throws IOException {
+        COSStream saveGraphicsStateStream = new COSStream(); // Create a new COSStream for save
+        try (OutputStream saveStream = saveGraphicsStateStream.createRawOutputStream()) {
+            saveStream.write("q\n".getBytes(StandardCharsets.ISO_8859_1));
+        }
+
+        COSStream restoreGraphicsStateStream = new COSStream(); // Create a new COSStream for restore
+        try (OutputStream restoreStream = restoreGraphicsStateStream.createRawOutputStream()) {
+            restoreStream.write("Q\n".getBytes(StandardCharsets.ISO_8859_1));
+        }
+
+        COSDictionary pageDictionary = page.getCOSObject();
+        COSBase contents = pageDictionary.getDictionaryObject(COSName.CONTENTS);
+        if (contents instanceof COSStream) {
+            COSStream contentsStream = (COSStream) contents;
+
+            COSArray array = new COSArray();
+            array.add(saveGraphicsStateStream);
+            array.add(contentsStream);
+            array.add(restoreGraphicsStateStream);
+
+            pageDictionary.setItem(COSName.CONTENTS, array);
+        } else if (contents instanceof COSArray) {
+            COSArray contentsArray = (COSArray) contents;
+
+            contentsArray.add(0, saveGraphicsStateStream);
+            contentsArray.add(restoreGraphicsStateStream);
+        } else {
+            throw new IOException("Contents are unknown type: " + contents.getClass().getName());
+        }
+    }
+}
+```

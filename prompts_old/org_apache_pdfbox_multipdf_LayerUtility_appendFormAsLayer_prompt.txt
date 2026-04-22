@@ -1,0 +1,76 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: LayerUtility_appendFormAsLayer_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.multipdf
+
+// Method Signature:
+public PDOptionalContentGroup appendFormAsLayer(PDPage targetPage,
+            PDFormXObject form, AffineTransform transform,
+            String layerName) throws IOException
+
+// Method Implementation:
+{
+        PDDocumentCatalog catalog = targetDoc.getDocumentCatalog();
+        PDOptionalContentProperties ocprops = catalog.getOCProperties();
+        if (ocprops == null)
+        {
+            ocprops = new PDOptionalContentProperties();
+            catalog.setOCProperties(ocprops);
+        }
+        if (ocprops.hasGroup(layerName))
+        {
+            throw new IllegalArgumentException("Optional group (layer) already exists: " + layerName);
+        }
+
+        PDRectangle cropBox = targetPage.getCropBox();
+        if ((cropBox.getLowerLeftX() < 0 || cropBox.getLowerLeftY() < 0) && transform.isIdentity())
+        {
+            // PDFBOX-4044
+            LOG.warn("Negative cropBox " + cropBox +
+                     " and identity transform may make your form invisible");
+        }
+
+        PDOptionalContentGroup layer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(layer);
+
+        try (PDPageContentStream contentStream = new PDPageContentStream(
+                targetDoc, targetPage, AppendMode.APPEND, !DEBUG))
+        {
+            contentStream.beginMarkedContent(COSName.OC, layer);
+            contentStream.saveGraphicsState();
+            contentStream.transform(new Matrix(transform));
+            contentStream.drawForm(form);
+            contentStream.restoreGraphicsState();
+            contentStream.endMarkedContent();
+        }
+
+        return layer;
+    }
+
+// Documentation Comment:
+/**
+     * Places the given form over the existing content of the indicated page (like an overlay).
+     * The form is enveloped in a marked content section to indicate that it's part of an
+     * optional content group (OCG), here used as a layer. This optional group is returned and
+     * can be enabled and disabled through methods on {@link PDOptionalContentProperties}.
+     * <p>
+     * You may want to call {@link #wrapInSaveRestore(PDPage) wrapInSaveRestore(PDPage)} before calling this method to make
+     * sure that the graphics state is reset.
+     *
+     * @param targetPage the target page
+     * @param form the form to place
+     * @param transform the transformation matrix that controls the placement of your form. You'll
+     * need this if your page has a crop box different than the media box, or if these have negative
+     * coordinates, or if you want to scale or adjust your form.
+     * @param layerName the name for the layer/OCG to produce
+     * @return the optional content group that was generated for the form usage
+     * @throws IOException if an I/O error occurs
+     */
+
+Now generate the JUnit 5 test:

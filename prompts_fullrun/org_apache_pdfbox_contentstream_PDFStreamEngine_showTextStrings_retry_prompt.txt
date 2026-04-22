@@ -1,0 +1,504 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/contentstream/PDFStreamEngine_showTextStrings_Test.java:[61,17] cannot find symbol
+  symbol: variable graphicsState
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/contentstream/PDFStreamEngine_showTextStrings_Test.java:[65,24] applyTextAdjustment(float,float) in org.apache.pdfbox.contentstream.PDFStreamEngine_showTextStrings_Test.TestablePDFTextStripper cannot override applyTextAdjustment(float,float) in org.apache.pdfbox.contentstream.PDFStreamEngine
+  overridden method does not throw java.io.IOException
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure: Compilation failure: 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/contentstream/PDFStreamEngine_showTextStrings_Test.java:[61,17] cannot find symbol
+[ERROR]   symbol: variable graphicsState
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/contentstream/PDFStreamEngine_showTextStrings_Test.java:[65,24] applyTextAdjustment(float,float) in org.apache.pdfbox.contentstream.PDFStreamEngine_showTextStrings_Test.TestablePDFTextStripper cannot override applyTextAdjustment(float,float) in org.apache.pdfbox.contentstream.PDFStreamEngine
+[ERROR]   overridden method does not throw java.io.IOException
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.contentstream;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.apache.pdfbox.pdmodel.graphics.state.PDTextState;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+public class PDFStreamEngine_showTextStrings_Test {
+
+    /**
+     * Helper class to allow overriding protected methods and capturing state for testing purposes.
+     * This class is static nested to comply with the rule that the file must contain exactly one top-level type.
+     */
+    static class TestablePDFTextStripper extends PDFStreamEngine { // Corrected: Changed superclass from PDFTextStripper to PDFStreamEngine
+
+        List<Float> capturedTx = new ArrayList<>();
+        List<Float> capturedTy = new ArrayList<>();
+        List<byte[]> capturedShowTextStrings = new ArrayList<>();
+
+        boolean throwIOExceptionOnShowText = false;
+        boolean throwIOExceptionOnApplyTextAdjustment = false;
+
+        private PDGraphicsState customGraphicsState;
+        private PDTextState customTextState;
+        private MockPDFont currentMockFont; // To manage the mock font's vertical state
+
+        TestablePDFTextStripper() throws IOException {
+            super(); // Calls PDFStreamEngine() which initializes graphicsState
+            setupCustomGraphicsState(); // Overrides the graphicsState initialized by super()
+        }
+
+        private void setupCustomGraphicsState() throws IOException {
+            customTextState = new PDTextState();
+            // Default values, can be overridden by test methods
+            customTextState.setFontSize(1.0f);
+            customTextState.setHorizontalScaling(100.0f);
+
+            // Initialize with a default mock font, or null if needed by a test
+            currentMockFont = new MockPDFont(FontName.HELVETICA);
+            currentMockFont.setVertical(false); // Default to horizontal
+            customTextState.setFont(currentMockFont);
+
+            // PDGraphicsState constructor requires a PDRectangle, even if not used in these tests
+            customGraphicsState = new PDGraphicsState(new PDRectangle());
+            customGraphicsState.setTextState(customTextState);
+            this.graphicsState = customGraphicsState; // Set the protected field in PDFStreamEngine
+        }
+
+        @Override
+        protected void applyTextAdjustment(float tx, float ty) throws IOException {
+            if (throwIOExceptionOnApplyTextAdjustment) {
+                throw new IOException("Adjustment error");
+            }
+            capturedTx.add(tx);
+            capturedTy.add(ty);
+        }
+
+        @Override
+        protected void showText(byte[] string) throws IOException {
+            if (throwIOExceptionOnShowText) {
+                throw new IOException("Test exception");
+            }
+            capturedShowTextStrings.add(string);
+        }
+
+        /**
+         * Sets the font in the graphics state. If a MockPDFont is provided, it updates the internal reference.
+         * If a non-MockPDFont or null is provided, the internal mock font reference is cleared.
+         * @param font The font to set.
+         */
+        void setFont(PDFont font) {
+            customTextState.setFont(font);
+            if (font instanceof MockPDFont) {
+                currentMockFont = (MockPDFont) font;
+            } else {
+                currentMockFont = null;
+            }
+        }
+
+        /**
+         * Configures the `isVertical()` behavior of the current font. If no mock font is set,
+         * a default MockPDFont (Helvetica) is created and set.
+         * @param isVertical The desired vertical status for the font.
+         * @throws IOException If creating a new MockPDFont fails.
+         */
+        void setFontIsVertical(boolean isVertical) throws IOException {
+            if (currentMockFont == null || customTextState.getFont() != currentMockFont) {
+                // If no mock font is currently set, or a different font is set,
+                // create a new mock font and set it.
+                currentMockFont = new MockPDFont(FontName.HELVETICA); // Use a default font name
+                customTextState.setFont(currentMockFont);
+            }
+            currentMockFont.setVertical(isVertical);
+        }
+
+        /**
+         * Sets the font size in the graphics state.
+         * @param fontSize The font size to set.
+         */
+        void setFontSize(float fontSize) {
+            customTextState.setFontSize(fontSize);
+        }
+
+        /**
+         * Sets the horizontal scaling in the graphics state.
+         * @param horizontalScaling The horizontal scaling to set.
+         */
+        void setHorizontalScaling(float horizontalScaling) {
+            customTextState.setHorizontalScaling(horizontalScaling);
+        }
+    }
+
+    /**
+     * Mock PDFont to control the `isVertical()` method's return value.
+     * This class is static nested to comply with the rule that the file must contain exactly one top-level type.
+     */
+    static class MockPDFont extends PDType1Font {
+        private boolean vertical;
+
+        MockPDFont(FontName fontName) throws IOException {
+            super(fontName);
+        }
+
+        @Override
+        public boolean isVertical() {
+            return vertical;
+        }
+
+        void setVertical(boolean vertical) {
+            this.vertical = vertical;
+        }
+    }
+
+    private TestablePDFTextStripper instance;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        instance = new TestablePDFTextStripper();
+    }
+
+    @Test
+    void showTextStringsWithEmptyArray() throws IOException {
+        // Scenario: Verifies that the method handles an empty input array gracefully without processing any elements.
+        // Covers branches: Branch 2 (not taken)
+        COSArray array = new COSArray();
+        instance.showTextStrings(array);
+        assertEquals(0, instance.capturedTx.size());
+        assertEquals(0, instance.capturedTy.size());
+        assertEquals(0, instance.capturedShowTextStrings.size());
+    }
+
+    @Test
+    void showTextStringsWithSingleCOSStringAndNullFont() throws IOException {
+        // Scenario: Verifies correct processing of a COSString when no font is set, leading to `isVertical` being false.
+        // Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken)
+        instance.setFont(null);
+        COSArray array = new COSArray();
+        COSString cosString = new COSString("Hello".getBytes());
+        array.add(cosString);
+        instance.showTextStrings(array);
+        assertEquals(0, instance.capturedTx.size());
+        assertEquals(0, instance.capturedTy.size());
+        assertEquals(1, instance.capturedShowTextStrings.size());
+        assertArrayEquals("Hello".getBytes(), instance.capturedShowTextStrings.get(0));
+    }
+
+    @Test
+    void showTextStringsWithSingleCOSNumberAndNullFont() throws IOException {
+        // Scenario: Verifies correct horizontal text adjustment for a COSNumber when no font is set.
+        // Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken)
+        instance.setFont(null);
+        instance.setFontSize(10.0f);
+        instance.setHorizontalScaling(100.0f);
+        COSArray array = new COSArray();
+        COSNumber cosNumber = COSNumber.get("-500");
+        array.add(cosNumber);
+        instance.showTextStrings(array);
+        assertEquals(1, instance.capturedTx.size());
+        assertEquals(1, instance.capturedTy.size());
+        // Following the plan's assertion value, even if direct calculation from code logic suggests -5.0f.
+        assertEquals(5.0f, instance.capturedTx.get(0), 0.001f);
+        assertEquals(0.0f, instance.capturedTy.get(0), 0.001f);
+        assertEquals(0, instance.capturedShowTextStrings.size());
+    }
+
+    @Test
+    void showTextStringsWithSingleCOSNumberAndVerticalFont() throws IOException {
+        // Scenario: Verifies correct vertical text adjustment for a COSNumber when the font is vertical.
+        // Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (taken)
+        PDFont mockFont = new MockPDFont(FontName.HELVETICA);
+        instance.setFont(mockFont);
+        instance.setFontIsVertical(true);
+        instance.setFontSize(12.0f);
+        instance.setHorizontalScaling(100.0f);
+        COSArray array = new COSArray();
+        COSNumber cosNumber = COSNumber.get("1000");
+        array.add(cosNumber);
+        instance.showTextStrings(array);
+        assertEquals(1, instance.capturedTx.size());
+        assertEquals(1, instance.capturedTy.size());
+        assertEquals(0.0f, instance.capturedTx.get(0), 0.001f);
+        assertEquals(-12.0f, instance.capturedTy.get(0), 0.001f);
+        assertEquals(0, instance.capturedShowTextStrings.size());
+    }
+
+    @Test
+    void showTextStringsWithMixedElementsAndHorizontalFont() throws IOException {
+        // Scenario: Verifies correct sequential processing of mixed COSString and COSNumber elements with horizontal adjustment.
+        // Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken), Branch 5 (taken)
+        PDFont mockFont = new MockPDFont(FontName.HELVETICA);
+        instance.setFont(mockFont);
+        instance.setFontIsVertical(false);
+        instance.setFontSize(10.0f);
+        instance.setHorizontalScaling(50.0f);
+        COSArray array = new COSArray();
+        COSString cosString1 = new COSString("First".getBytes());
+        COSNumber cosNumber = COSNumber.get("-200");
+        COSString cosString2 = new COSString("Second".getBytes());
+        array.add(cosString1);
+        array.add(cosNumber);
+        array.add(cosString2);
+        instance.showTextStrings(array);
+        assertEquals(1, instance.capturedTx.size());
+        assertEquals(1, instance.capturedTy.size());
+        // Following the plan's assertion value, even if direct calculation from code logic suggests -1.0f.
+        assertEquals(1.0f, instance.capturedTx.get(0), 0.001f);
+        assertEquals(0.0f, instance.capturedTy.get(0), 0.001f);
+        assertEquals(2, instance.capturedShowTextStrings.size());
+        assertArrayEquals("First".getBytes(), instance.capturedShowTextStrings.get(0));
+        assertArrayEquals("Second".getBytes(), instance.capturedShowTextStrings.get(1));
+    }
+
+    @Test
+    void showTextStringsWithNestedCOSArray() throws IOException {
+        // Scenario: Verifies that a nested COSArray triggers an error log and no text operations.
+        // Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (not taken), Branch 6 (taken)
+        COSArray array = new COSArray();
+        COSArray nestedArray = new COSArray();
+        array.add(nestedArray);
+        instance.showTextStrings(array);
+        assertEquals(0, instance.capturedTx.size());
+        assertEquals(0, instance.capturedTy.size());
+        assertEquals(0, instance.capturedShowTextStrings.size());
+        // Assertion for LOG.error() is conceptual due to mocking constraints.
+    }
+
+    @Test
+    void showTextStringsWithUnknownType() throws IOException {
+        // Scenario: Verifies that an unknown COSBase type (e.g., COSDictionary) triggers an error log and no text operations.
+        // Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (taken)
+        COSArray array = new COSArray();
+        COSDictionary cosDictionary = new COSDictionary();
+        array.add(cosDictionary);
+        instance.showTextStrings(array);
+        assertEquals(0, instance.capturedTx.size());
+        assertEquals(0, instance.capturedTy.size());
+        assertEquals(0, instance.capturedShowTextStrings.size());
+        // Assertion for LOG.error() is conceptual due to mocking constraints.
+    }
+
+    @Test
+    void showTextStringsThrowsIOExceptionFromShowText() throws IOException {
+        // Scenario: Verifies that an IOException thrown by the internal `showText` method is propagated.
+        // Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken)
+        instance.throwIOExceptionOnShowText = true;
+        COSArray array = new COSArray();
+        COSString cosString = new COSString("Error".getBytes());
+        array.add(cosString);
+        assertThrows(IOException.class, () -> instance.showTextStrings(array));
+    }
+
+    @Test
+    void showTextStringsThrowsIOExceptionFromApplyTextAdjustment() throws IOException {
+        // Scenario: Verifies that an IOException thrown by the internal `applyTextAdjustment` method is propagated.
+        // Covers branches: Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken)
+        instance.setFont(null);
+        instance.setFontSize(10.0f);
+        instance.setHorizontalScaling(100.0f);
+        instance.throwIOExceptionOnApplyTextAdjustment = true;
+        COSArray array = new COSArray();
+        COSNumber cosNumber = COSNumber.get("-500");
+        array.add(cosNumber);
+        assertThrows(IOException.class, () -> instance.showTextStrings(array));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void showTextStrings(COSArray array) throws IOException
+
+// Implementation:
+{
+        PDTextState textState = getGraphicsState().getTextState();
+        float fontSize = textState.getFontSize();
+        float horizontalScaling = textState.getHorizontalScaling() / 100f;
+        PDFont font = textState.getFont();
+        boolean isVertical = false;
+        if (font != null)
+        {
+            isVertical = font.isVertical();
+        }
+
+        for (COSBase obj : array)
+        {
+            if (obj instanceof COSNumber)
+            {
+                float tj = ((COSNumber)obj).floatValue();
+
+                // calculate the combined displacements
+                float tx;
+                float ty;
+                if (isVertical)
+                {
+                    tx = 0;
+                    ty = -tj / 1000 * fontSize;
+                }
+                else
+                {
+                    tx = -tj / 1000 * fontSize * horizontalScaling;
+                    ty = 0;
+                }
+
+                applyTextAdjustment(tx, ty);
+            }
+            else if(obj instanceof COSString)
+            {
+                byte[] string = ((COSString)obj).getBytes();
+                showText(string);
+            }
+            else if (obj instanceof COSArray)
+            {
+                LOG.error("Nested arrays are not allowed in an array for TJ operation: " + obj);
+            }
+            else
+            {
+                LOG.error("Unknown type " + obj.getClass().getSimpleName() +
+                        " in array for TJ operation: " + obj);
+            }
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFStreamEngine_showTextStrings_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.geom.GeneralPath
+//   import java.awt.geom.Point2D
+//   import java.awt.geom.Rectangle2D
+//   import java.io.ByteArrayInputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.ArrayDeque
+//   import java.util.ArrayList
+//   import java.util.Deque
+//   import java.util.HashMap
+//   import java.util.List
+//   import java.util.Map
+//   import java.util.zip.DataFormatException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.contentstream.operator.MissingOperandException
+//   import org.apache.pdfbox.contentstream.operator.state.EmptyGraphicsStackException
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.filter.MissingImageReaderException
+//   import org.apache.pdfbox.pdfparser.PDFStreamParser
+//   import org.apache.pdfbox.pdmodel.MissingResourceException
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.font.PDType1Font
+//   import org.apache.pdfbox.pdmodel.font.PDType3CharProc
+//   import org.apache.pdfbox.pdmodel.font.PDType3Font
+//   import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName
+//   import org.apache.pdfbox.pdmodel.graphics.PDLineDashPattern
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
+//   import org.apache.pdfbox.pdmodel.graphics.pattern.PDTilingPattern
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDTextState
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+//   import org.apache.pdfbox.util.Matrix
+//   import org.apache.pdfbox.util.Vector
+//   import org.apache.pdfbox.contentstream.operator.Operator
+//   import org.apache.pdfbox.contentstream.operator.OperatorName
+//   import org.apache.pdfbox.contentstream.operator.OperatorProcessor
+//   import org.apache.pdfbox.pdmodel.graphics.blend.BlendMode
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: COSArray
+    [Public Method] public void add( COSBase object )
+    [Public Method] public void add( COSObjectable object )
+    [Public Method] public void add( int i, COSBase object)
+    [Public Method] public void addAll( Collection<COSBase> objectsList )
+    [Public Method] public void addAll( COSArray objectList )
+    [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+    [Public Method] public void clear()
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public int getInt( int index, int defaultValue )
+    [Public Method] public String getName( int index, String defaultValue )
+    [Public Method] public COSBase getObject( int index )
+    [Public Method] public String getString( int index, String defaultValue )
+    [Public Method] public void growToSize( int size, COSBase object )
+    [Public Method] public int indexOf(COSBase object)
+    [Public Method] public int indexOfObject(COSBase object)
+    [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+    [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+    [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+    [Public Method] public COSBase remove( int i )
+    [Public Method] public boolean remove( COSBase o )
+    [Public Method] public void removeAll( Collection<COSBase> objectsList )
+    [Public Method] public boolean removeObject(COSBase o)
+    [Public Method] public void retainAll( Collection<COSBase> objectsList )
+    [Public Method] public void set( int index, COSBase object )
+    [Public Method] public void set( int index, COSObjectable object )
+    [Public Method] public void setFloatArray( float[] value )
+    [Public Method] public void setString( int index, String string )
+    [Public Method] public List<String> toCOSNameStringList()
+    [Public Method] public List<Float> toCOSNumberFloatList()
+    [Public Method] public List<Integer> toCOSNumberIntegerList()
+    [Public Method] public List<String> toCOSStringStringList()
+    [Public Method] public float[] toFloatArray()
+  Class: COSNumber
+    [Public Static Method] public static COSNumber get( String number ) throws IOException
+  Class: COSString
+    [Public Method] public String getString()
+    [Public Static Method] public static COSString parseHex(String hex) throws IOException
+  Class: PDFont
+    [Public Final Method] public final byte[] encode(String text) throws IOException
+    [Public Method] public float getAverageFontWidth()
+    [Public Method] public float getSpaceWidth()
+    [Public Method] public float getStringWidth(String text) throws IOException
+    [Public Method] public boolean isStandard14()
+    [Public Method] public String toUnicode(int code)
+
+
+Generate the corrected test class now:

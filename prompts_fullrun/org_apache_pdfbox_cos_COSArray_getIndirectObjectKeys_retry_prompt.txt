@@ -1,0 +1,372 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/cos/COSArray_getIndirectObjectKeys_Test.java:[60,36] COSInteger(long,boolean) has private access in org.apache.pdfbox.cos.COSInteger
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/cos/COSArray_getIndirectObjectKeys_Test.java:[60,36] COSInteger(long,boolean) has private access in org.apache.pdfbox.cos.COSInteger
+[ERROR] 
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+
+public class COSArray_getIndirectObjectKeys_Test
+{
+    @Test
+    public void testNullIndirectObjectsCollection() throws Exception
+    {
+        // Scenario: Verifies that the method handles a null `indirectObjects` collection gracefully without throwing an exception.
+        // Covers branches: Branch 1 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        // Method calls:
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> cosArray.getIndirectObjectKeys((Collection) null));
+    }
+
+    @Test
+    public void testEmptyArrayNoIndirectObjects() throws Exception
+    {
+        // Scenario: Verifies that an empty `COSArray` with an empty `indirectObjects` collection results in no keys being added.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop does not execute)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertTrue(indirectObjects.isEmpty());
+    }
+
+    @Test
+    public void testArrayWithNullElement() throws Exception
+    {
+        // Scenario: Verifies that a null element within the `COSArray` is skipped.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        cosArray.add((COSBase) null);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertTrue(indirectObjects.isEmpty());
+    }
+
+    @Test
+    public void testArrayWithDirectObjectNoKey() throws Exception
+    {
+        // Scenario: Verifies that direct objects (e.g., COSString, COSInteger) that do not have an associated `COSObjectKey` are ignored.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (false), Branch 6 (false), Branch 7 (false), Branch 8 (false), Branch 9 (false)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        COSString directString = new COSString("Hello");
+        COSInteger directInteger = new COSInteger(123L, false); // Fix: Changed constructor to match (long, boolean)
+        cosArray.add(directString);
+        cosArray.add(directInteger);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertTrue(indirectObjects.isEmpty());
+    }
+
+    @Test
+    public void testArrayWithIndirectObjectAdded() throws Exception
+    {
+        // Scenario: Verifies that an indirect object (wrapped in `COSObject`) whose dereferenced value is not a dictionary or array has its key added.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (false), Branch 6 (true), Branch 7 (false), Branch 8 (false), Branch 9 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSObject obj1 = new COSObject(new COSString("Value1"), key1); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        cosArray.add(obj1);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertEquals(1, indirectObjects.size());
+        Assertions.assertTrue(indirectObjects.contains(key1));
+    }
+
+    @Test
+    public void testArrayWithIndirectObjectAlreadyPresent() throws Exception
+    {
+        // Scenario: Verifies that an indirect object whose key is already present in the collection is skipped to prevent infinite recursion.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSObject obj1 = new COSObject(new COSString("Value1"), key1); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        cosArray.add(obj1);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        indirectObjects.add(key1);
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertEquals(1, indirectObjects.size());
+        Assertions.assertTrue(indirectObjects.contains(key1)); // No new keys should be added
+    }
+
+    @Test
+    public void testArrayWithIndirectCOSDictionary() throws Exception
+    {
+        // Scenario: Verifies that an indirect dictionary (wrapped in `COSObject`) has its key added and its `getIndirectObjectKeys` method is recursively called.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (false), Branch 6 (true), Branch 7 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSObjectKey key2 = new COSObjectKey(2, 0);
+        COSDictionary innerDict = new COSDictionary();
+        COSObject innerObj = new COSObject(new COSString("InnerValue"), key2); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        innerDict.setItem(COSName.getPDFName("Ref"), innerObj);
+        COSObject obj1 = new COSObject(innerDict, key1); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        cosArray.add(obj1);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertEquals(2, indirectObjects.size());
+        Assertions.assertTrue(indirectObjects.contains(key1));
+        Assertions.assertTrue(indirectObjects.contains(key2));
+    }
+
+    @Test
+    public void testArrayWithIndirectCOSArray() throws Exception
+    {
+        // Scenario: Verifies that an indirect array (wrapped in `COSObject`) has its key added and its `getIndirectObjectKeys` method is recursively called.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (false), Branch 6 (true), Branch 7 (false), Branch 8 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSObjectKey key2 = new COSObjectKey(2, 0);
+        COSArray innerArray = new COSArray();
+        COSObject innerObj = new COSObject(new COSString("InnerValue"), key2); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        innerArray.add(innerObj);
+        COSObject obj1 = new COSObject(innerArray, key1); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        cosArray.add(obj1);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertEquals(2, indirectObjects.size());
+        Assertions.assertTrue(indirectObjects.contains(key1));
+        Assertions.assertTrue(indirectObjects.contains(key2));
+    }
+
+    @Test
+    public void testArrayWithDirectCOSDictionary() throws Exception
+    {
+        // Scenario: Verifies that a direct dictionary (not wrapped in `COSObject`) has its `getIndirectObjectKeys` method recursively called.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (false), Branch 6 (false), Branch 7 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSDictionary innerDict = new COSDictionary();
+        COSObject innerObj = new COSObject(new COSString("InnerValue"), key1); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        innerDict.setItem(COSName.getPDFName("Ref"), innerObj);
+        cosArray.add(innerDict);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertEquals(1, indirectObjects.size());
+        Assertions.assertTrue(indirectObjects.contains(key1));
+    }
+
+    @Test
+    public void testArrayWithDirectCOSArray() throws Exception
+    {
+        // Scenario: Verifies that a direct array (not wrapped in `COSObject`) has its `getIndirectObjectKeys` method recursively called.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (false), Branch 6 (false), Branch 7 (false), Branch 8 (true)
+        // Setup:
+        COSArray cosArray = new COSArray();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSArray innerArray = new COSArray();
+        COSObject innerObj = new COSObject(new COSString("InnerValue"), key1); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+        innerArray.add(innerObj);
+        cosArray.add(innerArray);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertEquals(1, indirectObjects.size());
+        Assertions.assertTrue(indirectObjects.contains(key1));
+    }
+
+    @Test
+    public void testComplexNestedStructureWithRecursionPrevention() throws Exception
+    {
+        // Scenario: Verifies that a complex, nested structure with circular references correctly collects all unique indirect object keys and prevents infinite recursion.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (loop executes), Branch 4 (false), Branch 5 (true), Branch 6 (true), Branch 7 (true), Branch 8 (true), Branch 9 (true)
+        // Setup:
+        COSArray outerArray = new COSArray();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSObjectKey key2 = new COSObjectKey(2, 0);
+        COSObjectKey key3 = new COSObjectKey(3, 0);
+
+        COSDictionary dict1 = new COSDictionary();
+        COSObject obj1 = new COSObject(dict1, key1); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+
+        COSArray array2 = new COSArray();
+        COSObject obj2 = new COSObject(array2, key2); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+
+        COSObject obj3 = new COSObject(new COSString("FinalValue"), key3); // Fix: Changed constructor to match (COSBase, COSObjectKey)
+
+        dict1.setItem(COSName.getPDFName("ArrayRef"), obj2); // dict1 refers to obj2
+        array2.add(obj3); // array2 refers to obj3
+        array2.add(obj1); // array2 refers back to obj1 (circular reference)
+
+        outerArray.add(obj1);
+        Collection<COSObjectKey> indirectObjects = new HashSet<>();
+        // Method calls:
+        outerArray.getIndirectObjectKeys(indirectObjects);
+        // Assertions:
+        Assertions.assertEquals(3, indirectObjects.size());
+        Assertions.assertTrue(indirectObjects.contains(key1));
+        Assertions.assertTrue(indirectObjects.contains(key2));
+        Assertions.assertTrue(indirectObjects.contains(key3));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+
+// Implementation:
+{
+        if (indirectObjects == null)
+        {
+            return;
+        }
+        COSObjectKey key = getKey();
+        if (key != null)
+        {
+            // avoid endless recursions
+            if (indirectObjects.contains(key))
+            {
+                return;
+            }
+            else
+            {
+                indirectObjects.add(key);
+            }
+        }
+
+        for (COSBase cosBase : objects)
+        {
+            if (cosBase == null)
+            {
+                continue;
+            }
+            COSObjectKey cosBaseKey = cosBase.getKey();
+            if (cosBaseKey != null && indirectObjects.contains(cosBaseKey))
+            {
+                continue;
+            }
+            if (cosBase instanceof COSObject)
+            {
+                // dereference object
+                cosBase = ((COSObject) cosBase).getObject();
+            }
+            if (cosBase instanceof COSDictionary)
+            {
+                // descend to included dictionary to collect all included indirect objects
+                ((COSDictionary) cosBase).getIndirectObjectKeys(indirectObjects);
+            }
+            else if (cosBase instanceof COSArray)
+            {
+                // descend to included array to collect all included indirect objects
+                ((COSArray) cosBase).getIndirectObjectKeys(indirectObjects);
+            }
+            else if (cosBaseKey != null)
+            {
+                // add key for all indirect objects other than COSDictionary/COSArray
+                indirectObjects.add(cosBaseKey);
+            }
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: COSArray_getIndirectObjectKeys_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.util.ArrayList
+//   import java.util.Collection
+//   import java.util.Iterator
+//   import java.util.List
+//   import java.util.stream.Collectors
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: COSDictionary
+    [Public Method] public void clear()
+    [Public Method] public boolean containsValue(Object value)
+    [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+    [Public Method] public COSArray getCOSArray(COSName key)
+    [Public Method] public COSName getCOSName(COSName key)
+    [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+    [Public Method] public COSObject getCOSObject(COSName key)
+    [Public Method] public COSStream getCOSStream(COSName key)
+    [Public Method] public Calendar getDate(COSName key)
+    [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+    [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+    [Public Method] public float getFloat(COSName key, float defaultValue)
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public COSName getKeyForValue(Object value)
+    [Public Method] public long getLong(COSName key, long defaultValue)
+    [Public Method] public String getNameAsString(COSName key)
+    [Public Method] public String getNameAsString(COSName key, String defaultValue)
+    [Public Method] public COSBase getObjectFromPath(String objPath)
+    [Public Method] public String getString(COSName key)
+    [Public Method] public void removeItem(COSName key)
+    [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+    [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+    [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+    [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+    [Public Method] public void setItem(COSName key, COSBase value)
+    [Public Method] public void setItem(COSName key, COSObjectable value)
+    [Public Method] public void setName(COSName key, String value)
+    [Public Method] public void setString(COSName key, String value)
+  Class: COSObject
+    [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+    [Public Method] public COSBase getObject()
+    [Public Final Method] public final void setToNull()
+
+
+Generate the corrected test class now:

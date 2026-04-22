@@ -1,0 +1,213 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.geom.AffineTransform
+- java.io.IOException
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.PDFormContentStream
+- org.apache.pdfbox.pdmodel.PDPatternContentStream
+- org.apache.pdfbox.pdmodel.PDResources
+- org.apache.pdfbox.pdmodel.common.PDRectangle
+- org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB
+- org.apache.pdfbox.pdmodel.graphics.color.PDPattern
+- org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- org.apache.pdfbox.pdmodel.graphics.pattern.PDTilingPattern
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquiggly
+- org.apache.pdfbox.util.Matrix
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. generateNormalAppearance_happyPath
+   Scenario: Verifies that the method generates a normal appearance for a valid squiggly annotation.
+   Setup: 
+     - PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     - PDRectangle rect = new PDRectangle();
+     - annotation.setRectangle(rect);
+     - float[] pathsArray = new float[]{0, 0, 10, 10, 20, 20, 30, 30}; // Example quad points
+     - annotation.setQuadPoints(pathsArray);
+     - PDColor color = new PDColor(new float[]{1.0f, 0.0f, 0.0f}); // Red color
+     - annotation.setColor(color);
+     - AnnotationBorder ab = new AnnotationBorder();
+     - ab.width = 1.0f; // Set a non-zero width
+     - AnnotationBorder.setAnnotationBorder(annotation, ab);
+     - PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertNotNull(rect.getLowerLeftX());
+     - Assertions.assertNotNull(rect.getLowerLeftY());
+     - Assertions.assertNotNull(rect.getUpperRightX());
+     - Assertions.assertNotNull(rect.getUpperRightY());
+
+2. generateNormalAppearance_edgeCase_nullRectangle
+   Scenario: Verifies that the method does nothing when the rectangle is null.
+   Setup: 
+     - PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     - annotation.setRectangle(null); // Set rectangle to null
+     - PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+
+3. generateNormalAppearance_expectedException_nullQuadPoints
+   Scenario: Verifies that the method does nothing when the quad points are null.
+   Setup: 
+     - PDAnnotationSquiggly annotation = new PDAnnotationSquiggly();
+     - PDRectangle rect = new PDRectangle();
+     - annotation.setRectangle(rect);
+     - annotation.setQuadPoints(null); // Set quad points to null
+     - PDSquigglyAppearanceHandler instance = new PDSquigglyAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+Implementation:
+{
+        PDAnnotationSquiggly annotation = (PDAnnotationSquiggly) getAnnotation();
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null)
+        {
+            return;
+        }
+        float[] pathsArray = annotation.getQuadPoints();
+        if (pathsArray == null)
+        {
+            return;
+        }
+        AnnotationBorder ab = AnnotationBorder.getAnnotationBorder(annotation, annotation.getBorderStyle());
+        PDColor color = annotation.getColor();
+        if (color == null || color.getComponents().length == 0)
+        {
+            return;
+        }
+        if (Float.compare(ab.width, 0) == 0)
+        {
+            // value found in adobe reader
+            ab.width = 1.5f;
+        }
+
+        // Adjust rectangle even if not empty, see PLPDF.com-MarkupAnnotations.pdf
+        //TODO in a class structure this should be overridable
+        // this is similar to polyline but different data type
+        // all coordinates (unlike painting) are used because I'm lazy
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = Float.MIN_VALUE;
+        float maxY = Float.MIN_VALUE;
+        for (int i = 0; i < pathsArray.length / 2; ++i)
+        {
+            float x = pathsArray[i * 2];
+            float y = pathsArray[i * 2 + 1];
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+        }
+        rect.setLowerLeftX(Math.min(minX - ab.width / 2, rect.getLowerLeftX()));
+        rect.setLowerLeftY(Math.min(minY - ab.width / 2, rect.getLowerLeftY()));
+        rect.setUpperRightX(Math.max(maxX + ab.width / 2, rect.getUpperRightX()));
+        rect.setUpperRightY(Math.max(maxY + ab.width / 2, rect.getUpperRightY()));
+        annotation.setRectangle(rect);
+
+        try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream())
+        {
+            setOpacity(cs, annotation.getConstantOpacity());
+
+            cs.setStrokingColor(color);
+
+            //TODO we ignore dash pattern and line width for now. Do they have any effect?
+
+
+            // quadpoints spec is incorrect
+            // https://stackoverflow.com/questions/9855814/pdf-spec-vs-acrobat-creation-quadpoints
+            for (int i = 0; i < pathsArray.length / 8; ++i)
+            {
+                // Adobe uses a fixed pattern that assumes a height of 40, and it transforms to that height
+                // horizontally and the same / 1.8 vertically.
+                // translation apparently based on bottom left, but slightly different in Adobe
+                //TODO what if the annotation is not horizontal?
+                float height = pathsArray[i * 8 + 1] - pathsArray[i * 8 + 5];
+                cs.transform(new Matrix(height / 40f, 0, 0, height / 40f / 1.8f, pathsArray[i * 8 + 4], pathsArray[i * 8 + 5]));
+
+                // Create form, BBox is mostly fixed, except for the horizontal size which is
+                // horizontal size divided by the horizontal transform factor from above
+                // (almost)
+                PDFormXObject form = new PDFormXObject(createCOSStream());
+                form.setBBox(new PDRectangle(-0.5f, -0.5f, (pathsArray[i * 8 + 2] - pathsArray[i * 8]) / height * 40f + 0.5f, 13));
+                form.setResources(new PDResources());
+                form.setMatrix(AffineTransform.getTranslateInstance(0.5f, 0.5f));
+                cs.drawForm(form);
+                try (PDFormContentStream formCS = new PDFormContentStream(form))
+                {
+                    PDTilingPattern pattern = new PDTilingPattern();
+                    pattern.setBBox(new PDRectangle(0, 0, 10, 12));
+                    pattern.setXStep(10);
+                    pattern.setYStep(13);
+                    pattern.setTilingType(PDTilingPattern.TILING_CONSTANT_SPACING_FASTER_TILING);
+                    pattern.setPaintType(PDTilingPattern.PAINT_UNCOLORED);
+                    try (PDPatternContentStream patternCS = new PDPatternContentStream(pattern))
+                    {
+                        // from Adobe
+                        patternCS.setLineCapStyle(1);
+                        patternCS.setLineJoinStyle(1);
+                        patternCS.setLineWidth(1);
+                        patternCS.setMiterLimit(10);
+                        patternCS.moveTo(0, 1);
+                        patternCS.lineTo(5, 11);
+                        patternCS.lineTo(10, 1);
+                        patternCS.stroke();
+                    }
+                    COSName patternName = form.getResources().add(pattern);
+                    PDColorSpace patternColorSpace = new PDPattern(null, PDDeviceRGB.INSTANCE);
+                    PDColor patternColor = new PDColor(color.getComponents(), patternName, patternColorSpace);
+                    formCS.setNonStrokingColor(patternColor);
+
+                    // With Adobe, the horizontal size is slightly different, don't know why
+                    formCS.addRect(0, 0, (pathsArray[i * 8 + 2] - pathsArray[i * 8]) / height * 40f, 12);
+                    formCS.fill();
+                }
+            }
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDSquigglyAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

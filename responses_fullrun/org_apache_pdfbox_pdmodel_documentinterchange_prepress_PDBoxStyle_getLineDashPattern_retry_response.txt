@@ -1,0 +1,30 @@
+The error message `expected: <COSInt{3}> but was: <COSFloat{0.0}>` indicates that the assertion `assertEquals(COSInteger.THREE, dashArray.getObject(0));` is failing because the actual value returned by `dashArray.getObject(0)` is `COSFloat{0.0}`, not `COSInteger.THREE`.
+
+Let's trace the execution of the `getLineDashPattern()` method and the test's assertions:
+
+**Method Under Test (`getLineDashPattern()`):**
+1. `COSArray d = dictionary.getCOSArray(COSName.D);`
+   - `PDBoxStyle` extends `PDDictionaryWrapper`, which by default wraps an empty `COSDictionary`. Therefore, `dictionary.getCOSArray(COSName.D)` should return `null`.
+2. `if( d == null )`
+   - This condition should be true.
+3. `d = new COSArray();`
+4. `d.add( COSInteger.THREE );`
+   - `d` is now `[COSInteger.THREE]`.
+5. `dictionary.setItem(COSName.D, d);`
+   - The dictionary now contains `/D [3]`.
+6. `COSArray lineArray = new COSArray();`
+7. `lineArray.add( d );`
+   - `lineArray` is now `[[COSInteger.THREE]]`.
+8. `return new PDLineDashPattern(lineArray, 0);`
+   - A `PDLineDashPattern` is created. The constructor `PDLineDashPattern(COSArray dashArray, int phase)` expects `dashArray` to be the actual dash array (e.g., `[3]`).
+   - However, the method passes `lineArray` (`[[COSInteger.THREE]]`) as the `dashArray` parameter.
+   - The `PDLineDashPattern` object internally stores this `dashArray` and the `phase`. Its `getCOSObject()` method typically returns a `COSArray` of the form `[actualDashArray, COSInteger.get(phase)]`.
+   - So, `result.getCOSObject()` will return `[ [[COSInteger.THREE]], COSInteger.get(0) ]`.
+
+**Test Assertions:**
+1. `org.apache.pdfbox.cos.COSBase cosObject = result.getCOSObject();`
+   - `cosObject` is `[ [[COSInteger.THREE]], COSInteger.get(0) ]`.
+2. `COSArray lineDashArray = (COSArray) cosObject;`
+   - `lineDashArray` is `[ [[COSInteger.THREE]], COSInteger.get(0) ]`.
+3. `org.apache.pdfbox.cos.COSBase dashArrayElement = lineDashArray.getObject(0);`
+   - `dashArrayElement` is `[[COSInteger.THREE]]`. This is the dash array that was passed to the `PDLineDashPattern` constructor

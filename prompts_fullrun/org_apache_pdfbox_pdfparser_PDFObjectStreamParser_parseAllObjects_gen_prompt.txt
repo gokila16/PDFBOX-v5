@@ -1,0 +1,204 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `try` block → `try` block executes normally | `try` block throws `IOException`
+Branch 2: `finally` block → `finally` block executes after `try` completes normally | `finally` block executes after `try` throws `IOException`
+Branch 3: `objectNumbers.size() > numberOfObjNumbers` → `indexNeeded` is true (duplicate object numbers) | `indexNeeded` is false (all object numbers distinct)
+Branch 4: `firstObject > 0 && currentPosition < firstObject` → `firstObject` is 0, so condition is always false (initial skip not performed)
+Branch 5: `for (Entry<Integer, Long> entry : objectNumbers.entrySet())` → Loop executes (objectNumbers is not empty) | Loop does not execute (objectNumbers is empty)
+Branch 6: `indexNeeded && objectKey.getStreamIndex() > -1 && objectKey.getStreamIndex() != index` → Object skipped due to index mismatch | Object not skipped (index matches or `indexNeeded` is false)
+Branch 7: `finalPosition > 0 && currentPosition < finalPosition` → `source.skip()` is called (jump to object offset) | `source.skip()` is not called (already at or past offset)
+Branch 8: `streamObject != null` → `streamObject.setDirect(false)` is called (parsed object is not null) | `streamObject.setDirect(false)` is not called (parsed object is null)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.nio.file.Files
+- import java.nio.file.Paths
+- import java.util.HashMap
+- import java.util.Map
+- import java.util.Map.Entry
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSDocument
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSObjectKey
+- import org.apache.pdfbox.cos.COSStream
+- import org.apache.pdfbox.io.RandomAccessRead
+- import org.apache.pdfbox.io.RandomAccessReadBuffer
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import java.net.URISyntaxException
+
+TEST METHODS:
+1. parseAllObjects_happyPath_multipleDistinctObjects
+   Scenario: Verifies parsing multiple distinct objects without index issues or skips, returning a map of parsed objects.
+   Covers branches: Branch 1 (normal try), Branch 2 (normal finally), Branch 3 (indexNeeded false), Branch 4 (initial skip false), Branch 5 (loop executes), Branch 6 (no index skip), Branch 7 (no object skip), Branch 8 (streamObject not null)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDocument document = new COSDocument(dictionary);
+     byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_simple.bin").toURI()));
+     RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data);
+     COSStream stream = new COSStream(dictionary, randomAccessRead);
+     PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+   Method calls:
+     Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.size()); // Assuming two objects in simple.bin
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0))); // Assuming object number 1, generation 0
+     Assertions.assertTrue(result.get(new COSObjectKey(1, 0)) instanceof COSInteger);
+     Assertions.assertEquals(10, ((COSInteger) result.get(new COSObjectKey(1, 0))).intValue());
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(2, 0))); // Assuming object number 2, generation 0
+     Assertions.assertTrue(result.get(new COSObjectKey(2, 0)) instanceof COSInteger);
+     Assertions.assertEquals(20, ((COSInteger) result.get(new COSObjectKey(2, 0))).intValue());
+
+2. parseAllObjects_emptyObjectStream
+   Scenario: Verifies that an empty map is returned when the object stream contains no objects.
+   Covers branches: Branch 1 (normal try), Branch 2 (normal finally), Branch 4 (initial skip false), Branch 5 (loop does not execute)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDocument document = new COSDocument(dictionary);
+     byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_empty.bin").toURI()));
+     RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data);
+     COSStream stream = new COSStream(dictionary, randomAccessRead);
+     PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+   Method calls:
+     Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result.isEmpty());
+
+3. parseAllObjects_indexNeeded_skipsMismatchedIndex
+   Scenario: Verifies that objects with mismatched stream indices are skipped when `indexNeeded` is true.
+   Covers branches: Branch 1 (normal try), Branch 2 (normal finally), Branch 3 (indexNeeded true), Branch 4 (initial skip false), Branch 5 (loop executes), Branch 6 (object skipped due to index mismatch), Branch 7 (no object skip), Branch 8 (streamObject not null for parsed objects)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDocument document = new COSDocument(dictionary);
+     byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_indexed_mismatch.bin").toURI()));
+     RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data);
+     COSStream stream = new COSStream(dictionary, randomAccessRead);
+     PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+   Method calls:
+     Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(1, result.size()); // Assuming one object is valid, one is skipped
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0))); // Assuming object 1 is valid
+     Assertions.assertFalse(result.containsKey(new COSObjectKey(2, 0))); // Assuming object 2 was skipped
+
+4. parseAllObjects_indexNeeded_parsesMatchingIndex
+   Scenario: Verifies that objects with matching stream indices are parsed when `indexNeeded` is true.
+   Covers branches: Branch 1 (normal try), Branch 2 (normal finally), Branch 3 (indexNeeded true), Branch 4 (initial skip false), Branch 5 (loop executes), Branch 6 (object not skipped, index matches), Branch 7 (no object skip), Branch 8 (streamObject not null)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDocument document = new COSDocument(dictionary);
+     byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_indexed_match.bin").toURI()));
+     RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data);
+     COSStream stream = new COSStream(dictionary, randomAccessRead);
+     PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+   Method calls:
+     Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.size()); // Assuming two objects, both parsed
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0)));
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(2, 0)));
+
+5. parseAllObjects_skipsToCorrectObjectOffset
+   Scenario: Verifies that the parser correctly skips to the object's offset within the stream before parsing.
+   Covers branches: Branch 1 (normal try), Branch 2 (normal finally), Branch 3 (indexNeeded false), Branch 4 (initial skip false), Branch 5 (loop executes), Branch 6 (no index skip), Branch 7 (skip to object offset), Branch 8 (streamObject not null)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDocument document = new COSDocument(dictionary);
+     byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_with_gaps.bin").toURI()));
+     RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data);
+     COSStream stream = new COSStream(dictionary, randomAccessRead);
+     PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+   Method calls:
+     Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.size()); // Assuming two objects, correctly parsed after skips
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0)));
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(2, 0)));
+
+6. parseAllObjects_handlesNullParsedObject
+   Scenario: Verifies that the parser correctly handles cases where `parseDirObject()` returns null for an object.
+   Covers branches: Branch 1 (normal try), Branch 2 (normal finally), Branch 3 (indexNeeded false), Branch 4 (initial skip false), Branch 5 (loop executes), Branch 6 (no index skip), Branch 7 (no object skip), Branch 8 (streamObject is null for one object, not null for another)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDocument document = new COSDocument(dictionary);
+     byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_null_object.bin").toURI()));
+     RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data);
+     COSStream stream = new COSStream(dictionary, randomAccessRead);
+     PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+   Method calls:
+     Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(1, result.size()); // Assuming one object is null, one is valid
+     Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0))); // Assuming object 1 is valid
+     Assertions.assertFalse(result.containsKey(new COSObjectKey(2, 0))); // Assuming object 2 was null
+
+7. parseAllObjects_throwsIOException_onCorruptStream
+   Scenario: Verifies that an `IOException` is thrown when the underlying stream is corrupt or unreadable during parsing.
+   Covers branches: Branch 1 (try block throws IOException), Branch 2 (finally block executes after exception)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDocument document = new COSDocument(dictionary);
+     byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_corrupt.bin").toURI()));
+     RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data);
+     COSStream stream = new COSStream(dictionary, randomAccessRead);
+     PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> parser.parseAllObjects());
+   Assertions:
+     Assertions.assertThrows(IOException.class, () -> parser.parseAllObjects());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test parseAllObjects_happyPath_multipleDistinctObjects, parseAllObjects_emptyObjectStream, parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_indexNeeded_parsesMatchingIndex, parseAllObjects_skipsToCorrectObjectOffset, parseAllObjects_handlesNullParsedObject, parseAllObjects_throwsIOException_onCorruptStream
+- Branch 2: covered by test parseAllObjects_happyPath_multipleDistinctObjects, parseAllObjects_emptyObjectStream, parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_indexNeeded_parsesMatchingIndex, parseAllObjects_skipsToCorrectObjectOffset, parseAllObjects_handlesNullParsedObject, parseAllObjects_throwsIOException_onCorruptStream
+- Branch 3: covered by test parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_indexNeeded_parsesMatchingIndex
+- Branch 4: covered by test parseAllObjects_happyPath_multipleDistinctObjects, parseAllObjects_emptyObjectStream, parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_indexNeeded_parsesMatchingIndex, parseAllObjects_skipsToCorrectObjectOffset, parseAllObjects_handlesNullParsedObject, parseAllObjects_throwsIOException_onCorruptStream
+- Branch 5: covered by test parseAllObjects_happyPath_multipleDistinctObjects, parseAllObjects_emptyObjectStream, parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_indexNeeded_parsesMatchingIndex, parseAllObjects_skipsToCorrectObjectOffset, parseAllObjects_handlesNullParsedObject
+- Branch 6: covered by test parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_happyPath_multipleDistinctObjects, parseAllObjects_indexNeeded_parsesMatchingIndex, parseAllObjects_skipsToCorrectObjectOffset, parseAllObjects_handlesNullParsedObject
+- Branch 7: covered by test parseAllObjects_skipsToCorrectObjectOffset, parseAllObjects_happyPath_multipleDistinctObjects, parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_indexNeeded_parsesMatchingIndex, parseAllObjects_handlesNullParsedObject
+- Branch 8: covered by test parseAllObjects_handlesNullParsedObject, parseAllObjects_happyPath_multipleDistinctObjects, parseAllObjects_indexNeeded_skipsMismatchedIndex, parseAllObjects_indexNeeded_parsesMatchingIndex, parseAllObjects_skipsToCorrectObjectOffset
+
+=== METHOD UNDER TEST ===
+Signature: public Map<COSObjectKey, COSBase> parseAllObjects() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFObjectStreamParser_parseAllObjects_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFObjectStreamParser_parseAllObjects_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFObjectStreamParser`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFObjectStreamParser` (e.g. `PDFObjectStreamParser obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

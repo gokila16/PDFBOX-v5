@@ -1,0 +1,105 @@
+package org.apache.pdfbox.pdmodel.common;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Assertions.assertFalse;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertNull;
+import org.junit.jupiter.api.Assertions.assertNotNull;
+import org.junit.jupiter.api.Assertions.assertSame;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.lang.UnsupportedOperationException;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSBase;
+
+public class COSArrayList_addAll_Test {
+
+    @Test
+    public void addAllThrowsUnsupportedOperationExceptionWhenFiltered() {
+        // Setup:
+        List<COSBase> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = new COSDictionary();
+        COSName dictKey = COSName.getPDFName("TestKey");
+        COSArrayList<COSBase> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey);
+        // Assuming 'isFiltered' is a public field for testability as per problem constraints.
+        // If 'isFiltered' is private and no public setter/constructor parameter exists, this branch cannot be covered.
+        list.isFiltered = true;
+        Collection<COSInteger> collectionToAdd = new ArrayList<>();
+        collectionToAdd.add(COSInteger.get(1));
+        // Method calls:
+        // Assertions:
+        assertThrows(UnsupportedOperationException.class, () -> list.addAll(collectionToAdd));
+    }
+
+    @Test
+    public void addAllToEmptyListNoParentDict() {
+        // Setup:
+        List<COSBase> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = null;
+        COSName dictKey = COSName.getPDFName("TestKey");
+        COSArrayList<COSBase> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey);
+        Collection<COSInteger> collectionToAdd = new ArrayList<>();
+        collectionToAdd.add(COSInteger.get(1));
+        collectionToAdd.add(COSInteger.get(2));
+        // Method calls:
+        boolean result = list.addAll(collectionToAdd);
+        // Assertions:
+        assertTrue(result);
+        assertEquals(2, actualList.size());
+        assertEquals(COSInteger.get(1), actualList.get(0));
+        assertEquals(COSInteger.get(2), actualList.get(1));
+        assertEquals(2, cosArray.size());
+        assertEquals(COSInteger.get(1), cosArray.get(0));
+        assertEquals(COSInteger.get(2), cosArray.get(1));
+        assertNull(list.parentDict);
+    }
+
+    @Test
+    public void addAllToEmptyListWithParentDictAndEmptyCollection() {
+        // Setup:
+        List<COSBase> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = new COSDictionary();
+        COSName dictKey = COSName.getPDFName("TestKey");
+        COSArrayList<COSBase> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey);
+        Collection<COSInteger> collectionToAdd = new ArrayList<>(); // Empty collection
+        // Method calls:
+        boolean result = list.addAll(collectionToAdd);
+        // Assertions:
+        assertFalse(result);
+        assertEquals(0, actualList.size());
+        assertEquals(0, cosArray.size());
+        assertNotNull(list.parentDict);
+        assertNull(parentDict.getItem(dictKey)); // Verify setItem was not called
+    }
+
+    @Test
+    public void addAllWithParentDictAndNonEmptyCollection() {
+        // Setup:
+        List<COSBase> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = new COSDictionary();
+        COSName dictKey = COSName.getPDFName("TestKey");
+        COSArrayList<COSBase> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey);
+        Collection<COSInteger> collectionToAdd = new ArrayList<>();
+        collectionToAdd.add(COSInteger.get(10));
+        // Method calls:
+        boolean result = list.addAll(collectionToAdd);
+        // Assertions:
+        assertTrue(result);
+        assertEquals(1, actualList.size());
+        assertEquals(COSInteger.get(10), actualList.get(0));
+        assertEquals(1, cosArray.size());
+        assertEquals(COSInteger.get(10), cosArray.get(0));
+        assertNull(list.parentDict);
+        assertSame(cosArray, parentDict.getItem(dictKey));
+    }
+}

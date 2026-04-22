@@ -1,0 +1,246 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `className == null` → return | continue
+Branch 2: `className != null` → continue | (not taken)
+Branch 3: `c instanceof COSArray` → execute `COSArray` logic | execute `else` logic
+Branch 4: `!(c instanceof COSArray)` → execute `else` logic | execute `COSArray` logic
+Branch 5: `(array.size() == 2) && (array.getInt(1) == 0)` → replace array with first element | do not replace array
+Branch 6: `!((array.size() == 2) && (array.getInt(1) == 0))` → do not replace array | replace array with first element
+Branch 7: `c instanceof COSObject` → get object from `COSObject` | `directC` remains `c`
+Branch 8: `!(c instanceof COSObject)` → `directC` remains `c` | get object from `COSObject`
+Branch 9: `name.equals(directC)` → set `key` to `null` in dictionary | do nothing
+Branch 10: `!name.equals(directC)` → do nothing | set `key` to `null` in dictionary
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.Test
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent
+
+TEST METHODS:
+1. removeClassName_nullInput
+   Scenario: Verify that calling removeClassName with a null className does nothing.
+   Covers branches: Branch 1
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSName testName = COSName.getPDFName("Test");
+     dictionary.setItem(COSName.C, testName);
+   Method calls:
+     markedContent.removeClassName((String) null);
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertSame(testName, result);
+
+2. removeClassName_cIsNull_noChange
+   Scenario: Verify that calling removeClassName when COSName.C is not present in the dictionary does nothing.
+   Covers branches: Branch 2, Branch 4, Branch 8, Branch 10
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertNull(result);
+
+3. removeClassName_cIsCOSName_nameRemoved
+   Scenario: Verify that calling removeClassName with a matching className when COSName.C holds a COSName removes the entry.
+   Covers branches: Branch 2, Branch 4, Branch 8, Branch 9
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSName testName = COSName.getPDFName("Test");
+     dictionary.setItem(COSName.C, testName);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertNull(result);
+
+4. removeClassName_cIsCOSName_differentName_noChange
+   Scenario: Verify that calling removeClassName with a non-matching className when COSName.C holds a COSName does nothing.
+   Covers branches: Branch 2, Branch 4, Branch 8, Branch 10
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSName otherName = COSName.getPDFName("Other");
+     dictionary.setItem(COSName.C, otherName);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertSame(otherName, result);
+
+5. removeClassName_cIsCOSObjectWrappingCOSName_nameRemoved
+   Scenario: Verify that calling removeClassName with a matching className when COSName.C holds a COSObject wrapping a COSName removes the entry.
+   Covers branches: Branch 2, Branch 4, Branch 7, Branch 9
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSName testName = COSName.getPDFName("Test");
+     COSObject cosObject = new COSObject(testName);
+     dictionary.setItem(COSName.C, cosObject);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertNull(result);
+
+6. removeClassName_cIsCOSInteger_noChange
+   Scenario: Verify that calling removeClassName when COSName.C holds a non-matching COSBase (e.g., COSInteger) does nothing.
+   Covers branches: Branch 2, Branch 4, Branch 8, Branch 10
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSInteger integer = COSInteger.get(123);
+     dictionary.setItem(COSName.C, integer);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertSame(integer, result);
+
+7. removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize1
+   Scenario: Verify that calling removeClassName removes the element from a COSArray, and the array is not replaced if its size is not 2.
+   Covers branches: Branch 2, Branch 3, Branch 6, Branch 10
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSArray array = new COSArray();
+     COSName name1 = COSName.getPDFName("Test");
+     COSName name2 = COSName.getPDFName("Other");
+     array.add(name1);
+     array.add(name2);
+     dictionary.setItem(COSName.C, array);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertSame(array, result);
+     COSArray resultArray = (COSArray) result;
+     Assertions.assertEquals(1, resultArray.size());
+     Assertions.assertSame(name2, resultArray.getObject(0));
+
+8. removeClassName_fromCOSArray_elementNotPresent
+   Scenario: Verify that calling removeClassName with a non-existent element in a COSArray does nothing to the array.
+   Covers branches: Branch 2, Branch 3, Branch 6, Branch 10
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSArray array = new COSArray();
+     COSName name1 = COSName.getPDFName("Other");
+     COSName name2 = COSName.getPDFName("Another");
+     array.add(name1);
+     array.add(name2);
+     dictionary.setItem(COSName.C, array);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertSame(array, result);
+     COSArray resultArray = (COSArray) result;
+     Assertions.assertEquals(2, resultArray.size());
+     Assertions.assertSame(name1, resultArray.getObject(0));
+     Assertions.assertSame(name2, resultArray.getObject(1));
+
+9. removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize2ButNotZero
+   Scenario: Verify that calling removeClassName removes an element, and the array is not replaced if it becomes size 2 but the second element is not COSInteger.get(0).
+   Covers branches: Branch 2, Branch 3, Branch 6, Branch 10
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+     COSArray array = new COSArray();
+     COSName name1 = COSName.getPDFName("First");
+     COSName name2 = COSName.getPDFName("Test");
+     COSName name3 = COSName.getPDFName("Third");
+     array.add(name1);
+     array.add(name2);
+     array.add(name3);
+     dictionary.setItem(COSName.C, array);
+   Method calls:
+     markedContent.removeClassName("Test");
+   Assertions:
+     COSBase result = dictionary.getDictionaryObject(COSName.C);
+     Assertions.assertSame(array, result);
+     COSArray resultArray = (COSArray) result;
+     Assertions.assertEquals(2, resultArray.size());
+     Assertions.assertSame(name1, resultArray.getObject(0));
+     Assertions.assertSame(name3, resultArray.getObject(1));
+
+10. removeClassName_fromCOSArray_elementRemovedAndArrayReplaced
+    Scenario: Verify that calling removeClassName removes an element, and the array is replaced by its first element if it becomes size 2 and the second element is COSInteger.get(0).
+    Covers branches: Branch 2, Branch 3, Branch 5
+    Setup:
+      COSDictionary dictionary = new COSDictionary();
+      PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+      COSArray array = new COSArray();
+      COSName name1 = COSName.getPDFName("First");
+      COSName name2 = COSName.getPDFName("Test");
+      COSInteger zero = COSInteger.get(0);
+      array.add(name1);
+      array.add(name2);
+      array.add(zero);
+      dictionary.setItem(COSName.C, array);
+    Method calls:
+      markedContent.removeClassName("Test");
+    Assertions:
+      COSBase result = dictionary.getDictionaryObject(COSName.C);
+      Assertions.assertSame(name1, result); // Array should be replaced by its first element
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test removeClassName_nullInput
+- Branch 2: covered by test removeClassName_cIsNull_noChange, removeClassName_cIsCOSName_nameRemoved, removeClassName_cIsCOSName_differentName_noChange, removeClassName_cIsCOSObjectWrappingCOSName_nameRemoved, removeClassName_cIsCOSInteger_noChange, removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize1, removeClassName_fromCOSArray_elementNotPresent, removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize2ButNotZero, removeClassName_fromCOSArray_elementRemovedAndArrayReplaced
+- Branch 3: covered by test removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize1, removeClassName_fromCOSArray_elementNotPresent, removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize2ButNotZero, removeClassName_fromCOSArray_elementRemovedAndArrayReplaced
+- Branch 4: covered by test removeClassName_cIsNull_noChange, removeClassName_cIsCOSName_nameRemoved, removeClassName_cIsCOSName_differentName_noChange, removeClassName_cIsCOSObjectWrappingCOSName_nameRemoved, removeClassName_cIsCOSInteger_noChange
+- Branch 5: covered by test removeClassName_fromCOSArray_elementRemovedAndArrayReplaced
+- Branch 6: covered by test removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize1, removeClassName_fromCOSArray_elementNotPresent, removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize2ButNotZero
+- Branch 7: covered by test removeClassName_cIsCOSObjectWrappingCOSName_nameRemoved
+- Branch 8: covered by test removeClassName_cIsNull_noChange, removeClassName_cIsCOSName_nameRemoved, removeClassName_cIsCOSName_differentName_noChange, removeClassName_cIsCOSInteger_noChange
+- Branch 9: covered by test removeClassName_cIsCOSName_nameRemoved, removeClassName_cIsCOSObjectWrappingCOSName_nameRemoved
+- Branch 10: covered by test removeClassName_cIsNull_noChange, removeClassName_cIsCOSName_differentName_noChange, removeClassName_cIsCOSInteger_noChange, removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize1, removeClassName_fromCOSArray_elementNotPresent, removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize2ButNotZero
+
+=== METHOD UNDER TEST ===
+Signature: public void removeClassName(String className)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDStructureElement_removeClassName_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDStructureElement_removeClassName_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDStructureElement`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDStructureElement` (e.g. `PDStructureElement obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

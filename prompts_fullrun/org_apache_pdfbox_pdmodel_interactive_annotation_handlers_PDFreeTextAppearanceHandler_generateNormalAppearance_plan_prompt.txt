@@ -1,0 +1,504 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+Implementation:
+{
+        PDAnnotationFreeText annotation = (PDAnnotationFreeText) getAnnotation();
+        float[] pathsArray;
+        if (PDAnnotationFreeText.IT_FREE_TEXT_CALLOUT.equals(annotation.getIntent()))
+        {
+            pathsArray = annotation.getCallout();
+            if (pathsArray == null || pathsArray.length != 4 && pathsArray.length != 6)
+            {
+                pathsArray = new float[0];
+            }
+        }
+        else
+        {
+            pathsArray = new float[0];
+        }
+        AnnotationBorder ab = AnnotationBorder.getAnnotationBorder(annotation, annotation.getBorderStyle());
+
+        try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream(true))
+        {
+            // The fill color is the /C entry, there is no /IC entry defined
+            boolean hasBackground = cs.setNonStrokingColorOnDemand(annotation.getColor());
+            setOpacity(cs, annotation.getConstantOpacity());
+
+            // Adobe uses the last non stroking color from /DA as stroking color!
+            // But if there is a color in /DS, then that one is used for text.
+            PDColor strokingColor = extractNonStrokingColor(annotation);
+            boolean hasStroke = cs.setStrokingColorOnDemand(strokingColor);
+            PDColor textColor = strokingColor;
+            String defaultStyleString = annotation.getDefaultStyleString();
+            if (defaultStyleString != null)
+            {
+                Matcher m = COLOR_PATTERN.matcher(defaultStyleString);
+                if (m.find())
+                {
+                    int color = Integer.parseInt(m.group(1), 16);
+                    float r = ((color >> 16) & 0xFF) / 255f;
+                    float g = ((color >> 8) & 0xFF) / 255f;
+                    float b = (color & 0xFF) / 255f;
+                    textColor = new PDColor( new float[] { r, g, b }, PDDeviceRGB.INSTANCE);
+                }
+            }
+
+            if (ab.dashArray != null)
+            {
+                cs.setLineDashPattern(ab.dashArray, 0);
+            }
+            cs.setLineWidth(ab.width);
+
+            // draw callout line(s)
+            // must be done before retangle paint to avoid a line cutting through cloud
+            // see CTAN-example-Annotations.pdf
+            for (int i = 0; i < pathsArray.length / 2; ++i)
+            {
+                float x = pathsArray[i * 2];
+                float y = pathsArray[i * 2 + 1];
+                if (i == 0)
+                {
+                    if (SHORT_STYLES.contains(annotation.getLineEndingStyle()))
+                    {
+                        // modify coordinate to shorten the segment
+                        // https://stackoverflow.com/questions/7740507/extend-a-line-segment-a-specific-distance
+                        float x1 = pathsArray[2];
+                        float y1 = pathsArray[3];
+                        float len = (float) (Math.sqrt(Math.pow(x - x1, 2) + Math.pow(y - y1, 2)));
+                        if (Float.compare(len, 0) != 0)
+                        {
+                            x += (x1 - x) / len * ab.width;
+                            y += (y1 - y) / len * ab.width;
+                        }
+                    }
+                    cs.moveTo(x, y);
+                }
+                else
+                {
+                    cs.lineTo(x, y);
+                }
+            }
+            if (pathsArray.length > 0)
+            {
+                cs.stroke();
+            }
+
+            // paint the styles here and after line(s) draw, to avoid line crossing a filled shape
+            if (PDAnnotationFreeText.IT_FREE_TEXT_CALLOUT.equals(annotation.getIntent())
+                    // check only needed to avoid q cm Q if LE_NONE
+                    && !LE_NONE.equals(annotation.getLineEndingStyle())
+                    && pathsArray.length >= 4)
+            {
+                float x2 = pathsArray[2];
+                float y2 = pathsArray[3];
+                float x1 = pathsArray[0];
+                float y1 = pathsArray[1];
+                cs.saveGraphicsState();
+                if (ANGLED_STYLES.contains(annotation.getLineEndingStyle()))
+                {
+                    // do a transform so that first "arm" is imagined flat,
+                    // like in line handler.
+                    // The alternative would be to apply the transform to the
+                    // LE shape coordinates directly, which would be more work
+                    // and produce code difficult to understand
+                    double angle = Math.atan2(y2 - y1, x2 - x1);
+                    cs.transform(Matrix.getRotateInstance(angle, x1, y1));
+                }
+                else
+                {
+                    cs.transform(Matrix.getTranslateInstance(x1, y1));
+                }
+                drawStyle(annotation.getLineEndingStyle(), cs, 0, 0, ab.width, hasStroke, hasBackground, false);
+                cs.restoreGraphicsState();
+            }
+
+            PDRectangle borderBox;
+            PDBorderEffectDictionary borderEffect = annotation.getBorderEffect();
+            if (borderEffect != null && borderEffect.getStyle().equals(PDBorderEffectDictionary.STYLE_CLOUDY))
+            {
+                // Adobe draws the text with the original rectangle in mind.
+                // but if there is an /RD, then writing area get smaller.
+                // do this here because /RD is overwritten in a few lines
+                borderBox = applyRectDifferences(getRectangle(), annotation.getRectDifferences());
+
+                //TODO this segment was copied from square handler. Refactor?
+                CloudyBorder cloudyBorder = new CloudyBorder(cs,
+                    borderEffect.getIntensity(), ab.width, getRectangle());
+                cloudyBorder.createCloudyRectangle(annotation.getRectDifference());
+                annotation.setRectangle(cloudyBorder.getRectangle());
+                annotation.setRectDifference(cloudyBorder.getRectDifference());
+                PDAppearanceStream appearanceStream = annotation.getNormalAppearanceStream();
+                appearanceStream.setBBox(cloudyBorder.getBBox());
+                appearanceStream.setMatrix(cloudyBorder.getMatrix());
+            }
+            else
+            {
+                // handle the border box
+                //
+                // There are two options. The handling is not part of the PDF specification but
+                // implementation specific to Adobe Reader
+                // - if /RD is set the border box is the /Rect entry inset by the respective
+                //   border difference.
+                // - if /RD is not set then we don't touch /RD etc because Adobe doesn't either.
+                borderBox = applyRectDifferences(getRectangle(), annotation.getRectDifferences());
+                annotation.getNormalAppearanceStream().setBBox(borderBox);
+
+                // note that borderBox is not modified
+                PDRectangle paddedRectangle = getPaddedRectangle(borderBox, ab.width / 2);
+                cs.addRect(paddedRectangle.getLowerLeftX(), paddedRectangle.getLowerLeftY(),
+                           paddedRectangle.getWidth(), paddedRectangle.getHeight());
+            }
+            cs.drawShape(ab.width, hasStroke, hasBackground);
+
+            // rotation is an undocumented feature, but Adobe uses it. Examples can be found
+            // in pdf_commenting_new.pdf file, page 3.
+            int rotation = annotation.getCOSObject().getInt(COSName.ROTATE, 0);
+            cs.transform(Matrix.getRotateInstance(Math.toRadians(rotation), 0, 0));
+            float xOffset;
+            float yOffset;
+            float width = rotation == 90 || rotation == 270 ? borderBox.getHeight() : borderBox.getWidth();
+            // strategy to write formatted text is somewhat inspired by
+            // AppearanceGeneratorHelper.insertGeneratedAppearance()
+            PDFont font = null;
+            float clipY;
+            float clipWidth = width - ab.width * 4;
+            float clipHeight = rotation == 90 || rotation == 270 ?
+                                borderBox.getWidth() - ab.width * 4 : borderBox.getHeight() - ab.width * 4;
+            extractFontDetails(annotation);
+            if (document != null)
+            {
+                PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
+                if (acroForm != null)
+                {
+                    // Try to get font from AcroForm default resources
+                    // Sample file: https://gitlab.freedesktop.org/poppler/poppler/issues/6
+                    PDResources defaultResources = acroForm.getDefaultResources();
+                    if (defaultResources != null)
+                    {
+                        PDFont defaultResourcesFont = defaultResources.getFont(fontName);
+                        if (defaultResourcesFont != null)
+                        {
+                            font = defaultResourcesFont;
+                        }
+                    }
+                }
+            }
+            if (font == null)
+            {
+                font = getDefaultFont();
+            }
+            // value used by Adobe, no idea where it comes from, actual font bbox max y is 0.931
+            // gathered by creating an annotation with width 0.
+            float yDelta = 0.7896f;
+            switch (rotation)
+            {
+                case 180:
+                    xOffset = - borderBox.getUpperRightX() + ab.width * 2;
+                    yOffset = - borderBox.getLowerLeftY() - ab.width * 2 - yDelta * fontSize;
+                    clipY = - borderBox.getUpperRightY() + ab.width * 2;
+                    break;
+                case 90:
+                    xOffset = borderBox.getLowerLeftY() + ab.width * 2;
+                    yOffset = - borderBox.getLowerLeftX() - ab.width * 2 - yDelta * fontSize;
+                    clipY = - borderBox.getUpperRightX() + ab.width * 2;
+                    break;
+                case 270:
+                    xOffset = - borderBox.getUpperRightY() + ab.width * 2;
+                    yOffset = borderBox.getUpperRightX() - ab.width * 2 - yDelta * fontSize;
+                    clipY = borderBox.getLowerLeftX() + ab.width * 2;
+                    break;
+                case 0:
+                default:
+                    xOffset = borderBox.getLowerLeftX() + ab.width * 2;
+                    yOffset = borderBox.getUpperRightY() - ab.width * 2 - yDelta * fontSize;
+                    clipY = borderBox.getLowerLeftY() + ab.width * 2;
+                    break;
+            }
+
+            // clip writing area
+            cs.addRect(xOffset, clipY, clipWidth, clipHeight);
+            cs.clip();
+
+            if (annotation.getContents() != null)
+            {
+                cs.beginText();
+                cs.setFont(font, fontSize);
+                cs.setNonStrokingColor(textColor.getComponents());
+                AppearanceStyle appearanceStyle = new AppearanceStyle();
+                appearanceStyle.setFont(font);
+                appearanceStyle.setFontSize(fontSize);
+                PlainTextFormatter formatter = new PlainTextFormatter.Builder(cs)
+                        .style(appearanceStyle)
+                        .text(new PlainText(annotation.getContents()))
+                        .width(width - ab.width * 4)
+                        .wrapLines(true)
+                        .initialOffset(xOffset, yOffset)
+                        // Adobe ignores the /Q
+                        //.textAlign(annotation.getQ())
+                        .build();
+                try
+                {
+                    formatter.format();
+                }
+                catch (IllegalArgumentException ex)
+                {
+                    throw new IOException(ex);
+                }
+                finally
+                {
+                    cs.endText();
+                }
+            }
+
+            if (pathsArray.length > 0)
+            {
+                PDRectangle rect = getRectangle();
+
+                // Adjust rectangle
+                // important to do this after the rectangle has been painted, because the
+                // final rectangle will be bigger due to callout
+                // CTAN-example-Annotations.pdf p1
+                //TODO in a class structure this should be overridable
+                float minX = Float.MAX_VALUE;
+                float minY = Float.MAX_VALUE;
+                float maxX = Float.MIN_VALUE;
+                float maxY = Float.MIN_VALUE;
+                for (int i = 0; i < pathsArray.length / 2; ++i)
+                {
+                    float x = pathsArray[i * 2];
+                    float y = pathsArray[i * 2 + 1];
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x);
+                    maxY = Math.max(maxY, y);
+                }
+                // arrow length is 9 * width at about 30° => 10 * width seems to be enough
+                rect.setLowerLeftX(Math.min(minX - ab.width * 10, rect.getLowerLeftX()));
+                rect.setLowerLeftY(Math.min(minY - ab.width * 10, rect.getLowerLeftY()));
+                rect.setUpperRightX(Math.max(maxX + ab.width * 10, rect.getUpperRightX()));
+                rect.setUpperRightY(Math.max(maxY + ab.width * 10, rect.getUpperRightY()));
+                annotation.setRectangle(rect);
+
+                // need to set the BBox too, because rectangle modification came later
+                annotation.getNormalAppearanceStream().setBBox(getRectangle());
+
+                //TODO when callout is used, /RD should be so that the result is the writable part
+            }
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.nio.charset.StandardCharsets
+//   import java.util.regex.Matcher
+//   import java.util.regex.Pattern
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.contentstream.operator.Operator
+//   import org.apache.pdfbox.contentstream.operator.OperatorName
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.pdfparser.PDFStreamParser
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceCMYK
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFreeText
+//   import static org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLine.LE_NONE
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.layout.AppearanceStyle
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.layout.PlainText
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.layout.PlainTextFormatter
+//   import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
+//   import org.apache.pdfbox.util.Matrix
+
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: AppearanceGeneratorHelper
+    [Public Method] public void setAppearanceValue(String apValue) throws IOException
+  Class: Builder
+    [Public Method] public Builder initialOffset(float horizontalOffset, float verticalOffset)
+    [Public Method] public Builder style(AppearanceStyle appearanceStyle)
+    [Public Method] public Builder text(PlainText textContent)
+    [Public Method] public Builder textAlign(int alignment)
+    [Public Method] public Builder textAlign(TextAlign alignment)
+    [Public Method] public Builder width(float width)
+    [Public Method] public Builder wrapLines(boolean wrapLines)
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: Matrix
+    [Public Method] public AffineTransform createAffineTransform()
+    [Public Static Method] public static Matrix createMatrix(COSBase base)
+    [Public Method] public float getScalingFactorX()
+    [Public Method] public float getScalingFactorY()
+    [Public Method] public float[][] getValues()
+    [Public Method] public void scale(float sx, float sy)
+    [Public Method] public COSArray toCOSArray()
+    [Public Method] public void transform(Point2D point)
+    [Public Method] public Vector transform(Vector vector)
+    [Public Method] public Point2D.Float transformPoint(float x, float y)
+    [Public Method] public void translate(float tx, float ty)
+  Class: PDAcroForm
+    [Public Method] public FDFDocument exportFDF() throws IOException
+    [Public Method] public void flatten() throws IOException
+    [Public Method] public void flatten(List<PDField> fields, boolean refreshAppearances) throws IOException
+    [Public Method] public List<PDField> getCalcOrder()
+    [Public Method] public void importFDF(FDFDocument fdf) throws IOException
+    [Public Method] public void refreshAppearances() throws IOException
+    [Public Method] public void refreshAppearances(List<PDField> fields) throws IOException
+    [Public Method] public void setCacheFields(boolean cache)
+  Class: PDAnnotationFreeText
+    [Public Method] public void constructAppearances(PDDocument document)
+    [Public Method] public void setRectDifferences(float differenceLeft, float differenceTop, float differenceRight, float differenceBottom)
+  Class: PDAppearanceContentStream
+    [Public Method] public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException
+    [Public Method] public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs,
+                                               COSArray border) throws IOException
+    [Public Method] public void setLineWidthOnDemand(float lineWidth) throws IOException
+    [Public Method] public void setNonStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setNonStrokingColorOnDemand(PDColor color) throws IOException
+    [Public Method] public void setStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setStrokingColorOnDemand(PDColor color) throws IOException
+  Class: PDColor
+    [Public Method] public float[] getComponents()
+    [Public Method] public COSArray toCOSArray()
+    [Public Method] public int toRGB() throws IOException
+  Class: PDDeviceRGB
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+  Class: PDFont
+    [Public Final Method] public final byte[] encode(String text) throws IOException
+    [Public Method] public float getAverageFontWidth()
+    [Public Method] public float getSpaceWidth()
+    [Public Method] public float getStringWidth(String text) throws IOException
+    [Public Method] public boolean isStandard14()
+    [Public Method] public String toUnicode(int code)
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+  Class: PDResources
+    [Public Method] public COSName add(PDPropertyList properties)
+    [Public Method] public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+    [Public Method] public PDExtendedGraphicsState getExtGState(COSName name)
+    [Public Method] public PDFont getFont(COSName name) throws IOException
+    [Public Method] public PDAbstractPattern getPattern(COSName name) throws IOException
+    [Public Method] public PDPropertyList getProperties(COSName name)
+    [Public Method] public PDShading getShading(COSName name) throws IOException
+    [Public Method] public PDXObject getXObject(COSName name) throws IOException
+    [Public Method] public boolean isImageXObject(COSName name)
+    [Public Method] private void put(COSName kind, COSName name, COSObjectable object)
+  Class: PlainTextFormatter
+    [Public Method] public void format() throws IOException
+    [Public Method] public void format() throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PDFreeTextAppearanceHandler instance = new PDFreeTextAppearanceHandler(/* PDAnnotation */null);
+
+
+=== BRANCH ANALYSIS (complete this before planning tests) ===
+Before listing test methods, you MUST enumerate every branch in the implementation above.
+A branch is any point where execution can take two or more different paths:
+  - if / else if / else blocks
+  - switch cases (including default)
+  - ternary expressions (condition ? a : b)
+  - try / catch / finally blocks (the normal path AND each catch block)
+  - loops where the body may or may not execute (empty collection / null guard)
+  - early return or throw statements guarded by a condition
+
+For each branch write one line:
+  Branch N: <condition or construct> → <true/taken path summary> | <false/not-taken path summary>
+
+Every branch you list MUST have at least one test method mapped to it in TEST METHODS below.
+Every test method MUST state which branch(es) it covers in a "Covers branches:" field.
+
+=== HARD RULES ===
+--- Method calling ---
+1a. For classes in DEPENDENCY SIGNATURES: ONLY call the methods listed verbatim there. No other methods on those classes.
+1b. For classes in AVAILABLE PROJECT CLASSES (not in DEPENDENCY SIGNATURES): you may call any method shown in their "public methods" list. Do not invent method names not listed there.
+1c. For any other class: do not call instance or static methods on it at all.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+
+--- Imports ---
+3. For PLANNED IMPORTS, ONLY list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL.
+4. Do NOT plan to use Mockito or any mocking framework.
+
+--- Object construction ---
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+8. NEVER use null as a substitute for a required object. Null is only acceptable when testing explicit null-handling behaviour documented by the method. If an object cannot be constructed, write a TODO comment — do not substitute null.
+9. The class under test is `PDFreeTextAppearanceHandler`. NEVER substitute a different class as the receiver. If it is abstract, use a concrete subclass from RECEIVER CONSTRUCTION NOTE or AVAILABLE PROJECT CLASSES, but declare the variable as type `PDFreeTextAppearanceHandler`. If it cannot be constructed at all, omit the test entirely.
+
+--- Test design ---
+10. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+11. Every branch listed in BRANCH ANALYSIS must be covered by at least one test method. Do not omit any branch.
+12. Plan meaningful assertions: use assertEquals/assertSame to check exact return values, assertThrows to check exceptions, assertTrue/assertFalse only for boolean results. assertNotNull alone is not a meaningful assertion — always additionally verify the content or state of the returned object.
+13. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception.
+
+--- Files ---
+14. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES.
+15. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+16. If AVAILABLE TEST RESOURCE FILES lists any files, at least one happy-path test MUST load a real resource file from that list.
+
+--- Output hygiene ---
+17. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+18. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: the test class. Do NOT recreate any production class from scratch.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+BRANCH ANALYSIS:
+Branch 1: <condition> → <taken path> | <not-taken path>
+Branch 2: ...
+(list every branch)
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Covers branches: <Branch N, Branch M, ...>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Covers branches: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(one test method per branch minimum; consolidate only when two branches are exercised by identical setup)
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test <name>
+- Branch 2: covered by test <name>
+...
+(every branch from BRANCH ANALYSIS must appear here)
+
+Output the plan now:

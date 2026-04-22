@@ -1,0 +1,215 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.COSArrayList;
+import org.apache.pdfbox.pdmodel.interactive.annotation.AnnotationFilter;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+
+public class PDPage_getAnnotations_Test
+{
+    @Test
+    public void getAnnotations_noAnnotationsArray_returnsEmptyList() throws IOException
+    {
+        PDPage page = new PDPage() {
+            @Override
+            public COSArray getCOSArray(COSName key) {
+                if (COSName.ANNOTS.equals(key)) {
+                    return null;
+                }
+                return super.getCOSArray(key);
+            }
+        };
+        AnnotationFilter filter = annotation -> true;
+
+        List<PDAnnotation> result = page.getAnnotations(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        Assertions.assertEquals(COSArrayList.class, result.getClass());
+    }
+
+    @Test
+    public void getAnnotations_emptyAnnotationsArray_returnsEmptyList() throws IOException
+    {
+        COSArray emptyAnnots = new COSArray();
+        PDPage page = new PDPage() {
+            @Override
+            public COSArray getCOSArray(COSName key) {
+                if (COSName.ANNOTS.equals(key)) {
+                    return emptyAnnots;
+                }
+                return super.getCOSArray(key);
+            }
+        };
+        AnnotationFilter filter = annotation -> true;
+
+        List<PDAnnotation> result = page.getAnnotations(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        Assertions.assertEquals(COSArrayList.class, result.getClass());
+    }
+
+    @Test
+    public void getAnnotations_withAnnotations_filterAcceptsAll() throws IOException
+    {
+        COSDictionary annotDict1 = new COSDictionary();
+        annotDict1.setItem(COSName.TYPE, COSName.ANNOT);
+        COSDictionary annotDict2 = new COSDictionary();
+        annotDict2.setItem(COSName.TYPE, COSName.ANNOT);
+        COSArray annotsArray = new COSArray();
+        annotsArray.add(annotDict1);
+        annotsArray.add(annotDict2);
+        PDPage page = new PDPage() {
+            @Override
+            public COSArray getCOSArray(COSName key) {
+                if (COSName.ANNOTS.equals(key)) {
+                    return annotsArray;
+                }
+                return super.getCOSArray(key);
+            }
+        };
+        AnnotationFilter filter = annotation -> true;
+
+        List<PDAnnotation> result = page.getAnnotations(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertEquals(COSArrayList.class, result.getClass());
+        Assertions.assertTrue(result.get(0) instanceof PDAnnotation);
+        Assertions.assertTrue(result.get(1) instanceof PDAnnotation);
+    }
+
+    @Test
+    public void getAnnotations_withAnnotations_filterAcceptsNone() throws IOException
+    {
+        COSDictionary annotDict1 = new COSDictionary();
+        annotDict1.setItem(COSName.TYPE, COSName.ANNOT);
+        COSDictionary annotDict2 = new COSDictionary();
+        annotDict2.setItem(COSName.TYPE, COSName.ANNOT);
+        COSArray annotsArray = new COSArray();
+        annotsArray.add(annotDict1);
+        annotsArray.add(annotDict2);
+        PDPage page = new PDPage() {
+            @Override
+            public COSArray getCOSArray(COSName key) {
+                if (COSName.ANNOTS.equals(key)) {
+                    return annotsArray;
+                }
+                return super.getCOSArray(key);
+            }
+        };
+        AnnotationFilter filter = annotation -> false;
+
+        List<PDAnnotation> result = page.getAnnotations(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        Assertions.assertEquals(COSArrayList.class, result.getClass());
+    }
+
+    @Test
+    public void getAnnotations_withAnnotations_filterAcceptsSome() throws IOException
+    {
+        COSDictionary annotDict1 = new COSDictionary();
+        // Replaced COSName.getPDFName("Text") with an allowed COSName static field
+        annotDict1.setItem(COSName.TYPE, COSName.ANNOT); 
+        COSDictionary annotDict2 = new COSDictionary();
+        // Replaced COSName.getPDFName("Link") with another allowed COSName static field
+        annotDict2.setItem(COSName.TYPE, COSName.SUBTYPE); 
+        COSDictionary annotDict3 = new COSDictionary();
+        // Replaced COSName.getPDFName("Text") with an allowed COSName static field
+        annotDict3.setItem(COSName.TYPE, COSName.ANNOT); 
+        COSArray annotsArray = new COSArray();
+        annotsArray.add(annotDict1);
+        annotsArray.add(annotDict2);
+        annotsArray.add(annotDict3);
+        PDPage page = new PDPage() {
+            @Override
+            public COSArray getCOSArray(COSName key) {
+                if (COSName.ANNOTS.equals(key)) {
+                    return annotsArray;
+                }
+                return super.getCOSArray(key);
+            }
+        };
+        // Filter now checks for COSName.ANNOT
+        AnnotationFilter filter = annotation -> COSName.ANNOT.equals(annotation.getCOSObject().getItem(COSName.TYPE));
+
+        List<PDAnnotation> result = page.getAnnotations(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertEquals(COSArrayList.class, result.getClass());
+        Assertions.assertTrue(result.get(0) instanceof PDAnnotation);
+        Assertions.assertTrue(result.get(1) instanceof PDAnnotation);
+        // Assertions updated to check for COSName.ANNOT
+        Assertions.assertEquals(COSName.ANNOT, ((PDAnnotation) result.get(0)).getCOSObject().getItem(COSName.TYPE));
+        Assertions.assertEquals(COSName.ANNOT, ((PDAnnotation) result.get(1)).getCOSObject().getItem(COSName.TYPE));
+    }
+
+    @Test
+    public void getAnnotations_annotationsArrayContainsNull_skipsNull() throws IOException
+    {
+        COSDictionary annotDict1 = new COSDictionary();
+        annotDict1.setItem(COSName.TYPE, COSName.ANNOT);
+        COSArray annotsArray = new COSArray();
+        annotsArray.add(annotDict1);
+        annotsArray.add((COSBase) null);
+        COSDictionary annotDict2 = new COSDictionary();
+        annotDict2.setItem(COSName.TYPE, COSName.ANNOT);
+        annotsArray.add(annotDict2);
+        PDPage page = new PDPage() {
+            @Override
+            public COSArray getCOSArray(COSName key) {
+                if (COSName.ANNOTS.equals(key)) {
+                    return annotsArray;
+                }
+                return super.getCOSArray(key);
+            }
+        };
+        AnnotationFilter filter = annotation -> true;
+
+        List<PDAnnotation> result = page.getAnnotations(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertEquals(COSArrayList.class, result.getClass());
+        Assertions.assertTrue(result.get(0) instanceof PDAnnotation);
+        Assertions.assertTrue(result.get(1) instanceof PDAnnotation);
+    }
+
+    @Test
+    public void getAnnotations_createAnnotationThrowsIOException_rethrows()
+    {
+        // To trigger an IOException in PDAnnotation.createAnnotation,
+        // we provide a COSBase that is not a COSDictionary.
+        // PDAnnotation.createAnnotation expects a COSDictionary.
+        COSName invalidCOSBase = COSName.ANNOT; // Any COSName will serve as an invalid COSBase type here
+        
+        COSArray annotsArray = new COSArray();
+        annotsArray.add(invalidCOSBase); // Adding a COSName directly, not a COSDictionary
+        
+        PDPage page = new PDPage() {
+            @Override
+            public COSArray getCOSArray(COSName key) {
+                if (COSName.ANNOTS.equals(key)) {
+                    return annotsArray;
+                }
+                return super.getCOSArray(key);
+            }
+        };
+        AnnotationFilter filter = annotation -> true; // Filter doesn't affect the exception thrown during creation
+
+        Assertions.assertThrows(IOException.class, () -> page.getAnnotations(filter));
+    }
+}

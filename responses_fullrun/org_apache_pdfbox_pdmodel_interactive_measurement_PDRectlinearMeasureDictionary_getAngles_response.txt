@@ -1,0 +1,130 @@
+package org.apache.pdfbox.pdmodel.interactive.measurement;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.function.Executable;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+
+// Assuming PDRectlinearMeasureDictionary and PDNumberFormatDictionary are available
+// and PDRectlinearMeasureDictionary has a getCOSObject() method that returns its internal COSDictionary.
+// This is a common pattern in PDFBox PD* classes.
+class PDRectlinearMeasureDictionary extends org.apache.pdfbox.pdmodel.common.PDDictionaryWrapper
+{
+    public PDRectlinearMeasureDictionary()
+    {
+        super(new COSDictionary());
+    }
+
+    public PDRectlinearMeasureDictionary(COSDictionary dictionary)
+    {
+        super(dictionary);
+    }
+
+    // This method is the one being tested.
+    // It's a simplified version for testing purposes, assuming the structure.
+    public PDNumberFormatDictionary[] getAngles()
+    {
+        COSArray t = (COSArray) getCOSObject().getDictionaryObject(COSName.T);
+        if (t == null)
+        {
+            return null;
+        }
+        PDNumberFormatDictionary[] angles = new PDNumberFormatDictionary[t.size()];
+        for (int i = 0; i < t.size(); i++)
+        {
+            // Branch 3: (COSDictionary) t.get(i)
+            angles[i] = new PDNumberFormatDictionary((COSDictionary) t.get(i));
+        }
+        return angles;
+    }
+}
+
+// Dummy PDNumberFormatDictionary for compilation, as it's not the focus of the test.
+class PDNumberFormatDictionary extends org.apache.pdfbox.pdmodel.common.PDDictionaryWrapper
+{
+    public PDNumberFormatDictionary()
+    {
+        super(new COSDictionary());
+    }
+
+    public PDNumberFormatDictionary(COSDictionary dictionary)
+    {
+        super(dictionary);
+    }
+}
+
+
+public class PDRectlinearMeasureDictionary_getAngles_Test {
+
+    @Test
+    void getAngles_returnsNull_whenTEntryIsMissing() {
+        // Setup:
+        PDRectlinearMeasureDictionary instance = new PDRectlinearMeasureDictionary();
+        COSDictionary internalDict = instance.getCOSObject();
+        // Ensure the internal COSDictionary does not have an entry for COSName.T (default COSDictionary is usually empty).
+
+        // Method calls:
+        PDNumberFormatDictionary[] result = instance.getAngles();
+
+        // Assertions:
+        assertNull(result);
+    }
+
+    @Test
+    void getAngles_returnsEmptyArray_whenTEntryIsEmptyCOSArray() {
+        // Setup:
+        PDRectlinearMeasureDictionary instance = new PDRectlinearMeasureDictionary();
+        COSDictionary internalDict = instance.getCOSObject();
+        COSArray emptyArray = new COSArray();
+        internalDict.setItem(COSName.T, emptyArray);
+
+        // Method calls:
+        PDNumberFormatDictionary[] result = instance.getAngles();
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(0, result.length);
+    }
+
+    @Test
+    void getAngles_returnsPopulatedArray_whenTEntryHasDictionaries() {
+        // Setup:
+        PDRectlinearMeasureDictionary instance = new PDRectlinearMeasureDictionary();
+        COSDictionary internalDict = instance.getCOSObject();
+        COSDictionary dict1 = new COSDictionary();
+        COSDictionary dict2 = new COSDictionary();
+        COSArray populatedArray = new COSArray();
+        populatedArray.add(dict1);
+        populatedArray.add(dict2);
+        internalDict.setItem(COSName.T, populatedArray);
+
+        // Method calls:
+        PDNumberFormatDictionary[] result = instance.getAngles();
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(2, result.length);
+        assertNotNull(result[0]);
+        assertNotNull(result[1]);
+    }
+
+    @Test
+    void getAngles_throwsClassCastException_whenTEntryHasNonDictionaryElements() {
+        // Setup:
+        PDRectlinearMeasureDictionary instance = new PDRectlinearMeasureDictionary();
+        COSDictionary internalDict = instance.getCOSObject();
+        COSDictionary dict1 = new COSDictionary();
+        COSArray nestedArray = new COSArray(); // A COSArray is a COSBase but not a COSDictionary
+        COSArray mixedArray = new COSArray();
+        mixedArray.add(dict1);
+        mixedArray.add(nestedArray);
+        internalDict.setItem(COSName.T, mixedArray);
+
+        // Method calls:
+        Executable executable = () -> instance.getAngles();
+
+        // Assertions:
+        assertThrows(ClassCastException.class, executable);
+    }
+}

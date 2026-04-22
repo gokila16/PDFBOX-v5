@@ -1,0 +1,181 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (image.getType() != BufferedImage.TYPE_BYTE_BINARY && image.getColorModel().getPixelSize() != 1)` → `throw new IllegalArgumentException("Only 1-bit b/w images supported")` | continue execution
+Branch 1a: `image.getType() != BufferedImage.TYPE_BYTE_BINARY && image.getColorModel().getPixelSize() != 1` is true → `throw new IllegalArgumentException(...)`
+Branch 1b: `image.getType() != BufferedImage.TYPE_BYTE_BINARY && image.getColorModel().getPixelSize() != 1` is false → continue execution
+Branch 2: `try (MemoryCacheImageOutputStream mcios = new MemoryCacheImageOutputStream(bos))` → `try` block executes successfully | `IOException` occurs within `try` block
+Branch 2a: `try` block executes successfully → `mcios.flush()` and `mcios` close successfully
+Branch 2b: `IOException` occurs within `try` block → `IOException` is thrown from `createFromImage` (Untestable under current constraints without mocking or custom stream injection)
+Branch 3: `for (int y = 0; y < height; ++y)` → loop body executes at least once (`height > 0`) | loop body does not execute (`height == 0`)
+Branch 3a: `height > 0` → loop body for rows executes
+Branch 3b: `height == 0` → loop body for rows does not execute
+Branch 4: `for (int x = 0; x < width; ++x)` → loop body executes at least once (`width > 0`) | loop body does not execute (`width == 0`)
+Branch 4a: `width > 0` → loop body for columns executes
+Branch 4b: `width == 0` → loop body for columns does not execute
+Branch 5: `if (bitOffset != 0)` → `mcios.writeBits(0, 8 - bitOffset)` executes | `mcios.writeBits(0, 8 - bitOffset)` does not execute
+Branch 5a: `bitOffset != 0` is true → padding bits are written
+Branch 5b: `bitOffset != 0` is false → no padding bits are written
+
+PLANNED IMPORTS:
+- import java.awt.image.BufferedImage
+- import java.io.ByteArrayOutputStream
+- import java.io.IOException
+- import javax.imageio.stream.MemoryCacheImageOutputStream
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+- import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. createFromImage_validBinaryImage_widthNotMultipleOf8
+   Scenario: Verifies that a valid 1-bit binary image with width not a multiple of 8 is correctly converted to a PDImageXObject.
+   Covers branches: Branch 1b, Branch 2a, Branch 3a, Branch 4a, Branch 5a
+   Setup:
+     PDDocument document = new PDDocument();
+     int width = 10;
+     int height = 10;
+     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY);
+   Method calls:
+     PDImageXObject pdImageXObject = CCITTFactory.createFromImage(document, image);
+     document.close();
+   Assertions:
+     Assertions.assertNotNull(pdImageXObject);
+     Assertions.assertEquals(width, pdImageXObject.getWidth());
+     Assertions.assertEquals(height, pdImageXObject.getHeight());
+     Assertions.assertSame(PDDeviceGray.INSTANCE, pdImageXObject.getColorSpace());
+     Assertions.assertEquals(1, pdImageXObject.getBitsPerComponent());
+
+2. createFromImage_validBinaryImage_widthMultipleOf8
+   Scenario: Verifies that a valid 1-bit binary image with width a multiple of 8 is correctly converted to a PDImageXObject.
+   Covers branches: Branch 1b, Branch 2a, Branch 3a, Branch 4a, Branch 5b
+   Setup:
+     PDDocument document = new PDDocument();
+     int width = 8;
+     int height = 8;
+     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY);
+   Method calls:
+     PDImageXObject pdImageXObject = CCITTFactory.createFromImage(document, image);
+     document.close();
+   Assertions:
+     Assertions.assertNotNull(pdImageXObject);
+     Assertions.assertEquals(width, pdImageXObject.getWidth());
+     Assertions.assertEquals(height, pdImageXObject.getHeight());
+     Assertions.assertSame(PDDeviceGray.INSTANCE, pdImageXObject.getColorSpace());
+     Assertions.assertEquals(1, pdImageXObject.getBitsPerComponent());
+
+3. createFromImage_invalidImage_notBinaryType
+   Scenario: Verifies that an IllegalArgumentException is thrown when the input BufferedImage is not of TYPE_BYTE_BINARY.
+   Covers branches: Branch 1a
+   Setup:
+     PDDocument document = new PDDocument();
+     int width = 10;
+     int height = 10;
+     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+   Method calls:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> CCITTFactory.createFromImage(document, image));
+     document.close();
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> CCITTFactory.createFromImage(document, image));
+
+4. createFromImage_invalidImage_not1BitPixelSize
+   Scenario: Verifies that an IllegalArgumentException is thrown when the input BufferedImage is not 1-bit (e.g., TYPE_BYTE_GRAY with 8-bit pixel size).
+   Covers branches: Branch 1a
+   Setup:
+     PDDocument document = new PDDocument();
+     int width = 10;
+     int height = 10;
+     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY); // This has pixel size 8, not 1
+   Method calls:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> CCITTFactory.createFromImage(document, image));
+     document.close();
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> CCITTFactory.createFromImage(document, image));
+
+5. createFromImage_emptyImage_heightZero
+   Scenario: Verifies that an empty image with zero height is handled correctly, returning a PDImageXObject with zero height.
+   Covers branches: Branch 1b, Branch 2a, Branch 3b, Branch 4b, Branch 5b
+   Setup:
+     PDDocument document = new PDDocument();
+     int width = 10;
+     int height = 0;
+     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY);
+   Method calls:
+     PDImageXObject pdImageXObject = CCITTFactory.createFromImage(document, image);
+     document.close();
+   Assertions:
+     Assertions.assertNotNull(pdImageXObject);
+     Assertions.assertEquals(width, pdImageXObject.getWidth());
+     Assertions.assertEquals(height, pdImageXObject.getHeight());
+     Assertions.assertSame(PDDeviceGray.INSTANCE, pdImageXObject.getColorSpace());
+     Assertions.assertEquals(1, pdImageXObject.getBitsPerComponent());
+
+6. createFromImage_emptyImage_widthZero
+   Scenario: Verifies that an empty image with zero width is handled correctly, returning a PDImageXObject with zero width.
+   Covers branches: Branch 1b, Branch 2a, Branch 3a, Branch 4b, Branch 5b
+   Setup:
+     PDDocument document = new PDDocument();
+     int width = 0;
+     int height = 10;
+     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY);
+   Method calls:
+     PDImageXObject pdImageXObject = CCITTFactory.createFromImage(document, image);
+     document.close();
+   Assertions:
+     Assertions.assertNotNull(pdImageXObject);
+     Assertions.assertEquals(width, pdImageXObject.getWidth());
+     Assertions.assertEquals(height, pdImageXObject.getHeight());
+     Assertions.assertSame(PDDeviceGray.INSTANCE, pdImageXObject.getColorSpace());
+     Assertions.assertEquals(1, pdImageXObject.getBitsPerComponent());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1a: covered by test createFromImage_invalidImage_notBinaryType, createFromImage_invalidImage_not1BitPixelSize
+- Branch 1b: covered by test createFromImage_validBinaryImage_widthNotMultipleOf8, createFromImage_validBinaryImage_widthMultipleOf8, createFromImage_emptyImage_heightZero, createFromImage_emptyImage_widthZero
+- Branch 2a: covered by test createFromImage_validBinaryImage_widthNotMultipleOf8, createFromImage_validBinaryImage_widthMultipleOf8, createFromImage_emptyImage_heightZero, createFromImage_emptyImage_widthZero
+- Branch 2b: Untestable under current constraints (cannot force IOException from MemoryCacheImageOutputStream or internal helper prepareImageXObject without mocking or custom stream injection, which are disallowed).
+- Branch 3a: covered by test createFromImage_validBinaryImage_widthNotMultipleOf8, createFromImage_validBinaryImage_widthMultipleOf8, createFromImage_emptyImage_widthZero
+- Branch 3b: covered by test createFromImage_emptyImage_heightZero
+- Branch 4a: covered by test createFromImage_validBinaryImage_widthNotMultipleOf8, createFromImage_validBinaryImage_widthMultipleOf8
+- Branch 4b: covered by test createFromImage_emptyImage_heightZero, createFromImage_emptyImage_widthZero
+- Branch 5a: covered by test createFromImage_validBinaryImage_widthNotMultipleOf8
+- Branch 5b: covered by test createFromImage_validBinaryImage_widthMultipleOf8, createFromImage_emptyImage_heightZero, createFromImage_emptyImage_widthZero
+
+=== METHOD UNDER TEST ===
+Signature: public static PDImageXObject createFromImage(PDDocument document, BufferedImage image)
+            throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: CCITTFactory_createFromImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `CCITTFactory_createFromImage_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `CCITTFactory`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `CCITTFactory` (e.g. `CCITTFactory obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

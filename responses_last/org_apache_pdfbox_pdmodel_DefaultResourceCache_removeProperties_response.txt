@@ -1,0 +1,47 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList;
+import org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+class DefaultResourceCache_removeProperties_Test {
+
+    @Test
+    void removePropertiesHappyPath() {
+        DefaultResourceCache instance = new DefaultResourceCache();
+        COSObject indirect = new COSObject((COSBase) null);
+        PDPropertyList propertyList = PDPropertyList.create((COSDictionary) null);
+        instance.properties.put(indirect, new SoftReference<>(propertyList));
+        
+        instance.removeProperties(indirect);
+        
+        assertNull(instance.properties.get(indirect));
+    }
+
+    @Test
+    void removePropertiesMaxRemovalsReached() {
+        DefaultResourceCache instance = new DefaultResourceCache();
+        COSObject indirect = new COSObject((COSBase) null);
+        instance.maxRemovals = 1; // Set max removals to 1 for this test
+        PDPropertyList propertyList = PDPropertyList.create((COSDictionary) null);
+        instance.properties.put(indirect, new SoftReference<>(propertyList));
+        instance.removedProperties.put(indirect.getKey().getInternalHash(), 1); // Simulate that one removal has already occurred
+        
+        instance.removeProperties(indirect);
+        
+        assertTrue(instance.stableProperties.contains(indirect.getKey().getInternalHash()));
+    }
+
+    @Test
+    void removePropertiesNullInput() {
+        DefaultResourceCache instance = new DefaultResourceCache();
+        
+        assertThrows(NullPointerException.class, () -> instance.removeProperties(null));
+    }
+}

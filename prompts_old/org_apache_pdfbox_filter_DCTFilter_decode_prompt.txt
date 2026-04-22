@@ -1,0 +1,92 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: DCTFilter_decode_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.filter
+
+// Method Signature:
+public DecodeResult decode(InputStream encoded, OutputStream decoded, COSDictionary
+            parameters, int index, DecodeOptions options) throws IOException
+
+// Method Implementation:
+{
+        ImageReader reader = findRasterReader("JPEG", "a suitable JAI I/O image filter is not installed");
+        try (ImageInputStream iis = ImageIO.createImageInputStream(encoded))
+        {
+
+            // skip one LF if there
+            if (iis.read() != 0x0A)
+            {
+                iis.seek(0);
+            }
+
+            reader.setInput(iis);
+            ImageReadParam irp = reader.getDefaultReadParam();
+            irp.setSourceSubsampling(options.getSubsamplingX(), options.getSubsamplingY(),
+                    options.getSubsamplingOffsetX(), options.getSubsamplingOffsetY());
+            irp.setSourceRegion(options.getSourceRegion());
+            options.setFilterSubsampled(true);
+
+            Raster raster = readImageRaster(reader, irp);
+
+            // special handling for 4-component images
+            if (raster.getNumBands() == 4)
+            {
+                // get APP14 marker
+                Integer transform;
+                try
+                {
+                    transform = getAdobeTransform(reader.getImageMetadata(0));
+                }
+                catch (IIOException | NegativeArraySizeException e)
+                {
+                    // we really tried asking nicely, now we're using brute force.
+                    LOG.debug("Couldn't read usíng getAdobeTransform() - using getAdobeTransformByBruteForce() as fallback", e);
+                    transform = getAdobeTransformByBruteForce(iis);
+                }
+                int colorTransform = transform != null ? transform : 0;
+
+                // 0 = Unknown (RGB or CMYK), 1 = YCbCr, 2 = YCCK
+                // https://exiftool.org/TagNames/JPEG.html#Adobe
+                switch (colorTransform)
+                {
+                    case 0:
+                        // already CMYK
+                        break;
+                    case 1:
+                        LOG.warn("There is no 4 channel YCbCr, using YCCK");
+                        // fallthrough
+                    case 2:
+                        raster = fromYCCKtoCMYK(raster);
+                        break;
+                    default:
+                        throw new IllegalArgumentException("Unknown colorTransform");
+                }
+            }
+            else if (raster.getNumBands() == 3)
+            {
+                // BGR to RGB
+                raster = fromBGRtoRGB(raster);
+            }
+
+            DataBufferByte dataBuffer = (DataBufferByte)raster.getDataBuffer();
+            decoded.write(dataBuffer.getData());
+        }
+        catch (CMMException ex)
+        {
+            // PDFBOX-5732
+            throw new IOException(ex);
+        }
+        finally
+        {
+            reader.dispose();
+        }
+        return new DecodeResult(parameters);
+    }
+
+Now generate the JUnit 5 test:

@@ -1,0 +1,154 @@
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSStream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDXFAResource_getBytes_Test
+{
+    // Assuming PDXFAResource class exists with the following structure for testing purposes:
+    // (This is a mock-up for compilation, the actual class is external)
+    /*
+    public static class PDXFAResource {
+        private COSBase cosObject;
+
+        public PDXFAResource(COSBase cosObject) {
+            this.cosObject = cosObject;
+        }
+
+        public COSBase getCOSObject() {
+            return cosObject;
+        }
+
+        public byte[] getBytes() throws IOException {
+            if (this.getCOSObject() instanceof COSArray) {
+                return getBytesFromPacket();
+            } else if (this.getCOSObject() instanceof COSStream) {
+                return getBytesFromStream();
+            }
+            return new byte[0];
+        }
+
+        private byte[] getBytesFromPacket() throws IOException {
+            COSArray xfaArray = (COSArray) this.getCOSObject();
+            ByteArrayOutputStream xfaBytes = new ByteArrayOutputStream();
+            for (int i = 1; i < xfaArray.size(); i += 2) {
+                COSBase cosBase = xfaArray.get(i);
+                if (cosBase instanceof COSStream) {
+                    COSStream stream = (COSStream) cosBase;
+                    xfaBytes.write(stream.toByteArray());
+                }
+            }
+            return xfaBytes.toByteArray();
+        }
+
+        private byte[] getBytesFromStream() throws IOException {
+            COSStream stream = (COSStream) this.getCOSObject();
+            return stream.toByteArray();
+        }
+    }
+    */
+
+    @Test
+    public void getBytesFromCOSArrayWithContent() throws IOException
+    {
+        // Setup:
+        byte[] content1 = "Packet1Data".getBytes();
+        byte[] content2 = "Packet2Data".getBytes();
+        COSStream stream1 = new COSStream();
+        OutputStream os1 = stream1.createOutputStream((COSBase) null);
+        os1.write(content1);
+        os1.close();
+        COSStream stream2 = new COSStream();
+        OutputStream os2 = stream2.createOutputStream((COSBase) null);
+        os2.write(content2);
+        os2.close();
+        COSArray cosArray = new COSArray();
+        cosArray.add((COSBase) null); // Placeholder for string part (name)
+        cosArray.add(stream1);
+        cosArray.add((COSBase) null); // Placeholder for string part (name)
+        cosArray.add(stream2);
+        PDXFAResource instance = new PDXFAResource(cosArray);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        byte[] expected = "Packet1DataPacket2Data".getBytes();
+        Assertions.assertArrayEquals(expected, result);
+    }
+
+    @Test
+    public void getBytesFromEmptyCOSArray() throws IOException
+    {
+        // Setup:
+        COSArray emptyCosArray = new COSArray();
+        emptyCosArray.add((COSBase) null); // Placeholder for string part
+        COSStream emptyStream = new COSStream();
+        OutputStream os = emptyStream.createOutputStream((COSBase) null);
+        os.close();
+        emptyCosArray.add(emptyStream);
+        PDXFAResource instance = new PDXFAResource(emptyCosArray);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0, result.length);
+    }
+
+    @Test
+    public void getBytesFromCOSStreamWithContent() throws IOException
+    {
+        // Setup:
+        byte[] expectedContent = "This is the full XFA content stream.".getBytes();
+        COSStream cosStream = new COSStream();
+        OutputStream os = cosStream.createOutputStream((COSBase) null);
+        os.write(expectedContent);
+        os.close();
+        PDXFAResource instance = new PDXFAResource(cosStream);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertArrayEquals(expectedContent, result);
+    }
+
+    @Test
+    public void getBytesFromEmptyCOSStream() throws IOException
+    {
+        // Setup:
+        COSStream emptyCosStream = new COSStream();
+        OutputStream os = emptyCosStream.createOutputStream((COSBase) null);
+        os.close(); // Stream created but no content written
+        PDXFAResource instance = new PDXFAResource(emptyCosStream);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0, result.length);
+    }
+
+    @Test
+    public void getBytesWhenCOSObjectIsNull() throws IOException
+    {
+        // Setup:
+        PDXFAResource instance = new PDXFAResource((COSBase) null);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0, result.length);
+    }
+}

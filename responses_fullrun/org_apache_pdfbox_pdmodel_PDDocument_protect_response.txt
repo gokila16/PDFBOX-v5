@@ -1,0 +1,94 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.PDEncryption;
+import org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy;
+import org.apache.pdfbox.pdmodel.encryption.SecurityHandler;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+
+public class PDDocument_protect_Test {
+
+    @Test
+    void protectWithStandardPolicyAndDefaultState() throws IOException {
+        // Scenario: Verifies that the document is protected with a standard policy when it's in its default unencrypted state and not marked for security removal.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (false)
+        // Setup:
+        PDDocument document = new PDDocument();
+        AccessPermission permissions = new AccessPermission();
+        ProtectionPolicy policy = new StandardProtectionPolicy("owner", "user", permissions);
+        // Method calls:
+        document.protect(policy);
+        // Assertions:
+        PDEncryption encryption = document.getEncryption();
+        Assertions.assertNotNull(encryption);
+        SecurityHandler<ProtectionPolicy> securityHandler = encryption.getSecurityHandler();
+        Assertions.assertNotNull(securityHandler);
+    }
+
+    @Test
+    void protectWhenAllSecurityToBeRemovedIsTrue() throws IOException {
+        // Scenario: Verifies that `setAllSecurityToBeRemoved(false)` is called and the document is protected when it was previously marked for all security to be removed.
+        // Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false)
+        // Setup:
+        PDDocument document = new PDDocument();
+        document.setAllSecurityToBeRemoved(true);
+        AccessPermission permissions = new AccessPermission();
+        ProtectionPolicy policy = new StandardProtectionPolicy("owner", "user", permissions);
+        // Method calls:
+        document.protect(policy);
+        // Assertions:
+        Assertions.assertFalse(document.isAllSecurityToBeRemoved());
+        PDEncryption encryption = document.getEncryption();
+        Assertions.assertNotNull(encryption);
+        SecurityHandler<ProtectionPolicy> securityHandler = encryption.getSecurityHandler();
+        Assertions.assertNotNull(securityHandler);
+    }
+
+    @Test
+    void protectWhenAlreadyEncrypted() throws IOException {
+        // Scenario: Verifies that the existing encryption object is reused and its security handler is updated when the document is already encrypted.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false)
+        // Setup:
+        PDDocument document = new PDDocument();
+        AccessPermission permissions1 = new AccessPermission();
+        ProtectionPolicy policy1 = new StandardProtectionPolicy("owner1", "user1", permissions1);
+        document.protect(policy1);
+        PDEncryption initialEncryption = document.getEncryption();
+        AccessPermission permissions2 = new AccessPermission();
+        ProtectionPolicy policy2 = new StandardProtectionPolicy("owner2", "user2", permissions2);
+        // Method calls:
+        document.protect(policy2);
+        // Assertions:
+        PDEncryption currentEncryption = document.getEncryption();
+        Assertions.assertSame(initialEncryption, currentEncryption);
+        SecurityHandler<ProtectionPolicy> securityHandler = currentEncryption.getSecurityHandler();
+        Assertions.assertNotNull(securityHandler);
+    }
+
+    @Test
+    void protectWithNullSecurityHandlerAndUnencryptedDocument() {
+        // Scenario: Verifies that an IOException is thrown when `SecurityHandlerFactory.INSTANCE.newSecurityHandlerForPolicy` returns null for the given policy.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true)
+        // Setup:
+        PDDocument document = new PDDocument();
+        ProtectionPolicy policy = new ProtectionPolicy() {
+            @Override
+            public void setEncryptionKeyLength(int l) {
+                // Anonymous implementation to trigger null security handler
+                // This anonymous class is designed to not be recognized by SecurityHandlerFactory
+                // thus leading to newSecurityHandlerForPolicy returning null.
+            }
+        };
+        // Method calls:
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> document.protect(policy));
+        // Assertions:
+        Assertions.assertEquals("No security handler for policy " + policy, thrown.getMessage());
+        PDEncryption encryption = document.getEncryption();
+        Assertions.assertNotNull(encryption); // Encryption object should have been initialized
+        Assertions.assertNull(encryption.getSecurityHandler()); // But no handler set due to exception
+    }
+}

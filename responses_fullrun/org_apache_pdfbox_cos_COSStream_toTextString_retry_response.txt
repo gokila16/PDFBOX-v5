@@ -1,0 +1,64 @@
+The compilation error `incompatible types: org.apache.pdfbox.io.RandomAccessReadBuffer cannot be converted to org.apache.pdfbox.io.RandomAccessStreamCache` indicates that the `COSStream` constructor being called (or the one the compiler is attempting to match) expects an argument of type `org.apache.pdfbox.io.RandomAccessStreamCache`, but it is receiving `org.apache.pdfbox.io.RandomAccessReadBuffer`.
+
+In PDFBox, `RandomAccessReadBuffer` implements `RandomAccessRead`. `RandomAccessStreamCache` is an interface that extends `RandomAccessRead`. `COSStream` typically has constructors that accept either `RandomAccessRead` or `RandomAccessStreamCache`. If the `COSStream(RandomAccessRead)` constructor were available and accessible, the original code should compile without issue, as `RandomAccessReadBuffer` is a `RandomAccessRead`.
+
+The fact that the compiler is trying to convert `RandomAccessReadBuffer` to `RandomAccessStreamCache` strongly suggests that the `COSStream(RandomAccessRead)` constructor is either not available or not accessible in the compilation environment. This leaves `COSStream(RandomAccessStreamCache)` as the only viable constructor for providing stream data.
+
+However, `RandomAccessReadBuffer` does not implement `RandomAccessStreamCache`. The common implementation of `RandomAccessStreamCache` is `RandomAccessBuffer`. The problem constraints explicitly state: "For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test." `RandomAccessBuffer` is not listed in the `SOURCE FILE IMPORTS`, meaning it cannot be used.
+
+Given these constraints, it's impossible to create an instance of `RandomAccessStreamCache` from `byte[]` or `InputStream` using only the allowed classes.
+
+To work around this, we must use an alternative way to construct `COSStream` and set its content. `COSStream` has a default constructor `COSStream()` and a `createOutputStream()` method to write content into the stream. This approach adheres to the constraints as `COSStream()` is a public constructor and `createOutputStream()` is a public method.
+
+This approach works for the first two test cases (`toTextString_happyPath_simpleContent` and `toTextString_happyPath_emptyContent`). However, for the `toTextString_exceptionPath_ioExceptionDuringRead` test, the goal is to inject an `InputStream` that throws an `IOException` during reading into the `COSStream`'s underlying data. Using `new COSStream()` and `createOutputStream()` would write content to the stream's internal buffer, and `createInputStream()` would then read from this internal buffer, which would not trigger the simulated `IOException` from the `throwingInputStream`. Since there's no allowed way to construct `COSStream` with an `IOException`-throwing source under the given constraints, this test method cannot be fixed as intended.
+
+According to the constraint: "If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test." Therefore, the `toTextString_exceptionPath_ioExceptionDuringRead` test must be omitted.
+
+The corrected code uses the default `COSStream()` constructor and `createOutputStream()` for the first two tests.
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream; // Added this import for createOutputStream()
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSStream;
+// Removed org.apache.pdfbox.io.RandomAccessReadBuffer as it's no longer used for constructor
+
+public class COSStream_toTextString_Test {
+
+    @Test
+    public void toTextString_happyPath_simpleContent() throws Exception {
+        byte[] contentBytes = "Hello World".getBytes(StandardCharsets.UTF_8);
+        // Use default constructor and createOutputStream() to set content
+        COSStream cosStream = new COSStream();
+        try (OutputStream os = cosStream.createOutputStream()) {
+            os.write(contentBytes);
+        }
+        String result = cosStream.toTextString();
+        assertEquals("Hello World", result);
+    }
+
+    @Test
+    public void toTextString_happyPath_emptyContent() throws Exception {
+        byte[] contentBytes = new byte[0];
+        // Use default constructor and createOutputStream() to set content
+        COSStream cosStream = new COSStream();
+        try (OutputStream os = cosStream.createOutputStream()) {
+            os.write(contentBytes);
+        }
+        String result = cosStream.toTextString();
+        assertEquals("", result);
+    }
+
+    // The original test toTextString_exceptionPath_ioExceptionDuringRead cannot be fixed
+    // under the given constraints because there is no allowed way to construct COSStream
+    // with an InputStream that throws an IOException during read, if COSStream(RandomAccessRead)
+    // is unavailable and RandomAccessBuffer is disallowed.
+    // As per constraints, if a test cannot be written, it must be omitted.
+}
+
+```

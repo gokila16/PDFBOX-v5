@@ -1,0 +1,233 @@
+```java
+package org.apache.pdfbox.pdfparser;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.RandomAccessRead;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSInputStream; // Added to resolve return type incompatibility for createInputStream()
+
+public class PDFObjectStreamParser_parseObject_Test {
+
+    // Helper class: TestRandomAccessRead
+    // This class is used to control the behavior of the 'source' RandomAccessRead
+    // within PDFObjectStreamParser, allowing us to simulate getPosition() and skip()
+    // behavior, including throwing IOExceptions.
+    private static class TestRandomAccessRead implements RandomAccessRead {
+        private long currentPosition = 0;
+        private boolean throwOnSkip = false;
+        private long lastSkipAmount = 0;
+        // For simplicity in this test, we assume an empty stream for read operations
+        // unless specific content is needed, which is not the case for parseObject's
+        // interaction with RandomAccessRead (it mostly uses getPosition and skip).
+        private final byte[] data = new byte[0]; 
+
+        public TestRandomAccessRead(long initialPosition) {
+            this.currentPosition = initialPosition;
+        }
+
+        public void setThrowOnSkip(boolean throwOnSkip) {
+            this.throwOnSkip = throwOnSkip;
+        }
+
+        public long getLastSkipAmount() {
+            return lastSkipAmount;
+        }
+
+        public void setCurrentPosition(long pos) {
+            this.currentPosition = pos;
+        }
+
+        @Override
+        public void close() throws IOException { /* no-op */ }
+
+        @Override
+        public void seek(long position) throws IOException {
+            this.currentPosition = position;
+        }
+
+        @Override
+        public long getPosition() throws IOException {
+            return currentPosition;
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (throwOnSkip) throw new IOException("Simulated IOException during read");
+            // Simulate EOF for simplicity, as actual reading isn't the focus
+            currentPosition++; // Still advance position as if a byte was read
+            return -1; 
+        }
+
+        @Override
+        public int read(byte[] b, int offset, int length) throws IOException {
+            if (throwOnSkip) throw new IOException("Simulated IOException during read");
+            // Simulate EOF for simplicity, as actual reading isn't the focus
+            currentPosition += length; // Still advance position as if bytes were read
+            return -1; 
+        }
+
+        @Override
+        public long length() throws IOException {
+            return data.length; // Not relevant for these tests, but provide a value
+        }
+
+        @Override
+        public boolean isClosed() {
+            return false;
+        }
+
+        @Override
+        public int available() throws IOException {
+            return 0; // Always 0 for simplicity, consistent with EOF reads
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            if (throwOnSkip) {
+                throw new IOException("Simulated IOException during skip");
+            }
+            this.lastSkipAmount = n;
+            currentPosition += n;
+            return n;
+        }
+
+        @Override
+        public boolean isEof() throws IOException {
+            return true; // Always EOF for simplicity, consistent with EOF reads
+        }
+
+        // --- Missing methods from RandomAccessRead interface (PDFBox 2.0.x) ---
+        @Override
+        public RandomAccessRead createView(long offset, long length) throws IOException {
+            // Not relevant for this test, return null or throw UOE
+            return null;
+        }
+
+        @Override
+        public void readFully(byte[] b, int offset, int length) throws IOException {
+            // Consistent with read() returning -1, this will always throw EOF
+            int bytesRead = read(b, offset, length);
+            if (bytesRead == -1 || bytesRead < length) {
+                throw new IOException("EOF reached before reading fully");
+            }
+        }
+
+        @Override
+        public void readFully(byte[] b) throws IOException {
+            readFully(b, 0, b.length);
+        }
+
+        @Override
+        public int peek() throws IOException {
+            // Consistent with read() returning -1
+            return -1;
+        }
+
+        @Override
+        public byte readByte() throws IOException {
+            // Consistent with read() returning -1
+            int result = read();
+            if (result == -1) {
+                throw new IOException("EOF reached");
+            }
+            return (byte) result;
+        }
+        // --- End of missing methods ---
+    }
+
+    // Helper class: TestCOSStream
+    // This class extends COSStream to allow injecting our TestRandomAccessRead
+    // and setting the COSName.FIRST value in its dictionary, which PDFObjectStreamParser reads.
+    private static class TestCOSStream extends COSStream {
+        private TestRandomAccessRead testRandomAccessRead;
+
+        public TestCOSStream(COSDictionary dictionary, InputStream inputStream, TestRandomAccessRead testRandomAccessRead, int firstObjectValue) throws IOException {
+            super(dictionary); // Fix: Changed constructor call to super(COSDictionary)
+            this.testRandomAccessRead = testRandomAccessRead;
+            // Set COSName.FIRST in the dictionary, which PDFObjectStreamParser reads for 'firstObject'.
+            dictionary.setInt(COSName.FIRST, firstObjectValue);
+        }
+
+        @Override
+        public COSInputStream createInputStream() throws IOException { // Fix: Changed return type to COSInputStream
+            // Fix: Return a COSInputStream wrapping the testRandomAccessRead
+            return new COSInputStream(testRandomAccessRead, getCOSObject());
+        }
+    }
+
+    // Helper class: DummyCOSStream
+    // A concrete COSStream subclass that can be returned by parseDirObject()
+    // and allows verification of the setDirect(false) call.
+    private static class DummyCOSStream extends COSStream {
+        private boolean direct = true; // Default is true
+
+        public DummyCOSStream() throws IOException {
+            super(new COSDictionary()); // Fix: Changed constructor call to super(COSDictionary)
+        }
+
+        @Override
+        public void setDirect(boolean direct) {
+            this.direct = direct;
+        }
+
+        public boolean isDirect() {
+            return direct;
+        }
+    }
+
+    // Helper class: TestPDFObjectStreamParser
+    // This class extends PDFObjectStreamParser to override protected methods
+    // privateReadObjectNumbers() and parseDirObject(), allowing us to control
+    // their return values and behavior for testing.
+    private static class TestPDFObjectStreamParser extends PDFObjectStreamParser {
+        private Map<Long, Integer> mockObjectNumbers;
+        private COSBase mockParsedObject;
+        private boolean throwOnParseDirObject = false;
+
+        public TestPDFObjectStreamParser(TestCOSStream stream, COSDocument document) throws IOException {
+            super(stream, document);
+        }
+
+        public void setMockObjectNumbers(Map<Long, Integer> mockObjectNumbers) {
+            this.mockObjectNumbers = mockObjectNumbers;
+        }
+
+        public void setMockParsedObject(COSBase mockParsedObject) {
+            this.mockParsedObject = mockParsedObject;
+        }
+
+        public void setThrowOnParseDirObject(boolean throwOnParseDirObject) {
+            this.throwOnParseDirObject = throwOnParseDirObject;
+        }
+
+        @Override
+        protected Map<Long, Integer> privateReadObjectNumbers() throws IOException {
+            return mockObjectNumbers != null ? mockObjectNumbers : new HashMap<>();
+        }
+
+        @Override
+        protected COSBase parseDirObject() throws IOException {
+            if (throwOnParseDirObject) {
+                throw new IOException("Simulated IOException from parseDirObject");
+            }
+            return mockParsedObject;
+        }
+    }
+
+    @Test
+    void parseObjectReturnsObjectWhenFoundNoSkip() throws IOException {
+        // Setup
+        COSDictionary dictionary = new COSDictionary();
+        InputStream inputStream = new ByteArrayInputStream(new byte[0]);
+        TestRandomAccessRead testSource = new TestRandomAccessRead(0); //

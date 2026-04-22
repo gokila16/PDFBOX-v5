@@ -1,0 +1,137 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (inTextMode)` → `IllegalStateException` thrown | execution continues
+Branch 2: `if (!fontStack.isEmpty())` → `fontStack.pop()` called | `fontStack.pop()` not called
+Branch 3: `if (!strokingColorSpaceStack.isEmpty())` → `strokingColorSpaceStack.pop()` called | `strokingColorSpaceStack.pop()` not called
+Branch 4: `if (!nonStrokingColorSpaceStack.isEmpty())` → `nonStrokingColorSpaceStack.pop()` called | `nonStrokingColorSpaceStack.pop()` not called
+Branch 5: `writeOperator(OperatorName.RESTORE)` → `writeOperator` called (may throw IOException) | (not applicable, always called if no prior exception)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions
+- java.io.IOException
+- java.lang.IllegalStateException
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.PDPage
+- org.apache.pdfbox.pdmodel.PDAbstractContentStream
+- org.apache.pdfbox.pdmodel.PDPageContentStream
+- org.apache.pdfbox.pdmodel.font.PDFont
+- org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB
+
+TEST METHODS:
+1. restoreGraphicsStateThrowsIllegalStateExceptionWhenInTextMode
+   Scenario: Verify that calling restoreGraphicsState() when inTextMode is true throws an IllegalStateException.
+   Covers branches: Branch 1 (taken path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     instance.beginText();
+   Method calls:
+     instance.beginText();
+     instance.restoreGraphicsState();
+   Assertions:
+     Assertions.assertThrows(IllegalStateException.class, () -> instance.restoreGraphicsState());
+
+2. restoreGraphicsStatePopsFromAllStacksWhenNotEmpty
+   Scenario: Verify that restoreGraphicsState() pops from fontStack, strokingColorSpaceStack, and nonStrokingColorSpaceStack when they are not empty, and completes without error.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (taken path), Branch 3 (taken path), Branch 4 (taken path), Branch 5 (normal execution)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     instance.saveGraphicsState(); // Pushes current state onto stacks
+     PDFont font = TODO_PDFont; // Cannot construct PDFont without a file resource or specific constructor
+     instance.setFont(font, 12.0f); // Pushes a font onto fontStack
+     PDColor strokingColor = new PDDeviceRGB();
+     instance.setStrokingColor(strokingColor); // Pushes a color space onto strokingColorSpaceStack
+     PDColor nonStrokingColor = new PDDeviceRGB();
+     instance.setNonStrokingColor(nonStrokingColor); // Pushes a color space onto nonStrokingColorSpaceStack
+     instance.saveGraphicsState(); // Pushes another state onto stacks to ensure multiple items
+   Method calls:
+     instance.saveGraphicsState();
+     instance.setFont(PDFont, float);
+     instance.setStrokingColor(PDColor);
+     instance.setNonStrokingColor(PDColor);
+     instance.saveGraphicsState();
+     instance.restoreGraphicsState();
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.restoreGraphicsState());
+
+3. restoreGraphicsStateDoesNothingWhenStacksAreEmpty
+   Scenario: Verify that restoreGraphicsState() does not throw an error when fontStack, strokingColorSpaceStack, and nonStrokingColorSpaceStack are empty, and writes the RESTORE operator.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (not-taken path), Branch 3 (not-taken path), Branch 4 (not-taken path), Branch 5 (normal execution)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     // Stacks are expected to be empty by default on a fresh instance.
+   Method calls:
+     instance.restoreGraphicsState();
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.restoreGraphicsState());
+
+4. restoreGraphicsStateThrowsIOExceptionAfterStreamIsClosed
+   Scenario: Verify that restoreGraphicsState() throws an IOException if the underlying content stream has been closed, simulating a failure in writeOperator.
+   Covers branches: Branch 1 (not-taken path), Branch 5 (exception path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     instance.close();
+   Method calls:
+     instance.close();
+     instance.restoreGraphicsState();
+   Assertions:
+     Assertions.assertThrows(IOException.class, () -> instance.restoreGraphicsState());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test restoreGraphicsStateThrowsIllegalStateExceptionWhenInTextMode, restoreGraphicsStatePopsFromAllStacksWhenNotEmpty, restoreGraphicsStateDoesNothingWhenStacksAreEmpty, restoreGraphicsStateThrowsIOExceptionAfterStreamIsClosed
+- Branch 2: covered by test restoreGraphicsStatePopsFromAllStacksWhenNotEmpty, restoreGraphicsStateDoesNothingWhenStacksAreEmpty
+- Branch 3: covered by test restoreGraphicsStatePopsFromAllStacksWhenNotEmpty, restoreGraphicsStateDoesNothingWhenStacksAreEmpty
+- Branch 4: covered by test restoreGraphicsStatePopsFromAllStacksWhenNotEmpty, restoreGraphicsStateDoesNothingWhenStacksAreEmpty
+- Branch 5: covered by test restoreGraphicsStatePopsFromAllStacksWhenNotEmpty, restoreGraphicsStateDoesNothingWhenStacksAreEmpty, restoreGraphicsStateThrowsIOExceptionAfterStreamIsClosed
+
+=== METHOD UNDER TEST ===
+Signature: public void restoreGraphicsState() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDAbstractContentStream_restoreGraphicsState_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDAbstractContentStream_restoreGraphicsState_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDAbstractContentStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDAbstractContentStream` (e.g. `PDAbstractContentStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

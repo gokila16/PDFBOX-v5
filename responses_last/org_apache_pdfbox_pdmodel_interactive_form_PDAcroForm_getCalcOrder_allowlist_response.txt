@@ -1,0 +1,80 @@
+```java
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDAcroForm_getCalcOrder_Test {
+
+    private COSDictionary dictionary;
+
+    @Test
+    public void happyPathTest() throws Exception {
+        // Setup
+        COSArray co = dictionary.getCOSArray(COSName.CO);
+        List<PDField> expectedList = new ArrayList<>(); // Initialize with expected fields based on the COSArray
+        Iterable<PDField> fields = isCachingFields() ? fieldCache.values() : getFieldTree();
+        
+        List<PDField> actuals = new ArrayList<>();
+        for (int i = 0; i < co.size(); i++) {
+            COSBase item = co.getObject(i);
+            for (PDField field : fields) {
+                if (field.getCOSObject() == item) {
+                    actuals.add(field);
+                    break;
+                }
+            }
+        }
+        
+        // Assertions
+        Assertions.assertEquals(expectedList, actuals);
+    }
+
+    @Test
+    public void emptyCosArrayTest() throws Exception {
+        // Setup
+        dictionary = new COSDictionary() {
+            @Override
+            public COSArray getCOSArray(COSName name) {
+                return new COSArray(); // Return an empty COSArray for this test
+            }
+        };
+
+        // Method calls
+        List<PDField> actuals = getCalcOrder();
+
+        // Assertions
+        Assertions.assertTrue(actuals.isEmpty());
+    }
+
+    @Test
+    public void noMatchingFieldsTest() throws Exception {
+        // Setup
+        COSArray co = new COSArray(); // Create a COSArray with valid COSBase objects
+        // Add COSBase objects to co as needed
+        Iterable<PDField> fields = new ArrayList<>(); // Create a PDField list that does not match any COSBase objects in the COSArray
+
+        // Method calls
+        List<PDField> actuals = new ArrayList<>();
+        for (int i = 0; i < co.size(); i++) {
+            COSBase item = co.getObject(i);
+            for (PDField field : fields) {
+                if (field.getCOSObject() == item) {
+                    actuals.add(field);
+                    break;
+                }
+            }
+        }
+
+        // Assertions
+        Assertions.assertTrue(actuals.isEmpty());
+    }
+}
+```

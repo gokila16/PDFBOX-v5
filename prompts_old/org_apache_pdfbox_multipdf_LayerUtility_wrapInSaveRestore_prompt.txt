@@ -1,0 +1,66 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: LayerUtility_wrapInSaveRestore_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.multipdf
+
+// Method Signature:
+public void wrapInSaveRestore(PDPage page) throws IOException
+
+// Method Implementation:
+{
+        COSStream saveGraphicsStateStream = getDocument().getDocument().createCOSStream();
+        try (OutputStream saveStream = saveGraphicsStateStream.createOutputStream())
+        {
+            saveStream.write("q\n".getBytes(StandardCharsets.ISO_8859_1));
+        }
+
+        COSStream restoreGraphicsStateStream = getDocument().getDocument().createCOSStream();
+        try (OutputStream restoreStream = restoreGraphicsStateStream.createOutputStream())
+        {
+            restoreStream.write("Q\n".getBytes(StandardCharsets.ISO_8859_1));
+        }
+
+        //Wrap the existing page's content in a save/restore pair (q/Q) to have a controlled
+        //environment to add additional content.
+        COSDictionary pageDictionary = page.getCOSObject();
+        COSBase contents = pageDictionary.getDictionaryObject(COSName.CONTENTS);
+        if (contents instanceof COSStream)
+        {
+            COSStream contentsStream = (COSStream)contents;
+
+            COSArray array = new COSArray();
+            array.add(saveGraphicsStateStream);
+            array.add(contentsStream);
+            array.add(restoreGraphicsStateStream);
+
+            pageDictionary.setItem(COSName.CONTENTS, array);
+        }
+        else if( contents instanceof COSArray )
+        {
+            COSArray contentsArray = (COSArray)contents;
+
+            contentsArray.add(0, saveGraphicsStateStream);
+            contentsArray.add(restoreGraphicsStateStream);
+        }
+        else
+        {
+            throw new IOException("Contents are unknown type: " + contents.getClass().getName());
+        }
+    }
+
+// Documentation Comment:
+/**
+     * Some applications may not wrap their page content in a save/restore (q/Q) pair which can
+     * lead to problems with coordinate system transformations when content is appended. This
+     * method lets you add a q/Q pair around the existing page's content.
+     * @param page the page
+     * @throws IOException if an I/O error occurs
+     */
+
+Now generate the JUnit 5 test:

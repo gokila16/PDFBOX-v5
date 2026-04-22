@@ -1,0 +1,119 @@
+Here is a JUnit 5 test class named `PlainTextFormatter_format_Test` that tests the `format` method based on the provided implementation. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.mockito.Mockito.*;
+
+class PlainTextFormatter_format_Test {
+
+    private PlainTextFormatter plainTextFormatter;
+    private TextContent textContent;
+    private AppearanceStyle appearanceStyle;
+    private Contents contents;
+
+    @BeforeEach
+    void setUp() {
+        // Initialize the objects needed for the test
+        plainTextFormatter = new PlainTextFormatter();
+        textContent = mock(TextContent.class);
+        appearanceStyle = mock(AppearanceStyle.class);
+        contents = mock(Contents.class);
+
+        // Set up the PlainTextFormatter with mocked dependencies
+        plainTextFormatter.setTextContent(textContent);
+        plainTextFormatter.setAppearanceStyle(appearanceStyle);
+        plainTextFormatter.setContents(contents);
+    }
+
+    @Test
+    void testFormat_WithNonEmptyParagraphsAndWrapLines() throws IOException {
+        // Arrange
+        Paragraph paragraph1 = mock(Paragraph.class);
+        List<Line> lines1 = new ArrayList<>();
+        lines1.add(mock(Line.class));
+        when(paragraph1.getLines(any(), anyFloat(), anyFloat())).thenReturn(lines1);
+
+        List<Paragraph> paragraphs = new ArrayList<>();
+        paragraphs.add(paragraph1);
+        when(textContent.getParagraphs()).thenReturn(paragraphs);
+        when(appearanceStyle.getFont()).thenReturn(mock(Font.class));
+        when(appearanceStyle.getFontSize()).thenReturn(12f);
+        plainTextFormatter.setWrapLines(true);
+
+        // Act
+        plainTextFormatter.format();
+
+        // Assert
+        verify(contents, times(1)).newLineAtOffset(anyFloat(), anyFloat());
+        verify(contents, times(1)).showText(anyString());
+    }
+
+    @Test
+    void testFormat_WithNonEmptyParagraphsAndNoWrapLines() throws IOException {
+        // Arrange
+        Paragraph paragraph2 = mock(Paragraph.class);
+        when(paragraph2.getText()).thenReturn("Sample text");
+        when(paragraph2.getLines(any(), anyFloat(), anyFloat())).thenReturn(new ArrayList<>());
+
+        List<Paragraph> paragraphs = new ArrayList<>();
+        paragraphs.add(paragraph2);
+        when(textContent.getParagraphs()).thenReturn(paragraphs);
+        when(appearanceStyle.getFont()).thenReturn(mock(Font.class));
+        when(appearanceStyle.getFontSize()).thenReturn(12f);
+        when(appearanceStyle.getFont().getStringWidth(anyString())).thenReturn(100f);
+        plainTextFormatter.setWrapLines(false);
+        plainTextFormatter.setWidth(200f); // Set width greater than line width
+
+        // Act
+        plainTextFormatter.format();
+
+        // Assert
+        verify(contents, times(1)).newLineAtOffset(anyFloat(), anyFloat());
+        verify(contents, times(1)).showText("Sample text");
+    }
+
+    @Test
+    void testFormat_WithEmptyParagraphs() throws IOException {
+        // Arrange
+        when(textContent.getParagraphs()).thenReturn(new ArrayList<>());
+
+        // Act
+        plainTextFormatter.format();
+
+        // Assert
+        verify(contents, never()).newLineAtOffset(anyFloat(), anyFloat());
+        verify(contents, never()).showText(anyString());
+    }
+
+    @Test
+    void testFormat_WithNullTextContent() throws IOException {
+        // Arrange
+        plainTextFormatter.setTextContent(null);
+
+        // Act
+        plainTextFormatter.format();
+
+        // Assert
+        verify(contents, never()).newLineAtOffset(anyFloat(), anyFloat());
+        verify(contents, never()).showText(anyString());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PlainTextFormatter` and its dependencies using mocks.
+2. **Test Cases**:
+   - **testFormat_WithNonEmptyParagraphsAndWrapLines**: Tests the formatting when there are paragraphs and line wrapping is enabled.
+   - **testFormat_WithNonEmptyParagraphsAndNoWrapLines**: Tests the formatting when there are paragraphs and line wrapping is disabled.
+   - **testFormat_WithEmptyParagraphs**: Tests the behavior when there are no paragraphs.
+   - **testFormat_WithNullTextContent**: Tests the behavior when the text content is null.
+3. **Assertions**: Each test verifies that the appropriate methods on the `contents` object are called the expected number of times, ensuring functional correctness.

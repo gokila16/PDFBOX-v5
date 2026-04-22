@@ -1,0 +1,92 @@
+Here is a JUnit 5 test class named `PlainTextFormatter_format_Test` that tests the `format` method of the `PlainTextFormatter` class. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation.layout;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Arrays;
+
+import static org.mockito.Mockito.*;
+
+class PlainTextFormatter_format_Test {
+
+    private PlainTextFormatter plainTextFormatter;
+    private TextContent mockTextContent;
+    private AppearanceStyle mockAppearanceStyle;
+    private Contents mockContents;
+
+    @BeforeEach
+    void setUp() {
+        mockTextContent = mock(TextContent.class);
+        mockAppearanceStyle = mock(AppearanceStyle.class);
+        mockContents = mock(Contents.class);
+        
+        plainTextFormatter = new PlainTextFormatter();
+        plainTextFormatter.setTextContent(mockTextContent);
+        plainTextFormatter.setAppearanceStyle(mockAppearanceStyle);
+        plainTextFormatter.setContents(mockContents);
+        plainTextFormatter.setWrapLines(true); // Set to true for this test
+        plainTextFormatter.setWidth(100f); // Set a width for the test
+    }
+
+    @Test
+    void testFormat_WithNonEmptyTextContent_ShouldProcessLinesCorrectly() throws IOException {
+        // Arrange
+        Paragraph mockParagraph = mock(Paragraph.class);
+        Line mockLine = mock(Line.class);
+        
+        when(mockParagraph.getLines(any(), anyFloat(), anyFloat())).thenReturn(Arrays.asList(mockLine));
+        when(mockParagraph.getText()).thenReturn("Sample text");
+        when(mockTextContent.getParagraphs()).thenReturn(Arrays.asList(mockParagraph));
+        when(mockAppearanceStyle.getFont()).thenReturn(mock(Font.class));
+        when(mockAppearanceStyle.getFontSize()).thenReturn(12f);
+        
+        // Act
+        plainTextFormatter.format();
+        
+        // Assert
+        verify(mockContents, times(1)).newLineAtOffset(anyFloat(), anyFloat());
+        verify(mockContents, times(1)).showText("Sample text");
+    }
+
+    @Test
+    void testFormat_WithEmptyTextContent_ShouldNotProcessLines() throws IOException {
+        // Arrange
+        when(mockTextContent.getParagraphs()).thenReturn(Arrays.asList());
+        
+        // Act
+        plainTextFormatter.format();
+        
+        // Assert
+        verify(mockContents, never()).newLineAtOffset(anyFloat(), anyFloat());
+        verify(mockContents, never()).showText(anyString());
+    }
+
+    @Test
+    void testFormat_WithNullTextContent_ShouldNotProcessLines() throws IOException {
+        // Arrange
+        plainTextFormatter.setTextContent(null);
+        
+        // Act
+        plainTextFormatter.format();
+        
+        // Assert
+        verify(mockContents, never()).newLineAtOffset(anyFloat(), anyFloat());
+        verify(mockContents, never()).showText(anyString());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PlainTextFormatter` and mocks necessary dependencies like `TextContent`, `AppearanceStyle`, and `Contents`.
+
+2. **Test Cases**:
+   - **testFormat_WithNonEmptyTextContent_ShouldProcessLinesCorrectly**: This test verifies that when there is non-empty text content, the `format` method processes the lines correctly by calling `newLineAtOffset` and `showText` on the `Contents` mock.
+   - **testFormat_WithEmptyTextContent_ShouldNotProcessLines**: This test checks that if the text content is empty, no lines are processed.
+   - **testFormat_WithNullTextContent_ShouldNotProcessLines**: This test ensures that if the text content is null, the method does not attempt to process any lines.
+
+3. **Assertions**: The tests use `verify` to assert that the expected methods are called the correct number of times, ensuring the functional correctness of the `format` method.

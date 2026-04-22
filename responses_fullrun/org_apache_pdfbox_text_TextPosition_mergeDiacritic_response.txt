@@ -1,0 +1,199 @@
+package org.apache.pdfbox.text;
+
+import java.util.Arrays;
+import org.junit.jupiter.api.Assertions.assertArrayEquals;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Test;
+
+public class TextPosition_mergeDiacritic_Test
+{
+    @Test
+    void diacriticTooLong()
+    {
+        // Scenario: Diacritic has more than one character, so the method returns early without modification.
+        // Covers branches: Branch 1 (True)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f};
+        TextPosition diacritic = new TextPosition(0, 12.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "ab", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f};
+        String initialUnicode = instance.getUnicode();
+        float[] initialWidths = Arrays.copyOf(instance.widths, instance.widths.length);
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(initialUnicode, instance.getUnicode(), "Unicode should not change");
+        assertArrayEquals(initialWidths, instance.widths, 0.0f, "Widths should not change");
+    }
+
+    @Test
+    void emptyReceiverUnicode()
+    {
+        // Scenario: Receiver TextPosition has an empty unicode string, causing the processing loop to not execute.
+        // Covers branches: Branch 1 (False), Branch 2 (Body does not execute)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "", null, null, 0.0f, 0);
+        instance.widths = new float[]{};
+        TextPosition diacritic = new TextPosition(0, 12.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "a", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f};
+        String initialUnicode = instance.getUnicode();
+        float[] initialWidths = Arrays.copyOf(instance.widths, instance.widths.length);
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(initialUnicode, instance.getUnicode(), "Unicode should not change");
+        assertArrayEquals(initialWidths, instance.widths, 0.0f, "Widths should not change");
+    }
+
+    @Test
+    void widthsArrayShorterThanUnicode()
+    {
+        // Scenario: Receiver's widths array is shorter than its unicode string, triggering a log message and breaking the loop.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes), Branch 3 (True)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0); // unicode length 3
+        instance.widths = new float[]{5.0f, 5.0f}; // widths length 2
+        TextPosition diacritic = new TextPosition(0, 12.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f};
+        String initialUnicode = instance.getUnicode();
+        float[] initialWidths = Arrays.copyOf(instance.widths, instance.widths.length);
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(initialUnicode, instance.getUnicode(), "Unicode should not change");
+        assertArrayEquals(initialWidths, instance.widths, 0.0f, "Widths should not change");
+    }
+
+    @Test
+    void diacriticOverlapsFirstCharAndPrevious()
+    {
+        // Scenario: Diacritic overlaps the first character and conceptually "previous" (since i=0), leading to insertion at index 0.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes), Branch 3 (False), Branch 4 (True), Branch 5 (True)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f}; // 'a': [10,15], 'b': [15,20], 'c': [20,25]
+        TextPosition diacritic = new TextPosition(0, 9.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f}; // diacritic 'd': [9, 11]
+        String expectedUnicode = "dabc";
+        float[] expectedWidths = {2.0f, 5.0f, 5.0f, 5.0f};
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(expectedUnicode, instance.getUnicode(), "Diacritic should be inserted at index 0");
+        assertArrayEquals(expectedWidths, instance.widths, 0.0f, "Widths should be updated for index 0");
+    }
+
+    @Test
+    void diacriticOverlapsMidCharPrevChar_percentage1GreaterEqualPercentage2()
+    {
+        // Scenario: Diacritic overlaps a middle character and its previous, with greater or equal overlap with current, so it's inserted at current char's index.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes), Branch 3 (False), Branch 4 (True), Branch 5 (False), Branch 6 (True)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f}; // 'a': [10,15], 'b': [15,20], 'c': [20,25]
+        TextPosition diacritic = new TextPosition(0, 14.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f}; // diacritic 'd': [14, 16]
+        String expectedUnicode = "adbc";
+        float[] expectedWidths = {5.0f, 2.0f, 5.0f, 5.0f};
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(expectedUnicode, instance.getUnicode(), "Diacritic should be inserted at index 1");
+        assertArrayEquals(expectedWidths, instance.widths, 0.0f, "Widths should be updated for index 1");
+    }
+
+    @Test
+    void diacriticOverlapsMidCharPrevChar_percentage1LessThanPercentage2()
+    {
+        // Scenario: Diacritic overlaps a middle character and its previous, with greater overlap with previous, so it's inserted at previous char's index.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes), Branch 3 (False), Branch 4 (True), Branch 5 (False), Branch 6 (False)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f}; // 'a': [10,15], 'b': [15,20], 'c': [20,25]
+        TextPosition diacritic = new TextPosition(0, 13.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{3.0f}; // diacritic 'd': [13, 16]
+        String expectedUnicode = "dabc";
+        float[] expectedWidths = {3.0f, 5.0f, 5.0f, 5.0f};
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(expectedUnicode, instance.getUnicode(), "Diacritic should be inserted at index 0");
+        assertArrayEquals(expectedWidths, instance.widths, 0.0f, "Widths should be updated for index 0");
+    }
+
+    @Test
+    void diacriticCompletelyCoversChar()
+    {
+        // Scenario: Diacritic starts before a character and extends beyond its end, completely covering it, leading to insertion at that character's index.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes), Branch 3 (False), Branch 4 (False), Branch 7 (True)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f}; // 'a': [10,15], 'b': [15,20], 'c': [20,25]
+        TextPosition diacritic = new TextPosition(0, 14.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{7.0f}; // diacritic 'd': [14, 21]
+        String expectedUnicode = "adbc";
+        float[] expectedWidths = {5.0f, 7.0f, 5.0f, 5.0f};
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(expectedUnicode, instance.getUnicode(), "Diacritic should be inserted at index 1");
+        assertArrayEquals(expectedWidths, instance.widths, 0.0f, "Widths should be updated for index 1");
+    }
+
+    @Test
+    void diacriticContainedByCharWidth()
+    {
+        // Scenario: Diacritic is completely contained within a character's width, leading to insertion at that character's index.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes), Branch 3 (False), Branch 4 (False), Branch 7 (False), Branch 8 (True)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f}; // 'a': [10,15], 'b': [15,20], 'c': [20,25]
+        TextPosition diacritic = new TextPosition(0, 16.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f}; // diacritic 'd': [16, 18]
+        String expectedUnicode = "adbc";
+        float[] expectedWidths = {5.0f, 2.0f, 5.0f, 5.0f};
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(expectedUnicode, instance.getUnicode(), "Diacritic should be inserted at index 1");
+        assertArrayEquals(expectedWidths, instance.widths, 0.0f, "Widths should be updated for index 1");
+    }
+
+    @Test
+    void diacriticAddedToEndOfLastChar()
+    {
+        // Scenario: Diacritic does not meet earlier overlap conditions but is processed at the last character, leading to insertion before the last character.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes), Branch 3 (False), Branch 4 (False), Branch 7 (False), Branch 8 (False), Branch 9 (True)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f}; // 'a': [10,15], 'b': [15,20], 'c': [20,25]
+        TextPosition diacritic = new TextPosition(0, 24.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f}; // diacritic 'd': [24, 26]
+        String expectedUnicode = "abdc";
+        float[] expectedWidths = {5.0f, 5.0f, 2.0f, 5.0f};
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(expectedUnicode, instance.getUnicode(), "Diacritic should be inserted before the last character");
+        assertArrayEquals(expectedWidths, instance.widths, 0.0f, "Widths should be updated for index 2");
+    }
+
+    @Test
+    void noOverlapDiacriticNotAdded()
+    {
+        // Scenario: Diacritic does not overlap any character in a way that triggers any insertion condition, so no modification occurs.
+        // Covers branches: Branch 1 (False), Branch 2 (Body executes, `!wasAdded` remains true until loop end), Branch 3 (False), Branch 4 (False), Branch 7 (False), Branch 8 (False), Branch 9 (False)
+        // Setup:
+        TextPosition instance = new TextPosition(0, 10.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", null, null, 0.0f, 0);
+        instance.widths = new float[]{5.0f, 5.0f, 5.0f}; // 'a': [10,15], 'b': [15,20], 'c': [20,25]
+        TextPosition diacritic = new TextPosition(0, 30.0f, 0.0f, null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "d", null, null, 0.0f, 0);
+        diacritic.widths = new float[]{2.0f}; // diacritic 'd': [30, 32]
+        String initialUnicode = instance.getUnicode();
+        float[] initialWidths = Arrays.copyOf(instance.widths, instance.widths.length);
+        // Method calls:
+        instance.mergeDiacritic(diacritic);
+        // Assertions:
+        assertEquals(initialUnicode, instance.getUnicode(), "Unicode should not change");
+        assertArrayEquals(initialWidths, instance.widths, 0.0f, "Widths should not change");
+    }
+}

@@ -1,0 +1,89 @@
+Here is a JUnit 5 test class named `PDPage_getViewports_Test` that tests the `getViewports` method. This test covers typical usage scenarios, including cases where the `/VP` entry exists and where it does not.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.PDViewportDictionary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.util.List;
+
+public class PDPage_getViewports_Test {
+
+    private PDPage pdPage;
+
+    @BeforeEach
+    public void setUp() {
+        pdPage = Mockito.mock(PDPage.class);
+    }
+
+    @Test
+    public void testGetViewports_WhenVPArrayIsNull_ShouldReturnNull() {
+        // Arrange
+        Mockito.when(pdPage.getCOSArray(COSName.VP)).thenReturn(null);
+
+        // Act
+        List<PDViewportDictionary> result = pdPage.getViewports();
+
+        // Assert
+        assertNull(result, "Expected result to be null when /VP entry is missing.");
+    }
+
+    @Test
+    public void testGetViewports_WhenVPArrayContainsDictionaries_ShouldReturnViewports() {
+        // Arrange
+        COSArray cosArray = new COSArray();
+        COSDictionary viewport1 = new COSDictionary();
+        COSDictionary viewport2 = new COSDictionary();
+        cosArray.add(viewport1);
+        cosArray.add(viewport2);
+        
+        Mockito.when(pdPage.getCOSArray(COSName.VP)).thenReturn(cosArray);
+
+        // Act
+        List<PDViewportDictionary> result = pdPage.getViewports();
+
+        // Assert
+        assertEquals(2, result.size(), "Expected size of viewports list to be 2.");
+        assertEquals(viewport1, result.get(0).getCOSDictionary(), "First viewport should match the first dictionary.");
+        assertEquals(viewport2, result.get(1).getCOSDictionary(), "Second viewport should match the second dictionary.");
+    }
+
+    @Test
+    public void testGetViewports_WhenVPArrayContainsNonDictionaries_ShouldSkipNonDictionaries() {
+        // Arrange
+        COSArray cosArray = new COSArray();
+        COSDictionary viewport = new COSDictionary();
+        cosArray.add(viewport);
+        cosArray.add(new COSName("NotADictionary")); // Non-dictionary entry
+        
+        Mockito.when(pdPage.getCOSArray(COSName.VP)).thenReturn(cosArray);
+
+        // Act
+        List<PDViewportDictionary> result = pdPage.getViewports();
+
+        // Assert
+        assertEquals(1, result.size(), "Expected size of viewports list to be 1 after skipping non-dictionary.");
+        assertEquals(viewport, result.get(0).getCOSDictionary(), "The only viewport should match the dictionary.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a mock `PDPage` object before each test.
+2. **Test Cases**:
+   - **testGetViewports_WhenVPArrayIsNull_ShouldReturnNull**: Tests the scenario where the `/VP` entry is missing, expecting a `null` return.
+   - **testGetViewports_WhenVPArrayContainsDictionaries_ShouldReturnViewports**: Tests the scenario where the `/VP` entry contains valid dictionaries, expecting a list of `PDViewportDictionary` objects.
+   - **testGetViewports_WhenVPArrayContainsNonDictionaries_ShouldSkipNonDictionaries**: Tests the scenario where the `/VP` entry contains a mix of dictionaries and non-dictionaries, ensuring that only valid dictionaries are included in the result.
+
+### Note:
+- The `PDViewportDictionary` class is assumed to have a method `getCOSDictionary()` that returns the underlying `COSDictionary`. Adjust this if the actual implementation differs.
+- The test uses Mockito to mock the behavior of the `PDPage` class, allowing for controlled testing of the `getViewports` method.

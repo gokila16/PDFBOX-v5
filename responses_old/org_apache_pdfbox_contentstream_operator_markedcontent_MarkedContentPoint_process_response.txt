@@ -1,0 +1,81 @@
+Here is a JUnit 5 test class named `MarkedContentPoint_process_Test` that tests the `process` method of the class you provided. This test covers typical usage scenarios, including the case where the operands list is empty and when the first operand is not an instance of `COSName`.
+
+```java
+package org.apache.pdfbox.contentstream.operator.markedcontent;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+
+class MarkedContentPoint_process_Test {
+
+    @Test
+    void testProcess_EmptyOperands_ThrowsMissingOperandException() {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> emptyOperands = Collections.emptyList();
+        MarkedContentPoint markedContentPoint = new MarkedContentPoint();
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            markedContentPoint.process(mockOperator, emptyOperands);
+        });
+    }
+
+    @Test
+    void testProcess_FirstOperandNotCOSName_DoesNotCallMarkedContentPoint() throws IOException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        COSBase nonCOSNameOperand = mock(COSBase.class); // Not a COSName
+        List<COSBase> operands = List.of(nonCOSNameOperand);
+        MarkedContentPoint markedContentPoint = new MarkedContentPoint();
+        
+        // Mock the context to verify that markedContentPoint is not called
+        Context mockContext = mock(Context.class);
+        markedContentPoint.setContext(mockContext); // Assuming there's a method to set context
+
+        // Act
+        markedContentPoint.process(mockOperator, operands);
+
+        // Assert
+        Mockito.verify(mockContext, Mockito.never()).markedContentPoint(Mockito.any(), Mockito.isNull());
+    }
+
+    @Test
+    void testProcess_FirstOperandIsCOSName_CallsMarkedContentPoint() throws IOException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        COSName cosNameOperand = COSName.getPDFName("TestName");
+        List<COSBase> operands = List.of(cosNameOperand);
+        MarkedContentPoint markedContentPoint = new MarkedContentPoint();
+        
+        // Mock the context to verify that markedContentPoint is called
+        Context mockContext = mock(Context.class);
+        markedContentPoint.setContext(mockContext); // Assuming there's a method to set context
+
+        // Act
+        markedContentPoint.process(mockOperator, operands);
+
+        // Assert
+        Mockito.verify(mockContext).markedContentPoint(cosNameOperand, null);
+    }
+}
+```
+
+### Explanation:
+1. **Test for Empty Operands**: The first test checks that an empty list of operands throws a `MissingOperandException`.
+2. **Test for Non-COSName Operand**: The second test verifies that if the first operand is not a `COSName`, the `markedContentPoint` method on the context is not called.
+3. **Test for COSName Operand**: The third test checks that if the first operand is a `COSName`, the `markedContentPoint` method is called with the correct argument.
+
+### Note:
+- The `MarkedContentPoint` class and its `setContext` method are assumed to exist for the purpose of this test. You may need to adjust the test based on the actual implementation details of your class.
+- The `Context` class is also assumed to be a part of your codebase, which is used to call the `markedContentPoint` method. Adjust the mock and verification accordingly if the actual class names or methods differ.

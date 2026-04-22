@@ -1,0 +1,90 @@
+Here is a JUnit 5 test class named `PageDrawer_drawImage_Test` that tests the `drawImage` method. This test class is designed to verify the functional correctness of the method by simulating typical usage scenarios and making meaningful assertions.
+
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.*;
+
+class PageDrawer_drawImage_Test {
+
+    private PageDrawer pageDrawer;
+    private PDImageXObject mockImage;
+
+    @BeforeEach
+    void setUp() {
+        pageDrawer = new PageDrawer();
+        mockImage = mock(PDImageXObject.class);
+        pageDrawer.graphics = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB).createGraphics();
+    }
+
+    @Test
+    void testDrawImage_withVisibleImage_shouldRenderImage() throws IOException {
+        // Arrange
+        when(mockImage.getInterpolate()).thenReturn(false);
+        when(mockImage.getImage()).thenReturn(new BufferedImage(50, 50, BufferedImage.TYPE_INT_ARGB));
+        when(mockImage.isStencil()).thenReturn(false);
+        when(mockImage.getOptionalContent()).thenReturn(null);
+        when(pageDrawer.isContentRendered()).thenReturn(true);
+        
+        // Act
+        pageDrawer.drawImage(mockImage);
+
+        // Assert
+        // Verify that the image was drawn by checking the graphics state
+        assertNotNull(pageDrawer.graphics.getDeviceConfiguration());
+        // Additional assertions can be added to check the pixel data of the graphics if needed
+    }
+
+    @Test
+    void testDrawImage_withHiddenOptionalContent_shouldNotRenderImage() throws IOException {
+        // Arrange
+        when(mockImage.getInterpolate()).thenReturn(false);
+        when(mockImage.getOptionalContent()).thenReturn(new Object()); // Simulate hidden content
+        when(pageDrawer.isHiddenOCG(any())).thenReturn(true);
+        
+        // Act
+        pageDrawer.drawImage(mockImage);
+
+        // Assert
+        // Verify that the image was not drawn
+        verify(mockImage, never()).getImage();
+    }
+
+    @Test
+    void testDrawImage_withStencilImage_shouldRenderStencil() throws IOException {
+        // Arrange
+        when(mockImage.getInterpolate()).thenReturn(false);
+        when(mockImage.isStencil()).thenReturn(true);
+        when(mockImage.getImage()).thenReturn(new BufferedImage(50, 50, BufferedImage.TYPE_INT_ARGB));
+        when(mockImage.getStencilImage(any())).thenReturn(new BufferedImage(50, 50, BufferedImage.TYPE_INT_ARGB));
+        when(pageDrawer.isContentRendered()).thenReturn(true);
+        
+        // Act
+        pageDrawer.drawImage(mockImage);
+
+        // Assert
+        // Verify that the stencil image was drawn
+        assertNotNull(pageDrawer.graphics.getDeviceConfiguration());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PageDrawer` instance and a mock `PDImageXObject` before each test.
+2. **Test Cases**:
+   - **testDrawImage_withVisibleImage_shouldRenderImage**: Tests that a visible image is rendered correctly. It mocks the necessary methods of `PDImageXObject` to simulate a typical image rendering scenario.
+   - **testDrawImage_withHiddenOptionalContent_shouldNotRenderImage**: Tests that if the image has hidden optional content, it should not be rendered. It verifies that the `getImage` method is never called.
+   - **testDrawImage_withStencilImage_shouldRenderStencil**: Tests that a stencil image is rendered correctly. It mocks the behavior of the stencil image and checks that rendering occurs.
+
+### Note:
+- The `PageDrawer` class and its methods (like `isContentRendered`, `isHiddenOCG`, etc.) are assumed to be part of the context in which this test is executed. You may need to adjust the test based on the actual implementation details of the `PageDrawer` class and its dependencies.
+- The assertions can be expanded to check specific pixel values in the graphics context if needed, depending on the requirements of the rendering logic.

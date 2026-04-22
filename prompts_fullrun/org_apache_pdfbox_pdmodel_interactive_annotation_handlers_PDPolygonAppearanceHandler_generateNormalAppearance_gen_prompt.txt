@@ -1,0 +1,451 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `rect == null` → early return | continue
+Branch 2: `rect != null` → continue | early return
+Branch 3: `pathArray == null` → early return | continue
+Branch 4: `pathArray != null` → continue | early return
+Branch 5: `pathArray.length > 0` (outer loop for min/max) → loop executes | loop skipped
+Branch 6: `pathArray.length == 0` (outer loop for min/max) → loop skipped | loop executes
+Branch 7: `pathArray[i].length / 2 > 0` (inner loop for min/max) → loop executes | loop skipped
+Branch 8: `pathArray[i].length / 2 == 0` (inner loop for min/max) → loop skipped | loop executes
+Branch 9: `try` block executes successfully → continue | `IOException` occurs
+Branch 10: `IOException` occurs during `try` block → `catch` block executes | `try` block executes successfully
+Branch 11: `IOException` is caught → `LOG.error(e)` | `IOException` is not caught
+Branch 12: No `IOException` occurs → continue | `IOException` is caught
+Branch 13: `borderEffect != null` → check style | `borderEffect == null`
+Branch 14: `borderEffect != null && borderEffect.getStyle().equals(PDBorderEffectDictionary.STYLE_CLOUDY)` → Cloudy border logic executes | `else` block executes
+Branch 15: `borderEffect == null` OR `borderEffect.getStyle()` is not `STYLE_CLOUDY` → `else` block executes | Cloudy border logic executes
+Branch 16: `for (int i = 0; i < pathArray.length; i++)` (outer loop for drawing) → loop executes | loop skipped
+Branch 17: `pathArray.length == 0` (outer loop for drawing) → loop skipped | loop executes
+Branch 18: `i == 0 && pointsArray.length == 2` → `contentStream.moveTo` called | `else` block for `moveTo`
+Branch 19: `i != 0` OR `pointsArray.length != 2` (for `moveTo`) → `else` block for `moveTo` | `contentStream.moveTo` called
+Branch 20: `pointsArray.length == 2` (inside `else` for `moveTo`) → `contentStream.lineTo` called | `else if` for `curveTo`
+Branch 21: `pointsArray.length != 2` (inside `else` for `moveTo`) → `else if` for `curveTo` | `contentStream.lineTo` called
+Branch 22: `pointsArray.length == 6` (inside `else if` for `curveTo`) → `contentStream.curveTo` called | no drawing operation for segment
+Branch 23: `pointsArray.length` is neither 2 nor 6 (and not `moveTo` case) → no drawing operation for segment | `contentStream.curveTo` called
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import org.apache.commons.logging.Log
+- import org.apache.commons.logging.LogFactory
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationPolygon
+- import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.extension.ExtendWith
+- import org.mockito.Mock
+- import org.mockito.Mockito
+- import org.mockito.junit.jupiter.MockitoExtension
+
+TEST METHODS:
+1. testGenerateNormalAppearance_rectIsNull
+   Scenario: Verifies that the method returns early when the annotation's rectangle is null.
+   Covers branches: Branch 1, Branch 12
+   Setup:
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(null);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 1.0f
+     // Stub getPathArray() to return a non-null array (though it won't be reached)
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Mockito.verify(mockAnnotation, Mockito.never()).getPath(); // Ensure path calculation is skipped
+     Mockito.verify(mockAnnotation, Mockito.never()).setRectangle(Mockito.any(PDRectangle.class)); // Ensure rectangle is not set
+     // Verify no calls to PDAppearanceContentStream methods
+     // (Assuming getNormalAppearanceAsContentStream() is stubbed to return a mock, verify no interactions)
+
+2. testGenerateNormalAppearance_pathArrayIsNull
+   Scenario: Verifies that the method returns early when the path array is null.
+   Covers branches: Branch 2, Branch 3, Branch 12
+   Setup:
+     PDRectangle mockRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(mockRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(mockRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(mockRect.getUpperRightX()).thenReturn(100.0f);
+     Mockito.when(mockRect.getUpperRightY()).thenReturn(100.0f);
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(mockRect);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 1.0f
+     // Stub getPathArray(mockAnnotation) to return null
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Mockito.verify(mockAnnotation, Mockito.never()).setRectangle(Mockito.any(PDRectangle.class)); // Ensure rectangle is not updated
+     // Verify no calls to PDAppearanceContentStream methods
+
+3. testGenerateNormalAppearance_emptyPathArray
+   Scenario: Verifies behavior when the path array is empty, leading to no min/max calculation and no drawing commands, but content stream setup still occurs.
+   Covers branches: Branch 2, Branch 4, Branch 6, Branch 8, Branch 9, Branch 12, Branch 15, Branch 17
+   Setup:
+     PDRectangle initialRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(initialRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(initialRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(initialRect.getUpperRightX()).thenReturn(100.0f);
+     Mockito.when(initialRect.getUpperRightY()).thenReturn(100.0f);
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(initialRect);
+     Mockito.when(mockAnnotation.getInteriorColor()).thenReturn(Mockito.mock(PDColor.class));
+     Mockito.when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+     Mockito.when(mockAnnotation.getBorderStyle()).thenReturn(Mockito.mock(PDBorderStyleDictionary.class));
+     Mockito.when(mockAnnotation.getBorder()).thenReturn(Mockito.mock(COSArray.class));
+     PDAppearanceContentStream mockContentStream = Mockito.mock(PDAppearanceContentStream.class);
+     Mockito.when(mockContentStream.setStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     Mockito.when(mockContentStream.setNonStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 1.0f
+     // Stub getPathArray(mockAnnotation) to return new float[0][]
+     // Stub getColor() to return a mock PDColor
+     // Stub getNormalAppearanceAsContentStream() to return mockContentStream
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Mockito.verify(mockAnnotation).setRectangle(initialRect); // Rectangle should be set back, but its values should not change as min/max loops are skipped.
+     Mockito.verify(mockContentStream).setStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setNonStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setBorderLine(Mockito.eq(1.0f), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+     Mockito.verify(mockContentStream).drawShape(Mockito.eq(1.0f), Mockito.eq(true), Mockito.eq(true));
+
+4. testGenerateNormalAppearance_validPathArray_noBorderEffect
+   Scenario: Verifies rectangle adjustment and content stream drawing for a valid path array without a border effect.
+   Covers branches: Branch 2, Branch 4, Branch 5, Branch 7, Branch 9, Branch 12, Branch 15, Branch 16, Branch 18, Branch 19, Branch 20, Branch 22
+   Setup:
+     float[][] path = { {10, 20}, {30, 40}, {50, 60} }; // Simple polygon
+     PDRectangle initialRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(initialRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(initialRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(initialRect.getUpperRightX()).thenReturn(100.0f);
+     Mockito.when(initialRect.getUpperRightY()).thenReturn(100.0f);
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(initialRect);
+     Mockito.when(mockAnnotation.getInteriorColor()).thenReturn(Mockito.mock(PDColor.class));
+     Mockito.when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+     Mockito.when(mockAnnotation.getBorderStyle()).thenReturn(Mockito.mock(PDBorderStyleDictionary.class));
+     Mockito.when(mockAnnotation.getBorder()).thenReturn(Mockito.mock(COSArray.class));
+     Mockito.when(mockAnnotation.getBorderEffect()).thenReturn(null); // No border effect
+     PDAppearanceContentStream mockContentStream = Mockito.mock(PDAppearanceContentStream.class);
+     Mockito.when(mockContentStream.setStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     Mockito.when(mockContentStream.setNonStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 2.0f
+     // Stub getPathArray(mockAnnotation) to return path
+     // Stub getColor() to return a mock PDColor
+     // Stub getNormalAppearanceAsContentStream() to return mockContentStream
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Verify rectangle adjustment (minX=10, minY=20, maxX=50, maxY=60, lineWidth=2)
+     // Expected: lowerLeftX = min(10-2, 0) = 0, lowerLeftY = min(20-2, 0) = 0
+     // Expected: upperRightX = max(50+2, 100) = 100, upperRightY = max(60+2, 100) = 100
+     // Since PDRectangle setters are not allowed to be verified, we verify setRectangle is called with the modified object.
+     Mockito.verify(mockAnnotation).setRectangle(initialRect); // initialRect is modified in place
+     // Verify content stream setup
+     Mockito.verify(mockContentStream).setStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setNonStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setBorderLine(Mockito.eq(2.0f), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+     // Verify drawShape is called
+     Mockito.verify(mockContentStream).drawShape(Mockito.eq(2.0f), Mockito.eq(true), Mockito.eq(true));
+     // Cannot verify moveTo, lineTo, closePath due to dependency signature restrictions.
+
+5. testGenerateNormalAppearance_nonCloudyBorderEffect
+   Scenario: Verifies that a non-cloudy border effect leads to normal polygon drawing.
+   Covers branches: Branch 2, Branch 4, Branch 5, Branch 7, Branch 9, Branch 12, Branch 13, Branch 15, Branch 16, Branch 18, Branch 19, Branch 20, Branch 22
+   Setup:
+     float[][] path = { {10, 20}, {30, 40}, {50, 60} };
+     PDRectangle initialRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(initialRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(initialRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(initialRect.getUpperRightX()).thenReturn(100.0f);
+     Mockito.when(initialRect.getUpperRightY()).thenReturn(100.0f);
+     PDBorderEffectDictionary mockBorderEffect = Mockito.mock(PDBorderEffectDictionary.class);
+     Mockito.when(mockBorderEffect.getStyle()).thenReturn(PDBorderEffectDictionary.STYLE_SOLID); // Not cloudy
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(initialRect);
+     Mockito.when(mockAnnotation.getInteriorColor()).thenReturn(Mockito.mock(PDColor.class));
+     Mockito.when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+     Mockito.when(mockAnnotation.getBorderStyle()).thenReturn(Mockito.mock(PDBorderStyleDictionary.class));
+     Mockito.when(mockAnnotation.getBorder()).thenReturn(Mockito.mock(COSArray.class));
+     Mockito.when(mockAnnotation.getBorderEffect()).thenReturn(mockBorderEffect);
+     PDAppearanceContentStream mockContentStream = Mockito.mock(PDAppearanceContentStream.class);
+     Mockito.when(mockContentStream.setStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     Mockito.when(mockContentStream.setNonStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 2.0f
+     // Stub getPathArray(mockAnnotation) to return path
+     // Stub getColor() to return a mock PDColor
+     // Stub getNormalAppearanceAsContentStream() to return mockContentStream
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Mockito.verify(mockAnnotation).setRectangle(initialRect); // Rectangle should be adjusted
+     Mockito.verify(mockContentStream).setStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setNonStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setBorderLine(Mockito.eq(2.0f), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+     Mockito.verify(mockContentStream).drawShape(Mockito.eq(2.0f), Mockito.eq(true), Mockito.eq(true));
+     // Verify CloudyBorder related methods are NOT called
+     Mockito.verify(mockAnnotation, Mockito.never()).getNormalAppearanceStream();
+
+6. testGenerateNormalAppearance_cloudyBorderEffect
+   Scenario: Verifies that a cloudy border effect triggers the CloudyBorder logic and updates annotation properties.
+   Covers branches: Branch 2, Branch 4, Branch 5, Branch 7, Branch 9, Branch 12, Branch 13, Branch 14
+   Setup:
+     float[][] path = { {10, 20}, {30, 40}, {50, 60} };
+     PDRectangle initialRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(initialRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(initialRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(initialRect.getUpperRightX()).thenReturn(100.0f);
+     Mockito.when(initialRect.getUpperRightY()).thenReturn(100.0f);
+     PDBorderEffectDictionary mockBorderEffect = Mockito.mock(PDBorderEffectDictionary.class);
+     Mockito.when(mockBorderEffect.getStyle()).thenReturn(PDBorderEffectDictionary.STYLE_CLOUDY);
+     Mockito.when(mockBorderEffect.getIntensity()).thenReturn(1);
+     PDAppearanceStream mockAppearanceStream = Mockito.mock(PDAppearanceStream.class);
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(initialRect);
+     Mockito.when(mockAnnotation.getInteriorColor()).thenReturn(Mockito.mock(PDColor.class));
+     Mockito.when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+     Mockito.when(mockAnnotation.getBorderStyle()).thenReturn(Mockito.mock(PDBorderStyleDictionary.class));
+     Mockito.when(mockAnnotation.getBorder()).thenReturn(Mockito.mock(COSArray.class));
+     Mockito.when(mockAnnotation.getBorderEffect()).thenReturn(mockBorderEffect);
+     Mockito.when(mockAnnotation.getNormalAppearanceStream()).thenReturn(mockAppearanceStream);
+     PDAppearanceContentStream mockContentStream = Mockito.mock(PDAppearanceContentStream.class);
+     Mockito.when(mockContentStream.setStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     Mockito.when(mockContentStream.setNonStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 2.0f
+     // Stub getPathArray(mockAnnotation) to return path
+     // Stub getColor() to return a mock PDColor
+     // Stub getRectangle() to return initialRect (for CloudyBorder constructor)
+     // Stub getNormalAppearanceAsContentStream() to return mockContentStream
+     // Note: CloudyBorder is an internal class, its behavior is assumed to be correct.
+     // We verify its *effects* on mockAnnotation and mockAppearanceStream.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Verify rectangle adjustment (minX=10, minY=20, maxX=50, maxY=60, lineWidth=2)
+     // Expected: lowerLeftX = min(10-2, 0) = 0, lowerLeftY = min(20-2, 0) = 0
+     // Expected: upperRightX = max(50+2, 100) = 100, upperRightY = max(60+2, 100) = 100
+     Mockito.verify(mockAnnotation).setRectangle(initialRect); // initialRect is modified in place
+     Mockito.verify(mockContentStream).setStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setNonStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setBorderLine(Mockito.eq(2.0f), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+     // Verify CloudyBorder specific calls
+     Mockito.verify(mockAnnotation, Mockito.times(2)).setRectangle(Mockito.any(PDRectangle.class)); // Once for initial adjustment, once for cloudy border
+     Mockito.verify(mockAnnotation).getNormalAppearanceStream();
+     Mockito.verify(mockAppearanceStream).setBBox(Mockito.any(PDRectangle.class));
+     Mockito.verify(mockAppearanceStream).setMatrix(Mockito.any(Matrix.class)); // Matrix is not in DEPENDENCY SIGNATURES, but it's an internal call.
+     Mockito.verify(mockContentStream).drawShape(Mockito.eq(2.0f), Mockito.eq(true), Mockito.eq(true));
+
+7. testGenerateNormalAppearance_pathWithLineToAndCurveTo
+   Scenario: Verifies that the content stream is prepared and drawShape is called when path contains lineTo and curveTo segments.
+   Covers branches: Branch 2, Branch 4, Branch 5, Branch 7, Branch 9, Branch 12, Branch 15, Branch 16, Branch 18, Branch 19, Branch 21, Branch 22, Branch 23
+   Setup:
+     float[][] path = { {10, 20}, {30, 40}, {50, 60, 70, 80, 90, 100}, {110, 120} }; // moveTo, lineTo, curveTo, lineTo
+     PDRectangle initialRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(initialRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(initialRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(initialRect.getUpperRightX()).thenReturn(200.0f);
+     Mockito.when(initialRect.getUpperRightY()).thenReturn(200.0f);
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(initialRect);
+     Mockito.when(mockAnnotation.getInteriorColor()).thenReturn(Mockito.mock(PDColor.class));
+     Mockito.when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+     Mockito.when(mockAnnotation.getBorderStyle()).thenReturn(Mockito.mock(PDBorderStyleDictionary.class));
+     Mockito.when(mockAnnotation.getBorder()).thenReturn(Mockito.mock(COSArray.class));
+     Mockito.when(mockAnnotation.getBorderEffect()).thenReturn(null);
+     PDAppearanceContentStream mockContentStream = Mockito.mock(PDAppearanceContentStream.class);
+     Mockito.when(mockContentStream.setStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     Mockito.when(mockContentStream.setNonStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 1.0f
+     // Stub getPathArray(mockAnnotation) to return path
+     // Stub getColor() to return a mock PDColor
+     // Stub getNormalAppearanceAsContentStream() to return mockContentStream
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Mockito.verify(mockAnnotation).setRectangle(initialRect); // Rectangle should be adjusted
+     Mockito.verify(mockContentStream).setStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setNonStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setBorderLine(Mockito.eq(1.0f), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+     Mockito.verify(mockContentStream).drawShape(Mockito.eq(1.0f), Mockito.eq(true), Mockito.eq(true));
+     // Cannot verify specific moveTo, lineTo, curveTo calls due to dependency signature restrictions.
+
+8. testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+   Scenario: Verifies that segments with unhandled lengths are skipped, but other drawing operations proceed.
+   Covers branches: Branch 2, Branch 4, Branch 5, Branch 7, Branch 9, Branch 12, Branch 15, Branch 16, Branch 18, Branch 19, Branch 21, Branch 23
+   Setup:
+     float[][] path = { {10, 20}, {30, 40, 50}, {60, 70} }; // moveTo, unhandled length, lineTo
+     PDRectangle initialRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(initialRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(initialRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(initialRect.getUpperRightX()).thenReturn(100.0f);
+     Mockito.when(initialRect.getUpperRightY()).thenReturn(100.0f);
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(initialRect);
+     Mockito.when(mockAnnotation.getInteriorColor()).thenReturn(Mockito.mock(PDColor.class));
+     Mockito.when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+     Mockito.when(mockAnnotation.getBorderStyle()).thenReturn(Mockito.mock(PDBorderStyleDictionary.class));
+     Mockito.when(mockAnnotation.getBorder()).thenReturn(Mockito.mock(COSArray.class));
+     Mockito.when(mockAnnotation.getBorderEffect()).thenReturn(null);
+     PDAppearanceContentStream mockContentStream = Mockito.mock(PDAppearanceContentStream.class);
+     Mockito.when(mockContentStream.setStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     Mockito.when(mockContentStream.setNonStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 1.0f
+     // Stub getPathArray(mockAnnotation) to return path
+     // Stub getColor() to return a mock PDColor
+     // Stub getNormalAppearanceAsContentStream() to return mockContentStream
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Mockito.verify(mockAnnotation).setRectangle(initialRect); // Rectangle should be adjusted
+     Mockito.verify(mockContentStream).setStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setNonStrokingColorOnDemand(Mockito.any(PDColor.class));
+     Mockito.verify(mockContentStream).setBorderLine(Mockito.eq(1.0f), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+     Mockito.verify(mockContentStream).drawShape(Mockito.eq(1.0f), Mockito.eq(true), Mockito.eq(true));
+     // Cannot verify specific moveTo, lineTo, curveTo calls due to dependency signature restrictions.
+
+9. testGenerateNormalAppearance_ioExceptionInContentStreamCreation
+   Scenario: Verifies that an IOException during content stream creation is caught and logged.
+   Covers branches: Branch 2, Branch 4, Branch 5, Branch 7, Branch 10, Branch 11
+   Setup:
+     PDRectangle mockRect = Mockito.mock(PDRectangle.class);
+     Mockito.when(mockRect.getLowerLeftX()).thenReturn(0.0f);
+     Mockito.when(mockRect.getLowerLeftY()).thenReturn(0.0f);
+     Mockito.when(mockRect.getUpperRightX()).thenReturn(100.0f);
+     Mockito.when(mockRect.getUpperRightY()).thenReturn(100.0f);
+     PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+     Mockito.when(mockAnnotation.getRectangle()).thenReturn(mockRect);
+     PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+     // Stub getAnnotation() to return mockAnnotation
+     // Stub getLineWidth() to return 1.0f
+     // Stub getPathArray(mockAnnotation) to return new float[][]{{10,20}};
+     // Stub getNormalAppearanceAsContentStream() to throw IOException
+     // Mock LogFactory.getLog() to return a mock Log object
+     Log mockLog = Mockito.mock(Log.class);
+     Mockito.mockStatic(LogFactory.class);
+     Mockito.when(LogFactory.getLog(Mockito.any(Class.class))).thenReturn(mockLog);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Mockito.verify(mockLog).error(Mockito.any(IOException.class));
+     // Verify no content stream methods are called
+     // (Assuming getNormalAppearanceAsContentStream() throws before returning a mock)
+
+10. testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+    Scenario: Verifies that an IOException during a content stream operation (e.g., setBorderLine) is caught and logged.
+    Covers branches: Branch 2, Branch 4, Branch 5, Branch 7, Branch 9, Branch 10, Branch 11
+    Setup:
+      float[][] path = { {10, 20}, {30, 40} };
+      PDRectangle initialRect = Mockito.mock(PDRectangle.class);
+      Mockito.when(initialRect.getLowerLeftX()).thenReturn(0.0f);
+      Mockito.when(initialRect.getLowerLeftY()).thenReturn(0.0f);
+      Mockito.when(initialRect.getUpperRightX()).thenReturn(100.0f);
+      Mockito.when(initialRect.getUpperRightY()).thenReturn(100.0f);
+      PDAnnotationPolygon mockAnnotation = Mockito.mock(PDAnnotationPolygon.class);
+      Mockito.when(mockAnnotation.getRectangle()).thenReturn(initialRect);
+      Mockito.when(mockAnnotation.getInteriorColor()).thenReturn(Mockito.mock(PDColor.class));
+      Mockito.when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+      Mockito.when(mockAnnotation.getBorderStyle()).thenReturn(Mockito.mock(PDBorderStyleDictionary.class));
+      Mockito.when(mockAnnotation.getBorder()).thenReturn(Mockito.mock(COSArray.class));
+      PDAppearanceContentStream mockContentStream = Mockito.mock(PDAppearanceContentStream.class);
+      Mockito.when(mockContentStream.setStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+      Mockito.when(mockContentStream.setNonStrokingColorOnDemand(Mockito.any(PDColor.class))).thenReturn(true);
+      Mockito.doThrow(new IOException("Test IO Exception")).when(mockContentStream).setBorderLine(Mockito.anyFloat(), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+      PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(mockAnnotation);
+      // Stub getAnnotation() to return mockAnnotation
+      // Stub getLineWidth() to return 1.0f
+      // Stub getPathArray(mockAnnotation) to return path
+      // Stub getColor() to return a mock PDColor
+      // Stub getNormalAppearanceAsContentStream() to return mockContentStream
+      // Mock LogFactory.getLog() to return a mock Log object
+      Log mockLog = Mockito.mock(Log.class);
+      Mockito.mockStatic(LogFactory.class);
+      Mockito.when(LogFactory.getLog(Mockito.any(Class.class))).thenReturn(mockLog);
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      Mockito.verify(mockLog).error(Mockito.any(IOException.class));
+      // Verify setBorderLine was called and threw, but drawShape was not called
+      Mockito.verify(mockContentStream).setBorderLine(Mockito.anyFloat(), Mockito.any(PDBorderStyleDictionary.class), Mockito.any(COSArray.class));
+      Mockito.verify(mockContentStream, Mockito.never()).drawShape(Mockito.anyFloat(), Mockito.anyBoolean(), Mockito.anyBoolean());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testGenerateNormalAppearance_rectIsNull
+- Branch 2: covered by test testGenerateNormalAppearance_pathArrayIsNull, testGenerateNormalAppearance_emptyPathArray, testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_cloudyBorderEffect, testGenerateNormalAppearance_ioExceptionInContentStreamCreation, testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+- Branch 3: covered by test testGenerateNormalAppearance_pathArrayIsNull
+- Branch 4: covered by test testGenerateNormalAppearance_emptyPathArray, testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_cloudyBorderEffect, testGenerateNormalAppearance_ioExceptionInContentStreamCreation, testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+- Branch 5: covered by test testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_cloudyBorderEffect, testGenerateNormalAppearance_ioExceptionInContentStreamCreation, testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+- Branch 6: covered by test testGenerateNormalAppearance_emptyPathArray
+- Branch 7: covered by test testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_cloudyBorderEffect, testGenerateNormalAppearance_ioExceptionInContentStreamCreation, testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+- Branch 8: covered by test testGenerateNormalAppearance_emptyPathArray
+- Branch 9: covered by test testGenerateNormalAppearance_emptyPathArray, testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_cloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength, testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+- Branch 10: covered by test testGenerateNormalAppearance_ioExceptionInContentStreamCreation, testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+- Branch 11: covered by test testGenerateNormalAppearance_ioExceptionInContentStreamCreation, testGenerateNormalAppearance_ioExceptionInContentStreamOperation
+- Branch 12: covered by test testGenerateNormalAppearance_rectIsNull, testGenerateNormalAppearance_pathArrayIsNull, testGenerateNormalAppearance_emptyPathArray, testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_cloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 13: covered by test testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_cloudyBorderEffect
+- Branch 14: covered by test testGenerateNormalAppearance_cloudyBorderEffect
+- Branch 15: covered by test testGenerateNormalAppearance_emptyPathArray, testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 16: covered by test testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 17: covered by test testGenerateNormalAppearance_emptyPathArray
+- Branch 18: covered by test testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 19: covered by test testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 20: covered by test testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 21: covered by test testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 22: covered by test testGenerateNormalAppearance_validPathArray_noBorderEffect, testGenerateNormalAppearance_nonCloudyBorderEffect, testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+- Branch 23: covered by test testGenerateNormalAppearance_pathWithLineToAndCurveTo, testGenerateNormalAppearance_pathWithUnhandledSegmentLength
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDPolygonAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDPolygonAppearanceHandler_generateNormalAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDPolygonAppearanceHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDPolygonAppearanceHandler` (e.g. `PDPolygonAppearanceHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

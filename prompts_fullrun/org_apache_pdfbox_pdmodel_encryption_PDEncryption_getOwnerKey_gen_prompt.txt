@@ -1,0 +1,158 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if( owner != null )` → `owner` is not null (execute block) | `owner` is null (skip block)
+Branch 2: `if (r <= 4)` (when `owner` is not null) → `r <= 4` (execute `o = Arrays.copyOf(o, 32)`) | `r > 4` (skip `o = Arrays.copyOf(o, 32)`)
+Branch 3: `else if (r == 5 || r == 6)` (when `owner` is not null and `r > 4`) → `r == 5 || r == 6` (execute `o = Arrays.copyOf(o, 48)`) | `r > 6` (skip `o = Arrays.copyOf(o, 48)`)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.nio.charset.StandardCharsets
+- import java.util.Arrays
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSString
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. getOwnerKey_noOwnerEntryReturnsNull
+   Scenario: Verifies that if the dictionary does not contain the 'O' entry, getOwnerKey() returns null.
+   Covers branches: Branch 1 (false)
+   Setup:
+     PDEncryption instance = new PDEncryption();
+     COSDictionary dictionary = new COSDictionary();
+     // Assumption: PDEncryption's 'dictionary' field is accessible (e.g., protected and test in same package, or via a public setter).
+     // Without this assumption, setting the dictionary for the instance is not possible under the given constraints.
+     instance.dictionary = dictionary;
+   Method calls:
+     PDEncryption.getOwnerKey()
+   Assertions:
+     Assertions.assertNull(result);
+
+2. getOwnerKey_revisionLessThanOrEqualToFourReturns32Bytes
+   Scenario: Verifies that if an owner key exists and the revision is 4 or less, a 32-byte array is returned.
+   Covers branches: Branch 1 (true), Branch 2 (true)
+   Setup:
+     PDEncryption instance = new PDEncryption();
+     COSDictionary dictionary = new COSDictionary();
+     byte[] originalBytes = "shortkey".getBytes(StandardCharsets.ISO_8859_1); // Length 8
+     COSString ownerString = new COSString(originalBytes);
+     dictionary.setItem(COSName.O, ownerString);
+     // Assumption: PDEncryption's 'dictionary' field is accessible.
+     instance.dictionary = dictionary;
+     // Assumption: PDEncryption has a public 'setRevision(int)' method.
+     // Without this assumption, controlling the revision is not possible under the given constraints.
+     instance.setRevision(4);
+   Method calls:
+     PDEncryption.getOwnerKey()
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(32, result.length);
+     byte[] expected = Arrays.copyOf(originalBytes, 32);
+     Assertions.assertArrayEquals(expected, result);
+
+3. getOwnerKey_revisionFiveReturns48Bytes
+   Scenario: Verifies that if an owner key exists and the revision is 5, a 48-byte array is returned.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true)
+   Setup:
+     PDEncryption instance = new PDEncryption();
+     COSDictionary dictionary = new COSDictionary();
+     byte[] originalBytes = "mediumkey_length_between_32_and_48".getBytes(StandardCharsets.ISO_8859_1); // Length 34
+     COSString ownerString = new COSString(originalBytes);
+     dictionary.setItem(COSName.O, ownerString);
+     // Assumption: PDEncryption's 'dictionary' field is accessible.
+     instance.dictionary = dictionary;
+     // Assumption: PDEncryption has a public 'setRevision(int)' method.
+     instance.setRevision(5);
+   Method calls:
+     PDEncryption.getOwnerKey()
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(48, result.length);
+     byte[] expected = Arrays.copyOf(originalBytes, 48);
+     Assertions.assertArrayEquals(expected, result);
+
+4. getOwnerKey_revisionSixReturns48Bytes
+   Scenario: Verifies that if an owner key exists and the revision is 6, a 48-byte array is returned.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true)
+   Setup:
+     PDEncryption instance = new PDEncryption();
+     COSDictionary dictionary = new COSDictionary();
+     byte[] originalBytes = "mediumkey_length_between_32_and_48".getBytes(StandardCharsets.ISO_8859_1); // Length 34
+     COSString ownerString = new COSString(originalBytes);
+     dictionary.setItem(COSName.O, ownerString);
+     // Assumption: PDEncryption's 'dictionary' field is accessible.
+     instance.dictionary = dictionary;
+     // Assumption: PDEncryption has a public 'setRevision(int)' method.
+     instance.setRevision(6);
+   Method calls:
+     PDEncryption.getOwnerKey()
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(48, result.length);
+     byte[] expected = Arrays.copyOf(originalBytes, 48);
+     Assertions.assertArrayEquals(expected, result);
+
+5. getOwnerKey_revisionGreaterThanSixReturnsOriginalBytes
+   Scenario: Verifies that if an owner key exists and the revision is greater than 6, the original byte array is returned without length modification.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false)
+   Setup:
+     PDEncryption instance = new PDEncryption();
+     COSDictionary dictionary = new COSDictionary();
+     byte[] originalBytes = "longkey_longer_than_48_bytes_to_test_no_copy_of_length".getBytes(StandardCharsets.ISO_8859_1); // Length 55
+     COSString ownerString = new COSString(originalBytes);
+     dictionary.setItem(COSName.O, ownerString);
+     // Assumption: PDEncryption's 'dictionary' field is accessible.
+     instance.dictionary = dictionary;
+     // Assumption: PDEncryption has a public 'setRevision(int)' method.
+     instance.setRevision(7);
+   Method calls:
+     PDEncryption.getOwnerKey()
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(originalBytes.length, result.length);
+     Assertions.assertArrayEquals(originalBytes, result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getOwnerKey_noOwnerEntryReturnsNull, getOwnerKey_revisionLessThanOrEqualToFourReturns32Bytes, getOwnerKey_revisionFiveReturns48Bytes, getOwnerKey_revisionSixReturns48Bytes, getOwnerKey_revisionGreaterThanSixReturnsOriginalBytes
+- Branch 2: covered by test getOwnerKey_revisionLessThanOrEqualToFourReturns32Bytes, getOwnerKey_revisionFiveReturns48Bytes, getOwnerKey_revisionSixReturns48Bytes, getOwnerKey_revisionGreaterThanSixReturnsOriginalBytes
+- Branch 3: covered by test getOwnerKey_revisionFiveReturns48Bytes, getOwnerKey_revisionSixReturns48Bytes, getOwnerKey_revisionGreaterThanSixReturnsOriginalBytes
+
+=== METHOD UNDER TEST ===
+Signature: public byte[] getOwnerKey() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDEncryption_getOwnerKey_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDEncryption_getOwnerKey_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDEncryption`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDEncryption` (e.g. `PDEncryption obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

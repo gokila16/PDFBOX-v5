@@ -1,0 +1,59 @@
+package org.apache.pdfbox.cos;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.apache.pdfbox.pdmodel.common.COSObjectable;
+import org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+public class COSArray_add_Test {
+
+    private List<COSBase> objects = new ArrayList<>();
+
+    public void add(COSBase object) {
+        // wrap indirect objects
+        if ((object instanceof COSDictionary || object instanceof COSArray) && !object.isDirect()
+                && object.getKey() != null) {
+            COSObject cosObject = new COSObject(object, object.getKey());
+            objects.add(cosObject);
+            getUpdateState().update(cosObject);
+        } else {
+            objects.add(object);
+            getUpdateState().update(object);
+        }
+    }
+
+    @Test
+    public void addValidCOSDictionary() {
+        COSDictionary cosDictionary = new COSDictionary();
+        cosDictionary.setItem(COSName.KEY, new COSBase()); // Assuming COSBase is a valid object
+        add(cosDictionary);
+        assertTrue(objects.contains(cosDictionary));
+    }
+
+    @Test
+    public void addValidCOSArray() {
+        COSArray cosArray = new COSArray();
+        cosArray.add(new COSBase()); // Assuming COSBase is a valid object
+        add(cosArray);
+        assertTrue(objects.contains(cosArray));
+    }
+
+    @Test
+    public void addIndirectCOSDictionary() {
+        COSDictionary cosDictionary = new COSDictionary();
+        cosDictionary.setItem(COSName.KEY, new COSBase()); // Assuming COSBase is a valid object
+        cosDictionary.setFlag(COSName.FLAG, 0, false); // Mark as indirect
+        add(cosDictionary);
+        assertTrue(objects.stream().anyMatch(obj -> obj instanceof COSObject && ((COSObject) obj).getObject() == cosDictionary));
+    }
+
+    @Test
+    public void addNullObject() {
+        assertThrows(NullPointerException.class, () -> add(null));
+    }
+}

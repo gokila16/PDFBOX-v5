@@ -1,0 +1,88 @@
+Here is a JUnit 5 test class named `DefaultResourceCache_removeXObject_Test` that tests the `removeXObject` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+class DefaultResourceCache_removeXObject_Test {
+
+    private DefaultResourceCache resourceCache;
+    private COSObject mockIndirect;
+    private PDXObject mockXObject;
+
+    @BeforeEach
+    void setUp() {
+        resourceCache = new DefaultResourceCache();
+        mockIndirect = mock(COSObject.class);
+        mockXObject = mock(PDXObject.class);
+        
+        // Set up the mock behavior for indirect
+        when(mockIndirect.getKey()).thenReturn(new COSObjectKey(1L)); // Assuming COSObjectKey is a class that holds the key
+        when(mockXObject.get()).thenReturn(mockXObject);
+        
+        // Initialize the resourceCache with some values
+        resourceCache.setStableCacheEnabled(true);
+        resourceCache.setMaxRemovals(3);
+    }
+
+    @Test
+    void testRemoveXObject_WhenObjectIsPresent_ShouldReturnXObject() {
+        // Arrange
+        resourceCache.addXObject(mockIndirect, new SoftReference<>(mockXObject));
+
+        // Act
+        PDXObject result = resourceCache.removeXObject(mockIndirect);
+
+        // Assert
+        assertNotNull(result, "Expected to retrieve the XObject when it is present in the cache.");
+        assertSame(mockXObject, result, "The retrieved XObject should be the same as the one added.");
+    }
+
+    @Test
+    void testRemoveXObject_WhenObjectIsRemovedTooManyTimes_ShouldReturnNull() {
+        // Arrange
+        resourceCache.addXObject(mockIndirect, new SoftReference<>(mockXObject));
+        
+        // Simulate removing the object multiple times
+        for (int i = 0; i < 4; i++) {
+            resourceCache.removeXObject(mockIndirect);
+        }
+
+        // Act
+        PDXObject result = resourceCache.removeXObject(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected to return null after exceeding max removals.");
+    }
+
+    @Test
+    void testRemoveXObject_WhenObjectIsNotPresent_ShouldReturnNull() {
+        // Act
+        PDXObject result = resourceCache.removeXObject(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected to return null when the XObject is not present in the cache.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DefaultResourceCache` and mocks the `COSObject` and `PDXObject` classes. It also sets the stable cache enabled and maximum removals.
+
+2. **Test Cases**:
+   - **testRemoveXObject_WhenObjectIsPresent_ShouldReturnXObject**: This test verifies that when an XObject is present in the cache, it is returned correctly.
+   - **testRemoveXObject_WhenObjectIsRemovedTooManyTimes_ShouldReturnNull**: This test checks that if an object is removed more times than allowed, the method returns null.
+   - **testRemoveXObject_WhenObjectIsNotPresent_ShouldReturnNull**: This test ensures that if the object is not present in the cache, the method returns null.
+
+3. **Assertions**: Each test includes meaningful assertions to verify the expected behavior of the `removeXObject` method.

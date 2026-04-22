@@ -1,0 +1,135 @@
+package org.apache.pdfbox.contentstream.operator.color;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.PDResources; // Required for mocking and PDColorSpace.create
+import org.apache.pdfbox.pdmodel.graphics.PDGraphicsState; // Required for mocking
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import java.io.IOException;
+import java.util.List;
+import java.util.ArrayList;
+
+public class SetNonStrokingDeviceRGBColor_process_Test {
+
+    @Test
+    public void shouldReturnEarlyWhenColorOperatorsAreDisabled() throws IOException {
+        // Setup:
+        // Create a mock PDFStreamEngine where color operators are disabled.
+        // The getResources() and getGraphicsState() methods are overridden to fail the test
+        // if they are unexpectedly called, verifying the early return logic.
+        PDFStreamEngine mockContext = new PDFStreamEngine() {
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return false; // Simulate color operators being disabled
+            }
+
+            @Override
+            public PDResources getResources() {
+                // If this method is called, it indicates a failure in the early return logic.
+                Assertions.fail("getResources() should not be called when color operators are disabled.");
+                return null; // Should not be reached if the assertion fails
+            }
+
+            @Override
+            public PDGraphicsState getGraphicsState() {
+                // If this method is called, it indicates a failure in the early return logic.
+                Assertions.fail("getGraphicsState() should not be called when color operators are disabled.");
+                return null; // Should not be reached if the assertion fails
+            }
+
+            // Override processOperator to prevent potential NPEs if super.process() were called
+            // in the SUT, though it shouldn't be reached in this test case.
+            @Override
+            public void processOperator(String operation, List<COSBase> arguments) throws IOException {
+                // Do nothing
+            }
+        };
+        SetNonStrokingDeviceRGBColor instance = new SetNonStrokingDeviceRGBColor(mockContext);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+
+        // Method calls:
+        instance.process(operator, arguments);
+
+        // Assertions:
+        // No explicit assertions are needed here. If getResources() or getGraphicsState() were called,
+        // Assertions.fail() within the mock methods would have been triggered, causing the test to fail.
+        // If the method returns without calling them, the test passes.
+    }
+
+    @Test
+    public void shouldSetNonStrokingColorSpaceWhenColorOperatorsAreEnabled() throws IOException {
+        // Setup:
+        // Create a mock PDGraphicsState to capture the color space set by the SUT.
+        PDGraphicsState mockGraphicsState = new PDGraphicsState() {
+            private PDColorSpace capturedColorSpace = null;
+
+            @Override
+            public void setNonStrokingColorSpace(PDColorSpace cs) {
+                this.capturedColorSpace = cs;
+            }
+
+            // Custom method to retrieve the captured color space for assertion.
+            // This method is not on PDFStreamEngine and not listed as hallucinated.
+            public PDColorSpace getCapturedColorSpace() {
+                return capturedColorSpace;
+            }
+        };
+
+        // Create a dummy PDResources object needed for PDColorSpace.create.
+        PDResources dummyResourcesForColorSpaceCreation = new PDResources();
+        // Create the expected color space that the mockResources will return.
+        PDColorSpace expectedColorSpace = PDColorSpace.create((COSBase) null, dummyResourcesForColorSpaceCreation, false);
+
+        // Create a mock PDResources to return the expected color space when getColorSpace is called.
+        PDResources mockResources = new PDResources() {
+            @Override
+            public PDColorSpace getColorSpace(COSName name) throws IOException {
+                // Verify that getColorSpace is called with the correct COSName.
+                Assertions.assertSame(COSName.DEVICERGB, name, "getColorSpace should be called with DEVICERGB");
+                return expectedColorSpace;
+            }
+        };
+
+        // Create a mock PDFStreamEngine to control its behavior.
+        PDFStreamEngine mockContext = new PDFStreamEngine() {
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return true; // Simulate color operators being enabled
+            }
+
+            @Override
+            public PDResources getResources() {
+                return mockResources; // Return our mock PDResources
+            }
+
+            @Override
+            public PDGraphicsState getGraphicsState() {
+                return mockGraphicsState; // Return our mock PDGraphicsState
+            }
+
+            // Override processOperator to prevent potential NPEs if super.process() is called
+            // in the SUT, though it shouldn't be reached in this test case.
+            @Override
+            public void processOperator(String operation, List<COSBase> arguments) throws IOException {
+                // Do nothing
+            }
+        };
+
+        SetNonStrokingDeviceRGBColor instance = new SetNonStrokingDeviceRGBColor(mockContext);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+
+        // Method calls:
+        instance.process(operator, arguments);
+
+        // Assertions:
+        // Verify that setNonStrokingColorSpace was called and with the correct color space.
+        Assertions.assertNotNull(mockGraphicsState.getCapturedColorSpace(), "setNonStrokingColorSpace() should have been called");
+        Assertions.assertSame(expectedColorSpace, mockGraphicsState.getCapturedColorSpace(), "The correct color space should be set");
+    }
+}

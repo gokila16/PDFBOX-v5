@@ -1,0 +1,207 @@
+```java
+package org.apache.pdfbox;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.File;
+import java.net.URISyntaxException;
+import org.apache.pdfbox.io.IOUtils;
+import org.apache.pdfbox.io.RandomAccessStreamCache;
+import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class Loader_loadPDF_Test
+{
+    // Dummy StreamCache implementation as provided in the test plan setups
+    private StreamCacheCreateFunction getDefaultStreamCacheCreateFunction() {
+        return (initialCapacity, accessMode) -> new RandomAccessStreamCache.StreamCache() {
+            @Override
+            public void write(byte[] buffer, int offset, int length) throws IOException {
+            }
+
+            @Override
+            public void write(int b) throws IOException {
+            }
+
+            @Override
+            public void close() throws IOException {
+            }
+
+            @Override
+            public void clear() {
+            }
+
+            @Override
+            public InputStream getInputStream() throws IOException {
+                return new java.io.ByteArrayInputStream(new byte[0]);
+            }
+
+            @Override
+            public void seek(long position) throws IOException {
+            }
+
+            @Override
+            public long getPosition() throws IOException {
+                return 0;
+            }
+
+            @Override
+            public long length() throws IOException {
+                return 0;
+            }
+
+            @Override
+            public int read() throws IOException {
+                return -1;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int length) throws IOException {
+                return -1;
+            }
+        };
+    }
+
+    @Test
+    void loadPDF_unencryptedDocument_success() throws IOException
+    {
+        // Setup:
+        byte[] input;
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("input/hello3.pdf")) {
+            input = IOUtils.toByteArray(is);
+        }
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = getDefaultStreamCacheCreateFunction();
+
+        // Method calls:
+        PDDocument result = Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction);
+
+        // Assertions:
+        assertNotNull(result);
+        result.close();
+    }
+
+    @Test
+    void loadPDF_encryptedDocument_correctPassword_success() throws IOException
+    {
+        // Setup:
+        byte[] input;
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/encryption/PasswordSample-128bit.pdf")) {
+            input = IOUtils.toByteArray(is);
+        }
+        String password = "owner";
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = getDefaultStreamCacheCreateFunction();
+
+        // Method calls:
+        PDDocument result = Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction);
+
+        // Assertions:
+        assertNotNull(result);
+        result.close();
+    }
+
+    @Test
+    void loadPDF_encryptedDocument_incorrectPassword_throwsInvalidPasswordException() throws IOException
+    {
+        // Setup:
+        byte[] input;
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/encryption/PasswordSample-128bit.pdf")) {
+            input = IOUtils.toByteArray(is);
+        }
+        String password = "wrong_password";
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = getDefaultStreamCacheCreateFunction();
+
+        // Assertions:
+        assertThrows(InvalidPasswordException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+
+    @Test
+    void loadPDF_nullInput_throwsNullPointerException() throws IOException
+    {
+        // Setup:
+        byte[] input = null;
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = getDefaultStreamCacheCreateFunction();
+
+        // Assertions:
+        assertThrows(NullPointerException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+
+    @Test
+    void loadPDF_emptyInput_throwsIOException() throws IOException
+    {
+        // Setup:
+        byte[] input = new byte[0];
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = getDefaultStreamCacheCreateFunction();
+
+        // Assertions:
+        assertThrows(IOException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+
+    @Test
+    void loadPDF_nullStreamCacheCreateFunction_throwsNullPointerException() throws IOException
+    {
+        // Setup:
+        byte[] input;
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("input/cweb.pdf")) {
+            input = IOUtils.toByteArray(is);
+        }
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = null;
+
+        // Assertions:
+        assertThrows(NullPointerException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+
+    @Test
+    void loadPDF_invalidKeyStore_throwsIOException() throws IOException
+    {
+        // Setup:
+        byte[] input;
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("input/cweb.pdf")) {
+            input = IOUtils.toByteArray(is);
+        }
+        String password = null;
+        InputStream keyStore = getClass().getClassLoader().getResourceAsStream("input/cweb.pdf"); // A PDF file, not a keystore
+        String alias = "test";
+        StreamCacheCreateFunction streamCacheCreateFunction = getDefaultStreamCacheCreateFunction();
+
+        // Assertions:
+        assertThrows(IOException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+
+    @Test
+    void loadPDF_encryptedDocument_validKeyStore_invalidAlias_throwsIOException() throws IOException
+    {
+        // Setup:
+        byte[] input;
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/encryption/PasswordSample-128bit.pdf")) { // Using an encrypted PDF
+            input = IOUtils.toByteArray(is);
+        }
+        String password = null; // Rely on keyStore/alias
+        InputStream keyStore = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/encryption/test1.pfx"); // A valid keystore
+        String alias = "invalid_alias"; // An alias not present in the keystore
+        StreamCacheCreateFunction streamCacheCreateFunction = getDefaultStreamCacheCreateFunction();
+
+        // Assertions:
+        assertThrows(IOException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+}
+```

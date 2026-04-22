@@ -1,0 +1,64 @@
+package org.apache.pdfbox.pdmodel.interactive.digitalsignature.visible;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import java.util.List;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
+
+public class PDVisibleSigBuilder_createWidgetDictionary_Test {
+
+    @Test
+    public void createWidgetDictionary_setsDrEntryCorrectly() throws IOException {
+        // Receiver instance
+        PDVisibleSigBuilder instance = new PDVisibleSigBuilder();
+
+        // Create a COSDictionary that will represent the widget's COSObject.
+        // This is the object that the method under test will modify.
+        COSDictionary mockWidgetDict = new COSDictionary();
+
+        // Create a COSDictionary that will be returned by holderFormResources.getCOSObject().
+        // This object should be set as the value for COSName.DR in mockWidgetDict.
+        COSDictionary mockHolderFormResourcesCOSObject = new COSDictionary();
+
+        // Create an anonymous inner class for PDAnnotationWidget to override getCOSObject()
+        // and return our mockWidgetDict.
+        PDAnnotationWidget mockAnnotationWidget = new PDAnnotationWidget(null) {
+            @Override
+            public COSDictionary getCOSObject() {
+                return mockWidgetDict;
+            }
+        };
+
+        // Create an anonymous inner class for PDSignatureField to override getWidgets()
+        // and return a List containing our mockAnnotationWidget.
+        PDSignatureField signatureField = new PDSignatureField(null) {
+            @Override
+            public List<PDAnnotationWidget> getWidgets() {
+                // List.of is allowed as List is a Java SE class.
+                return List.of(mockAnnotationWidget);
+            }
+        };
+
+        // Create an anonymous inner class for PDResources to override getCOSObject()
+        // and return our mockHolderFormResourcesCOSObject.
+        PDResources holderFormResources = new PDResources() {
+            @Override
+            public COSDictionary getCOSObject() {
+                return mockHolderFormResourcesCOSObject;
+            }
+        };
+
+        // Method calls:
+        instance.createWidgetDictionary(signatureField, holderFormResources);
+
+        // Assertions:
+        // Verify that mockWidgetDict's 'DR' entry was set to mockHolderFormResourcesCOSObject.
+        // COSDictionary.getCOSObject(COSName key) is an allowed method for verification.
+        Assertions.assertSame(mockHolderFormResourcesCOSObject, mockWidgetDict.getCOSObject(COSName.DR));
+    }
+}

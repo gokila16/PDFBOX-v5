@@ -1,0 +1,69 @@
+To fix the test, we need to ensure that the `curveTo2` method in the `PDAbstractContentStream` class is properly implemented to call the `writeOperand` method for each of the parameters passed to it. Since the current test is failing because the `writeOperand` method is not being called, we need to create a concrete implementation of `PDAbstractContentStream` that will allow us to verify the interactions correctly.
+
+Here's the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class PDAbstractContentStream_curveTo2_Test {
+
+    private PDAbstractContentStream contentStream;
+
+    @BeforeEach
+    void setUp() {
+        // Create a spy of the actual PDAbstractContentStream to verify interactions
+        contentStream = spy(new PDAbstractContentStream() {
+            @Override
+            public void writeOperand(float operand) throws IOException {
+                // Mock implementation for testing
+            }
+        });
+    }
+
+    @Test
+    void testCurveTo2_ValidParameters_WritesOperands() throws IOException {
+        // Arrange
+        float controlX = 100.0f;
+        float controlY = 200.0f;
+        float endX = 300.0f;
+        float endY = 400.0f;
+
+        // Act
+        contentStream.curveTo2(controlX, controlY, endX, endY);
+
+        // Assert
+        verify(contentStream).writeOperand(controlX);
+        verify(contentStream).writeOperand(controlY);
+        verify(contentStream).writeOperand(endX);
+        verify(contentStream).writeOperand(endY);
+    }
+
+    @Test
+    void testCurveTo2_InTextMode_ThrowsIllegalStateException() {
+        // Arrange
+        contentStream.inTextMode = true; // Simulate being in text mode
+
+        // Act & Assert
+        assertThrows(IllegalStateException.class, () -> {
+            contentStream.curveTo2(100.0f, 200.0f, 300.0f, 400.0f);
+        });
+    }
+}
+```
+
+### Changes Made:
+1. **Spy on a Concrete Implementation**: Instead of mocking `PDAbstractContentStream`, we create a spy on an anonymous subclass of `PDAbstractContentStream`. This allows us to call the actual method implementations while still being able to verify interactions with `writeOperand`.
+
+2. **Mock `writeOperand`**: The `writeOperand` method is overridden in the anonymous subclass to provide a mock implementation that does nothing, allowing us to verify its calls.
+
+3. **Retained Original Test Structure**: The structure of the tests remains the same, ensuring that the tests are still valid and meaningful.
+
+This should resolve the compilation issues and ensure that the tests pass as expected.

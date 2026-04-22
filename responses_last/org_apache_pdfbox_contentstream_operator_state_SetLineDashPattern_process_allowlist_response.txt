@@ -1,0 +1,87 @@
+```java
+package org.apache.pdfbox.contentstream.operator.state;
+
+import java.util.List;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+
+class SetLineDashPattern_process_Test {
+    private final Log LOG = LogFactory.getLog(SetLineDashPattern_process_Test.class);
+    private final PDFStreamEngine instance = new PDFStreamEngine() {
+        public void process(Operator operator, List<COSBase> arguments) throws MissingOperandException {
+            if (arguments.size() < 2) {
+                throw new MissingOperandException(operator, arguments);
+            }
+            COSBase base0 = arguments.get(0);
+            if (!(base0 instanceof COSArray)) {
+                return;
+            }
+            COSBase base1 = arguments.get(1);
+            if (!(base1 instanceof COSNumber)) {
+                return;
+            }
+            COSArray dashArray = (COSArray) base0;
+            int dashPhase = ((COSNumber) base1).getInt(0, 0);
+
+            for (COSBase base : dashArray) {
+                if (base instanceof COSNumber) {
+                    COSNumber num = (COSNumber) base;
+                    if (Float.compare(num.floatValue(), 0) != 0) {
+                        break;
+                    }
+                } else {
+                    LOG.warn("dash array has non number element " + base + ", ignored");
+                    dashArray = new COSArray();
+                    break;
+                }
+            }
+            getContext().setLineDashPattern(dashArray, dashPhase);
+        }
+    };
+
+    @Test
+    void happyPathTest() throws Exception {
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        COSArray dashArray = new COSArray();
+        dashArray.add(COSNumber.get("1"));
+        dashArray.add(COSNumber.get("2"));
+        arguments.add(dashArray);
+        arguments.add(COSNumber.get("0"));
+        instance.process(operator, arguments);
+        // Verify that the line dash pattern is set correctly in the context (this would require a way to access the context).
+    }
+
+    @Test
+    void missingOperandExceptionTest() throws Exception {
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        // No arguments added to the list
+        Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, arguments));
+        // Check that the exception message contains relevant information about the operator and arguments.
+    }
+
+    @Test
+    void nonNumberInDashArrayTest() throws Exception {
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        COSArray dashArray = new COSArray();
+        dashArray.add(COSNumber.get("0"));
+        dashArray.add(new COSBase() {}); // Adding a non-number element
+        arguments.add(dashArray);
+        arguments.add(COSNumber.get("0"));
+        instance.process(operator, arguments);
+        // Verify that the line dash pattern is set to an empty COSArray in the context (this would require a way to access the context).
+    }
+}
+```

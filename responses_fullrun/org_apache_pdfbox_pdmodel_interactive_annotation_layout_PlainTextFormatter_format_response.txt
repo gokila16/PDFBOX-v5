@@ -1,0 +1,683 @@
+package org.apache.pdfbox.pdmodel.interactive.annotation.layout;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Collections;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.interactive.annotation.layout.PlainText.Line;
+import org.apache.pdfbox.pdmodel.interactive.annotation.layout.PlainText.Paragraph;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Helper classes for mocking without Mockito
+class MockTextContent implements PlainText.TextContent {
+    private List<Paragraph> paragraphs;
+    private int getParagraphsCallCount = 0;
+
+    public MockTextContent(List<Paragraph> paragraphs) {
+        this.paragraphs = paragraphs;
+    }
+
+    @Override
+    public List<Paragraph> getParagraphs() {
+        getParagraphsCallCount++;
+        return paragraphs;
+    }
+
+    public int getGetParagraphsCallCount() {
+        return getParagraphsCallCount;
+    }
+}
+
+class MockParagraph implements PlainText.Paragraph {
+    private String text;
+    private List<Line> lines;
+    private int getLinesCallCount = 0;
+    private int getTextCallCount = 0;
+    private RuntimeException getLinesException = null;
+
+    public MockParagraph(String text) {
+        this.text = text;
+        this.lines = Collections.emptyList(); // Default
+    }
+
+    public MockParagraph(List<Line> lines) {
+        this.text = "Some text"; // Default
+        this.lines = lines;
+    }
+
+    public MockParagraph(String text, List<Line> lines) {
+        this.text = text;
+        this.lines = lines;
+    }
+
+    public void setGetLinesException(RuntimeException ex) {
+        this.getLinesException = ex;
+    }
+
+    @Override
+    public List<Line> getLines(org.apache.pdfbox.pdmodel.font.PDFont font, float fontSize, float width) {
+        getLinesCallCount++;
+        if (getLinesException != null) {
+            throw getLinesException;
+        }
+        return lines;
+    }
+
+    @Override
+    public String getText() {
+        getTextCallCount++;
+        return text;
+    }
+
+    public int getGetLinesCallCount() {
+        return getLinesCallCount;
+    }
+
+    public int getGetTextCallCount() {
+        return getTextCallCount;
+    }
+}
+
+class MockLine implements PlainText.Line {
+    private String text;
+    private float width;
+    private int getTextCallCount = 0;
+    private int getWidthCallCount = 0;
+
+    public MockLine(String text, float width) {
+        this.text = text;
+        this.width = width;
+    }
+
+    @Override
+    public String getText() {
+        getTextCallCount++;
+        return text;
+    }
+
+    @Override
+    public float getWidth() {
+        getWidthCallCount++;
+        return width;
+    }
+
+    public int getGetTextCallCount() {
+        return getTextCallCount;
+    }
+
+    public int getGetWidthCallCount() {
+        return getWidthCallCount;
+    }
+}
+
+class MockAppearanceStyle implements PlainText.AppearanceStyle {
+    private org.apache.pdfbox.pdmodel.font.PDFont font;
+    private float fontSize;
+    private PlainText.TextAlignment textAlignment;
+    private int getFontCallCount = 0;
+    private int getFontSizeCallCount = 0;
+    private int getTextAlignmentCallCount = 0;
+
+    public MockAppearanceStyle(org.apache.pdfbox.pdmodel.font.PDFont font, float fontSize, PlainText.TextAlignment textAlignment) {
+        this.font = font;
+        this.fontSize = fontSize;
+        this.textAlignment = textAlignment;
+    }
+
+    @Override
+    public org.apache.pdfbox.pdmodel.font.PDFont getFont() {
+        getFontCallCount++;
+        return font;
+    }
+
+    @Override
+    public float getFontSize() {
+        getFontSizeCallCount++;
+        return fontSize;
+    }
+
+    @Override
+    public PlainText.TextAlignment getTextAlignment() {
+        getTextAlignmentCallCount++;
+        return textAlignment;
+    }
+
+    public int getGetFontCallCount() {
+        return getFontCallCount;
+    }
+
+    public int getGetFontSizeCallCount() {
+        return getFontSizeCallCount;
+    }
+
+    public int getGetTextAlignmentCallCount() {
+        return getTextAlignmentCallCount;
+    }
+}
+
+class MockPDFont extends org.apache.pdfbox.pdmodel.font.PDFont {
+    private float stringWidth = 0;
+    private int getStringWidthCallCount = 0;
+    private String lastStringWidthText = null;
+
+    public MockPDFont(float stringWidth) {
+        this.stringWidth = stringWidth;
+    }
+
+    @Override
+    public float getStringWidth(String text) throws IOException {
+        getStringWidthCallCount++;
+        lastStringWidthText = text;
+        return stringWidth;
+    }
+
+    @Override
+    public float getHeight(int fontSize) throws IOException {
+        return 10; // Dummy value
+    }
+
+    @Override
+    public float getAverageFontWidth() throws IOException {
+        return 5; // Dummy value
+    }
+
+    public int getGetStringWidthCallCount() {
+        return getStringWidthCallCount;
+    }
+
+    public String getLastStringWidthText() {
+        return lastStringWidthText;
+    }
+}
+
+class MockPDAppearanceContentStream extends PDAppearanceContentStream {
+    private int newLineAtOffsetCallCount = 0;
+    private float lastNewLineAtOffsetX = 0;
+    private float lastNewLineAtOffsetY = 0;
+    private IOException newLineAtOffsetException = null;
+
+    private int showTextCallCount = 0;
+    private String lastShowText = null;
+    private IOException showTextException = null;
+
+    public MockPDAppearanceContentStream() throws IOException {
+        super(null, null); // Pass nulls for required parameters, as we're mocking behavior
+    }
+
+    @Override
+    public void newLineAtOffset(float tx, float ty) throws IOException {
+        newLineAtOffsetCallCount++;
+        lastNewLineAtOffsetX = tx;
+        lastNewLineAtOffsetY = ty;
+        if (newLineAtOffsetException != null) {
+            throw newLineAtOffsetException;
+        }
+    }
+
+    @Override
+    public void showText(String text) throws IOException {
+        showTextCallCount++;
+        lastShowText = text;
+        if (showTextException != null) {
+            throw showTextException;
+        }
+    }
+
+    public int getNewLineAtOffsetCallCount() {
+        return newLineAtOffsetCallCount;
+    }
+
+    public float getLastNewLineAtOffset_X() {
+        return lastNewLineAtOffsetX;
+    }
+
+    public float getLastNewLineAtOffset_Y() {
+        return lastNewLineAtOffsetY;
+    }
+
+    public void setNewLineAtOffsetException(IOException ex) {
+        this.newLineAtOffsetException = ex;
+    }
+
+    public int getShowTextCallCount() {
+        return showTextCallCount;
+    }
+
+    public String getLastShowText() {
+        return lastShowText;
+    }
+
+    public void setShowTextException(IOException ex) {
+        this.showTextException = ex;
+    }
+}
+
+
+public class PlainTextFormatter_format_Test {
+
+    private static final float FONTSCALE = 1000f;
+
+    @Test
+    void format_textContentIsNull_noOperations() throws IOException {
+        // Setup: receiver with textContent = null.
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(new MockPDFont(0), 12, PlainText.TextAlignment.LEFT);
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                0, 0, 100, 100,
+                false,
+                (PlainText.TextContent) null); // Cast null as specified
+
+        // Method calls: none
+        formatter.format();
+
+        // Assertions: No calls to any methods
+        Assertions.assertEquals(0, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(0, contents.getShowTextCallCount());
+        Assertions.assertEquals(0, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(0, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(0, appearanceStyle.getTextAlignmentCallCount());
+    }
+
+    @Test
+    void format_textContentIsEmpty_noOperations() throws IOException {
+        // Setup: receiver with textContent configured to return Collections.emptyList() for getParagraphs().
+        MockTextContent textContent = new MockTextContent(Collections.emptyList());
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(new MockPDFont(0), 12, PlainText.TextAlignment.LEFT);
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                0, 0, 100, 100,
+                false,
+                textContent);
+
+        // Method calls: org.apache.pdfbox.pdmodel.interactive.annotation.layout.PlainText.TextContent.getParagraphs()
+        formatter.format();
+
+        // Assertions: Call to getParagraphs() once. No other calls.
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(0, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(0, contents.getShowTextCallCount());
+        Assertions.assertEquals(0, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(0, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(0, appearanceStyle.getTextAlignmentCallCount());
+    }
+
+    @Test
+    void format_singleParagraph_wrapLinesTrue_firstParagraph() throws IOException {
+        // Setup: receiver with textContent configured to return a List containing one Paragraph.
+        // wrapLines = true. appearanceStyle configured to return a valid PDFont and fontSize. width is a positive float.
+        MockParagraph paragraph = new MockParagraph("Test paragraph text");
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        MockPDFont font = new MockPDFont(100); // Dummy font
+        float fontSize = 12;
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.LEFT);
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+        float width = 200;
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                0, 0, width, 100,
+                true, // wrapLines = true
+                textContent);
+
+        // Method calls: getParagraphs(), paragraph.getLines()
+        formatter.format();
+
+        // Assertions: Call to getParagraphs(). Call to paragraph.getLines(). No calls to PDAppearanceContentStream.
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetLinesCallCount());
+        Assertions.assertEquals(0, paragraph.getGetTextCallCount()); // Should not call getText() when wrapLines is true
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(0, appearanceStyle.getTextAlignmentCallCount()); // Not needed for wrapped lines
+        Assertions.assertEquals(0, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(0, contents.getShowTextCallCount());
+    }
+
+    @Test
+    void format_singleParagraph_wrapLinesFalse_lineWidthLessThanWidth_centerAlignment() throws IOException {
+        // Setup: receiver with textContent configured to return a List containing one Paragraph.
+        // wrapLines = false. textAlignment = CENTER. appearanceStyle configured to return a PDFont
+        // whose getStringWidth(String) method returns a value such that lineWidth < width.
+        // horizontalOffset, verticalOffset, width, FONTSCALE are floats.
+        String paragraphText = "Hello World";
+        MockParagraph paragraph = new MockParagraph(paragraphText);
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        float horizontalOffset = 10;
+        float verticalOffset = 20;
+        float width = 100;
+        float fontSize = 12;
+        float lineWidth = 50; // lineWidth < width
+        MockPDFont font = new MockPDFont(lineWidth * FONTSCALE / fontSize); // getStringWidth returns scaled width
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.CENTER);
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                horizontalOffset, verticalOffset, width, 100,
+                false, // wrapLines = false
+                textContent);
+
+        // Method calls: getParagraphs(), paragraph.getText(), getFont(), getStringWidth(), getFontSize(), newLineAtOffset(), showText()
+        formatter.format();
+
+        // Assertions:
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetTextCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, font.getGetStringWidthCallCount());
+        Assertions.assertEquals(paragraphText, font.getLastStringWidthText());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getTextAlignmentCallCount());
+
+        float expectedStartOffset = (width - lineWidth) / 2;
+        Assertions.assertEquals(1, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(horizontalOffset + expectedStartOffset, contents.getLastNewLineAtOffset_X(), 0.001f);
+        Assertions.assertEquals(verticalOffset, contents.getLastNewLineAtOffset_Y(), 0.001f);
+
+        Assertions.assertEquals(1, contents.getShowTextCallCount());
+        Assertions.assertEquals(paragraphText, contents.getLastShowText());
+    }
+
+    @Test
+    void format_singleParagraph_wrapLinesFalse_lineWidthLessThanWidth_rightAlignment() throws IOException {
+        // Setup: Same as Test 4, but textAlignment = RIGHT.
+        String paragraphText = "Right Aligned";
+        MockParagraph paragraph = new MockParagraph(paragraphText);
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        float horizontalOffset = 10;
+        float verticalOffset = 20;
+        float width = 100;
+        float fontSize = 12;
+        float lineWidth = 50; // lineWidth < width
+        MockPDFont font = new MockPDFont(lineWidth * FONTSCALE / fontSize);
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.RIGHT);
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                horizontalOffset, verticalOffset, width, 100,
+                false,
+                textContent);
+
+        // Method calls: (same as Test 4)
+        formatter.format();
+
+        // Assertions: startOffset is calculated as width - lineWidth.
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetTextCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, font.getGetStringWidthCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getTextAlignmentCallCount());
+
+        float expectedStartOffset = width - lineWidth;
+        Assertions.assertEquals(1, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(horizontalOffset + expectedStartOffset, contents.getLastNewLineAtOffset_X(), 0.001f);
+        Assertions.assertEquals(verticalOffset, contents.getLastNewLineAtOffset_Y(), 0.001f);
+
+        Assertions.assertEquals(1, contents.getShowTextCallCount());
+        Assertions.assertEquals(paragraphText, contents.getLastShowText());
+    }
+
+    @Test
+    void format_singleParagraph_wrapLinesFalse_lineWidthLessThanWidth_justifyOrDefaultAlignment() throws IOException {
+        // Scenario: Verifies text formatting for a single paragraph without wrapping, when line width is less than available width and text is justify-aligned or falls into default.
+        // Setup: Same as Test 4, but textAlignment = JUSTIFY.
+        String paragraphText = "Justify Aligned";
+        MockParagraph paragraph = new MockParagraph(paragraphText);
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        float horizontalOffset = 10;
+        float verticalOffset = 20;
+        float width = 100;
+        float fontSize = 12;
+        float lineWidth = 50; // lineWidth < width
+        MockPDFont font = new MockPDFont(lineWidth * FONTSCALE / fontSize);
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.JUSTIFY); // Test JUSTIFY
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                horizontalOffset, verticalOffset, width, 100,
+                false,
+                textContent);
+
+        // Method calls: (same as Test 4)
+        formatter.format();
+
+        // Assertions: startOffset is calculated as 0f.
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetTextCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, font.getGetStringWidthCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getTextAlignmentCallCount());
+
+        float expectedStartOffset = 0f; // For JUSTIFY and default, it's left-aligned
+        Assertions.assertEquals(1, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(horizontalOffset + expectedStartOffset, contents.getLastNewLineAtOffset_X(), 0.001f);
+        Assertions.assertEquals(verticalOffset, contents.getLastNewLineAtOffset_Y(), 0.001f);
+
+        Assertions.assertEquals(1, contents.getShowTextCallCount());
+        Assertions.assertEquals(paragraphText, contents.getLastShowText());
+    }
+
+    @Test
+    void format_singleParagraph_wrapLinesFalse_lineWidthGreaterThanOrEqualToWidth() throws IOException {
+        // Setup: Same as Test 4, but appearanceStyle configured to return a PDFont
+        // whose getStringWidth(String) method returns a value such that lineWidth >= width.
+        String paragraphText = "Very Long Text That Exceeds Width";
+        MockParagraph paragraph = new MockParagraph(paragraphText);
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        float horizontalOffset = 10;
+        float verticalOffset = 20;
+        float width = 100;
+        float fontSize = 12;
+        float lineWidth = 120; // lineWidth >= width
+        MockPDFont font = new MockPDFont(lineWidth * FONTSCALE / fontSize);
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.LEFT); // Alignment doesn't matter for this branch
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                horizontalOffset, verticalOffset, width, 100,
+                false,
+                textContent);
+
+        // Method calls: (same as Test 4)
+        formatter.format();
+
+        // Assertions: startOffset remains 0f. Call to PDAppearanceContentStream.newLineAtOffset(horizontalOffset, verticalOffset).
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetTextCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, font.getGetStringWidthCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getTextAlignmentCallCount());
+
+        float expectedStartOffset = 0f; // When lineWidth >= width, it's always left-aligned (0 offset)
+        Assertions.assertEquals(1, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(horizontalOffset + expectedStartOffset, contents.getLastNewLineAtOffset_X(), 0.001f);
+        Assertions.assertEquals(verticalOffset, contents.getLastNewLineAtOffset_Y(), 0.001f);
+
+        Assertions.assertEquals(1, contents.getShowTextCallCount());
+        Assertions.assertEquals(paragraphText, contents.getLastShowText());
+    }
+
+    @Test
+    void format_multipleParagraphs_allWrapped() throws IOException {
+        // Setup: receiver with textContent configured to return a List containing two Paragraph objects (paragraph1, paragraph2).
+        // wrapLines = true. appearanceStyle, width are configured as in Test 3.
+        MockParagraph paragraph1 = new MockParagraph("First paragraph text");
+        MockParagraph paragraph2 = new MockParagraph("Second paragraph text");
+        MockTextContent textContent = new MockTextContent(List.of(paragraph1, paragraph2));
+        MockPDFont font = new MockPDFont(100);
+        float fontSize = 12;
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.LEFT);
+        MockPDAppearanceContentStream contents = new MockPDAppearanceContentStream();
+        float width = 200;
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                0, 0, width, 100,
+                true, // wrapLines = true
+                textContent);
+
+        // Method calls: getParagraphs(), paragraph1.getLines(), paragraph2.getLines()
+        formatter.format();
+
+        // Assertions: Call to getParagraphs(). Call to paragraph1.getLines(). processLines is conceptually called with isFirstParagraph = true for paragraph1.
+        // Call to paragraph2.getLines(). processLines is conceptually called with isFirstParagraph = false for paragraph2.
+        // No calls to PDAppearanceContentStream.newLineAtOffset() or PDAppearanceContentStream.showText().
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph1.getGetLinesCallCount());
+        Assertions.assertEquals(1, paragraph2.getGetLinesCallCount());
+        Assertions.assertEquals(0, paragraph1.getGetTextCallCount());
+        Assertions.assertEquals(0, paragraph2.getGetTextCallCount());
+        Assertions.assertEquals(2, appearanceStyle.getGetFontCallCount()); // Called for each paragraph's getLines
+        Assertions.assertEquals(2, appearanceStyle.getGetFontSizeCallCount()); // Called for each paragraph's getLines
+        Assertions.assertEquals(0, appearanceStyle.getTextAlignmentCallCount());
+        Assertions.assertEquals(0, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(0, contents.getShowTextCallCount());
+    }
+
+    @Test
+    void format_throwsIllegalArgumentException_fromGetLines() {
+        // Setup: receiver with textContent configured to return a List containing one Paragraph.
+        // wrapLines = true. paragraph.getLines() is configured to throw IllegalArgumentException.
+        MockParagraph paragraph = new MockParagraph("Text that causes error");
+        paragraph.setGetLinesException(new IllegalArgumentException("Invalid line parameters"));
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        MockPDFont font = new MockPDFont(100);
+        float fontSize = 12;
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.LEFT);
+        MockPDAppearanceContentStream contents;
+        try {
+            contents = new MockPDAppearanceContentStream();
+        } catch (IOException e) {
+            Assertions.fail("Failed to create MockPDAppearanceContentStream: " + e.getMessage());
+            return;
+        }
+        float width = 200;
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                0, 0, width, 100,
+                true, // wrapLines = true
+                textContent);
+
+        // Assertions: Assertions.assertThrows(IllegalArgumentException.class, () -> formatter.format()).
+        Assertions.assertThrows(IllegalArgumentException.class, () -> formatter.format());
+
+        // Verify calls up to the exception point
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetLinesCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(0, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(0, contents.getShowTextCallCount());
+    }
+
+    @Test
+    void format_throwsIOException_fromContentsNewLineAtOffset() {
+        // Setup: receiver with textContent configured to return a List containing one Paragraph.
+        // wrapLines = false. appearanceStyle, width, horizontalOffset, verticalOffset, FONTSCALE are configured as in Test 4.
+        // contents.newLineAtOffset(float, float) is configured to throw IOException.
+        String paragraphText = "Some text";
+        MockParagraph paragraph = new MockParagraph(paragraphText);
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        float horizontalOffset = 10;
+        float verticalOffset = 20;
+        float width = 100;
+        float fontSize = 12;
+        float lineWidth = 50; // lineWidth < width
+        MockPDFont font = new MockPDFont(lineWidth * FONTSCALE / fontSize);
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.CENTER);
+        MockPDAppearanceContentStream contents;
+        try {
+            contents = new MockPDAppearanceContentStream();
+            contents.setNewLineAtOffsetException(new IOException("Failed to set new line offset"));
+        } catch (IOException e) {
+            Assertions.fail("Failed to create MockPDAppearanceContentStream: " + e.getMessage());
+            return;
+        }
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                horizontalOffset, verticalOffset, width, 100,
+                false, // wrapLines = false
+                textContent);
+
+        // Assertions: Assertions.assertThrows(IOException.class, () -> formatter.format()).
+        Assertions.assertThrows(IOException.class, () -> formatter.format());
+
+        // Verify calls up to the exception point
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetTextCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, font.getGetStringWidthCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getTextAlignmentCallCount());
+        Assertions.assertEquals(1, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(0, contents.getShowTextCallCount());
+    }
+
+    @Test
+    void format_throwsIOException_fromContentsShowText() {
+        // Setup: receiver with textContent configured to return a List containing one Paragraph.
+        // wrapLines = false. appearanceStyle, width, horizontalOffset, verticalOffset, FONTSCALE are configured as in Test 4.
+        // contents.showText(String) is configured to throw IOException.
+        String paragraphText = "Some text";
+        MockParagraph paragraph = new MockParagraph(paragraphText);
+        MockTextContent textContent = new MockTextContent(Collections.singletonList(paragraph));
+        float horizontalOffset = 10;
+        float verticalOffset = 20;
+        float width = 100;
+        float fontSize = 12;
+        float lineWidth = 50; // lineWidth < width
+        MockPDFont font = new MockPDFont(lineWidth * FONTSCALE / fontSize);
+        MockAppearanceStyle appearanceStyle = new MockAppearanceStyle(font, fontSize, PlainText.TextAlignment.CENTER);
+        MockPDAppearanceContentStream contents;
+        try {
+            contents = new MockPDAppearanceContentStream();
+            contents.setShowTextException(new IOException("Failed to show text"));
+        } catch (IOException e) {
+            Assertions.fail("Failed to create MockPDAppearanceContentStream: " + e.getMessage());
+            return;
+        }
+
+        PlainTextFormatter formatter = new PlainTextFormatter(
+                contents,
+                appearanceStyle,
+                horizontalOffset, verticalOffset, width, 100,
+                false, // wrapLines = false
+                textContent);
+
+        // Assertions: Assertions.assertThrows(IOException.class, () -> formatter.format()).
+        Assertions.assertThrows(IOException.class, () -> formatter.format());
+
+        // Verify calls up to the exception point
+        Assertions.assertEquals(1, textContent.getGetParagraphsCallCount());
+        Assertions.assertEquals(1, paragraph.getGetTextCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontCallCount());
+        Assertions.assertEquals(1, font.getGetStringWidthCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getGetFontSizeCallCount());
+        Assertions.assertEquals(1, appearanceStyle.getTextAlignmentCallCount());
+        Assertions.assertEquals(1, contents.getNewLineAtOffsetCallCount());
+        Assertions.assertEquals(1, contents.getShowTextCallCount());
+    }
+}

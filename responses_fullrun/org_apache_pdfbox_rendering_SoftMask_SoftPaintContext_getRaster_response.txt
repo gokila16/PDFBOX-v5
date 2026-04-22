@@ -1,0 +1,338 @@
+package org.apache.pdfbox.rendering.SoftMask;
+
+import java.awt.PaintContext;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.awt.image.ColorModel;
+import java.awt.image.Raster;
+import java.awt.image.WritableRaster;
+import java.io.IOException;
+import org.apache.commons.logging.Log;
+import org.apache.pdfbox.pdmodel.common.function.PDFunction;
+import org.apache.pdfbox.pdmodel.common.function.PDFunctionTypeIdentity;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.awt.Color;
+import java.awt.Paint;
+import java.awt.Transparency;
+import java.awt.image.DataBuffer;
+import java.awt.image.DirectColorModel;
+import java.awt.image.SampleModel;
+import java.awt.image.SinglePixelPackedSampleModel;
+import java.awt.geom.AffineTransform;
+import java.lang.reflect.Field;
+
+public class SoftPaintContext_getRaster_Test {
+
+    // Helper class to capture the last pixel set on a WritableRaster
+    private static class CapturingWritableRaster extends WritableRaster {
+        private int[] capturedPixel;
+        private int capturedX;
+        private int capturedY;
+
+        public CapturingWritableRaster(SampleModel sampleModel, java.awt.Point origin) {
+            super(sampleModel, origin);
+        }
+
+        @Override
+        public void setPixel(int x, int y, int[] iArray) {
+            this.capturedX = x;
+            this.capturedY = y;
+            this.capturedPixel = java.util.Arrays.copyOf(iArray, iArray.length);
+        }
+
+        public int[] getCapturedPixel() {
+            return capturedPixel;
+        }
+
+        public int getCapturedX() {
+            return capturedX;
+        }
+
+        public int getCapturedY() {
+            return capturedY;
+        }
+
+        @Override
+        public WritableRaster createCompatibleWritableRaster(int w, int h) {
+            // For simplicity, return this same capturing raster for the test scenario
+            // In a real scenario, this would create a new raster.
+            return this;
+        }
+
+        // Minimal overrides for Raster functionality needed by SoftPaintContext
+        @Override
+        public int[] getPixel(int x, int y, int[] iArray) {
+            // Not expected to be called on outputRaster in this context
+            return super.getPixel(x, y, iArray);
+        }
+    }
+
+    // Helper class for a simple input raster
+    private static class MockInputRaster extends Raster {
+        private final int[] pixelDataToReturn;
+
+        protected MockInputRaster(SampleModel sampleModel, java.awt.Point origin, int[] pixelData) {
+            super(sampleModel, origin);
+            this.pixelDataToReturn = pixelData;
+        }
+
+        @Override
+        public int[] getPixel(int x, int y, int[] iArray) {
+            if (x == 0 && y == 0) { // Only for the specific pixel (0,0) in the test
+                System.arraycopy(pixelDataToReturn, 0, iArray, 0, pixelDataToReturn.length);
+            } else {
+                java.util.Arrays.fill(iArray, 0); // Default for other pixels
+            }
+            return iArray;
+        }
+
+        @Override
+        public Raster createChild(int x, int y, int width, int height, int childMinX, int childMinY, int[] bandList) {
+            return null; // Not used in this test
+        }
+
+        @Override
+        public WritableRaster createCompatibleWritableRaster(int w, int h) {
+            return null; // Not used in this test
+        }
+    }
+
+    // Helper class for a simple mask raster
+    private static class MockMaskRaster extends Raster {
+        private final int grayValueToReturn;
+
+        protected MockMaskRaster(SampleModel sampleModel, java.awt.Point origin, int grayValue) {
+            super(sampleModel, origin);
+            this.grayValueToReturn = grayValue;
+        }
+
+        @Override
+        public int[] getPixel(int x, int y, int[] iArray) {
+            // Always return the specified gray value for any pixel requested
+            if (iArray == null || iArray.length == 0) {
+                throw new IllegalArgumentException("iArray must not be null or empty");
+            }
+            iArray[0] = grayValueToReturn;
+            return iArray;
+        }
+
+        @Override
+        public Raster createChild(int x, int y, int width, int height, int childMinX, int childMinY, int[] bandList) {
+            return null; // Not used in this test
+        }
+
+        @Override
+        public WritableRaster createCompatibleWritableRaster(int w, int h) {
+            return null; // Not used in this test
+        }
+    }
+
+    // Helper for a simple ColorModel
+    private static class MockColorModel extends DirectColorModel {
+        public MockColorModel() {
+            super(32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000); // ARGB
+        }
+
+        @Override
+        public int getNumComponents() {
+            return 4; // RGBA
+        }
+
+        @Override
+        public int getNumColorComponents() {
+            return 3; // RGB
+        }
+
+        @Override
+        public boolean isAlphaPremultiplied() {
+            return false;
+        }
+
+        @Override
+        public int getTransferType() {
+            return DataBuffer.TYPE_INT;
+        }
+
+        @Override
+        public int getAlpha(Object inData) {
+            if (inData instanceof int[]) {
+                return ((int[]) inData)[3]; // Alpha is at index 3
+            }
+            return 0;
+        }
+
+        @Override
+        public int getRGB(Object inData) {
+            if (inData instanceof int[]) {
+                int[] pixel = (int[]) inData;
+                return (pixel[3] << 24) | (pixel[0] << 16) | (pixel[1] << 8) | pixel[2];
+            }
+            return 0;
+        }
+
+        // This method will be overridden in test setups to return the specific CapturingWritableRaster
+        @Override
+        public WritableRaster createCompatibleWritableRaster(int w, int h) {
+            SampleModel sm = new SinglePixelPackedSampleModel(DataBuffer.TYPE_INT, w, h, new int[]{0xFF0000, 0xFF00, 0xFF, 0xFF000000});
+            return new CapturingWritableRaster(sm, new java.awt.Point(0, 0));
+        }
+    }
+
+    // Helper for a simple PaintContext that returns our mockInputRaster
+    private static class MockPaintContext implements PaintContext {
+        private final Raster rasterToReturn;
+        private final ColorModel colorModel;
+
+        public MockPaintContext(Raster rasterToReturn, ColorModel colorModel) {
+            this.rasterToReturn = rasterToReturn;
+            this.colorModel = colorModel;
+        }
+
+        @Override
+        public void dispose() {
+            // No-op
+        }
+
+        @Override
+        public ColorModel getColorModel() {
+            return colorModel;
+        }
+
+        @Override
+        public Raster getRaster(int x, int y, int w, int h) {
+            return rasterToReturn;
+        }
+    }
+
+    // Helper for a simple Paint that returns our MockPaintContext
+    private static class MockPaint extends Color {
+        private final Raster mockInputRaster;
+        private final ColorModel mockColorModel;
+
+        public MockPaint(Raster mockInputRaster, ColorModel mockColorModel) {
+            super(0, 0, 0); // Dummy color
+            this.mockInputRaster = mockInputRaster;
+            this.mockColorModel = mockColorModel;
+        }
+
+        @Override
+        public PaintContext createContext(ColorModel cm, Rectangle2D deviceBounds, AffineTransform xform, AffineTransform transform) {
+            return new MockPaintContext(mockInputRaster, mockColorModel);
+        }
+    }
+
+    // Helper for a no-op Log
+    private static class NoOpLog implements Log {
+        @Override public boolean isDebugEnabled() { return false; }
+        @Override public boolean isErrorEnabled() { return false; }
+        @Override public boolean isFatalEnabled() { return false; }
+        @Override public boolean isInfoEnabled() { return false; }
+        @Override public boolean isTraceEnabled() { return false; }
+        @Override public boolean isWarnEnabled() { return false; }
+        @Override public void debug(Object message) {}
+        @Override public void debug(Object message, Throwable t) {}
+        @Override public void error(Object message) {}
+        @Override public void error(Object message, Throwable t) {}
+        @Override public void fatal(Object message) {}
+        @Override public void fatal(Object message, Throwable t) {}
+        @Override public void info(Object message) {}
+        @Override public void info(Object message, Throwable t) {}
+        @Override public void trace(Object message) {}
+        @Override public void trace(Object message, Throwable t) {}
+        @Override public void warn(Object message) {}
+        @Override public void warn(Object message, Throwable t) {}
+    }
+
+
+    @Test
+    public void getRaster_transferFunctionIsNull_pixelWithinMask() {
+        // Scenario: Verifies that when `transferFunction` is null and the pixel is within mask bounds, the alpha value is adjusted by `g / 255f`.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (false)
+        // Setup:
+        int x1 = 0;
+        int y1 = 0;
+        int w = 1;
+        int h = 1;
+
+        // Initial alpha for input pixel
+        int initialAlpha = 100;
+        int[] inputPixelDataTemplate = new int[]{255, 255, 255, initialAlpha};
+
+        // Mock ColorModel
+        MockColorModel mockColorModel = new MockColorModel() {
+            @Override
+            public WritableRaster createCompatibleWritableRaster(int w, int h) {
+                // This method is called by SoftPaintContext to create the output raster
+                // We need to return our capturing raster here.
+                SampleModel sm = new SinglePixelPackedSampleModel(DataBuffer.TYPE_INT, w, h, new int[]{0xFF0000, 0xFF00, 0xFF, 0xFF000000});
+                return new CapturingWritableRaster(sm, new java.awt.Point(0, 0));
+            }
+        };
+
+        // Mock Input Raster
+        SampleModel inputSm = new SinglePixelPackedSampleModel(DataBuffer.TYPE_INT, w, h, new int[]{0xFF0000, 0xFF00, 0xFF, 0xFF000000});
+        Raster mockInputRaster = new MockInputRaster(inputSm, new java.awt.Point(0, 0), inputPixelDataTemplate);
+
+        // Mock Output Raster (will be created by mockColorModel.createCompatibleWritableRaster)
+        CapturingWritableRaster mockOutputRaster = (CapturingWritableRaster) mockColorModel.createCompatibleWritableRaster(w, h);
+
+        // Mock Mask
+        BufferedImage mockMask = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB); // Configured with width=2, height=2
+        int maskGrayValue = 128;
+        SampleModel maskSm = new SinglePixelPackedSampleModel(DataBuffer.TYPE_BYTE, mockMask.getWidth(), mockMask.getHeight(), new int[]{0xFF}); // Grayscale
+        Raster mockMaskRaster = new MockMaskRaster(maskSm, new java.awt.Point(0, 0), maskGrayValue);
+        mockMask.setData(mockMaskRaster); // Set the mock raster to the BufferedImage
+
+        Rectangle2D mockBboxDevice = new Rectangle2D.Float(0, 0, 0, 0); // Configured so getX()=0, getY()=0
+        PDFunction transferFunction = null;
+        int bc = 255; // Assume SoftPaintContext field bc is 255
+        Log mockLog = new NoOpLog();
+        AffineTransform xform = new AffineTransform();
+        Paint mockPaint = new MockPaint(mockInputRaster, mockColorModel); // Paint needs to return a PaintContext that returns mockInputRaster
+
+        // Construct the receiver (SoftPaintContext)
+        SoftPaintContext receiver = new SoftPaintContext(mockColorModel, mockBboxDevice, xform, mockPaint, mockMask, transferFunction, bc, mockLog);
+
+        // Method calls:
+        Raster resultRaster = receiver.getRaster(x1, y1, w, h);
+
+        // Assertions:
+        Assertions.assertNotNull(resultRaster);
+        Assertions.assertEquals(w, resultRaster.getWidth());
+        Assertions.assertEquals(h, resultRaster.getHeight());
+        // Assert that mockOutputRaster.setPixel(0, 0, pixelOutput) was called with pixelOutput[3] = Math.round(100 * (128 / 255f))
+        Assertions.assertNotNull(mockOutputRaster.getCapturedPixel());
+        Assertions.assertEquals(0, mockOutputRaster.getCapturedX());
+        Assertions.assertEquals(0, mockOutputRaster.getCapturedY());
+        int expectedAlpha = Math.round(initialAlpha * (maskGrayValue / 255f));
+        Assertions.assertEquals(expectedAlpha, mockOutputRaster.getCapturedPixel()[3]);
+    }
+
+    @Test
+    public void getRaster_transferFunctionIsNull_pixelOutsideMask() {
+        // Scenario: Verifies that when `transferFunction` is null and the pixel is outside mask bounds, the alpha value is adjusted by `bc / 255f`.
+        // Covers branches: Branch 1 (false), Branch 2 (false)
+        // Setup:
+        int x1 = 0;
+        int y1 = 0;
+        int w = 1;
+        int h = 1;
+
+        // Initial alpha for input pixel
+        int initialAlpha = 100;
+        int[] inputPixelDataTemplate = new int[]{255, 255, 255, initialAlpha};
+
+        // Mock ColorModel
+        MockColorModel mockColorModel = new MockColorModel() {
+            @Override
+            public WritableRaster createCompatibleWritableRaster(int w, int h) {
+                SampleModel sm = new SinglePixelPackedSampleModel(DataBuffer.TYPE_INT, w, h, new int[]{0xFF0000, 0xFF00, 0xFF, 0xFF000000});
+                return new CapturingWritableRaster(sm, new java.awt.Point(0, 0));
+            }
+        };
+
+        // Mock Input Raster
+        SampleModel inputSm = new SinglePixelPackedSampleModel(DataBuffer.TYPE_INT, w, h, new int[]{0xFF0000, 0xFF00, 0xFF, 0xFF000000});
+        Raster mockInputRaster = new MockInputRaster(inputSm, new java.awt

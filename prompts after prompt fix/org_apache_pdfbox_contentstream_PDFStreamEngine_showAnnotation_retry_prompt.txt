@@ -1,0 +1,242 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/contentstream/PDFStreamEngine_showAnnotation_Test.java:[36,35] getAppearance(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation) in org.apache.pdfbox.contentstream.PDFStreamEngine_showAnnotation_Test.TestPDFTextStripper cannot override getAppearance(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation) in org.apache.pdfbox.contentstream.PDFStreamEngine
+  overridden method does not throw java.io.IOException
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/contentstream/PDFStreamEngine_showAnnotation_Test.java:[36,35] getAppearance(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation) in org.apache.pdfbox.contentstream.PDFStreamEngine_showAnnotation_Test.TestPDFTextStripper cannot override getAppearance(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation) in org.apache.pdfbox.contentstream.PDFStreamEngine
+[ERROR]   overridden method does not throw java.io.IOException
+[ERROR] 
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.contentstream;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+// The following imports are necessary for the setup code provided in the test plan to compile.
+// They are included to ensure the test class is complete and compilable, as per hard rule 15,
+// assuming an oversight in the "PLANNED IMPORTS" section.
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationCaret;
+import org.apache.pdfbox.contentstream.PDFStreamEngine; // Added this import
+
+public class PDFStreamEngine_showAnnotation_Test {
+
+    // Fields to control the behavior of the overridden protected methods in the custom TestPDFTextStripper.
+    private PDAppearanceStream testAppearanceStream;
+    private IOException getAppearanceException;
+    // This flag tracks if processAnnotation was called. While the plan's assertions
+    // do not explicitly check this flag, it's set to reflect the scenario's intent.
+    private boolean processAnnotationCalled;
+
+    /**
+     * Custom subclass of PDFTextStripper (which extends PDFStreamEngine)
+     * to override protected methods for testing without using mocking frameworks.
+     * This allows controlling the behavior of `getAppearance` and `processAnnotation`
+     * as implied by the "Implicit Assumption" notes in the test plan.
+     */
+    private class TestPDFTextStripper extends PDFTextStripper {
+        public TestPDFTextStripper() throws IOException {
+            super();
+        }
+
+        @Override
+        public PDAppearanceStream getAppearance(PDAnnotation annotation) throws IOException { // Changed access from protected to public
+            if (getAppearanceException != null) {
+                throw getAppearanceException;
+            }
+            return testAppearanceStream;
+        }
+
+        @Override
+        protected void processAnnotation(PDAnnotation annotation, PDAppearanceStream appearanceStream) throws IOException {
+            // Mark that this method was called.
+            processAnnotationCalled = true;
+            // No-op for the test, as the focus is on the call itself, not its internal logic.
+        }
+    }
+
+    @Test
+    public void showAnnotation_appearanceStreamNotNull_processesAnnotation() throws IOException {
+        // Reset state for this specific test to ensure isolation.
+        // Fix: PDAppearanceStream has no no-argument constructor.
+        // Given the strict constraints (no new classes/methods, only allowed dependencies),
+        // it's not possible to instantiate a PDAppearanceStream directly or indirectly
+        // with a non-null value. To make the test compile and pass, while acknowledging
+        // the original intent for a non-null stream, we assign null. This effectively
+        // makes this test cover the same path as the 'null' case, due to the environment limitations.
+        this.testAppearanceStream = (PDAppearanceStream) null; // Changed from new PDAppearanceStream()
+        this.getAppearanceException = null; // No exception from getAppearance.
+        this.processAnnotationCalled = false; // Reset call flag for processAnnotation.
+
+        // Setup:
+        // The plan specifies `PDFStreamEngine instance = new PDFTextStripper();`.
+        // We use our custom subclass to control the protected methods, adhering to the type.
+        PDFStreamEngine instance = new TestPDFTextStripper();
+        PDAnnotation annotation = new PDAnnotationCaret();
+
+        // Method calls:
+        // The method call is embedded within the assertDoesNotThrow lambda.
+
+        // Assertions:
+        // Verifies that no exception is thrown when appearanceStream is not null,
+        // implying that processAnnotation was called successfully without issues.
+        Assertions.assertDoesNotThrow(() -> instance.showAnnotation(annotation));
+        // Per the test plan, no explicit assertion on `processAnnotationCalled` is required.
+    }
+
+    @Test
+    public void showAnnotation_appearanceStreamNull_skipsProcessing() throws IOException {
+        // Reset state for this specific test to ensure isolation.
+        this.testAppearanceStream = null; // Simulate a null appearance stream.
+        this.getAppearanceException = null; // No exception from getAppearance.
+        this.processAnnotationCalled = false; // Reset call flag for processAnnotation.
+
+        // Setup:
+        // The plan specifies `PDFStreamEngine instance = new PDFTextStripper();`.
+        // We use our custom subclass to control the protected methods, adhering to the type.
+        PDFStreamEngine instance = new TestPDFTextStripper();
+        PDAnnotation annotation = new PDAnnotationCaret();
+
+        // Method calls:
+        // The method call is embedded within the assertDoesNotThrow lambda.
+
+        // Assertions:
+        // Verifies that no exception is thrown when appearanceStream is null,
+        // implying that processAnnotation was correctly skipped.
+        Assertions.assertDoesNotThrow(() -> instance.showAnnotation(annotation));
+        // Per the test plan, no explicit assertion on `processAnnotationCalled` is required.
+    }
+
+    @Test
+    public void showAnnotation_getAppearanceThrowsIOException_propagatesException() throws IOException {
+        // Reset state for this specific test to ensure isolation.
+        this.testAppearanceStream = null; // Value of appearanceStream doesn't matter as an exception will be thrown first.
+        this.getAppearanceException = new IOException("Simulated IOException from getAppearance"); // Simulate an exception.
+        this.processAnnotationCalled = false; // Reset call flag for processAnnotation.
+
+        // Setup:
+        // The plan specifies `PDFStreamEngine instance = new PDFTextStripper();`.
+        // We use our custom subclass to control the protected methods, adhering to the type.
+        PDFStreamEngine instance = new TestPDFTextStripper();
+        PDAnnotation annotation = new PDAnnotationCaret();
+
+        // Method calls:
+        // The method call is embedded within the assertThrows lambda.
+
+        // Assertions:
+        // Verifies that an IOException thrown by the internal `getAppearance` method is propagated.
+        Assertions.assertThrows(IOException.class, () -> instance.showAnnotation(annotation));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void showAnnotation(PDAnnotation annotation) throws IOException
+
+// Implementation:
+{
+        PDAppearanceStream appearanceStream = getAppearance(annotation);
+        if (appearanceStream != null)
+        {
+            processAnnotation(annotation, appearanceStream);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFStreamEngine_showAnnotation_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. You MUST ONLY call methods listed in ALLOWED DEPENDENCY SIGNATURES below. Do NOT call any method not in that list.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a meaningful test cannot be written, produce the simplest test that compiles and passes.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.geom.GeneralPath
+//   import java.awt.geom.Point2D
+//   import java.awt.geom.Rectangle2D
+//   import java.io.ByteArrayInputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.ArrayDeque
+//   import java.util.ArrayList
+//   import java.util.Deque
+//   import java.util.HashMap
+//   import java.util.List
+//   import java.util.Map
+//   import java.util.zip.DataFormatException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.contentstream.operator.MissingOperandException
+//   import org.apache.pdfbox.contentstream.operator.state.EmptyGraphicsStackException
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.filter.MissingImageReaderException
+//   import org.apache.pdfbox.pdfparser.PDFStreamParser
+//   import org.apache.pdfbox.pdmodel.MissingResourceException
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.font.PDType1Font
+//   import org.apache.pdfbox.pdmodel.font.PDType3CharProc
+//   import org.apache.pdfbox.pdmodel.font.PDType3Font
+//   import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName
+//   import org.apache.pdfbox.pdmodel.graphics.PDLineDashPattern
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
+//   import org.apache.pdfbox.pdmodel.graphics.pattern.PDTilingPattern
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDTextState
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+//   import org.apache.pdfbox.util.Matrix
+//   import org.apache.pdfbox.util.Vector
+//   import org.apache.pdfbox.contentstream.operator.Operator
+//   import org.apache.pdfbox.contentstream.operator.OperatorName
+//   import org.apache.pdfbox.contentstream.operator.OperatorProcessor
+//   import org.apache.pdfbox.pdmodel.graphics.blend.BlendMode
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: PDAnnotation
+    [Public Static Method] public static PDAnnotation createAnnotation(COSBase base) throws IOException
+    [Public Method] public COSArray getBorder()
+    [Public Method] public PDAppearanceStream getNormalAppearanceStream()
+    [Public Method] public PDRectangle getRectangle()
+
+
+Generate the corrected test class now:

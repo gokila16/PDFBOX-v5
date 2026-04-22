@@ -1,0 +1,105 @@
+Here is a JUnit 5 test class named `PDFObjectStreamParser_parseObject_Test` that tests the `parseObject` method. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdfparser;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+class PDFObjectStreamParser_parseObject_Test {
+
+    private PDFObjectStreamParser pdfObjectStreamParser;
+    private SourceMock sourceMock;
+
+    @BeforeEach
+    void setUp() {
+        sourceMock = new SourceMock();
+        pdfObjectStreamParser = new PDFObjectStreamParser(sourceMock);
+    }
+
+    @Test
+    void testParseObject_WhenObjectExists_ShouldReturnParsedObject() throws IOException {
+        // Arrange
+        long objectNumber = 1;
+        COSBase expectedObject = new COSBase(); // Assuming COSBase has a default constructor
+        Map<Long, Integer> objectNumbers = new HashMap<>();
+        objectNumbers.put(objectNumber, 10); // Mocking the offset for the object
+        pdfObjectStreamParser.setObjectNumbers(objectNumbers);
+        sourceMock.setPosition(0); // Set initial position
+        sourceMock.setMockedObject(expectedObject); // Set the expected object to be returned
+
+        // Act
+        COSBase actualObject = pdfObjectStreamParser.parseObject(objectNumber);
+
+        // Assert
+        assertNotNull(actualObject, "The parsed object should not be null when the object exists.");
+    }
+
+    @Test
+    void testParseObject_WhenObjectDoesNotExist_ShouldReturnNull() throws IOException {
+        // Arrange
+        long objectNumber = 2; // This object number does not exist in the mock
+        Map<Long, Integer> objectNumbers = new HashMap<>();
+        objectNumbers.put(1L, 10); // Only object number 1 exists
+        pdfObjectStreamParser.setObjectNumbers(objectNumbers);
+        sourceMock.setPosition(0); // Set initial position
+
+        // Act
+        COSBase actualObject = pdfObjectStreamParser.parseObject(objectNumber);
+
+        // Assert
+        assertNull(actualObject, "The parsed object should be null when the object does not exist.");
+    }
+
+    // Mock class to simulate the behavior of the source
+    private static class SourceMock {
+        private long position;
+        private COSBase mockedObject;
+
+        public void setPosition(long position) {
+            this.position = position;
+        }
+
+        public long getPosition() {
+            return position;
+        }
+
+        public void skip(int offset) {
+            position += offset; // Simulate skipping in the source
+        }
+
+        public void close() {
+            // Simulate closing the source
+        }
+
+        public void setMockedObject(COSBase mockedObject) {
+            this.mockedObject = mockedObject;
+        }
+
+        public COSBase parseDirObject() {
+            return mockedObject; // Return the mocked object when parsing
+        }
+    }
+}
+```
+
+### Explanation:
+1. **Test Class Name**: The class is named `PDFObjectStreamParser_parseObject_Test` as required.
+2. **Package**: The package is set to `org.apache.pdfbox.pdfparser`.
+3. **Setup Method**: The `setUp` method initializes the `PDFObjectStreamParser` and a mock source before each test.
+4. **Test Cases**:
+   - `testParseObject_WhenObjectExists_ShouldReturnParsedObject`: Tests that when a valid object number is provided, the method returns a non-null parsed object.
+   - `testParseObject_WhenObjectDoesNotExist_ShouldReturnNull`: Tests that when an invalid object number is provided, the method returns null.
+5. **Assertions**: The tests use `assertNotNull` and `assertNull` to verify the correctness of the method's output.
+6. **Mocking**: A simple `SourceMock` class simulates the behavior of the source, allowing control over the position and the object returned by `parseDirObject`. 
+
+This test class can be compiled and run as a standalone JUnit 5 test.

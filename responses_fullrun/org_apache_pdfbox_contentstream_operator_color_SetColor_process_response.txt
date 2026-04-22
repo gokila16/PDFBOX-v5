@@ -1,0 +1,166 @@
+```java
+package org.apache.pdfbox.contentstream.operator.color;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary; // Added for PDPattern constructor fix
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.pdmodel.graphics.color.PDPattern;
+// import org.apache.pdfbox.contentstream.operator.color.SetNonStrokingColor; // Class is in the same package
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class SetColor_process_Test {
+
+    /**
+     * A testable subclass of SetNonStrokingColor to allow mocking protected methods
+     * and capturing internal state for assertions.
+     */
+    static class TestableSetNonStrokingColor extends SetNonStrokingColor {
+        // Fields for mocking protected method behavior
+        IOException getColorSpaceException;
+        PDColorSpace mockColorSpace;
+        boolean mockCheckArrayTypesClassResult;
+
+        // Fields for capturing protected method calls
+        boolean setColorCalled = false;
+        PDColor lastSetColor;
+
+        TestableSetNonStrokingColor(PDFStreamEngine context) {
+            super(context);
+        }
+
+        @Override
+        protected PDColorSpace getColorSpace() throws IOException {
+            if (getColorSpaceException != null) {
+                throw getColorSpaceException;
+            }
+            if (mockColorSpace != null) {
+                return mockColorSpace;
+            }
+            // Fallback to super implementation if not explicitly mocked
+            return super.getColorSpace();
+        }
+
+        @Override
+        protected void setColor(PDColor color) {
+            this.setColorCalled = true;
+            this.lastSetColor = color;
+            // Do not call super.setColor() to avoid modifying the engine's actual state
+        }
+
+        @Override
+        protected boolean checkArrayTypesClass(List<? extends COSBase> arguments, Class<?> type) {
+            // Return the mocked result for checkArrayTypesClass
+            return mockCheckArrayTypesClassResult;
+        }
+    }
+
+    @Test
+    void processThrowsIOExceptionWhenGetColorSpaceFails() {
+        PDFStreamEngine context = new PDFStreamEngine(new PDPage());
+        TestableSetNonStrokingColor receiver = new TestableSetNonStrokingColor(context);
+        receiver.getColorSpaceException = new IOException("Test IOException");
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+
+        assertThrows(IOException.class, () -> receiver.process(operator, arguments));
+    }
+
+    @Test
+    void processWithPatternColorSpace() throws IOException {
+        PDFStreamEngine context = new PDFStreamEngine(new PDPage());
+        TestableSetNonStrokingColor receiver = new TestableSetNonStrokingColor(context);
+        // Corrected from new COSArray() to new COSDictionary() as PDPattern requires COSDictionary
+        PDPattern mockPattern = new PDPattern(new COSDictionary()); 
+        receiver.mockColorSpace = mockPattern;
+        receiver.mockCheckArrayTypesClassResult = true; // This value should not matter for this path
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        arguments.add(COSNumber.get("1"));
+        arguments.add(COSNumber.get("2"));
+
+        receiver.process(operator, arguments);
+
+        assertTrue(receiver.setColorCalled);
+        assertNotNull(receiver.lastSetColor);
+        assertEquals(mockPattern, receiver.lastSetColor.getColorSpace());
+        COSArray expectedArray = new COSArray();
+        expectedArray.addAll(arguments);
+        assertEquals(expectedArray.toCOSNumberFloatList(), receiver.lastSetColor.toCOSArray().toCOSNumberFloatList());
+    }
+
+    @Test
+    void processThrowsMissingOperandException() {
+        PDFStreamEngine context = new PDFStreamEngine(new PDPage());
+        TestableSetNonStrokingColor receiver = new TestableSetNonStrokingColor(context);
+        PDDeviceRGB mockColorSpace = new PDDeviceRGB(); // getNumberOfComponents() returns 3
+        receiver.mockColorSpace = mockColorSpace;
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        arguments.add(COSNumber.get("1")); // Only 1 argument, less than 3 components
+
+        assertThrows(MissingOperandException.class, () -> receiver.process(operator, arguments));
+        assertFalse(receiver.setColorCalled);
+    }
+
+    @Test
+    void processSetsInvalidColorWhenCheckFails() throws IOException {
+        PDFStreamEngine context = new PDFStreamEngine(new PDPage());
+        TestableSetNonStrokingColor receiver = new TestableSetNonStrokingColor(context);
+        PDDeviceRGB mockColorSpace = new PDDeviceRGB(); // getNumberOfComponents() returns 3
+        receiver.mockColorSpace = mockColorSpace;
+        receiver.mockCheckArrayTypesClassResult = false;
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        arguments.add(COSNumber.get("1"));
+        arguments.add(COSNumber.get("2"));
+        arguments.add(COSNumber.get("3")); // 3 arguments, matches 3 components
+
+        receiver.process(operator, arguments);
+
+        assertTrue(receiver.setColorCalled);
+        assertNotNull(receiver.lastSetColor);
+        assertEquals(0, receiver.lastSetColor.getComponents().length);
+        assertNull(receiver.lastSetColor.getColorSpace());
+    }
+
+    @Test
+    void processSetsColorWhenCheckPasses() throws IOException {
+        PDFStreamEngine context = new PDFStreamEngine(new PDPage());
+        TestableSetNonStrokingColor receiver = new TestableSetNonStrokingColor(context);
+        PDDeviceRGB mockColorSpace = new PDDeviceRGB(); // getNumberOfComponents() returns 3
+        receiver.mockColorSpace = mockColorSpace;
+        receiver.mockCheckArrayTypesClassResult = true;
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        arguments.add(COSNumber.get("1"));
+        arguments.add(COSNumber.get("2"));
+        arguments.add(COSNumber.get("3")); // 3 arguments, matches 3 components
+
+        receiver.process(operator, arguments);
+
+        assertTrue(receiver.setColorCalled);
+        assertNotNull(receiver.lastSetColor);
+        assertEquals(mockColorSpace, receiver.lastSetColor.getColorSpace());
+        COSArray expectedArray = new COSArray();
+        expectedArray.addAll(arguments);
+        assertEquals(expectedArray.toCOSNumberFloatList(), receiver.lastSetColor.toCOSArray().toCOSNumberFloatList());
+    }
+}
+```

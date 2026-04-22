@@ -1,0 +1,66 @@
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.PDLineDashPattern;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDBorderStyleDictionary;
+
+public class PDBorderStyleDictionary_getDashStyle_Test {
+
+    @Test
+    public void getDashStyle_noExistingDashPattern_createsDefault() throws Exception {
+        // Scenario: The underlying COSDictionary does not contain a dash pattern entry for COSName.D,
+        // leading to the creation and storage of a default dash pattern.
+        // Covers branches: Branch 1 (true path)
+
+        // Setup:
+        PDBorderStyleDictionary instance = new PDBorderStyleDictionary();
+        COSDictionary cosDictionary = instance.getCOSObject();
+        // Assume that a newly constructed PDBorderStyleDictionary's internal COSDictionary does not contain COSName.D.
+
+        // Method calls:
+        PDLineDashPattern result = instance.getDashStyle();
+        // PDLineDashPattern.getCOSObject() returns COSBase, which is then cast to COSArray for comparison.
+        COSArray resultCOSBase = (COSArray) result.getCOSObject();
+        COSArray storedDashArray = cosDictionary.getCOSArray(COSName.D);
+
+        // Assertions:
+        assertNotNull(result);
+        assertNotNull(storedDashArray);
+        assertSame(storedDashArray, resultCOSBase); // Verify the returned PDLineDashPattern wraps the COSArray that was stored in the dictionary.
+        assertSame(COSInteger.THREE, storedDashArray.getObject(0)); // Verify the content of the stored array.
+    }
+
+    @Test
+    public void getDashStyle_withExistingDashPattern_returnsExisting() throws Exception {
+        // Scenario: The underlying COSDictionary already contains a dash pattern entry for COSName.D,
+        // which is then retrieved and returned without modification.
+        // Covers branches: Branch 1 (false path)
+
+        // Setup:
+        PDBorderStyleDictionary instance = new PDBorderStyleDictionary();
+        COSDictionary cosDictionary = instance.getCOSObject();
+        COSArray initialDashArray = new COSArray();
+        initialDashArray.add(COSInteger.THREE);
+        cosDictionary.setItem(COSName.D, initialDashArray);
+
+        // Method calls:
+        PDLineDashPattern result = instance.getDashStyle();
+        // PDLineDashPattern.getCOSObject() returns COSBase, which is then cast to COSArray for comparison.
+        COSArray resultCOSBase = (COSArray) result.getCOSObject();
+        COSArray finalStoredDashArray = cosDictionary.getCOSArray(COSName.D);
+
+        // Assertions:
+        assertNotNull(result);
+        assertNotNull(finalStoredDashArray);
+        assertSame(initialDashArray, finalStoredDashArray); // Verify the dictionary was not modified (same COSArray instance).
+        assertSame(initialDashArray, resultCOSBase); // Verify the returned PDLineDashPattern wraps the original COSArray.
+        assertSame(COSInteger.THREE, finalStoredDashArray.getObject(0)); // Verify the content of the array.
+    }
+}
+```

@@ -1,0 +1,135 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.Closeable
+- java.io.IOException
+- java.util.ArrayList
+- java.util.HashMap
+- java.util.List
+- java.util.Map
+- java.util.Map.Entry
+- java.util.stream.Collectors
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.io.IOUtils
+- org.apache.pdfbox.io.RandomAccessStreamCache
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. closeMethodShouldCloseAllResourcesSuccessfully
+   Scenario: Verifies that the close method successfully closes all resources without throwing an exception.
+   Setup: 
+   - Create a HashMap<COSObject, COSBase> objectPool with at least one COSObject that is not null.
+   - Create a List<COSStream> streams with at least one COSStream.
+   - Create a RandomAccessStreamCache streamCache.
+   Method calls: 
+   - objectPool.put(cosObject, cosBase)
+   - streams.add(cosStream)
+   - RandomAccessStreamCache streamCache = new RandomAccessStreamCache();
+   - close()
+   Assertions: 
+   - Assertions.assertDoesNotThrow(() -> close());
+
+2. closeMethodShouldNotThrowExceptionIfAlreadyClosed
+   Scenario: Verifies that calling close multiple times does not throw an exception.
+   Setup: 
+   - Create a HashMap<COSObject, COSBase> objectPool with at least one COSObject that is not null.
+   - Create a List<COSStream> streams with at least one COSStream.
+   - Create a RandomAccessStreamCache streamCache.
+   - Call close() once to close the resources.
+   Method calls: 
+   - objectPool.put(cosObject, cosBase)
+   - streams.add(cosStream)
+   - RandomAccessStreamCache streamCache = new RandomAccessStreamCache();
+   - close()
+   - close()
+   Assertions: 
+   - Assertions.assertDoesNotThrow(() -> close());
+
+3. closeMethodShouldThrowIOExceptionOnResourceCloseFailure
+   Scenario: Verifies that the close method throws an IOException if an error occurs while closing resources.
+   Setup: 
+   - Create a HashMap<COSObject, COSBase> objectPool with a COSObject that throws IOException when closed.
+   - Create a List<COSStream> streams with a COSStream that throws IOException when closed.
+   Method calls: 
+   - objectPool.put(cosObjectThatThrowsIOException, cosBase)
+   - streams.add(cosStreamThatThrowsIOException)
+   - close()
+   Assertions: 
+   - Assertions.assertThrows(IOException.class, () -> close());
+
+=== METHOD UNDER TEST ===
+Signature: public void close() throws IOException
+
+Implementation:
+{
+        if (closed)
+        {
+            return;
+        }
+
+        // Make sure that:
+        // - first Exception is kept
+        // - all COSStreams are closed
+        // - stream cache is closed
+        // - there's a way to see which errors occurred
+        IOException firstException = null;
+
+        // close all open I/O streams
+        for (COSObject object : objectPool.values())
+        {
+            if (!object.isObjectNull())
+            {
+                COSBase cosObject = object.getObject();
+                if (cosObject instanceof COSStream)
+                {
+                    firstException = IOUtils.closeAndLogException((COSStream) cosObject, LOG,
+                            "COSStream", firstException);
+                }
+            }
+        }
+
+        for (COSStream stream : streams)
+        {
+            firstException = IOUtils.closeAndLogException(stream, LOG, "COSStream", firstException);
+        }
+
+        if (streamCache != null)
+        {
+            firstException = IOUtils.closeAndLogException(streamCache, LOG, "Stream Cache",
+                    firstException);
+        }
+        closed = true;
+
+        // rethrow first exception to keep method contract
+        if (firstException != null)
+        {
+            throw firstException;
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: COSDocument_close_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

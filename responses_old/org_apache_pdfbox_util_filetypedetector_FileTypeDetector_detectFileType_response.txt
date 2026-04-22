@@ -1,0 +1,68 @@
+Here is a JUnit 5 test class for the `detectFileType` method, following your specifications:
+
+```java
+package org.apache.pdfbox.util.filetypedetector;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+
+import static org.mockito.Mockito.*;
+
+class FileTypeDetector_detectFileType_Test {
+
+    @Test
+    void testDetectFileType_WithValidInputStream_ReturnsCorrectFileType() throws IOException {
+        // Arrange
+        byte[] pdfMagicBytes = new byte[] { (byte) 0x25, (byte) 0x50, (byte) 0x44, (byte) 0x46, (byte) 0x2D, (byte) 0x31, (byte) 0x2E, (byte) 0x30 };
+        BufferedInputStream inputStream = new BufferedInputStream(new ByteArrayInputStream(pdfMagicBytes));
+
+        // Act
+        FileType detectedFileType = FileTypeDetector.detectFileType(inputStream);
+
+        // Assert
+        Assertions.assertEquals(FileType.PDF, detectedFileType, "The detected file type should be PDF.");
+    }
+
+    @Test
+    void testDetectFileType_WithInsufficientBytes_ThrowsIOException() {
+        // Arrange
+        byte[] insufficientBytes = new byte[] { (byte) 0x25, (byte) 0x50 }; // Less than 8 bytes
+        BufferedInputStream inputStream = new BufferedInputStream(new ByteArrayInputStream(insufficientBytes));
+
+        // Act & Assert
+        Assertions.assertThrows(IOException.class, () -> {
+            FileTypeDetector.detectFileType(inputStream);
+        }, "An IOException should be thrown when the input stream has insufficient bytes.");
+    }
+
+    @Test
+    void testDetectFileType_WithNonMarkSupportedStream_ThrowsIOException() {
+        // Arrange
+        ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(new byte[] { (byte) 0x25, (byte) 0x50 });
+        BufferedInputStream inputStream = new BufferedInputStream(byteArrayInputStream) {
+            @Override
+            public boolean markSupported() {
+                return false; // Override to simulate non-mark-supported stream
+            }
+        };
+
+        // Act & Assert
+        Assertions.assertThrows(IOException.class, () -> {
+            FileTypeDetector.detectFileType(inputStream);
+        }, "An IOException should be thrown when the input stream does not support mark/reset.");
+    }
+}
+```
+
+### Explanation:
+1. **Test Class Name**: The class is named `FileTypeDetector_detectFileType_Test` as required.
+2. **Package Declaration**: The package is set to `org.apache.pdfbox.util.filetypedetector`.
+3. **Test Methods**:
+   - `testDetectFileType_WithValidInputStream_ReturnsCorrectFileType`: Tests the method with a valid PDF magic number and asserts that the detected file type is `PDF`.
+   - `testDetectFileType_WithInsufficientBytes_ThrowsIOException`: Tests the method with an input stream that has fewer than 8 bytes, expecting an `IOException`.
+   - `testDetectFileType_WithNonMarkSupportedStream_ThrowsIOException`: Tests the method with a non-mark-supported stream, expecting an `IOException`.
+4. **Assertions**: Each test includes meaningful assertions to verify the expected outcomes.

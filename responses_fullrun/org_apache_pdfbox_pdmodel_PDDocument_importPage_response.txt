@@ -1,0 +1,53 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.IOException;
+
+public class PDDocument_importPage_Test {
+
+    @Test
+    void importPage_pageWithNoResources_success() throws IOException {
+        // Setup:
+        PDDocument pdDocument = new PDDocument();
+        PDPage sourcePage = new PDPage();
+        PDRectangle cropBox = new PDRectangle(10, 20, 100, 200);
+        sourcePage.setCropBox(cropBox);
+        PDRectangle mediaBox = new PDRectangle(0, 0, 600, 800);
+        sourcePage.setMediaBox(mediaBox);
+        sourcePage.setRotation(90);
+        // page.getResources() will be null by default for a new PDPage, covering Branch 1 (false).
+        String content = "BT /F1 12 Tf 10 10 Td (Hello World) Tj ET";
+        InputStream contentStream = new ByteArrayInputStream(content.getBytes());
+        PDStream pdStream = new PDStream(pdDocument, contentStream, COSName.FLATE_DECODE);
+        sourcePage.setContents(pdStream);
+
+        // Method calls:
+        PDPage importedPage = pdDocument.importPage(sourcePage);
+
+        // Assertions:
+        assertNotNull(importedPage);
+        assertEquals(sourcePage.getCropBox().getCOSArray().get(0), importedPage.getCropBox().getCOSArray().get(0)); // Verify x coordinate
+        assertEquals(sourcePage.getCropBox().getCOSArray().get(1), importedPage.getCropBox().getCOSArray().get(1)); // Verify y coordinate
+        assertEquals(sourcePage.getCropBox().getCOSArray().get(2), importedPage.getCropBox().getCOSArray().get(2)); // Verify width
+        assertEquals(sourcePage.getCropBox().getCOSArray().get(3), importedPage.getCropBox().getCOSArray().get(3)); // Verify height
+        assertEquals(sourcePage.getMediaBox().getCOSArray().get(0), importedPage.getMediaBox().getCOSArray().get(0)); // Verify x coordinate
+        assertEquals(sourcePage.getMediaBox().getCOSArray().get(1), importedPage.getMediaBox().getCOSArray().get(1)); // Verify y coordinate
+        assertEquals(sourcePage.getMediaBox().getCOSArray().get(2), importedPage.getMediaBox().getCOSArray().get(2)); // Verify width
+        assertEquals(sourcePage.getMediaBox().getCOSArray().get(3), importedPage.getMediaBox().getCOSArray().get(3)); // Verify height
+        assertEquals(sourcePage.getRotation(), importedPage.getRotation());
+        assertNotNull(importedPage.getContents());
+        
+        pdDocument.close(); // Clean up the document
+    }
+}

@@ -1,0 +1,130 @@
+package org.apache.pdfbox.contentstream.operator.color;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.color.PDPattern;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class SetColor_process_Test {
+
+    /**
+     * A minimal abstract receiver class that contains the process method under test
+     * and declares the abstract methods it calls (getColorSpace, setColor, checkArrayTypesClass).
+     * This allows testing the process method in isolation without requiring
+     * external dependencies not listed in PLANNED IMPORTS.
+     */
+    private static abstract class Receiver {
+        // The process method under test, as provided in the prompt
+        public void process(Operator operator, List<COSBase> arguments) throws IOException {
+            PDColorSpace colorSpace = getColorSpace();
+            if (!(colorSpace instanceof PDPattern)) {
+                if (arguments.size() < colorSpace.getNumberOfComponents()) {
+                    throw new MissingOperandException(operator, arguments);
+                }
+                if (!checkArrayTypesClass(arguments, COSNumber.class)) {
+                    // PDFBOX-5851: set an invalid color because Pattern colorspace is missing
+                    // this will produce transparency in PageDrawer
+                    setColor(new PDColor(new float[0], null));
+                    return;
+                }
+            }
+            COSArray array = new COSArray();
+            array.addAll(arguments);
+            setColor(new PDColor(array, colorSpace));
+        }
+
+        // Abstract methods that the process method calls, to be implemented by the test double
+        protected abstract PDColorSpace getColorSpace();
+        protected abstract void setColor(PDColor color);
+
+        /**
+         * A minimal implementation of checkArrayTypesClass to satisfy compilation.
+         * For the specific test case `processWithPatternColorSpace`, this method
+         * is not invoked, so its full correctness is not critical for this test.
+         */
+        protected boolean checkArrayTypesClass(List<COSBase> arguments, Class<?> type) {
+            for (COSBase base : arguments) {
+                if (base != null && !type.isInstance(base)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    /**
+     * A concrete test double for the Receiver class, allowing control over
+     * getColorSpace() and observation of setColor(PDColor).
+     */
+    private static class TestableReceiver extends Receiver {
+        private PDColorSpace mockColorSpace;
+        private PDColor capturedColor;
+        private boolean setColorCalled = false;
+
+        @Override
+        protected PDColorSpace getColorSpace() {
+            return mockColorSpace;
+        }
+
+        public void setMockColorSpace(PDColorSpace colorSpace) {
+            this.mockColorSpace = colorSpace;
+        }
+
+        @Override
+        protected void setColor(PDColor color) {
+            this.capturedColor = color;
+            this.setColorCalled = true;
+        }
+
+        public PDColor getCapturedColor() {
+            return capturedColor;
+        }
+
+        public boolean isSetColorCalled() {
+            return setColorCalled;
+        }
+    }
+
+    @Test
+    void processWithPatternColorSpace() throws IOException {
+        // Setup
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        arguments.add(COSNumber.get("0.5"));
+
+        // Create the testable instance of the receiver
+        TestableReceiver receiver = new TestableReceiver();
+
+        // Assume `receiver.getColorSpace()` returns an instance of `PDPattern`.
+        PDPattern mockPatternColorSpace = new PDPattern();
+        receiver.setMockColorSpace(mockPatternColorSpace);
+
+        // Method calls:
+        receiver.process(operator, arguments);
+
+        // Assertions:
+        // Verifies that `setColor` is called with a `PDColor` based on arguments and the `PDPattern`.
+        Assertions.assertTrue(receiver.isSetColorCalled(), "setColor should have been called.");
+        PDColor actualColor = receiver.getCapturedColor();
+        Assertions.assertNotNull(actualColor, "Captured PDColor should not be null.");
+
+        // Construct the expected PDColor based on the method's logic
+        COSArray expectedArray = new COSArray();
+        expectedArray.addAll(arguments);
+        PDColor expectedColor = new PDColor(expectedArray, mockPatternColorSpace);
+
+        // Compare the captured PDColor with the expected one
+        Assertions.assertEquals(expectedColor.getColorSpace(), actualColor.getColorSpace(), "Color space of PDColor should match.");
+        // PDColor.getComponents() returns a float array, so use assertArrayEquals
+        Assertions.assertArrayEquals(expectedColor.getComponents(), actualColor.getComponents(), 0.0001f, "Components of PDColor should match.");
+    }
+}

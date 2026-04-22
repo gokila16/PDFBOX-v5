@@ -1,0 +1,141 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- java.util.ArrayList
+- java.util.List
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine
+- org.apache.pdfbox.contentstream.operator.MissingOperandException
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.MissingResourceException
+- org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
+- org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+- org.apache.pdfbox.pdmodel.graphics.PDXObject
+- org.apache.pdfbox.contentstream.operator.Operator
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. processWithValidImageXObject
+   Scenario: Verifies that a valid image XObject is processed correctly.
+   Setup: 
+     - DrawObject instance = new DrawObject(/* PDFStreamEngine */null);
+     - Operator operator = Operator.getOperator("test");
+     - List operands = new ArrayList<>();
+     - COSName objectName = new COSName("validImageName"); // TODO: Replace with actual valid image name
+     - operands.add(objectName);
+     - PDImageXObject imageXObject = PDImageXObject.createFromFileByContent(new File(getClass().getClassLoader().getResource("validImage.jpg").toURI()), null); // TODO: Replace with actual valid image file
+   Method calls: 
+     - instance.process(operator, operands);
+   Assertions: 
+     - Assertions.assertDoesNotThrow(() -> instance.process(operator, operands));
+
+2. processWithMissingOperand
+   Scenario: Verifies that a MissingOperandException is thrown when operands list is empty.
+   Setup: 
+     - DrawObject instance = new DrawObject(/* PDFStreamEngine */null);
+     - Operator operator = Operator.getOperator("test");
+     - List operands = new ArrayList<>();
+   Method calls: 
+     - instance.process(operator, operands);
+   Assertions: 
+     - Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+
+3. processWithMissingXObject
+   Scenario: Verifies that a MissingResourceException is thrown when the XObject is missing.
+   Setup: 
+     - DrawObject instance = new DrawObject(/* PDFStreamEngine */null);
+     - Operator operator = Operator.getOperator("test");
+     - List operands = new ArrayList<>();
+     - COSName objectName = new COSName("missingXObjectName"); // TODO: Replace with actual missing XObject name
+     - operands.add(objectName);
+   Method calls: 
+     - instance.process(operator, operands);
+   Assertions: 
+     - Assertions.assertThrows(MissingResourceException.class, () -> instance.process(operator, operands));
+
+=== METHOD UNDER TEST ===
+Signature: public void process(Operator operator, List<COSBase> operands) throws IOException
+
+Implementation:
+{
+        if (operands.isEmpty())
+        {
+            throw new MissingOperandException(operator, operands);
+        }
+        COSBase base0 = operands.get(0);
+        if (!(base0 instanceof COSName))
+        {
+            return;
+        }
+        COSName objectName = (COSName) base0;
+        PDFGraphicsStreamEngine context = getGraphicsContext();
+        PDXObject xobject = context.getResources().getXObject(objectName);
+
+        if (xobject == null)
+        {
+            throw new MissingResourceException("Missing XObject: " + objectName.getName());
+        }
+        else if (xobject instanceof PDImageXObject)
+        {
+            PDImageXObject image = (PDImageXObject) xobject;
+            if (!image.isStencil() && !context.isShouldProcessColorOperators())
+            {
+                return;
+            }
+            context.drawImage(image);
+        }
+        else if (xobject instanceof PDFormXObject)
+        {
+            try
+            {
+                context.increaseLevel();
+                if (context.getLevel() > 50)
+                {
+                    LOG.error("recursion is too deep, skipping form XObject");
+                    return;
+                }
+                if (xobject instanceof PDTransparencyGroup)
+                {
+                    context.showTransparencyGroup((PDTransparencyGroup) xobject);
+                }
+                else
+                {
+                    context.showForm((PDFormXObject) xobject);
+                }
+            }
+            finally
+            {
+                context.decreaseLevel();
+            }
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: DrawObject_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator.graphics
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

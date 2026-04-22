@@ -1,0 +1,140 @@
+package org.apache.pdfbox.pdmodel.encryption;
+
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.PDEncryption;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PublicKeySecurityHandler_prepareDocumentForEncryption_Test {
+
+    private static final String FILTER = "Standard";
+    private static final int KEY_LENGTH = 128; // Example key length
+    private static final int SUBFILTER4 = 4;
+    private static final int SUBFILTER5 = 5;
+
+    @Test
+    public void prepareDocumentForEncryption_happyPath() throws IOException {
+        PDDocument doc = new PDDocument();
+        prepareDocumentForEncryption(doc);
+        Assertions.assertNotNull(doc.getEncryption());
+    }
+
+    @Test
+    public void prepareDocumentForEncryption_noEncryptionDictionary() throws IOException {
+        PDDocument doc = new PDDocument();
+        prepareDocumentForEncryption(doc);
+        Assertions.assertNotNull(doc.getEncryption());
+    }
+
+    @Test
+    public void prepareDocumentForEncryption_invalidKeyGeneration() {
+        PDDocument doc = new PDDocument();
+        Assertions.assertThrows(IOException.class, () -> {
+            KeyGenerator key = KeyGenerator.getInstance("INVALID_ALGORITHM"); // This will throw NoSuchAlgorithmException
+            prepareDocumentForEncryption(doc);
+        });
+    }
+
+    public void prepareDocumentForEncryption(PDDocument doc) throws IOException {
+        try {
+            PDEncryption dictionary = doc.getEncryption();
+            if (dictionary == null) {
+                dictionary = new PDEncryption();
+            }
+
+            dictionary.setFilter(FILTER);
+            dictionary.setLength(KEY_LENGTH);
+            int version = computeVersionNumber();
+            dictionary.setVersion(version);
+
+            dictionary.removeV45filters();
+
+            byte[] seed = new byte[20];
+
+            KeyGenerator key;
+            try {
+                key = KeyGenerator.getInstance("AES");
+            } catch (NoSuchAlgorithmException e) {
+                throw new RuntimeException(e);
+            }
+
+            key.init(192, new SecureRandom());
+            SecretKey sk = key.generateKey();
+
+            System.arraycopy(sk.getEncoded(), 0, seed, 0, 20);
+
+            byte[][] recipientsFields = computeRecipientsField(seed);
+
+            int shaInputLength = seed.length;
+
+            for (byte[] field : recipientsFields) {
+                shaInputLength += field.length;
+            }
+
+            byte[] shaInput = new byte[shaInputLength];
+
+            System.arraycopy(seed, 0, shaInput, 0, 20);
+
+            int shaInputOffset = 20;
+
+            for (byte[] recipientsField : recipientsFields) {
+                System.arraycopy(recipientsField, 0, shaInput, shaInputOffset, recipientsField.length);
+                shaInputOffset += recipientsField.length;
+            }
+
+            byte[] mdResult;
+            switch (version) {
+                case 4:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV2, recipientsFields);
+                    break;
+                case 5:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA256().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV3, recipientsFields);
+                    break;
+                default:
+                    dictionary.setSubFilter(SUBFILTER4);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    dictionary.setRecipients(recipientsFields);
+                    break;
+            }
+
+            setEncryptionKey(new byte[KEY_LENGTH / 8]);
+            System.arraycopy(mdResult, 0, getEncryptionKey(), 0, KEY_LENGTH / 8);
+
+            doc.setEncryptionDictionary(dictionary);
+            doc.getDocument().setEncryptionDictionary(dictionary.getCOSObject());
+        } catch (GeneralSecurityException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private int computeVersionNumber() {
+        // Placeholder for actual implementation
+        return 4; // Example version
+    }
+
+    private byte[][] computeRecipientsField(byte[] seed) {
+        // Placeholder for actual implementation
+        return new byte[][] { seed }; // Example recipients field
+    }
+
+    private void prepareEncryptionDictAES(PDEncryption dictionary, COSName aesv2, byte[][] recipientsFields) {
+        // Placeholder for actual implementation
+    }
+
+    private void setEncryptionKey(byte[] key) {
+        // Placeholder for actual implementation
+    }
+
+    private byte[] getEncryptionKey() {
+        // Placeholder for actual implementation
+        return new byte[16]; // Example key
+    }
+}

@@ -1,0 +1,215 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `path != null` → return `path` | proceed to `try` block
+Branch 2: `path == null` → proceed to `try` block | (not applicable, covered by Branch 1's false path)
+Branch 3: `!font.hasGlyph(code)` → enter `if` block (glyph not found) | skip `if` block (glyph found)
+Branch 4: `font.hasGlyph(code)` → skip `if` block (glyph found) | (not applicable, covered by Branch 3's false path)
+Branch 5: `font instanceof PDType0Font` (within `!font.hasGlyph(code)` block) → enter `if` block | skip `if` block (go to `else if`)
+Branch 6: `font instanceof PDType0Font` is false (within `!font.hasGlyph(code)` block) → skip `if` block (go to `else if`) | (not applicable, covered by Branch 5's false path)
+Branch 7: `font instanceof PDSimpleFont` (within `!font.hasGlyph(code)` block, after `PDType0Font` check) → enter `else if` block | skip `else if` block (go to `else`)
+Branch 8: `font instanceof PDSimpleFont` is false (within `!font.hasGlyph(code)` block, after `PDType0Font` check) → skip `else if` block (go to `else`) | (not applicable, covered by Branch 7's false path)
+Branch 9: `code == 10 && simpleFont.isStandard14()` (within `PDSimpleFont` block) → enter `if` block (return empty path) | skip `if` block (get normalized path)
+Branch 10: `code == 10 && simpleFont.isStandard14()` is false (within `PDSimpleFont` block) → skip `if` block (get normalized path) | (not applicable, covered by Branch 9's false path)
+Branch 11: `else` block (within `!font.hasGlyph(code)` block, neither `PDType0Font` nor `PDSimpleFont`) → execute `LOG.warn` | (not applicable, covered by Branch 7's false path)
+Branch 12: `catch (IOException e)` → enter `catch` block | (not applicable, normal execution of `try` block)
+
+PLANNED IMPORTS:
+- import java.awt.geom.GeneralPath
+- import java.io.IOException
+- import java.util.HashMap
+- import java.util.Map
+- import org.apache.commons.logging.Log
+- import org.apache.commons.logging.LogFactory
+- import org.apache.pdfbox.pdmodel.font.PDFontLike
+- import org.apache.pdfbox.pdmodel.font.PDSimpleFont
+- import org.apache.pdfbox.pdmodel.font.PDType0Font
+- import org.apache.pdfbox.pdmodel.font.PDVectorFont
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertNotNull
+- import org.junit.jupiter.api.Assertions.assertSame
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. testCacheHitReturnsCachedPath
+   Scenario: Verifies that if the glyph path is already in the cache, it is returned directly.
+   Covers branches: Branch 1
+   Setup:
+     // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+     int code = 100;
+     GeneralPath expectedPath = new GeneralPath();
+     // Assume receiver.cache is a Map<Integer, GeneralPath> and receiver.cache.put(code, expectedPath);
+   Method calls:
+     GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+   Assertions:
+     assertSame(expectedPath, actualPath);
+
+2. testGlyphFoundReturnsNormalizedPath
+   Scenario: Verifies that if the glyph is not in cache but the font has it, the normalized path is returned and cached.
+   Covers branches: Branch 2, Branch 4
+   Setup:
+     // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+     int code = 101;
+     GeneralPath expectedPath = new GeneralPath();
+     // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+     // Assume receiver.font is an instance of PDVectorFont where:
+     //   - hasGlyph(code) returns true
+     //   - getNormalizedPath(code) returns expectedPath
+     //   - getName() returns "TestFont"
+   Method calls:
+     GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+   Assertions:
+     assertSame(expectedPath, actualPath);
+     // Assert that receiver.cache.get(code) returns expectedPath.
+
+3. testGlyphNotFoundGeneralCase
+   Scenario: Verifies that if the glyph is not in cache and the font does not have it (and it's not a special font type), the normalized path is returned and cached.
+   Covers branches: Branch 2, Branch 3, Branch 8, Branch 11
+   Setup:
+     // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+     int code = 102;
+     GeneralPath expectedPath = new GeneralPath();
+     // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+     // Assume receiver.font is an instance of PDVectorFont (but NOT PDType0Font or PDSimpleFont) where:
+     //   - hasGlyph(code) returns false
+     //   - getNormalizedPath(code) returns expectedPath
+     //   - getName() returns "GenericFont"
+   Method calls:
+     GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+   Assertions:
+     assertSame(expectedPath, actualPath);
+     // Assert that receiver.cache.get(code) returns expectedPath.
+     // Assert that a WARN log message was issued for "No glyph for code ... in font GenericFont".
+
+4. testGlyphNotFoundPDType0Font
+   Scenario: Verifies handling when glyph is not found and the font is a PDType0Font.
+   Covers branches: Branch 2, Branch 3, Branch 5
+   Setup:
+     // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+     int code = 103;
+     int cid = 203;
+     GeneralPath expectedPath = new GeneralPath();
+     // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+     // Assume receiver.font is an instance of PDType0Font where:
+     //   - hasGlyph(code) returns false
+     //   - getName() returns "Type0Font"
+     //   - codeToCID(code) returns cid
+     //   - getNormalizedPath(code) returns expectedPath
+   Method calls:
+     GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+   Assertions:
+     assertSame(expectedPath, actualPath);
+     // Assert that receiver.cache.get(code) returns expectedPath.
+     // Assert that a WARN log message was issued for "No glyph for code ... (CID ...) in font Type0Font".
+
+5. testGlyphNotFoundPDSimpleFontLineFeed
+   Scenario: Verifies special handling for line feed (code 10) in a Standard 14 PDSimpleFont when glyph is not found.
+   Covers branches: Branch 2, Branch 3, Branch 6, Branch 7, Branch 9
+   Setup:
+     // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+     int code = 10;
+     // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+     // Assume receiver.font is an instance of PDSimpleFont where:
+     //   - hasGlyph(code) returns false
+     //   - getName() returns "SimpleFont"
+     //   - isStandard14() returns true
+   Method calls:
+     GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+   Assertions:
+     assertNotNull(actualPath);
+     assertEquals(0, actualPath.getCurrentPoint().getX()); // Check for empty path
+     assertEquals(0, actualPath.getCurrentPoint().getY()); // Check for empty path
+     // Assert that receiver.cache.get(code) returns an empty GeneralPath.
+     // Assert that a WARN log message was issued for "No glyph for code ... in SimpleFont ...".
+
+6. testGlyphNotFoundPDSimpleFontOtherCode
+   Scenario: Verifies handling for a non-line-feed code in a PDSimpleFont when glyph is not found.
+   Covers branches: Branch 2, Branch 3, Branch 6, Branch 7, Branch 10
+   Setup:
+     // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+     int code = 104;
+     GeneralPath expectedPath = new GeneralPath();
+     // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+     // Assume receiver.font is an instance of PDSimpleFont where:
+     //   - hasGlyph(code) returns false
+     //   - getName() returns "SimpleFont"
+     //   - isStandard14() returns true (or false, doesn't matter for this branch as code != 10)
+     //   - getNormalizedPath(code) returns expectedPath
+   Method calls:
+     GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+   Assertions:
+     assertSame(expectedPath, actualPath);
+     // Assert that receiver.cache.get(code) returns expectedPath.
+     // Assert that a WARN log message was issued for "No glyph for code ... in SimpleFont ...".
+
+7. testIOExceptionReturnsEmptyPath
+   Scenario: Verifies that an IOException during glyph path retrieval results in an empty path and an error log.
+   Covers branches: Branch 2, Branch 4, Branch 12
+   Setup:
+     // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+     int code = 105;
+     // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+     // Assume receiver.font is an instance of PDVectorFont where:
+     //   - hasGlyph(code) returns true (to ensure getNormalizedPath is called)
+     //   - getNormalizedPath(code) throws new IOException("Test exception")
+     //   - getName() returns "ErrorFont"
+   Method calls:
+     GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+   Assertions:
+     assertNotNull(actualPath);
+     assertEquals(0, actualPath.getCurrentPoint().getX()); // Check for empty path
+     assertEquals(0, actualPath.getCurrentPoint().getY()); // Check for empty path
+     // Assert that receiver.cache.get(code) is null (path was not cached).
+     // Assert that an ERROR log message was issued for "Glyph rendering failed for code ... in font ErrorFont".
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testCacheHitReturnsCachedPath
+- Branch 2: covered by test testGlyphFoundReturnsNormalizedPath, testGlyphNotFoundGeneralCase, testGlyphNotFoundPDType0Font, testGlyphNotFoundPDSimpleFontLineFeed, testGlyphNotFoundPDSimpleFontOtherCode, testIOExceptionReturnsEmptyPath
+- Branch 3: covered by test testGlyphNotFoundGeneralCase, testGlyphNotFoundPDType0Font, testGlyphNotFoundPDSimpleFontLineFeed, testGlyphNotFoundPDSimpleFontOtherCode
+- Branch 4: covered by test testGlyphFoundReturnsNormalizedPath, testIOExceptionReturnsEmptyPath
+- Branch 5: covered by test testGlyphNotFoundPDType0Font
+- Branch 6: covered by test testGlyphNotFoundPDSimpleFontLineFeed, testGlyphNotFoundPDSimpleFontOtherCode, testGlyphNotFoundGeneralCase
+- Branch 7: covered by test testGlyphNotFoundPDSimpleFontLineFeed, testGlyphNotFoundPDSimpleFontOtherCode
+- Branch 8: covered by test testGlyphNotFoundGeneralCase
+- Branch 9: covered by test testGlyphNotFoundPDSimpleFontLineFeed
+- Branch 10: covered by test testGlyphNotFoundPDSimpleFontOtherCode
+- Branch 11: covered by test testGlyphNotFoundGeneralCase
+- Branch 12: covered by test testIOExceptionReturnsEmptyPath
+
+=== METHOD UNDER TEST ===
+Signature: public GeneralPath getPathForCharacterCode(int code)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: GlyphCache_getPathForCharacterCode_Test
+2. Package MUST be exactly: org.apache.pdfbox.rendering
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `GlyphCache_getPathForCharacterCode_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `GlyphCache`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `GlyphCache` (e.g. `GlyphCache obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

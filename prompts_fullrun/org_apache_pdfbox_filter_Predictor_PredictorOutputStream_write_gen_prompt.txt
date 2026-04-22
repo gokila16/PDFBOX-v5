@@ -1,0 +1,228 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `while (currentOffset < maxOffset)` → Loop body executes | Loop body does not execute
+Branch 2: `if (predictorPerRow && currentRowData == 0 && !predictorRead)` → Predictor logic executes | Data copying logic executes
+Branch 3: `else` (implicit for Branch 2 False) → Data copying logic executes | Predictor logic executes
+Branch 4: `if (currentRowData == currentRow.length)` → `decodeAndWriteRow()` is called | `decodeAndWriteRow()` is not called
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import org.junit.jupiter.api.*
+
+TEST METHODS:
+1. writeEmptyBytes
+   Scenario: Verifies that calling write with an empty byte array and zero length does not execute the main processing loop.
+   Covers branches: Branch 1 (False)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[0];
+     int off = 0;
+     int len = 0;
+     // Assumed internal state: Any, as the loop will not execute.
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that no internal state changes occurred (e.g., currentRowData, predictorRead remain unchanged).
+     // Verify that decodeAndWriteRow() was not called.
+
+2. writeSingleByteNoPredictor
+   Scenario: Verifies writing a single byte when predictor logic is disabled, ensuring data copying occurs but a row is not filled.
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (True), Branch 4 (False)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[]{1};
+     int off = 0;
+     int len = 1;
+     // Assumed internal state:
+     //   predictorPerRow = false (to skip predictor logic)
+     //   currentRowData = 0
+     //   rowLength = 10 (larger than len to not fill row)
+     //   currentRow = new byte[10]
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that currentRowData is incremented to 1.
+     // Verify that currentRow[0] contains the byte value 1.
+     // Verify that decodeAndWriteRow() was not called.
+
+3. writePredictorByteWhenExpected
+   Scenario: Verifies that a predictor byte is read and internal state is updated when `predictorPerRow` is true and it's the start of a row.
+   Covers branches: Branch 1 (True), Branch 2 (True)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[]{3}; // Predictor value
+     int off = 0;
+     int len = 1;
+     // Assumed internal state:
+     //   predictorPerRow = true
+     //   currentRowData = 0
+     //   predictorRead = false
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that predictor is updated to (3 + 10) = 13.
+     // Verify that predictorRead is set to true.
+     // Verify that currentRowData remains 0.
+
+4. writeDataAfterPredictorRead
+   Scenario: Verifies that data is written to `currentRow` when `predictorPerRow` is true but a predictor has already been read for the current row.
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (True), Branch 4 (False)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[]{100};
+     int off = 0;
+     int len = 1;
+     // Assumed internal state:
+     //   predictorPerRow = true
+     //   currentRowData = 0
+     //   predictorRead = true (predictor already read for this row)
+     //   rowLength = 10
+     //   currentRow = new byte[10]
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that currentRowData is incremented to 1.
+     // Verify that currentRow[0] contains the byte value 100.
+     // Verify that decodeAndWriteRow() was not called.
+
+5. writeDataWhenRowDataNotZero
+   Scenario: Verifies that data is written to `currentRow` when `currentRowData` is not zero, indicating it's not the start of a row.
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (True), Branch 4 (False)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[]{50};
+     int off = 0;
+     int len = 1;
+     // Assumed internal state:
+     //   predictorPerRow = true (or false, doesn't matter as currentRowData != 0)
+     //   currentRowData = 5 (some non-zero value)
+     //   predictorRead = true (if predictorPerRow is true)
+     //   rowLength = 10
+     //   currentRow = new byte[10]
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that currentRowData is incremented to 6.
+     // Verify that currentRow[5] contains the byte value 50.
+     // Verify that decodeAndWriteRow() was not called.
+
+6. writeFillsRowAndDecodes
+   Scenario: Verifies that `decodeAndWriteRow()` is called when the `write` operation completely fills the current row.
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (True), Branch 4 (True)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[]{1, 2, 3};
+     int off = 0;
+     int len = 3;
+     // Assumed internal state:
+     //   predictorPerRow = false
+     //   currentRowData = 0
+     //   rowLength = 3 (to match len and fill row)
+     //   currentRow = new byte[3]
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that currentRowData is 3.
+     // Verify that currentRow contains [1, 2, 3].
+     // Verify that decodeAndWriteRow() was called exactly once.
+
+7. writePartialRowDoesNotDecode
+   Scenario: Verifies that `decodeAndWriteRow()` is not called when the `write` operation does not completely fill the current row.
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (True), Branch 4 (False)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[]{1, 2};
+     int off = 0;
+     int len = 2;
+     // Assumed internal state:
+     //   predictorPerRow = false
+     //   currentRowData = 0
+     //   rowLength = 3 (larger than len to not fill row)
+     //   currentRow = new byte[3]
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that currentRowData is 2.
+     // Verify that currentRow contains [1, 2, 0] (assuming default byte value for remaining).
+     // Verify that decodeAndWriteRow() was not called.
+
+8. writeWithOffset
+   Scenario: Verifies writing bytes from a non-zero offset in the input array.
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (True), Branch 4 (False)
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     PredictorOutputStream out;
+     byte[] bytes = new byte[]{0, 0, 10, 20, 30};
+     int off = 2; // Start reading from index 2
+     int len = 3; // Read 3 bytes
+     // Assumed internal state:
+     //   predictorPerRow = false
+     //   currentRowData = 0
+     //   rowLength = 5
+     //   currentRow = new byte[5]
+   Method calls:
+     PredictorOutputStream.write(byte[], int, int)
+   Assertions:
+     assertDoesNotThrow(() -> out.write(bytes, off, len));
+     // Verify that currentRowData is 3.
+     // Verify that currentRow contains [10, 20, 30, 0, 0].
+     // Verify that decodeAndWriteRow() was not called.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test writeEmptyBytes, writeSingleByteNoPredictor, writePredictorByteWhenExpected, writeDataAfterPredictorRead, writeDataWhenRowDataNotZero, writeFillsRowAndDecodes, writePartialRowDoesNotDecode, writeWithOffset
+- Branch 2: covered by test writeSingleByteNoPredictor, writePredictorByteWhenExpected, writeDataAfterPredictorRead, writeDataWhenRowDataNotZero, writeFillsRowAndDecodes, writePartialRowDoesNotDecode, writeWithOffset
+- Branch 3: covered by test writeSingleByteNoPredictor, writeDataAfterPredictorRead, writeDataWhenRowDataNotZero, writeFillsRowAndDecodes, writePartialRowDoesNotDecode, writeWithOffset
+- Branch 4: covered by test writeSingleByteNoPredictor, writeDataAfterPredictorRead, writeDataWhenRowDataNotZero, writeFillsRowAndDecodes, writePartialRowDoesNotDecode, writeWithOffset
+
+=== METHOD UNDER TEST ===
+Signature: public void write(byte[] bytes, int off, int len) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PredictorOutputStream_write_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter.Predictor
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PredictorOutputStream_write_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PredictorOutputStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PredictorOutputStream` (e.g. `PredictorOutputStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

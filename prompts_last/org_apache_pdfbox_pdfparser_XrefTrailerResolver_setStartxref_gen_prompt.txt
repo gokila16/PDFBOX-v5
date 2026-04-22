@@ -1,0 +1,143 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.util.ArrayList
+- java.util.Collections
+- java.util.HashMap
+- java.util.List
+- java.util.Map
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. testSetStartxrefWithValidPosition
+   Scenario: Verifies that the method correctly processes a valid startxref position.
+   Setup: 
+     - XrefTrailerResolver instance = new XrefTrailerResolver();
+     - long startxrefBytePosValue = 0L;
+   Method calls: 
+     - instance.setStartxref(startxrefBytePosValue)
+   Assertions: 
+     - Assertions.assertNotNull(instance.getTrailer()) // Assuming getTrailer() returns the trailer object
+
+2. testSetStartxrefWithInvalidPosition
+   Scenario: Verifies that the method handles an invalid startxref position correctly.
+   Setup: 
+     - XrefTrailerResolver instance = new XrefTrailerResolver();
+     - long startxrefBytePosValue = -1L; // Using -1 to simulate an invalid position
+   Method calls: 
+     - instance.setStartxref(startxrefBytePosValue)
+   Assertions: 
+     - Assertions.assertNotNull(instance.getTrailer()) // Assuming getTrailer() returns the trailer object
+
+3. testSetStartxrefCalledMultipleTimes
+   Scenario: Verifies that the method does not allow multiple calls with different startxref positions.
+   Setup: 
+     - XrefTrailerResolver instance = new XrefTrailerResolver();
+     - long startxrefBytePosValue1 = 0L;
+     - long startxrefBytePosValue2 = 100L; // Another position to test multiple calls
+   Method calls: 
+     - instance.setStartxref(startxrefBytePosValue1)
+     - instance.setStartxref(startxrefBytePosValue2)
+   Assertions: 
+     - Assertions.assertEquals(startxrefBytePosValue1, instance.getTrailer().getLong(COSName.PREV, -1L)); // Assuming trailer has a method to check the last position set
+
+=== METHOD UNDER TEST ===
+Signature: public void setStartxref( long startxrefBytePosValue )
+
+Implementation:
+{
+        if ( resolvedXrefTrailer != null )
+        {
+            LOG.warn( "Method must be called only ones with last startxref value." );
+            return;
+        }
+
+        resolvedXrefTrailer = new XrefTrailerObj();
+        resolvedXrefTrailer.trailer = new COSDictionary();
+
+        XrefTrailerObj curObj = bytePosToXrefMap.get( startxrefBytePosValue );
+        List<Long>  xrefSeqBytePos = new ArrayList<>();
+
+        if ( curObj == null )
+        {
+            // no XRef at given position
+            LOG.warn( "Did not found XRef object at specified startxref position " + startxrefBytePosValue );
+
+            // use all objects in byte position order (last entries overwrite previous ones)
+            xrefSeqBytePos.addAll( bytePosToXrefMap.keySet() );
+            Collections.sort( xrefSeqBytePos );
+        }
+        else
+        {
+            // copy xref type
+            resolvedXrefTrailer.xrefType = curObj.xrefType;
+            // found starting Xref object
+            // add this and follow chain defined by 'Prev' keys
+            xrefSeqBytePos.add( startxrefBytePosValue );
+            while ( curObj.trailer != null )
+            {
+                long prevBytePos = curObj.trailer.getLong( COSName.PREV, -1L );
+                if ( prevBytePos == -1 )
+                {
+                    break;
+                }
+
+                curObj = bytePosToXrefMap.get( prevBytePos );
+                if ( curObj == null )
+                {
+                    LOG.warn( "Did not found XRef object pointed to by 'Prev' key at position " + prevBytePos );
+                    break;
+                }
+                xrefSeqBytePos.add( prevBytePos );
+
+                // prevent infinite loops
+                if ( xrefSeqBytePos.size() >= bytePosToXrefMap.size() )
+                {
+                    break;
+                }
+            }
+            // have to reverse order so that later XRefs will overwrite previous ones
+            Collections.reverse( xrefSeqBytePos );
+        }
+
+        // merge used and sorted XRef/trailer
+        for ( Long bPos : xrefSeqBytePos )
+        {
+            curObj = bytePosToXrefMap.get( bPos );
+            if ( curObj.trailer != null )
+            {
+                resolvedXrefTrailer.trailer.addAll( curObj.trailer );
+            }
+            resolvedXrefTrailer.xrefTable.putAll( curObj.xrefTable );
+        }
+
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: XrefTrailerResolver_setStartxref_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

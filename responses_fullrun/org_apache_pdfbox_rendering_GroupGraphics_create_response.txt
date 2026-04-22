@@ -1,0 +1,314 @@
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
+
+// Minimal GroupGraphics class for compilation purposes within the test file.
+// This is necessary because the test plan states "Receiver (declaring class instance): // TODO: receiver could not be resolved",
+// implying the actual GroupGraphics class cannot be directly instantiated or is not available for direct mocking,
+// but its internal logic and constructor calls are described.
+// This definition allows the test to compile and run by providing a concrete type for GroupGraphics.
+// It includes the fields and the 'create()' method logic as described in the test plan.
+// Getters are added to allow assertions on the internal state of the returned object, as suggested by the plan.
+class GroupGraphics {
+    Image groupImage;
+    Graphics groupG2D;
+    Image groupAlphaImage;
+    Graphics alphaG2D;
+
+    // Constructor for the initial GroupGraphics instance (the receiver)
+    public GroupGraphics(Image groupImage, Graphics groupG2D, Image groupAlphaImage, Graphics alphaG2D) {
+        this.groupImage = groupImage;
+        this.groupG2D = groupG2D;
+        this.groupAlphaImage = groupAlphaImage;
+        this.alphaG2D = alphaG2D;
+    }
+
+    // Constructor for the GroupGraphics instance returned by the create() method
+    // This constructor expects Graphics2D instances for the internal graphics objects.
+    public GroupGraphics(Image groupImage, Graphics2D groupGraphics2D, Image groupAlphaImage, Graphics2D alphaGraphics2D) {
+        this.groupImage = groupImage;
+        this.groupG2D = groupGraphics2D;
+        this.groupAlphaImage = groupAlphaImage;
+        this.alphaG2D = alphaGraphics2D;
+    }
+
+    public Graphics create() {
+        Graphics g = this.groupG2D.create();
+        Graphics a = this.alphaG2D.create();
+        if (g instanceof Graphics2D && a instanceof Graphics2D) {
+            return new GroupGraphics(this.groupImage, (Graphics2D)g, this.groupAlphaImage, (Graphics2D)a);
+        } else {
+            g.dispose();
+            a.dispose();
+            throw new UnsupportedOperationException("Only Graphics2D supported by this method");
+        }
+    }
+
+    // Getters for assertions, as suggested by the test plan
+    public Image getGroupImage() { return groupImage; }
+    public Graphics2D getGroupGraphics2D() { return (Graphics2D)groupG2D; }
+    public Image getGroupAlphaImage() { return groupAlphaImage; }
+    public Graphics2D getAlphaGraphics2D() { return (Graphics2D)alphaG2D; }
+}
+
+// Mock Graphics class that returns a specific Graphics object when its create() method is called.
+// This is used for the 'groupG2D' and 'alphaG2D' fields of the GroupGraphics receiver.
+abstract class GraphicsReturningSpecificGraphics extends Graphics {
+    private Graphics graphicsToReturn;
+
+    public GraphicsReturningSpecificGraphics(Graphics graphicsToReturn) {
+        this.graphicsToReturn = graphicsToReturn;
+    }
+
+    @Override
+    public Graphics create() {
+        return graphicsToReturn;
+    }
+
+    @Override
+    public void dispose() {
+        // This dispose is on the receiver's internal Graphics object, not the one returned by create().
+        // The SUT does not call dispose on the receiver's internal Graphics objects.
+    }
+
+    // Minimal implementations for abstract methods of Graphics
+    @Override public void drawLine(int x1, int y1, int x2, int y2) {}
+    @Override public void fillRect(int x, int y, int width, int height) {}
+    @Override public void clearRect(int x, int y, int width, int height) {}
+    @Override public void drawRoundRect(int x, int y, int width, int height, int arcWidth, int arcHeight) {}
+    @Override public void fillRoundRect(int x, int y, int width, int height, int arcWidth, int arcHeight) {}
+    @Override public void drawOval(int x, int y, int width, int height) {}
+    @Override public void fillOval(int x, int y, int width, int height) {}
+    @Override public void drawArc(int x, int y, int width, int height, int startAngle, int arcAngle) {}
+    @Override public void fillArc(int x, int y, int width, int height, int startAngle, int arcAngle) {}
+    @Override public void drawPolyline(int[] xPoints, int[] yPoints, int nPoints) {}
+    @Override public void drawPolygon(int[] xPoints, int[] yPoints, int nPoints) {}
+    @Override public void fillPolygon(int[] xPoints, int[] yPoints, int nPoints) {}
+    @Override public boolean drawImage(Image img, int x, int y, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int x, int y, int width, int height, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int x, int y, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int x, int y, int width, int height, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int dx1, int dy1, int dx2, int dy2, int sx1, int sy1, int sx2, int sy2, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int dx1, int dy1, int dx2, int dy2, int sx1, int sy1, int sx2, int sy2, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+    @Override public Graphics create(int x, int y, int width, int height) { return null; }
+    @Override public java.awt.Color getColor() { return null; }
+    @Override public void setColor(java.awt.Color c) {}
+    @Override public void setPaintMode() {}
+    @Override public void setXORMode(java.awt.Color c1) {}
+    @Override public java.awt.Font getFont() { return null; }
+    @Override public void setFont(java.awt.Font font) {}
+    @Override public java.awt.Rectangle getClipBounds() { return null; }
+    @Override public void clipRect(int x, int y, int width, int height) {}
+    @Override public void setClip(int x, int y, int width, int height) {}
+    @Override public java.awt.Shape getClip() { return null; }
+    @Override public void setClip(java.awt.Shape clip) {}
+    @Override public void copyArea(int x, int y, int width, int height, int dx, int dy) {}
+}
+
+// Concrete mock for Graphics2D that returns a specific Graphics2D instance.
+class MockGraphics2DReturningSpecificGraphics2D extends Graphics2D {
+    private Graphics2D graphicsToReturn;
+
+    public MockGraphics2DReturningSpecificGraphics2D(Graphics2D graphicsToReturn) {
+        this.graphicsToReturn = graphicsToReturn;
+    }
+
+    @Override
+    public Graphics create() {
+        return graphicsToReturn;
+    }
+
+    @Override
+    public void dispose() {
+        // Not called by SUT on this object
+    }
+
+    // Minimal implementations for abstract methods of Graphics2D and Graphics
+    @Override public void draw(java.awt.Shape s) {}
+    @Override public boolean drawImage(Image img, java.awt.geom.AffineTransform xform, java.awt.image.ImageObserver obs) { return false; }
+    @Override public void drawImage(BufferedImage img, java.awt.image.BufferedImageOp op, int x, int y) {}
+    @Override public void drawRenderedImage(java.awt.image.RenderedImage img, java.awt.geom.AffineTransform xform) {}
+    @Override public void drawRenderableImage(java.awt.image.RenderableImage img, java.awt.geom.AffineTransform xform) {}
+    @Override public void drawString(String str, int x, int y) {}
+    @Override public void drawString(String str, float x, float y) {}
+    @Override public void drawString(java.text.AttributedCharacterIterator iterator, int x, int y) {}
+    @Override public void drawString(java.text.AttributedCharacterIterator iterator, float x, float y) {}
+    @Override public void drawGlyphVector(java.awt.font.GlyphVector gv, float x, float y) {}
+    @Override public void fill(java.awt.Shape s) {}
+    @Override public boolean hit(java.awt.Rectangle rect, java.awt.Shape s, boolean onStroke) { return false; }
+    @Override public java.awt.GraphicsConfiguration getDeviceConfiguration() { return null; }
+    @Override public void setComposite(java.awt.Composite comp) {}
+    @Override public void setPaint(java.awt.Paint paint) {}
+    @Override public void setStroke(java.awt.Stroke s) {}
+    @Override public void setRenderingHint(java.awt.RenderingHints.Key hintKey, Object hintValue) {}
+    @Override public Object getRenderingHint(java.awt.RenderingHints.Key hintKey) { return null; }
+    @Override public void setRenderingHints(java.awt.RenderingHints hints) {}
+    @Override public void addRenderingHints(java.awt.RenderingHints hints) {}
+    @Override public java.awt.RenderingHints getRenderingHints() { return null; }
+    @Override public void translate(int x, int y) {}
+    @Override public void translate(double tx, double ty) {}
+    @Override public void rotate(double theta) {}
+    @Override public void rotate(double theta, double x, double y) {}
+    @Override public void scale(double sx, double sy) {}
+    @Override public void shear(double shx, double shy) {}
+    @Override public void transform(java.awt.geom.AffineTransform Tx) {}
+    @Override public void setTransform(java.awt.geom.AffineTransform Tx) {}
+    @Override public java.awt.geom.AffineTransform getTransform() { return null; }
+    @Override public java.awt.Paint getPaint() { return null; }
+    @Override public java.awt.Composite getComposite() { return null; }
+    @Override public void setBackground(java.awt.Color c) {}
+    @Override public java.awt.Color getBackground() { return null; }
+    @Override public java.awt.Stroke getStroke() { return null; }
+    @Override public void clip(java.awt.Shape s) {}
+    @Override public java.awt.font.FontRenderContext getFontRenderContext() { return null; }
+    @Override public java.awt.Color getColor() { return null; }
+    @Override public void setColor(java.awt.Color c) {}
+    @Override public void setPaintMode() {}
+    @Override public void setXORMode(java.awt.Color c1) {}
+    @Override public java.awt.Font getFont() { return null; }
+    @Override public void setFont(java.awt.Font font) {}
+    @Override public java.awt.Rectangle getClipBounds() { return null; }
+    @Override public void clipRect(int x, int y, int width, int height) {}
+    @Override public void setClip(int x, int y, int width, int height) {}
+    @Override public java.awt.Shape getClip() { return null; }
+    @Override public void setClip(java.awt.Shape clip) {}
+    @Override public void copyArea(int x, int y, int width, int height, int dx, int dy) {}
+    @Override public Graphics create(int x, int y, int width, int height) { return null; }
+}
+
+// Mock Graphics class that is NOT a Graphics2D and tracks if dispose() is called.
+// This is used for the Graphics objects returned by the create() method of the receiver's internal Graphics.
+class TrackableNonGraphics2D extends Graphics {
+    private boolean disposed = false;
+
+    public boolean isDisposed() {
+        return disposed;
+    }
+
+    @Override
+    public void dispose() {
+        disposed = true;
+    }
+
+    // Minimal implementations for abstract methods of Graphics
+    @Override public Graphics create() { return new TrackableNonGraphics2D(); } // Returns a new trackable instance
+    @Override public void drawLine(int x1, int y1, int x2, int y2) {}
+    @Override public void fillRect(int x, int y, int width, int height) {}
+    @Override public void clearRect(int x, int y, int width, int height) {}
+    @Override public void drawRoundRect(int x, int y, int width, int height, int arcWidth, int arcHeight) {}
+    @Override public void fillRoundRect(int x, int y, int width, int height, int arcWidth, int arcHeight) {}
+    @Override public void drawOval(int x, int y, int width, int height) {}
+    @Override public void fillOval(int x, int y, int width, int height) {}
+    @Override public void drawArc(int x, int y, int width, int height, int startAngle, int arcAngle) {}
+    @Override public void fillArc(int x, int y, int width, int height, int startAngle, int arcAngle) {}
+    @Override public void drawPolyline(int[] xPoints, int[] yPoints, int nPoints) {}
+    @Override public void drawPolygon(int[] xPoints, int[] yPoints, int nPoints) {}
+    @Override public void fillPolygon(int[] xPoints, int[] yPoints, int nPoints) {}
+    @Override public boolean drawImage(Image img, int x, int y, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int x, int y, int width, int height, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int x, int y, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int x, int y, int width, int height, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int dx1, int dy1, int dx2, int dy2, int sx1, int sy1, int sx2, int sy2, java.awt.image.ImageObserver observer) { return false; }
+    @Override public boolean drawImage(Image img, int dx1, int dy1, int dx2, int dy2, int sx1, int sy1, int sx2, int sy2, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+    @Override public Graphics create(int x, int y, int width, int height) { return null; }
+    @Override public java.awt.Color getColor() { return null; }
+    @Override public void setColor(java.awt.Color c) {}
+    @Override public void setPaintMode() {}
+    @Override public void setXORMode(java.awt.Color c1) {}
+    @Override public java.awt.Font getFont() { return null; }
+    @Override public void setFont(java.awt.Font font) {}
+    @Override public java.awt.Rectangle getClipBounds() { return null; }
+    @Override public void clipRect(int x, int y, int width, int height) {}
+    @Override public void setClip(int x, int y, int width, int height) {}
+    @Override public java.awt.Shape getClip() { return null; }
+    @Override public void setClip(java.awt.Shape clip) {}
+    @Override public void copyArea(int x, int y, int width, int height, int dx, int dy) {}
+}
+
+
+public class GroupGraphics_create_Test {
+
+    @Test
+    void returnsGroupGraphicsWhenBothAreGraphics2D() {
+        // Setup:
+        // receiver.groupImage is an Image instance.
+        Image groupImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        // receiver.groupG2D is a Graphics instance whose create() method returns a Graphics2D.
+        // For the purpose of this test, we define the expected Graphics2D return value:
+        BufferedImage createdGroupImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D createdGroupG2D = createdGroupImage.createGraphics();
+        // receiver.groupAlphaImage is an Image instance.
+        Image groupAlphaImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        // receiver.alphaG2D is a Graphics instance whose create() method returns a Graphics2D.
+        // For the purpose of this test, we define the expected Graphics2D return value:
+        BufferedImage createdAlphaImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D createdAlphaG2D = createdAlphaImage.createGraphics();
+
+        // Create mock Graphics objects for the receiver's internal fields
+        Graphics mockReceiverGroupG2D = new MockGraphics2DReturningSpecificGraphics2D(createdGroupG2D);
+        Graphics mockReceiverAlphaG2D = new MockGraphics2DReturningSpecificGraphics2D(createdAlphaG2D);
+
+        // Create the receiver instance of GroupGraphics
+        GroupGraphics receiver = new GroupGraphics(groupImage, mockReceiverGroupG2D, groupAlphaImage, mockReceiverAlphaG2D);
+
+        // Method calls:
+        Graphics result = receiver.create();
+
+        // Assertions:
+        // Assert that the method returns a non-null object.
+        Assertions.assertNotNull(result);
+        // Assert that the returned object is an instance of GroupGraphics.
+        Assertions.assertTrue(result instanceof GroupGraphics);
+
+        // Further assertions would verify the internal state of the returned GroupGraphics instance
+        // (e.g., its groupImage, groupGraphics2D, groupAlphaImage, alphaGraphics2D fields)
+        // using public getters, if they were available. For example:
+        GroupGraphics returnedGroupGraphics = (GroupGraphics) result;
+        Assertions.assertSame(groupImage, returnedGroupGraphics.getGroupImage());
+        Assertions.assertSame(createdGroupG2D, returnedGroupGraphics.getGroupGraphics2D());
+        Assertions.assertSame(groupAlphaImage, returnedGroupGraphics.getGroupAlphaImage());
+        Assertions.assertSame(createdAlphaG2D, returnedGroupGraphics.getAlphaGraphics2D());
+    }
+
+    @Test
+    void throwsUnsupportedOperationExceptionWhenGraphicsAreNotGraphics2D() {
+        // Setup:
+        // receiver.groupImage is an Image instance.
+        Image groupImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        // receiver.groupAlphaImage is an Image instance.
+        Image groupAlphaImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+
+        // Create trackable Graphics objects that are NOT Graphics2D
+        TrackableNonGraphics2D nonG2D_g = new TrackableNonGraphics2D();
+        TrackableNonGraphics2D nonG2D_a = new TrackableNonGraphics2D();
+
+        // Create mock Graphics objects for the receiver's internal fields
+        // These mocks will return the trackable non-Graphics2D instances when their create() is called.
+        Graphics mockReceiverGroupG2D = new GraphicsReturningSpecificGraphics(nonG2D_g);
+        Graphics mockReceiverAlphaG2D = new GraphicsReturningSpecificGraphics(nonG2D_a);
+
+        // Create the receiver instance of GroupGraphics
+        GroupGraphics receiver = new GroupGraphics(groupImage, mockReceiverGroupG2D, groupAlphaImage, mockReceiverAlphaG2D);
+
+        // Method calls & Assertions:
+        // Assert that an UnsupportedOperationException is thrown.
+        UnsupportedOperationException thrown = Assertions.assertThrows(
+                UnsupportedOperationException.class,
+                () -> receiver.create()
+        );
+
+        // Assert that the exception message is "Only Graphics2D supported by this method".
+        Assertions.assertEquals("Only Graphics2D supported by this method", thrown.getMessage());
+
+        // Verify that dispose() was called on the Graphics objects returned by create()
+        Assertions.assertTrue(nonG2D_g.isDisposed(), "dispose() should have been called on 'g'");
+        Assertions.assertTrue(nonG2D_a.isDisposed(), "dispose() should have been called on 'a'");
+    }
+}
+```

@@ -1,0 +1,82 @@
+Here is a JUnit 5 test class named `PDInlineImage_getColorSpace_Test` that tests the `getColorSpace` method based on the provided implementation. The test covers typical usage scenarios, including cases where the color space is defined, when it is a stencil, and when it is missing.
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.image;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.graphics.image.PDInlineImage;
+import org.apache.pdfbox.pdmodel.graphics.image.PDInlineImageParameters;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+public class PDInlineImage_getColorSpace_Test {
+
+    private PDInlineImage inlineImage;
+    private PDInlineImageParameters parameters;
+
+    @BeforeEach
+    public void setUp() {
+        parameters = mock(PDInlineImageParameters.class);
+        inlineImage = new PDInlineImage(parameters);
+    }
+
+    @Test
+    public void testGetColorSpace_WithDefinedColorSpace() throws IOException {
+        // Arrange
+        COSBase colorSpaceBase = mock(COSBase.class);
+        when(parameters.getDictionaryObject(COSName.CS, COSName.COLORSPACE)).thenReturn(colorSpaceBase);
+        
+        PDColorSpace expectedColorSpace = mock(PDColorSpace.class);
+        when(inlineImage.createColorSpace(colorSpaceBase)).thenReturn(expectedColorSpace);
+
+        // Act
+        PDColorSpace actualColorSpace = inlineImage.getColorSpace();
+
+        // Assert
+        assertEquals(expectedColorSpace, actualColorSpace, "The color space should match the expected color space.");
+    }
+
+    @Test
+    public void testGetColorSpace_WithStencil() throws IOException {
+        // Arrange
+        when(parameters.getDictionaryObject(COSName.CS, COSName.COLORSPACE)).thenReturn(null);
+        when(inlineImage.isStencil()).thenReturn(true);
+
+        // Act
+        PDColorSpace actualColorSpace = inlineImage.getColorSpace();
+
+        // Assert
+        assertEquals(PDDeviceGray.INSTANCE, actualColorSpace, "The color space for a stencil should be PDDeviceGray.");
+    }
+
+    @Test
+    public void testGetColorSpace_WithoutColorSpace() {
+        // Arrange
+        when(parameters.getDictionaryObject(COSName.CS, COSName.COLORSPACE)).thenReturn(null);
+        when(inlineImage.isStencil()).thenReturn(false);
+
+        // Act & Assert
+        IOException exception = assertThrows(IOException.class, () -> {
+            inlineImage.getColorSpace();
+        });
+        assertEquals("could not determine inline image color space", exception.getMessage(), "Expected IOException message should match.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDInlineImage` instance and mocks the `PDInlineImageParameters` to simulate different scenarios.
+2. **Test Cases**:
+   - **testGetColorSpace_WithDefinedColorSpace**: Tests the scenario where a color space is defined. It verifies that the returned color space matches the expected value.
+   - **testGetColorSpace_WithStencil**: Tests the scenario where the image is a stencil. It checks that the returned color space is `PDDeviceGray.INSTANCE`.
+   - **testGetColorSpace_WithoutColorSpace**: Tests the scenario where no color space is defined and the image is not a stencil. It asserts that an `IOException` is thrown with the expected message.
+
+This test class is standalone and can be compiled and run using JUnit 5.

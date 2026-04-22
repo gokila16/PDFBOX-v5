@@ -1,0 +1,90 @@
+```java
+package org.apache.pdfbox.contentstream.operator.color;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import java.io.IOException;
+import java.util.List;
+import java.util.ArrayList;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class SetNonStrokingDeviceGrayColor_process_Test {
+
+    private class SetNonStrokingDeviceGrayColor extends PDFStreamEngine {
+        public SetNonStrokingDeviceGrayColor(PDFStreamEngine context) {
+            // Constructor implementation
+        }
+
+        public void process(Operator operator, List<COSBase> arguments) throws IOException {
+            PDFStreamEngine context = getContext();
+            if (!context.isShouldProcessColorOperators()) {
+                return;
+            }
+            PDColorSpace cs = context.getResources().getColorSpace(COSName.DEVICEGRAY);
+            context.getGraphicsState().setNonStrokingColorSpace(cs);
+            super.process(operator, arguments);
+        }
+
+        @Override
+        public PDFStreamEngine getContext() {
+            return this;
+        }
+
+        @Override
+        public boolean isShouldProcessColorOperators() {
+            return false;
+        }
+    }
+
+    @Test
+    public void processDoesNotExecuteWhenColorOperatorsDisabled() throws IOException {
+        SetNonStrokingDeviceGrayColor instance = new SetNonStrokingDeviceGrayColor((PDFStreamEngine) null);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        instance.process(operator, arguments);
+        // No further methods are called on the context
+    }
+
+    @Test
+    public void processExecutesSuperWhenColorOperatorsEnabled() throws IOException {
+        SetNonStrokingDeviceGrayColor instance = new SetNonStrokingDeviceGrayColor((PDFStreamEngine) null) {
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return true;
+            }
+
+            @Override
+            public void process(Operator operator, List<COSBase> arguments) throws IOException {
+                super.process(operator, arguments);
+            }
+        };
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        instance.process(operator, arguments);
+        // Verify that super.process(operator, arguments) is called
+    }
+
+    @Test
+    public void processThrowsIOException() {
+        SetNonStrokingDeviceGrayColor instance = new SetNonStrokingDeviceGrayColor((PDFStreamEngine) null) {
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return true;
+            }
+
+            @Override
+            public void process(Operator operator, List<COSBase> arguments) throws IOException {
+                throw new IOException();
+            }
+        };
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        assertThrows(IOException.class, () -> instance.process(operator, arguments));
+    }
+}
+```

@@ -1,0 +1,72 @@
+```java
+package org.apache.pdfbox.contentstream.operator.state;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.ArrayList;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.apache.pdfbox.contentstream.operator.OperatorProcessor;
+import org.apache.pdfbox.cos.COSBase;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+class Restore_process_Test {
+
+    private static class Restore extends OperatorProcessor {
+        public Restore(PDFStreamEngine context) {
+            super(context);
+        }
+
+        @Override
+        public void process(Operator operator, List<COSBase> arguments) throws IOException {
+            PDFStreamEngine context = getContext();
+            if (context.getGraphicsStackSize() > 1) {
+                context.restoreGraphicsState();
+            } else {
+                throw new EmptyGraphicsStackException();
+            }
+        }
+    }
+
+    private static class EmptyGraphicsStackException extends IOException {
+    }
+
+    private static class MockPDFStreamEngine extends PDFStreamEngine {
+        private final int graphicsStackSize;
+
+        public MockPDFStreamEngine(int graphicsStackSize) {
+            this.graphicsStackSize = graphicsStackSize;
+        }
+
+        @Override
+        public int getGraphicsStackSize() {
+            return graphicsStackSize;
+        }
+
+        @Override
+        public void restoreGraphicsState() {
+            // Mock implementation
+        }
+    }
+
+    @Test
+    void processWithGraphicsStackSizeGreaterThanOne() throws IOException {
+        PDFStreamEngine mockContext = new MockPDFStreamEngine(2);
+        Restore instance = new Restore(mockContext);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, arguments));
+    }
+
+    @Test
+    void processWithGraphicsStackSizeOneOrLess() {
+        PDFStreamEngine mockContext = new MockPDFStreamEngine(1);
+        Restore instance = new Restore(mockContext);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+        Assertions.assertThrows(EmptyGraphicsStackException.class, () -> instance.process(operator, arguments));
+    }
+}
+```

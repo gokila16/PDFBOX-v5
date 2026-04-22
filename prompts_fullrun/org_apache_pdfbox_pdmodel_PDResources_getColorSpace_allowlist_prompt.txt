@@ -1,0 +1,221 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSName.getPDFName
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.color.PDPattern;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDResources_getColorSpace_Test
+{
+    @Test
+    void getColorSpace_cacheHit() throws IOException
+    {
+        // Setup:
+        PDResources instance = new PDResources();
+        COSName name = COSName.getPDFName("testColorSpace");
+        boolean wasDefault = false;
+        COSDictionary colorSpaceMap = new COSDictionary();
+        instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+        COSDictionary actualColorSpaceDict = new COSDictionary();
+        COSObject indirectColorSpace = new COSObject(actualColorSpaceDict);
+        colorSpaceMap.setItem(name, indirectColorSpace);
+
+        // Method calls:
+        PDColorSpace firstCallResult = instance.getColorSpace(name, wasDefault);
+        PDColorSpace secondCallResult = instance.getColorSpace(name, wasDefault);
+
+        // Assertions:
+        Assertions.assertNotNull(firstCallResult);
+        Assertions.assertFalse(firstCallResult instanceof PDPattern);
+        Assertions.assertNotNull(secondCallResult);
+        Assertions.assertSame(firstCallResult, secondCallResult);
+    }
+
+    @Test
+    void getColorSpace_noCache_indirectNull_resourceExists() throws IOException
+    {
+        // Setup:
+        PDResources instance = new PDResources();
+        COSName name = COSName.getPDFName("directColorSpace");
+        boolean wasDefault = false;
+        COSDictionary colorSpaceMap = new COSDictionary();
+        instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+        COSDictionary actualColorSpaceDict = new COSDictionary();
+        colorSpaceMap.setItem(name, actualColorSpaceDict);
+
+        // Method calls:
+        PDColorSpace result = instance.getColorSpace(name, wasDefault);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertFalse(result instanceof PDPattern);
+    }
+
+    @Test
+    void getColorSpace_resourceDoesNotExist_returnsDefault() throws IOException
+    {
+        // Setup:
+        PDResources instance = new PDResources();
+        COSName name = COSName.DEVICERGB;
+        boolean wasDefault = false;
+        COSDictionary colorSpaceMap = new COSDictionary();
+        instance.setItem(COSName.COLORSPACE, colorSpaceMap); // Ensure /ColorSpace dictionary exists but not the specific name
+
+        // Method calls:
+        PDColorSpace result = instance.getColorSpace(name, wasDefault);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getColorSpace_cacheMiss_returnsPDPattern_notCached() throws IOException
+    {
+        // Setup:
+        PDResources instance = new PDResources();
+        COSName name = COSName.getPDFName("patternColorSpace");
+        boolean wasDefault = false;
+        COSDictionary colorSpaceMap = new COSDictionary();
+        instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+        COSDictionary patternDict = new COSDictionary();
+        patternDict.setItem(COSName.TYPE, COSName.PATTERN); // Hint for PDColorSpace.create to return PDPattern
+        COSObject indirectPatternCS = new COSObject(patternDict);
+        colorSpaceMap.setItem(name, indirectPatternCS);
+
+        // Method calls:
+        PDColorSpace firstCallResult = instance.getColorSpace(name, wasDefault);
+        PDColorSpace secondCallResult = instance.getColorSpace(name, wasDefault);
+
+        // Assertions:
+        Assertions.assertNotNull(firstCallResult);
+        Assertions.assertTrue(firstCallResult instanceof PDPattern);
+        Assertions.assertNotNull(secondCallResult);
+        Assertions.assertNotSame(firstCallResult, secondCallResult);
+    }
+
+    @Test
+    void getColorSpace_wasDefaultTrue() throws IOException
+    {
+        // Setup:
+        PDResources instance = new PDResources();
+        COSName name = COSName.getPDFName("defaultFlagColorSpace");
+        boolean wasDefault = true;
+        COSDictionary colorSpaceMap = new COSDictionary();
+        instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+        COSDictionary actualColorSpaceDict = new COSDictionary();
+        COSObject indirectColorSpace = new COSObject(actualColorSpaceDict);
+        colorSpaceMap.setItem(name, indirectColorSpace);
+
+        // Method calls:
+        PDColorSpace result = instance.getColorSpace(name, wasDefault);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertFalse(result instanceof PDPattern);
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+
+// Implementation:
+{
+        COSObject indirect = getIndirect(COSName.COLORSPACE, name);
+        if (cache != null && indirect != null)
+        {
+            PDColorSpace cached = cache.getColorSpace(indirect);
+            if (cached != null)
+            {
+                return cached;
+            }
+        }
+
+        // get the instance
+        PDColorSpace colorSpace;
+        COSBase object = get(COSName.COLORSPACE, name);
+        if (object != null)
+        {
+            colorSpace = PDColorSpace.create(object, this, wasDefault);
+        }
+        else
+        {
+            colorSpace = PDColorSpace.create(name, this, wasDefault);
+        }
+
+        // we can't cache PDPattern, because it holds page resources, see PDFBOX-2370
+        if (cache != null && indirect != null && !(colorSpace instanceof PDPattern))
+        {
+            cache.put(indirect, colorSpace);
+        }
+        return colorSpace;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDResources_getColorSpace_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.lang.ref.SoftReference
+//   import java.util.Collections
+//   import java.util.HashMap
+//   import java.util.Map
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.font.PDFontFactory
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDPattern
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+//   import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.pattern.PDAbstractPattern
+//   import org.apache.pdfbox.pdmodel.graphics.shading.PDShading
+//   import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+//   import org.apache.pdfbox.pdmodel.graphics.PDXObject
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSObject
+//     [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+//     [Public Method] public COSBase getObject()
+//     [Public Final Method] public final void setToNull()
+//   Class: PDColorSpace
+//     [Public Static Method] public static PDColorSpace create(COSBase colorSpace,
+                                      PDResources resources,
+                                      boolean wasDefault)
+                                      throws IOException
+//   Class: PDPattern
+//     [Public Method] public PDAbstractPattern getPattern(PDColor color) throws IOException
+
+
+Generate the corrected test class now:

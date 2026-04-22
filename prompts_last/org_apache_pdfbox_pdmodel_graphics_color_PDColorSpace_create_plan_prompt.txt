@@ -1,0 +1,407 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public static PDColorSpace create(COSBase colorSpace,
+                                      PDResources resources,
+                                      boolean wasDefault)
+                                      throws IOException
+Javadoc: /**
+     * Creates a color space given a name or array. Abbreviated device color names are not supported
+     * here, please replace them first. This method is for PDFBox internal use only, others should
+     * use {@link #create(COSBase, PDResources)}.
+     *
+     * @param colorSpace the color space COS object
+     * @param resources the current resources.
+     * @param wasDefault if current color space was used by a default color space.
+     * @return a new color space.
+     * @throws MissingResourceException if the color space is missing in the resources dictionary
+     * @throws IOException if the color space is unknown or cannot be created.
+     */
+
+Implementation:
+{
+        if (colorSpace instanceof COSObject)
+        {
+            return createFromCOSObject((COSObject) colorSpace, resources);
+        }
+        else if (colorSpace instanceof COSName)
+        {
+            COSName name = (COSName)colorSpace;
+
+            // default color spaces
+            if (resources != null)
+            {
+                COSName defaultName = null;
+                if (name.equals(COSName.DEVICECMYK) &&
+                    resources.hasColorSpace(COSName.DEFAULT_CMYK))
+                {
+                    defaultName = COSName.DEFAULT_CMYK;
+                }
+                else if (name.equals(COSName.DEVICERGB) &&
+                         resources.hasColorSpace(COSName.DEFAULT_RGB))
+                {
+                    defaultName = COSName.DEFAULT_RGB;
+                }
+                else if (name.equals(COSName.DEVICEGRAY) &&
+                         resources.hasColorSpace(COSName.DEFAULT_GRAY))
+                {
+                    defaultName = COSName.DEFAULT_GRAY;
+                }
+
+                if (resources.hasColorSpace(defaultName) && !wasDefault)
+                {
+                    return resources.getColorSpace(defaultName, true);
+                }
+            }
+
+            // built-in color spaces
+            if (name == COSName.DEVICECMYK)
+            {
+                return PDDeviceCMYK.INSTANCE;
+            }
+            else if (name == COSName.DEVICERGB)
+            {
+                return PDDeviceRGB.INSTANCE;
+            }
+            else if (name == COSName.DEVICEGRAY)
+            {
+                return PDDeviceGray.INSTANCE;
+            }
+            else if (name == COSName.PATTERN)
+            {
+                return new PDPattern(resources);
+            }
+            else if (resources != null)
+            {
+                if (!resources.hasColorSpace(name))
+                {
+                    throw new MissingResourceException("Missing color space: " + name.getName());
+                }
+                return resources.getColorSpace(name);
+            }
+            else
+            {
+                throw new MissingResourceException("Unknown color space: " + name.getName());
+            }
+        }
+        else if (colorSpace instanceof COSArray)
+        {
+            COSArray array = (COSArray)colorSpace;
+            if (array.size() == 0)
+            {
+                throw new IOException("Colorspace array is empty");
+            }
+            COSBase base = array.getObject(0);
+            if (!(base instanceof COSName))
+            {
+                throw new IOException("First element in colorspace array must be a name");
+            }
+            COSName name = (COSName) base;
+
+            // TODO cache these returned color spaces?
+
+            if (name == COSName.CALGRAY)
+            {
+                return new PDCalGray(array);
+            }
+            else if (name == COSName.CALRGB)
+            {
+                return new PDCalRGB(array);
+            }
+            else if (name == COSName.DEVICEN)
+            {
+                return new PDDeviceN(array, resources);
+            }
+            else if (name == COSName.INDEXED)
+            {
+                return new PDIndexed(array, resources);
+            }
+            else if (name == COSName.SEPARATION)
+            {
+                return new PDSeparation(array, resources);
+            }
+            else if (name == COSName.ICCBASED)
+            {
+                return PDICCBased.create(array, resources);
+            }
+            else if (name == COSName.LAB)
+            {
+                return new PDLab(array);
+            }
+            else if (name == COSName.PATTERN)
+            {
+                if (array.size() == 1)
+                {
+                    return new PDPattern(resources);
+                }
+                else
+                {
+                    return new PDPattern(resources, PDColorSpace.create(array.get(1)));
+                }
+            }
+            else if (name == COSName.DEVICECMYK ||
+                     name == COSName.DEVICERGB ||
+                     name == COSName.DEVICEGRAY)
+            {
+                // not allowed in an array, but we sometimes encounter these regardless
+                return create(name, resources, wasDefault);
+            }
+            else
+            {
+                throw new IOException("Invalid color space kind: " + name);
+            }
+        }
+        else if (colorSpace instanceof COSDictionary &&
+                ((COSDictionary) colorSpace).containsKey(COSName.COLORSPACE))
+        {
+            // PDFBOX-4833: dictionary with /ColorSpace entry
+            COSBase base = ((COSDictionary) colorSpace).getDictionaryObject(COSName.COLORSPACE);
+            if (base == colorSpace)
+            {
+                // PDFBOX-5315
+                throw new IOException("Recursion in colorspace: " +
+                        ((COSDictionary) colorSpace).getItem(COSName.COLORSPACE) + " points to itself");
+            }
+            return create(base, resources, wasDefault);
+        }
+        else
+        {
+            throw new IOException("Expected a name or array but got: " + colorSpace);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Graphics
+//   import java.awt.Transparency
+//   import java.awt.image.BufferedImage
+//   import java.awt.image.ColorConvertOp
+//   import java.awt.image.ComponentColorModel
+//   import java.awt.image.WritableRaster
+//   import java.awt.color.ColorSpace
+//   import java.awt.image.ColorModel
+//   import java.io.IOException
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.pdmodel.MissingResourceException
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.ResourceCache
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: COSArray
+    [Public Method] public void add( COSBase object )
+    [Public Method] public void add( COSObjectable object )
+    [Public Method] public void add( int i, COSBase object)
+    [Public Method] public void addAll( Collection<COSBase> objectsList )
+    [Public Method] public void addAll( COSArray objectList )
+    [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+    [Public Method] public void clear()
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public int getInt( int index, int defaultValue )
+    [Public Method] public String getName( int index, String defaultValue )
+    [Public Method] public COSBase getObject( int index )
+    [Public Method] public String getString( int index, String defaultValue )
+    [Public Method] public void growToSize( int size, COSBase object )
+    [Public Method] public int indexOf(COSBase object)
+    [Public Method] public int indexOfObject(COSBase object)
+    [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+    [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+    [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+    [Public Method] public COSBase remove( int i )
+    [Public Method] public boolean remove( COSBase o )
+    [Public Method] public void removeAll( Collection<COSBase> objectsList )
+    [Public Method] public boolean removeObject(COSBase o)
+    [Public Method] public void retainAll( Collection<COSBase> objectsList )
+    [Public Method] public void set( int index, COSBase object )
+    [Public Method] public void set( int index, COSObjectable object )
+    [Public Method] public void setFloatArray( float[] value )
+    [Public Method] public void setString( int index, String string )
+    [Public Method] public List<String> toCOSNameStringList()
+    [Public Method] public List<Float> toCOSNumberFloatList()
+    [Public Method] public List<Integer> toCOSNumberIntegerList()
+    [Public Method] public List<String> toCOSStringStringList()
+    [Public Method] public float[] toFloatArray()
+  Class: COSDictionary
+    [Public Method] public void clear()
+    [Public Method] public boolean containsValue(Object value)
+    [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+    [Public Method] public COSArray getCOSArray(COSName key)
+    [Public Method] public COSName getCOSName(COSName key)
+    [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+    [Public Method] public COSObject getCOSObject(COSName key)
+    [Public Method] public COSStream getCOSStream(COSName key)
+    [Public Method] public Calendar getDate(COSName key)
+    [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+    [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+    [Public Method] public float getFloat(COSName key, float defaultValue)
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public COSName getKeyForValue(Object value)
+    [Public Method] public long getLong(COSName key, long defaultValue)
+    [Public Method] public String getNameAsString(COSName key)
+    [Public Method] public String getNameAsString(COSName key, String defaultValue)
+    [Public Method] public COSBase getObjectFromPath(String objPath)
+    [Public Method] public String getString(COSName key)
+    [Public Method] public void removeItem(COSName key)
+    [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+    [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+    [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+    [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+    [Public Method] public void setItem(COSName key, COSBase value)
+    [Public Method] public void setItem(COSName key, COSObjectable value)
+    [Public Method] public void setName(COSName key, String value)
+    [Public Method] public void setString(COSName key, String value)
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: COSObject
+    [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+    [Public Method] public COSBase getObject()
+    [Public Final Method] public final void setToNull()
+  Class: PDCalGray
+    [Public Method] public float[] toRGB(float[] value)
+  Class: PDCalRGB
+    [Public Final Method] public final void setGamma(PDGamma gamma)
+    [Public Final Method] public final void setMatrix(Matrix matrix)
+    [Public Method] public float[] toRGB(float[] value)
+  Class: PDDeviceCMYK
+    [Public Method] public float[] toRGB(float[] value) throws IOException
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+  Class: PDDeviceGray
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+  Class: PDDeviceN
+    [Public Method] public PDColorSpace getAlternateColorSpace() throws IOException
+    [Public Method] public float[] getDefaultDecode(int bitsPerComponent)
+    [Public Method] public PDFunction getTintTransform() throws IOException
+    [Public Method] public void setAlternateColorSpace(PDColorSpace cs)
+    [Public Method] public void setAttributes(PDDeviceNAttributes attributes)
+    [Public Method] public float[] toRGB(float[] value) throws IOException
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster)
+  Class: PDDeviceRGB
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+  Class: PDICCBased
+    [Public Static Method] public static PDICCBased create(COSArray iccArray, PDResources resources) throws IOException
+    [Public Method] public PDColorSpace getAlternateColorSpace() throws IOException
+    [Public Method] public int getColorSpaceType()
+    [Public Method] public float[] getDefaultDecode(int bitsPerComponent)
+    [Public Method] public void setAlternateColorSpaces(List<PDColorSpace> list)
+    [Public Method] public void setRangeForComponent(PDRange range, int n)
+    [Public Method] public float[] toRGB(float[] value) throws IOException
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+  Class: PDIndexed
+    [Public Method] public float[] toRGB(float[] value)
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster)
+  Class: PDLab
+    [Public Method] public PDColor getInitialColor()
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster)
+  Class: PDPattern
+    [Public Method] public PDAbstractPattern getPattern(PDColor color) throws IOException
+  Class: PDResources
+    [Public Method] public COSName add(PDPropertyList properties)
+    [Public Method] public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+    [Public Method] public PDExtendedGraphicsState getExtGState(COSName name)
+    [Public Method] public PDFont getFont(COSName name) throws IOException
+    [Public Method] public PDAbstractPattern getPattern(COSName name) throws IOException
+    [Public Method] public PDPropertyList getProperties(COSName name)
+    [Public Method] public PDShading getShading(COSName name) throws IOException
+    [Public Method] public PDXObject getXObject(COSName name) throws IOException
+    [Public Method] public boolean isImageXObject(COSName name)
+    [Public Method] private void put(COSName kind, COSName name, COSObjectable object)
+  Class: PDSeparation
+    [Public Method] public void setAlternateColorSpace(PDColorSpace colorSpace)
+    [Public Method] public float[] toRGB(float[] value) throws IOException
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Parameter 1: COSBase colorSpace
+  Strategy: subclass
+  Construction: COSBase colorSpace = new COSArray();
+
+Parameter 2: PDResources resources
+  Strategy: constructor
+  Construction: PDResources resources = new PDResources();
+
+Parameter 3: boolean wasDefault
+  Strategy: primitive
+  Construction: boolean wasDefault = false;
+
+
+## REAL USAGE EXAMPLES FROM CODEBASE
+The following snippets show how this method is actually called in the PDFBox codebase.
+Use these as reference for realistic test inputs and assertions.
+
+Example 1 (from org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace.create, line 210):
+{
+                    return new PDPattern(resources);
+                }
+                else
+                {
+                    return new PDPattern(resources, PDColorSpace.create(array.get(1)));
+                }
+            }
+            else if (name == COSName.DEVICECMYK ||
+                     name == COSName.DEVICERGB ||
+                     name == COSName.DEVICEGRAY)
+
+Example 2 (from org.apache.pdfbox.pdmodel.graphics.color.PDDeviceNProcess.getColorSpace, line 83):
+COSBase cosColorSpace = dictionary.getDictionaryObject(COSName.COLORSPACE);
+        if (cosColorSpace == null)
+        {
+            return null; // TODO: return a default?
+        }
+        return PDColorSpace.create(cosColorSpace);
+    }
+
+    /**
+     * Returns the names of the color components.
+     * @return the names of the color components
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

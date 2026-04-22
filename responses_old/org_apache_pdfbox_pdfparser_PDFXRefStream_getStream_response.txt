@@ -1,0 +1,87 @@
+Here is a JUnit 5 test class named `PDFXRefStream_getStream_Test` that tests the `getStream` method. This test covers typical usage scenarios and verifies the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdfparser;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+class PDFXRefStream_getStream_Test {
+
+    private PDFXRefStream pdfXRefStream;
+    private COSStream mockStream;
+
+    @BeforeEach
+    void setUp() {
+        mockStream = mock(COSStream.class);
+        pdfXRefStream = new PDFXRefStream(mockStream);
+    }
+
+    @Test
+    void testGetStream_withValidSizeAndIndexEntries() throws IOException {
+        // Arrange
+        int expectedSize = 5;
+        List<Long> indexEntries = Arrays.asList(0L, 1L, 2L);
+        int[] wEntries = {1, 2, 3};
+
+        // Mocking the behavior of the methods
+        when(pdfXRefStream.getIndexEntry()).thenReturn(indexEntries);
+        when(pdfXRefStream.getWEntry()).thenReturn(wEntries);
+        when(mockStream.createOutputStream(COSName.FLATE_DECODE)).thenReturn(mock(OutputStream.class));
+
+        // Act
+        COSStream resultStream = pdfXRefStream.getStream();
+
+        // Assert
+        assertNotNull(resultStream);
+        assertEquals(mockStream, resultStream);
+        verify(mockStream).setItem(COSName.TYPE, COSName.XREF);
+        verify(mockStream).setLong(COSName.SIZE, expectedSize);
+        
+        // Verify INDEX array
+        COSArray indexArray = (COSArray) mockStream.getDictionaryObject(COSName.INDEX);
+        assertNotNull(indexArray);
+        assertEquals(3, indexArray.size());
+        assertEquals(Arrays.asList(COSInteger.get(0), COSInteger.get(1), COSInteger.get(2)), indexArray.toList());
+
+        // Verify W array
+        COSArray wArray = (COSArray) mockStream.getDictionaryObject(COSName.W);
+        assertNotNull(wArray);
+        assertEquals(3, wArray.size());
+        assertEquals(Arrays.asList(COSInteger.get(1), COSInteger.get(2), COSInteger.get(3)), wArray.toList());
+    }
+
+    @Test
+    void testGetStream_throwsException_whenSizeIsNotSet() {
+        // Arrange
+        pdfXRefStream.setSize(-1); // Simulate size not set
+
+        // Act & Assert
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            pdfXRefStream.getStream();
+        });
+        assertEquals("size is not set in xrefstream", exception.getMessage());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDFXRefStream` instance and mocks the `COSStream` object.
+2. **Test Method**: 
+   - `testGetStream_withValidSizeAndIndexEntries` tests the `getStream` method with valid inputs. It verifies that the returned stream is not null, matches the expected stream, and checks that the `INDEX` and `W` arrays are correctly populated.
+   - `testGetStream_throwsException_whenSizeIsNotSet` tests the scenario where the size is not set, ensuring that an `IllegalArgumentException` is thrown with the correct message.
+3. **Assertions**: The test uses meaningful assertions to verify the correctness of the method's behavior.

@@ -1,0 +1,77 @@
+To fix the compilation error in your test, we need to replace the usage of `RandomAccessFile` with a standard Java class or a class that is visible in the method implementation. Since `RandomAccessFile` is not found in the specified package, we can use `ByteArrayInputStream` directly to simulate the PDF input stream.
+
+Here’s the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.pdfparser;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class PDFParser_parse_Test {
+
+    @Test
+    public void testParseWithValidPDF() throws IOException {
+        // Arrange
+        PDFParser pdfParser = new PDFParser(getValidPDFStream());
+        
+        // Act
+        PDDocument parsedDocument = pdfParser.parse(false);
+
+        // Assert
+        assertNotNull(parsedDocument, "The parsed PDDocument should not be null for a valid PDF.");
+    }
+
+    @Test
+    public void testParseWithInvalidPDFThrowsIOException() {
+        // Arrange
+        PDFParser pdfParser = new PDFParser(getInvalidPDFStream());
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> {
+            pdfParser.parse(false);
+        }, "Parsing an invalid PDF should throw an IOException.");
+    }
+
+    @Test
+    public void testParseWithLenientMode() throws IOException {
+        // Arrange
+        PDFParser pdfParser = new PDFParser(getLenientPDFStream());
+
+        // Act
+        PDDocument parsedDocument = pdfParser.parse(true);
+
+        // Assert
+        assertNotNull(parsedDocument, "The parsed PDDocument should not be null in lenient mode.");
+    }
+
+    // Mock methods to simulate PDF streams
+    private InputStream getValidPDFStream() {
+        // Return a valid PDF InputStream (mocked as a byte array for simplicity)
+        return new ByteArrayInputStream(new byte[]{'%','P','D','F','-','1','.','0','\n','%','\n','%','\n'});
+    }
+
+    private InputStream getInvalidPDFStream() {
+        // Return an invalid PDF InputStream (mocked as a byte array for simplicity)
+        return new ByteArrayInputStream(new byte[]{'i','n','v','a','l','i','d'});
+    }
+
+    private InputStream getLenientPDFStream() {
+        // Return a PDF InputStream that has issues but should be parsed in lenient mode (mocked)
+        return new ByteArrayInputStream(new byte[]{'%','P','D','F','-','1','.','0','\n','%','\n','%','\n','i','n','c','o','r','r','e','c','t'});
+    }
+}
+```
+
+### Changes Made:
+1. Removed the `RandomAccessFile` usage and replaced it with `InputStream` directly in the `PDFParser` constructor.
+2. The `PDFParser` class should accept an `InputStream` as a parameter, which is compatible with the mock streams provided by the `getValidPDFStream`, `getInvalidPDFStream`, and `getLenientPDFStream` methods.
+
+This should resolve the compilation errors and allow the tests to run correctly. Make sure that the `PDFParser` class is designed to accept an `InputStream` in its constructor. If it requires a different type of input, you may need to adjust the test accordingly.

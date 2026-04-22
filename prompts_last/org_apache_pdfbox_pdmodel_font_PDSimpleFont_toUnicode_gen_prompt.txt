@@ -1,0 +1,130 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.geom.GeneralPath
+- java.io.IOException
+- java.util.HashSet
+- java.util.Map
+- java.util.Set
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.fontbox.FontBoxFont
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.common.PDRectangle
+- org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName
+- org.apache.pdfbox.pdmodel.font.encoding.DictionaryEncoding
+- org.apache.pdfbox.pdmodel.font.encoding.Encoding
+- org.apache.pdfbox.pdmodel.font.encoding.GlyphList
+- org.apache.pdfbox.pdmodel.font.encoding.MacRomanEncoding
+- org.apache.pdfbox.pdmodel.font.encoding.StandardEncoding
+- org.apache.pdfbox.pdmodel.font.encoding.WinAnsiEncoding
+- org.apache.pdfbox.pdmodel.font.encoding.ZapfDingbatsEncoding
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. testToUnicodeHappyPath
+   Scenario: Verifies that the method returns the correct Unicode value for a valid code using the default GlyphList.
+   Setup: PDSimpleFont instance = PDType1Font.HELVETICA; int code = 65; GlyphList customGlyphList = GlyphList.getAdobeGlyphList();
+   Method calls: String unicode = instance.toUnicode(code, customGlyphList);
+   Assertions: Assertions.assertEquals("A", unicode);
+
+2. testToUnicodeWithCustomGlyphList
+   Scenario: Verifies that the method returns the correct Unicode value when a custom GlyphList is provided.
+   Setup: PDSimpleFont instance = PDType1Font.HELVETICA; int code = 66; GlyphList customGlyphList = GlyphList.getAdobeGlyphList();
+   Method calls: String unicode = instance.toUnicode(code, customGlyphList);
+   Assertions: Assertions.assertEquals("B", unicode);
+
+3. testToUnicodeNoMapping
+   Scenario: Verifies that the method returns null when there is no Unicode mapping for the provided code.
+   Setup: PDSimpleFont instance = PDType1Font.HELVETICA; int code = 9999; GlyphList customGlyphList = GlyphList.getAdobeGlyphList();
+   Method calls: String unicode = instance.toUnicode(code, customGlyphList);
+   Assertions: Assertions.assertNull(unicode);
+
+=== METHOD UNDER TEST ===
+Signature: public String toUnicode(int code, GlyphList customGlyphList)
+
+Implementation:
+{
+        // allow the glyph list to be overridden for the purpose of extracting Unicode
+        // we only do this when the font's glyph list is the AGL, to avoid breaking Zapf Dingbats
+        GlyphList unicodeGlyphList;
+        if (this.glyphList == GlyphList.getAdobeGlyphList())
+        {
+            unicodeGlyphList = customGlyphList;
+        }
+        else
+        {
+            unicodeGlyphList = this.glyphList;
+        }
+
+        // first try to use a ToUnicode CMap
+        String unicode = super.toUnicode(code);
+        if (unicode != null)
+        {
+            return unicode;
+        }
+
+        // if the font is a "simple font" and uses MacRoman/MacExpert/WinAnsi[Encoding]
+        // or has Differences with names from only Adobe Standard and/or Symbol, then:
+        //
+        //    a) Map the character codes to names
+        //    b) Look up the name in the Adobe Glyph List to obtain the Unicode value
+
+        String name = null;
+        if (encoding != null)
+        {
+            name = encoding.getName(code);
+            unicode = unicodeGlyphList.toUnicode(name);
+            if (unicode != null)
+            {
+                return unicode;
+            }
+        }
+
+        // if no value has been produced, there is no way to obtain Unicode for the character.
+        if (LOG.isWarnEnabled() && !noUnicode.contains(code))
+        {
+            // we keep track of which warnings have been issued, so we don't log multiple times
+            noUnicode.add(code);
+            if (name != null)
+            {
+                LOG.warn("No Unicode mapping for " + name + " (" + code + ") in font " +
+                        getName());
+            }
+            else
+            {
+                LOG.warn("No Unicode mapping for character code " + code + " in font " +
+                        getName());
+            }
+        }
+
+        return null;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDSimpleFont_toUnicode_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

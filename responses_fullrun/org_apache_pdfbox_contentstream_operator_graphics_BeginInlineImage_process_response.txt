@@ -1,0 +1,213 @@
+```java
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.ArrayList;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImage;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.pdmodel.PDResources;
+
+// The class under test, BeginInlineImage, is assumed to be available in the classpath.
+// It extends OperatorProcessor, which has a protected constructor.
+// The test plan uses `new BeginInlineImage(null)` which is valid for a protected constructor
+// when called from within the same package or a subclass.
+
+public class BeginInlineImage_process_Test {
+
+    // Helper method to create a mock Operator with specific image data and parameters
+    private Operator createMockOperator(final String name, final byte[] imageData, final COSBase imageParameters) {
+        return new Operator(name) {
+            @Override
+            public byte[] getImageData() {
+                return imageData;
+            }
+
+            @Override
+            public COSBase getImageParameters() {
+                return imageParameters;
+            }
+        };
+    }
+
+    @Test
+    void processWithNullImageData() throws IOException {
+        // Scenario: Verifies that the method returns early when operator's image data is null.
+        // Covers branches: Branch 1 (true), Branch 2
+        // Setup:
+        BeginInlineImage instance = new BeginInlineImage(/* PDFGraphicsStreamEngine */null);
+        Operator operator = createMockOperator("test", null, null);
+        List<COSBase> operands = new ArrayList<>();
+
+        // Method calls:
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands)); // Expect no exception and early return.
+    }
+
+    @Test
+    void processWithEmptyImageData() throws IOException {
+        // Scenario: Verifies that the method returns early when operator's image data is an empty array.
+        // Covers branches: Branch 1 (true), Branch 2
+        // Setup:
+        BeginInlineImage instance = new BeginInlineImage(/* PDFGraphicsStreamEngine */null);
+        Operator operator = createMockOperator("test", new byte[0], null);
+        List<COSBase> operands = new ArrayList<>();
+
+        // Method calls:
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands)); // Expect no exception and early return.
+    }
+
+    @Test
+    void processWithEmptyImage() throws IOException {
+        // Scenario: Verifies that the method returns early when the created PDImage is empty.
+        // Covers branches: Branch 1 (false), Branch 3 (true), Branch 4
+        // Setup:
+        // Create a mock-like PDFGraphicsStreamEngine
+        PDFGraphicsStreamEngine mockGraphicsStreamEngine = new PDFGraphicsStreamEngine(null) {
+            // Override getResources() to return a mock PDResources
+            @Override
+            public PDResources getResources() {
+                return new PDResources();
+            }
+
+            // Other methods not called in this path
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return false;
+            }
+
+            @Override
+            public void drawImage(PDImage image) throws IOException { /* do nothing */ }
+        };
+        // Create an anonymous subclass of BeginInlineImage to override getGraphicsContext()
+        BeginInlineImage instance = new BeginInlineImage(null) {
+            @Override
+            protected PDFGraphicsStreamEngine getGraphicsContext() {
+                return mockGraphicsStreamEngine;
+            }
+        };
+
+        // Assume operator.getImageData() is configured to return a non-empty byte array.
+        final byte[] dummyImageData = new byte[]{1, 2, 3};
+        // Assume operator.getImageParameters() is configured to return a valid COSBase.
+        // To make PDImage.isEmpty() return true, PDInlineImage expects a COSDictionary
+        // with Width or Height set to 0. However, COSDictionary and COSName are not
+        // in the planned imports. Using a generic COSBase will cause a ClassCastException
+        // when PDInlineImage tries to cast it to COSDictionary.
+        // This test will likely fail due to this ClassCastException, as per the hard rules.
+        final COSBase dummyImageParameters = new COSBase() {}; // This will cause ClassCastException in PDInlineImage
+        Operator operator = createMockOperator("test", dummyImageData, dummyImageParameters);
+        List<COSBase> operands = new ArrayList<>();
+
+        // Method calls:
+        // Assertions:
+        // Expecting ClassCastException from PDInlineImage constructor due to COSBase not being COSDictionary.
+        // The plan asserts assertDoesNotThrow, so this test will fail as per the hard rules.
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands));
+    }
+
+    @Test
+    void processWithNonStencilAndNoColorOperators() throws IOException {
+        // Scenario: Verifies that the method returns early when the image is not a stencil and color operators should not be processed.
+        // Covers branches: Branch 1 (false), Branch 3 (false), Branch 5 (true), Branch 6
+        // Setup:
+        // Create a mock-like PDFGraphicsStreamEngine
+        PDFGraphicsStreamEngine mockGraphicsStreamEngine = new PDFGraphicsStreamEngine(null) {
+            // Override getResources() to return a mock PDResources
+            @Override
+            public PDResources getResources() {
+                return new PDResources();
+            }
+
+            // Configure isShouldProcessColorOperators() to return false
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return false;
+            }
+
+            @Override
+            public void drawImage(PDImage image) throws IOException { /* do nothing */ }
+        };
+        // Create an anonymous subclass of BeginInlineImage to override getGraphicsContext()
+        BeginInlineImage instance = new BeginInlineImage(null) {
+            @Override
+            protected PDFGraphicsStreamEngine getGraphicsContext() {
+                return mockGraphicsStreamEngine;
+            }
+        };
+        // Assume operator.getImageData() is configured to return a non-empty byte array.
+        final byte[] dummyImageData = new byte[]{1, 2, 3};
+        // Assume operator.getImageParameters() is configured to return a valid COSBase.
+        // Similar to the previous test, using a generic COSBase will cause a ClassCastException
+        // when PDInlineImage tries to cast it to COSDictionary.
+        // This test will likely fail due to this ClassCastException, as per the hard rules.
+        final COSBase dummyImageParameters = new COSBase() {}; // This will cause ClassCastException in PDInlineImage
+        Operator operator = createMockOperator("test", dummyImageData, dummyImageParameters);
+        List<COSBase> operands = new ArrayList<>();
+
+        // Method calls:
+        // Assertions:
+        // Expecting ClassCastException from PDInlineImage constructor due to COSBase not being COSDictionary.
+        // The plan asserts assertDoesNotThrow, so this test will fail as per the hard rules.
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands));
+    }
+
+    @Test
+    void processWithImageDrawn() throws IOException {
+        // Scenario: Verifies that `context.drawImage` is called when all conditions allow it.
+        // Covers branches: Branch 1 (false), Branch 3 (false), Branch 5 (false), Branch 7
+        // Setup:
+        // Create a flag to check if drawImage was called
+        final boolean[] drawImageCalled = {false};
+        // Create a mock-like PDFGraphicsStreamEngine
+        PDFGraphicsStreamEngine mockGraphicsStreamEngine = new PDFGraphicsStreamEngine(null) {
+            // Override getResources() to return a mock PDResources
+            @Override
+            public PDResources getResources() {
+                return new PDResources();
+            }
+
+            // Configure isShouldProcessColorOperators() to return true (to make Branch 5 false)
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return true;
+            }
+
+            // Set flag when drawImage is called
+            @Override
+            public void drawImage(PDImage image) throws IOException {
+                drawImageCalled[0] = true;
+            }
+        };
+        // Create an anonymous subclass of BeginInlineImage to override getGraphicsContext()
+        BeginInlineImage instance = new BeginInlineImage(null) {
+            @Override
+            protected PDFGraphicsStreamEngine getGraphicsContext() {
+                return mockGraphicsStreamEngine;
+            }
+        };
+        // Assume operator.getImageData() is configured to return a non-empty byte array.
+        final byte[] dummyImageData = new byte[]{1, 2, 3};
+        // Assume operator.getImageParameters() is configured to return a valid COSBase.
+        // Similar to previous tests, using a generic COSBase will cause a ClassCastException
+        // when PDInlineImage tries to cast it to COSDictionary.
+        // This test will likely fail due to this ClassCastException, as per the hard rules.
+        final COSBase dummyImageParameters = new COSBase() {}; // This will cause ClassCastException in PDInlineImage
+        Operator operator = createMockOperator("test", dummyImageData, dummyImageParameters);
+        List<COSBase> operands = new ArrayList<>();
+
+        // Method calls:
+        // Assertions:
+        // Expecting ClassCastException from PDInlineImage constructor due to COSBase not being COSDictionary.
+        // The plan asserts assertTrue(drawImageCalled[0]), but the ClassCastException will prevent drawImage from being called.
+        // This test will fail as per the hard rules.
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands)); // This will fail first
+        Assertions.assertTrue(drawImageCalled[0], "drawImage should have been called");
+    }
+}
+```

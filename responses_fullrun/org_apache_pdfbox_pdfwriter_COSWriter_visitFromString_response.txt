@@ -1,0 +1,64 @@
+package org.apache.pdfbox.pdfwriter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdfwriter.compress.COSWriterCompressionPool;
+import org.apache.pdfbox.pdfwriter.compress.CompressParameters;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.PDEncryption;
+import org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler;
+
+public class COSWriter_visitFromString_Test
+{
+    @Test
+    @DisplayName("visitFromString_willEncryptIsTrue_throwsNullPointerExceptionIfCurrentObjectKeyIsNull")
+    void visitFromString_willEncryptIsTrue_throwsNullPointerExceptionIfCurrentObjectKeyIsNull()
+    {
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        PDDocument pdDocument = new PDDocument();
+        StandardSecurityHandler securityHandler = new StandardSecurityHandler();
+        PDEncryption pdEncryption = new PDEncryption(pdDocument);
+        pdEncryption.setSecurityHandler(securityHandler);
+        pdDocument.setEncryption(pdEncryption);
+        COSWriterCompressionPool compressionPool = new COSWriterCompressionPool();
+        CompressParameters compressParameters = new CompressParameters();
+        COSWriter writer = new COSWriter(outputStream, pdDocument, compressionPool, compressParameters, true);
+        // `writer.currentObjectKey` is implicitly null here, as it's an internal field not set by the constructor or any public method.
+        COSString cosString = new COSString("Hello World");
+
+        // Method calls:
+        Executable executable = () -> writer.visitFromString(cosString);
+
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, executable, "Should throw NullPointerException if currentObjectKey is null when encryption is enabled");
+    }
+
+    @Test
+    @DisplayName("visitFromString_willEncryptIsFalse_writesUnencryptedString")
+    void visitFromString_willEncryptIsFalse_writesUnencryptedString() throws IOException
+    {
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        PDDocument pdDocument = new PDDocument();
+        COSWriterCompressionPool compressionPool = new COSWriterCompressionPool();
+        CompressParameters compressParameters = new CompressParameters();
+        COSWriter writer = new COSWriter(outputStream, pdDocument, compressionPool, compressParameters, false);
+        COSString cosString = new COSString("Hello World");
+
+        // Method calls:
+        writer.visitFromString(cosString);
+
+        // Assertions:
+        byte[] outputBytes = outputStream.toByteArray();
+        String actualOutput = new String(outputBytes, StandardCharsets.US_ASCII);
+        Assertions.assertEquals("(Hello World)", actualOutput, "Output should be the unencrypted string representation");
+    }
+}

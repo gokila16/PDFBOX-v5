@@ -1,0 +1,127 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- java.io.OutputStream
+- java.util.ArrayList
+- java.util.Collections
+- java.util.LinkedList
+- java.util.List
+- java.util.Set
+- java.util.TreeSet
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSInteger
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSStream
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathGetStream
+   Scenario: Verifies that the getStream method returns a valid COSStream when size is set correctly.
+   Setup: 
+   - PDFXRefStream instance = new PDFXRefStream(/* COSDocument */null);
+   - instance.setSize(5); // Assuming setSize is a valid method to set size
+   Method calls: 
+   - COSStream stream = instance.getStream();
+   Assertions: 
+   - Assertions.assertNotNull(stream);
+   - Assertions.assertEquals(COSName.XREF, stream.getDictionaryObject(COSName.TYPE));
+
+2. edgeCaseSizeNotSet
+   Scenario: Verifies that an IllegalArgumentException is thrown when size is not set.
+   Setup: 
+   - PDFXRefStream instance = new PDFXRefStream(/* COSDocument */null);
+   Method calls: 
+   - Assertions.assertThrows(IllegalArgumentException.class, () -> instance.getStream());
+   Assertions: 
+   - No additional assertions needed as the exception is the expected outcome.
+
+3. expectedExceptionIOException
+   Scenario: Verifies that an IOException is thrown when there is an issue creating the output stream.
+   Setup: 
+   - PDFXRefStream instance = new PDFXRefStream(/* COSDocument */null);
+   - instance.setSize(5); // Assuming setSize is a valid method to set size
+   Method calls: 
+   - Assertions.assertThrows(IOException.class, () -> instance.getStream());
+   Assertions: 
+   - No additional assertions needed as the exception is the expected outcome.
+
+=== METHOD UNDER TEST ===
+Signature: public COSStream getStream() throws IOException
+
+Implementation:
+{
+        stream.setItem(COSName.TYPE, COSName.XREF);
+        if (size == -1)
+        {
+            throw new IllegalArgumentException("size is not set in xrefstream");
+        }
+        stream.setLong(COSName.SIZE, size);
+
+        List<Long> indexEntry = getIndexEntry();
+        COSArray indexAsArray = new COSArray();
+        for ( Long i : indexEntry )
+        {
+            indexAsArray.add(COSInteger.get(i));
+        }
+        stream.setItem(COSName.INDEX, indexAsArray);
+
+        int[] wEntry = getWEntry();
+        COSArray wAsArray = new COSArray();
+        for (int j : wEntry)
+        {
+            wAsArray.add(COSInteger.get(j));
+        }
+        stream.setItem(COSName.W, wAsArray);
+
+        try (OutputStream outputStream = this.stream.createOutputStream(COSName.FLATE_DECODE))
+        {
+            writeStreamData(outputStream, wEntry);
+            outputStream.flush();
+        }
+
+        Set<COSName> keySet = this.stream.keySet();
+        for ( COSName cosName : keySet )
+        {
+            // "Other cross-reference stream entries not listed in Table 17 may be indirect; in fact,
+            // some (such as Root in Table 15) shall be indirect."
+            if (COSName.ROOT.equals(cosName) || COSName.INFO.equals(cosName) || COSName.PREV.equals(cosName))
+            {
+                continue;
+            }
+            // this one too, because it has already been written in COSWriter.doWriteBody()
+            if (COSName.ENCRYPT.equals(cosName))
+            {
+                continue;
+            }
+            COSBase dictionaryObject = this.stream.getDictionaryObject(cosName);
+            dictionaryObject.setDirect(true);
+        }
+        return this.stream;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFXRefStream_getStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

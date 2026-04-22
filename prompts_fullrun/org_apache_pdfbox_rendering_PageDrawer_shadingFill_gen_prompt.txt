@@ -1,0 +1,287 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (!isContentRendered())` → `!isContentRendered()` is true (return) | `!isContentRendered()` is false (continue)
+Branch 2: `return;` (inside `if (!isContentRendered())`) → early exit
+Branch 3: `if (shading == null)` → `shading == null` (error log, return) | `shading != null` (continue)
+Branch 4: `return;` (inside `if (shading == null)`) → early exit
+Branch 5: `if (bbox != null)` → `bbox != null` (use bbox for area) | `bbox == null` (calculate bounds)
+Branch 6: `area = new Area(bbox.transform(ctm));` → `bbox.transform(ctm)` is called
+Branch 7: `else` block for `if (bbox != null)` → `shading.getBounds(...)` is called
+Branch 8: `if (bounds != null)` → `bounds != null` (use bounds for area) | `bounds == null` (use clipping path for area)
+Branch 9: `area = new Area(bounds);` → `new Area(bounds)` is called
+Branch 10: `else` block for `if (bounds != null)` → `area = getGraphicsState().getCurrentClippingPath();` is called
+Branch 11: `area = getGraphicsState().getCurrentClippingPath();` → `getCurrentClippingPath()` is called
+Branch 12: `if (!area.isEmpty())` → `!area.isEmpty()` (apply paint and fill) | `area.isEmpty()` (skip paint and fill)
+Branch 13: `graphics.setPaint(paint); graphics.fill(area);` → `setPaint` and `fill` are called
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions
+- java.awt.Paint
+- java.awt.Shape
+- java.awt.Composite
+- java.awt.geom.AffineTransform
+- java.awt.geom.Area
+- java.awt.geom.Point2D
+- java.awt.geom.Rectangle2D
+- java.io.IOException
+- org.apache.commons.logging.Log
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.PDResources
+- org.apache.pdfbox.pdmodel.common.PDRectangle
+- org.apache.pdfbox.pdmodel.graphics.shading.PDShading
+- org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState
+- org.apache.pdfbox.pdmodel.graphics.state.PDSoftMask
+- org.apache.pdfbox.util.Matrix
+
+TEST METHODS:
+1. shadingFill_contentNotRendered_returnsEarly
+   Scenario: Verifies that the method returns early if `isContentRendered()` is false.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("test");
+     Configure `instance` such that `isContentRendered()` returns `false`.
+     Configure `instance` such that `getResources()` and `getGraphicsState()` are never called.
+   Method calls: instance.shadingFill(shadingName)
+   Assertions:
+     Assertions.assertTrue(true, "Method should return without further execution."); // Placeholder for verifying no further calls
+     // In a real test, this would involve verifying no interactions with other dependencies.
+
+2. shadingFill_shadingNotFound_returnsEarly
+   Scenario: Verifies that the method logs an error and returns early if `getResources().getShading()` returns null.
+   Covers branches: Branch 1, Branch 3, Branch 4
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("test");
+     PDResources mockResources = new PDResources(); // Assuming PDResources can be instantiated
+     Configure `instance` such that `isContentRendered()` returns `true`.
+     Configure `instance` such that `getResources()` returns `mockResources`.
+     Configure `mockResources` such that `getShading(shadingName)` returns `null`.
+     Configure `LOG` (from `org.apache.commons.logging.Log`) to capture error messages.
+   Method calls: instance.shadingFill(shadingName)
+   Assertions:
+     // Assertions.assertTrue(LOG.hasErrorContaining("shading test does not exist"), "Error message should be logged.");
+     // Placeholder for verifying log output.
+     Assertions.assertTrue(true, "Method should return after logging error."); // Placeholder for verifying no further calls
+     // In a real test, this would involve verifying no interactions with getGraphicsState().
+
+3. shadingFill_bboxNotNull_fillsArea
+   Scenario: Verifies that the method correctly fills an area when `shading.getBBox()` returns a non-null `PDRectangle` and the resulting area is not empty.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 6, Branch 12, Branch 13
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("test");
+     PDResources mockResources = new PDResources();
+     PDShading mockShading = PDShading.create(new COSDictionary()); // Assuming COSDictionary can be instantiated
+     PDRectangle mockBBox = new PDRectangle();
+     Matrix mockCTM = new Matrix();
+     Area mockClippingPath = new Area(new Rectangle2D.Float(0, 0, 100, 100)); // Non-empty clipping path
+     Paint mockPaint = new java.awt.Color(0, 0, 0); // Concrete Paint object
+     Shape mockSavedClip = new java.awt.Rectangle(0, 0, 50, 50); // Concrete Shape object
+     Composite mockComposite = new java.awt.AlphaComposite(java.awt.AlphaComposite.SRC_OVER); // Concrete Composite object
+     PDGraphicsState mockGraphicsState = new PDGraphicsState();
+     PDSoftMask mockSoftMask = new PDSoftMask();
+     // Assume `graphics` is a mockable Graphics2D object
+     java.awt.Graphics2D mockGraphics = (java.awt.Graphics2D) null; // Placeholder for a mock Graphics2D
+     Configure `instance` such that:
+       `isContentRendered()` returns `true`.
+       `getResources()` returns `mockResources`.
+       `getGraphicsState()` returns `mockGraphicsState`.
+       `graphics` field is `mockGraphics`.
+       `applySoftMaskToPaint(Paint, PDSoftMask)` returns `mockPaint`.
+     Configure `mockResources` such that `getShading(shadingName)` returns `mockShading`.
+     Configure `mockShading` such that:
+       `getBBox()` returns `mockBBox`.
+       `toPaint(Matrix)` returns `mockPaint`.
+     Configure `mockBBox` such that `transform(mockCTM)` returns an `Area` (e.g., `new Area(new Rectangle2D.Float(10, 10, 80, 80))`).
+     Configure `mockGraphicsState` such that:
+       `getCurrentTransformationMatrix()` returns `mockCTM`.
+       `getNonStrokingJavaComposite()` returns `mockComposite`.
+       `getCurrentClippingPath()` returns `mockClippingPath`.
+       `getSoftMask()` returns `mockSoftMask`.
+     Configure `mockGraphics` such that:
+       `getClip()` returns `mockSavedClip`.
+       `setComposite(Composite)` records the call.
+       `setClip(Shape)` records the call.
+       `setPaint(Paint)` records the call.
+       `fill(Shape)` records the call.
+     Configure the `Area` returned by `mockBBox.transform(mockCTM)` such that `intersect(mockClippingPath)` results in a non-empty `Area`.
+   Method calls: instance.shadingFill(shadingName)
+   Assertions:
+     // Assertions.assertEquals(mockComposite, mockGraphics.getCapturedComposite(), "graphics.setComposite should be called with the correct composite.");
+     // Assertions.assertNull(mockGraphics.getCapturedClipSetToNull(), "graphics.setClip(null) should be called.");
+     // Assertions.assertEquals(mockPaint, mockGraphics.getCapturedPaint(), "graphics.setPaint should be called with the correct paint.");
+     // Assertions.assertNotNull(mockGraphics.getCapturedFillArea(), "graphics.fill should be called with a non-empty area.");
+     // Assertions.assertEquals(mockSavedClip, mockGraphics.getCapturedClipRestored(), "graphics.setClip should restore the original clip.");
+     Assertions.assertTrue(true, "Placeholder for verifying graphics calls.");
+
+4. shadingFill_bboxNull_boundsNotNull_fillsArea
+   Scenario: Verifies that the method correctly fills an area when `shading.getBBox()` returns null, but `shading.getBounds()` returns a non-null `Rectangle2D` and the resulting area is not empty.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 7, Branch 8, Branch 9, Branch 12, Branch 13
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("test");
+     PDResources mockResources = new PDResources();
+     PDShading mockShading = PDShading.create(new COSDictionary());
+     Matrix mockCTM = new Matrix();
+     Rectangle2D mockBounds = new Rectangle2D.Float(0, 0, 100, 100);
+     Area mockClippingPath = new Area(new Rectangle2D.Float(0, 0, 100, 100)); // Non-empty clipping path
+     Paint mockPaint = new java.awt.Color(0, 0, 0);
+     Shape mockSavedClip = new java.awt.Rectangle(0, 0, 50, 50);
+     Composite mockComposite = new java.awt.AlphaComposite(java.awt.AlphaComposite.SRC_OVER);
+     PDGraphicsState mockGraphicsState = new PDGraphicsState();
+     PDSoftMask mockSoftMask = new PDSoftMask();
+     java.awt.Graphics2D mockGraphics = (java.awt.Graphics2D) null; // Placeholder for a mock Graphics2D
+     Configure `instance` as in Test 3 for `isContentRendered`, `getResources`, `getGraphicsState`, `graphics` field, `applySoftMaskToPaint`.
+     Configure `mockResources` such that `getShading(shadingName)` returns `mockShading`.
+     Configure `mockShading` such that:
+       `getBBox()` returns `null`.
+       `getBounds(AffineTransform, Matrix)` returns `mockBounds`.
+       `toPaint(Matrix)` returns `mockPaint`.
+     Configure `mockBounds` such that `add(Point2D)` operations modify it correctly.
+     Configure `mockGraphicsState` as in Test 3.
+     Configure `mockGraphics` as in Test 3.
+     Configure the `Area` created from `mockBounds` such that `intersect(mockClippingPath)` results in a non-empty `Area`.
+   Method calls: instance.shadingFill(shadingName)
+   Assertions:
+     // Assertions.assertEquals(mockComposite, mockGraphics.getCapturedComposite(), "graphics.setComposite should be called with the correct composite.");
+     // Assertions.assertNull(mockGraphics.getCapturedClipSetToNull(), "graphics.setClip(null) should be called.");
+     // Assertions.assertEquals(mockPaint, mockGraphics.getCapturedPaint(), "graphics.setPaint should be called with the correct paint.");
+     // Assertions.assertNotNull(mockGraphics.getCapturedFillArea(), "graphics.fill should be called with a non-empty area.");
+     // Assertions.assertEquals(mockSavedClip, mockGraphics.getCapturedClipRestored(), "graphics.setClip should restore the original clip.");
+     Assertions.assertTrue(true, "Placeholder for verifying graphics calls.");
+
+5. shadingFill_bboxNull_boundsNull_fillsArea
+   Scenario: Verifies that the method correctly fills an area when both `shading.getBBox()` and `shading.getBounds()` return null, using the current clipping path, and the resulting area is not empty.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 7, Branch 8, Branch 10, Branch 11, Branch 12, Branch 13
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("test");
+     PDResources mockResources = new PDResources();
+     PDShading mockShading = PDShading.create(new COSDictionary());
+     Matrix mockCTM = new Matrix();
+     Area mockClippingPath = new Area(new Rectangle2D.Float(0, 0, 100, 100)); // Non-empty clipping path
+     Paint mockPaint = new java.awt.Color(0, 0, 0);
+     Shape mockSavedClip = new java.awt.Rectangle(0, 0, 50, 50);
+     Composite mockComposite = new java.awt.AlphaComposite(java.awt.AlphaComposite.SRC_OVER);
+     PDGraphicsState mockGraphicsState = new PDGraphicsState();
+     PDSoftMask mockSoftMask = new PDSoftMask();
+     java.awt.Graphics2D mockGraphics = (java.awt.Graphics2D) null; // Placeholder for a mock Graphics2D
+     Configure `instance` as in Test 3 for `isContentRendered`, `getResources`, `getGraphicsState`, `graphics` field, `applySoftMaskToPaint`.
+     Configure `mockResources` such that `getShading(shadingName)` returns `mockShading`.
+     Configure `mockShading` such that:
+       `getBBox()` returns `null`.
+       `getBounds(AffineTransform, Matrix)` returns `null`.
+       `toPaint(Matrix)` returns `mockPaint`.
+     Configure `mockGraphicsState` such that:
+       `getCurrentTransformationMatrix()` returns `mockCTM`.
+       `getNonStrokingJavaComposite()` returns `mockComposite`.
+       `getCurrentClippingPath()` returns `mockClippingPath`.
+       `getSoftMask()` returns `mockSoftMask`.
+     Configure `mockGraphics` as in Test 3.
+   Method calls: instance.shadingFill(shadingName)
+   Assertions:
+     // Assertions.assertEquals(mockComposite, mockGraphics.getCapturedComposite(), "graphics.setComposite should be called with the correct composite.");
+     // Assertions.assertNull(mockGraphics.getCapturedClipSetToNull(), "graphics.setClip(null) should be called.");
+     // Assertions.assertEquals(mockPaint, mockGraphics.getCapturedPaint(), "graphics.setPaint should be called with the correct paint.");
+     // Assertions.assertEquals(mockClippingPath, mockGraphics.getCapturedFillArea(), "graphics.fill should be called with the current clipping path.");
+     // Assertions.assertEquals(mockSavedClip, mockGraphics.getCapturedClipRestored(), "graphics.setClip should restore the original clip.");
+     Assertions.assertTrue(true, "Placeholder for verifying graphics calls.");
+
+6. shadingFill_areaIsEmpty_doesNotFill
+   Scenario: Verifies that the method does not set paint or fill if the calculated area (from bbox, bounds, or clipping path) is empty.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 6, Branch 12
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("test");
+     PDResources mockResources = new PDResources();
+     PDShading mockShading = PDShading.create(new COSDictionary());
+     PDRectangle mockBBox = new PDRectangle();
+     Matrix mockCTM = new Matrix();
+     Area mockClippingPath = new Area(new Rectangle2D.Float(0, 0, 10, 10)); // Small clipping path
+     Shape mockSavedClip = new java.awt.Rectangle(0, 0, 50, 50);
+     Composite mockComposite = new java.awt.AlphaComposite(java.awt.AlphaComposite.SRC_OVER);
+     PDGraphicsState mockGraphicsState = new PDGraphicsState();
+     PDSoftMask mockSoftMask = new PDSoftMask();
+     java.awt.Graphics2D mockGraphics = (java.awt.Graphics2D) null; // Placeholder for a mock Graphics2D
+     Configure `instance` as in Test 3 for `isContentRendered`, `getResources`, `getGraphicsState`, `graphics` field, `applySoftMaskToPaint`.
+     Configure `mockResources` such that `getShading(shadingName)` returns `mockShading`.
+     Configure `mockShading` such that:
+       `getBBox()` returns `mockBBox`.
+       `toPaint(Matrix)` returns `new java.awt.Color(0,0,0)`.
+     Configure `mockBBox` such that `transform(mockCTM)` returns an `Area` (e.g., `new Area(new Rectangle2D.Float(100, 100, 10, 10))`).
+     Configure `mockGraphicsState` such that:
+       `getCurrentTransformationMatrix()` returns `mockCTM`.
+       `getNonStrokingJavaComposite()` returns `mockComposite`.
+       `getCurrentClippingPath()` returns `mockClippingPath`.
+       `getSoftMask()` returns `mockSoftMask`.
+     Configure `mockGraphics` such that:
+       `getClip()` returns `mockSavedClip`.
+       `setComposite(Composite)` records the call.
+       `setClip(Shape)` records the call.
+       `setPaint(Paint)` records the call. // Should not be called
+       `fill(Shape)` records the call. // Should not be called
+     Configure the `Area` returned by `mockBBox.transform(mockCTM)` such that `intersect(mockClippingPath)` results in an *empty* `Area`.
+   Method calls: instance.shadingFill(shadingName)
+   Assertions:
+     // Assertions.assertEquals(mockComposite, mockGraphics.getCapturedComposite(), "graphics.setComposite should be called with the correct composite.");
+     // Assertions.assertNull(mockGraphics.getCapturedClipSetToNull(), "graphics.setClip(null) should be called.");
+     // Assertions.assertNull(mockGraphics.getCapturedPaint(), "graphics.setPaint should NOT be called.");
+     // Assertions.assertNull(mockGraphics.getCapturedFillArea(), "graphics.fill should NOT be called.");
+     // Assertions.assertEquals(mockSavedClip, mockGraphics.getCapturedClipRestored(), "graphics.setClip should restore the original clip.");
+     Assertions.assertTrue(true, "Placeholder for verifying graphics calls.");
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test shadingFill_contentNotRendered_returnsEarly, shadingFill_shadingNotFound_returnsEarly, shadingFill_bboxNotNull_fillsArea, shadingFill_bboxNull_boundsNotNull_fillsArea, shadingFill_bboxNull_boundsNull_fillsArea, shadingFill_areaIsEmpty_doesNotFill
+- Branch 2: covered by test shadingFill_contentNotRendered_returnsEarly
+- Branch 3: covered by test shadingFill_shadingNotFound_returnsEarly, shadingFill_bboxNotNull_fillsArea, shadingFill_bboxNull_boundsNotNull_fillsArea, shadingFill_bboxNull_boundsNull_fillsArea, shadingFill_areaIsEmpty_doesNotFill
+- Branch 4: covered by test shadingFill_shadingNotFound_returnsEarly
+- Branch 5: covered by test shadingFill_bboxNotNull_fillsArea, shadingFill_areaIsEmpty_doesNotFill (true path); shadingFill_bboxNull_boundsNotNull_fillsArea, shadingFill_bboxNull_boundsNull_fillsArea (false path)
+- Branch 6: covered by test shadingFill_bboxNotNull_fillsArea, shadingFill_areaIsEmpty_doesNotFill
+- Branch 7: covered by test shadingFill_bboxNull_boundsNotNull_fillsArea, shadingFill_bboxNull_boundsNull_fillsArea
+- Branch 8: covered by test shadingFill_bboxNull_boundsNotNull_fillsArea (true path); shadingFill_bboxNull_boundsNull_fillsArea (false path)
+- Branch 9: covered by test shadingFill_bboxNull_boundsNotNull_fillsArea
+- Branch 10: covered by test shadingFill_bboxNull_boundsNull_fillsArea
+- Branch 11: covered by test shadingFill_bboxNull_boundsNull_fillsArea
+- Branch 12: covered by test shadingFill_bboxNotNull_fillsArea, shadingFill_bboxNull_boundsNotNull_fillsArea, shadingFill_bboxNull_boundsNull_fillsArea (true path); shadingFill_areaIsEmpty_doesNotFill (false path)
+- Branch 13: covered by test shadingFill_bboxNotNull_fillsArea, shadingFill_bboxNull_boundsNotNull_fillsArea, shadingFill_bboxNull_boundsNull_fillsArea
+
+=== METHOD UNDER TEST ===
+Signature: public void shadingFill(COSName shadingName) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PageDrawer_shadingFill_Test
+2. Package MUST be exactly: org.apache.pdfbox.rendering
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PageDrawer_shadingFill_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PageDrawer`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PageDrawer` (e.g. `PageDrawer obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

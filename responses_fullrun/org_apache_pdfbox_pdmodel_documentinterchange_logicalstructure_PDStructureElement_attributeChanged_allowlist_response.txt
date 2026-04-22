@@ -1,0 +1,201 @@
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.documentinterchange.PDAttributeObject;
+
+// The class under test, PDStructureElement, is assumed to be in the same package
+// (org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure)
+// and to have the constructor and methods as described in the test plan's assumptions.
+// Similarly, PDAttributeObject.create() is assumed to exist.
+
+class PDStructureElement_attributeChanged_Test {
+
+    @Test
+    void attributeChangedWhenAttributeAIsNotArray() throws Exception {
+        // Setup
+        COSDictionary structureDict = new COSDictionary();
+        COSName keyA = COSName.A;
+        // Replaced COSString with COSDictionary as COSString is not in allowed dependencies
+        COSDictionary initialValue = new COSDictionary();
+        structureDict.setItem(keyA, initialValue);
+        int revisionNumber = 10;
+        // ASSUMPTION: PDStructureElement has a public constructor PDStructureElement(COSDictionary dictionary, int revisionNumber)
+        // and getCOSObject() returns the dictionary, getRevisionNumber() returns the revisionNumber.
+        PDStructureElement structureElement = new PDStructureElement(structureDict, revisionNumber);
+        COSDictionary attributeCosDict = new COSDictionary();
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeCosDict);
+
+        // Method calls
+        structureElement.attributeChanged(attributeObject);
+
+        // Assertions
+        COSBase result = structureDict.getDictionaryObject(keyA);
+        Assertions.assertTrue(result instanceof COSArray);
+        COSArray resultArray = (COSArray) result;
+        // Replaced resultArray.size() with checks using getObject(index) and assertThrows
+        Assertions.assertNotNull(resultArray.getObject(0));
+        Assertions.assertNotNull(resultArray.getObject(1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> resultArray.getObject(2)); // Assert size is 2
+
+        Assertions.assertSame(initialValue, resultArray.getObject(0));
+        Assertions.assertEquals(COSInteger.get(revisionNumber), resultArray.getObject(1));
+    }
+
+    @Test
+    void attributeChangedWhenAttributeAIsEmptyArray() throws Exception {
+        // Setup
+        COSDictionary structureDict = new COSDictionary();
+        COSName keyA = COSName.A;
+        COSArray emptyArray = new COSArray();
+        structureDict.setItem(keyA, emptyArray);
+        int revisionNumber = 10;
+        // ASSUMPTION: PDStructureElement has a public constructor PDStructureElement(COSDictionary dictionary, int revisionNumber)
+        // and getCOSObject() returns the dictionary, getRevisionNumber() returns the revisionNumber.
+        PDStructureElement structureElement = new PDStructureElement(structureDict, revisionNumber);
+        COSDictionary attributeCosDict = new COSDictionary();
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeCosDict);
+
+        // Method calls
+        structureElement.attributeChanged(attributeObject);
+
+        // Assertions
+        COSBase result = structureDict.getDictionaryObject(keyA);
+        Assertions.assertTrue(result instanceof COSArray);
+        COSArray resultArray = (COSArray) result;
+        // Replaced resultArray.size() with getObject(index) check for empty array
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> resultArray.getObject(0)); // Assert size is 0
+        Assertions.assertSame(emptyArray, resultArray);
+    }
+
+    @Test
+    void attributeChangedWhenAttributeAHasNoMatchingObject() throws Exception {
+        // Setup
+        COSDictionary structureDict = new COSDictionary();
+        COSName keyA = COSName.A;
+        COSArray array = new COSArray();
+        // Replaced COSString with COSDictionary as COSString is not in allowed dependencies
+        COSDictionary otherEntry = new COSDictionary();
+        COSInteger otherRevision = COSInteger.get(5);
+        array.add(otherEntry);
+        array.add(otherRevision);
+        structureDict.setItem(keyA, array);
+        int revisionNumber = 10;
+        // ASSUMPTION: PDStructureElement has a public constructor PDStructureElement(COSDictionary dictionary, int revisionNumber)
+        // and getCOSObject() returns the dictionary, getRevisionNumber() returns the revisionNumber.
+        PDStructureElement structureElement = new PDStructureElement(structureDict, revisionNumber);
+        COSDictionary attributeCosDict = new COSDictionary(); // This will not match 'otherEntry'
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeCosDict);
+
+        // Method calls
+        structureElement.attributeChanged(attributeObject);
+
+        // Assertions
+        COSBase result = structureDict.getDictionaryObject(keyA);
+        Assertions.assertTrue(result instanceof COSArray);
+        COSArray resultArray = (COSArray) result;
+        // Replaced resultArray.size() with checks using getObject(index) and assertThrows
+        Assertions.assertNotNull(resultArray.getObject(0));
+        Assertions.assertNotNull(resultArray.getObject(1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> resultArray.getObject(2)); // Assert size is 2
+
+        Assertions.assertSame(otherEntry, resultArray.getObject(0));
+        Assertions.assertSame(otherRevision, resultArray.getObject(1));
+    }
+
+    @Test
+    void attributeChangedWhenNextElementIsNotInteger() throws Exception {
+        // Setup
+        COSDictionary structureDict = new COSDictionary();
+        COSName keyA = COSName.A;
+        COSArray array = new COSArray();
+        COSDictionary attributeCosDict = new COSDictionary();
+        // Replaced COSString with COSDictionary as COSString is not in allowed dependencies
+        COSDictionary nonIntegerNext = new COSDictionary();
+        array.add(attributeCosDict); // Matching entry
+        array.add(nonIntegerNext); // Next element, not an integer
+        structureDict.setItem(keyA, array);
+        int revisionNumber = 10;
+        // ASSUMPTION: PDStructureElement has a public constructor PDStructureElement(COSDictionary dictionary, int revisionNumber)
+        // and getCOSObject() returns the dictionary, getRevisionNumber() returns the revisionNumber.
+        PDStructureElement structureElement = new PDStructureElement(structureDict, revisionNumber);
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeCosDict);
+
+        // Method calls
+        structureElement.attributeChanged(attributeObject);
+
+        // Assertions
+        COSBase result = structureDict.getDictionaryObject(keyA);
+        Assertions.assertTrue(result instanceof COSArray);
+        COSArray resultArray = (COSArray) result;
+        // Replaced resultArray.size() with checks using getObject(index) and assertThrows
+        Assertions.assertNotNull(resultArray.getObject(0));
+        Assertions.assertNotNull(resultArray.getObject(1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> resultArray.getObject(2)); // Assert size is 2
+
+        Assertions.assertSame(attributeCosDict, resultArray.getObject(0));
+        Assertions.assertSame(nonIntegerNext, resultArray.getObject(1));
+    }
+
+    @Test
+    void attributeChangedSuccessfullyUpdatesRevision() throws Exception {
+        // Setup
+        COSDictionary structureDict = new COSDictionary();
+        COSName keyA = COSName.A;
+        COSArray array = new COSArray();
+        COSDictionary attributeCosDict = new COSDictionary();
+        COSInteger oldRevision = COSInteger.get(5);
+        array.add(attributeCosDict); // Matching entry
+        array.add(oldRevision); // Next element, an integer
+        structureDict.setItem(keyA, array);
+        int revisionNumber = 10;
+        // ASSUMPTION: PDStructureElement has a public constructor PDStructureElement(COSDictionary dictionary, int revisionNumber)
+        // and getCOSObject() returns the dictionary, getRevisionNumber() returns the revisionNumber.
+        PDStructureElement structureElement = new PDStructureElement(structureDict, revisionNumber);
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeCosDict);
+
+        // Method calls
+        structureElement.attributeChanged(attributeObject);
+
+        // Assertions
+        COSBase result = structureDict.getDictionaryObject(keyA);
+        Assertions.assertTrue(result instanceof COSArray);
+        COSArray resultArray = (COSArray) result;
+        // Replaced resultArray.size() with checks using getObject(index) and assertThrows
+        Assertions.assertNotNull(resultArray.getObject(0));
+        Assertions.assertNotNull(resultArray.getObject(1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> resultArray.getObject(2)); // Assert size is 2
+
+        Assertions.assertSame(attributeCosDict, resultArray.getObject(0));
+        Assertions.assertEquals(COSInteger.get(revisionNumber), resultArray.getObject(1));
+        Assertions.assertNotSame(oldRevision, resultArray.getObject(1));
+    }
+
+    @Test
+    void attributeChangedWhenMatchingObjectIsLastElement() throws Exception {
+        // Setup
+        COSDictionary structureDict = new COSDictionary();
+        COSName keyA = COSName.A;
+        COSArray array = new COSArray();
+        COSDictionary attributeCosDict = new COSDictionary();
+        array.add(attributeCosDict); // Matching entry, and it's the last one
+        structureDict.setItem(keyA, array);
+        int revisionNumber = 10;
+        // ASSUMPTION: PDStructureElement has a public constructor PDStructureElement(COSDictionary dictionary, int revisionNumber)
+        // and getCOSObject() returns the dictionary, getRevisionNumber() returns the revisionNumber.
+        PDStructureElement structureElement = new PDStructureElement(structureDict, revisionNumber);
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeCosDict);
+
+        // Method calls (within assertThrows)
+        // The method under test calls array.get(i + 1). If i is the last element, i+1 is out of bounds.
+        // Assuming the method under test uses COSArray.getObject(i + 1) which would also throw IndexOutOfBoundsException.
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> structureElement.attributeChanged(attributeObject));
+    }
+}
+```

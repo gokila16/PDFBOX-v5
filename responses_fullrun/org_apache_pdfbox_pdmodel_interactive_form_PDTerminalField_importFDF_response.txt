@@ -1,0 +1,151 @@
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.fdf.FDFField;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDTerminalField_importFDF_Test
+{
+    @Test
+    void importFDF_noWidgets_noChanges() throws IOException
+    {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+        PDTextField instance = new PDTextField(_form_instance);
+        FDFField fdfField = new FDFField();
+        // No widgets added to instance, so getWidgets() will return an empty list.
+
+        // Method calls:
+        instance.importFDF(fdfField);
+
+        // Assertions:
+        Assertions.assertTrue(instance.getWidgets().isEmpty(), "Expected no widgets to be present");
+        _doc_instance.close();
+    }
+
+    @Test
+    void importFDF_widgetFieldFlagsSet() throws IOException
+    {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+        PDTextField instance = new PDTextField(_form_instance);
+        PDAnnotationWidget widget1 = new PDAnnotationWidget(new COSDictionary());
+        widget1.setAnnotationFlags(10); // Initial flags
+        instance.addWidget(widget1);
+        FDFField fdfField = new FDFField();
+        fdfField.setWidgetFieldFlags(123); // Value for 'f'
+
+        // Method calls:
+        instance.importFDF(fdfField);
+
+        // Assertions:
+        Assertions.assertEquals(123, widget1.getAnnotationFlags(), "Expected widget flags to be set to the value from getWidgetFieldFlags()");
+        _doc_instance.close();
+    }
+
+    @Test
+    void importFDF_setWidgetFieldFlagsOnly() throws IOException
+    {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+        PDTextField instance = new PDTextField(_form_instance);
+        PDAnnotationWidget widget1 = new PDAnnotationWidget(new COSDictionary());
+        widget1.setAnnotationFlags(0b0010); // Initial flags
+        instance.addWidget(widget1);
+        FDFField fdfField = new FDFField();
+        fdfField.setWidgetFieldFlags(null); // 'f' is null
+        fdfField.setSetWidgetFieldFlags(0b0101); // Value for 'setF'
+        fdfField.setClearWidgetFieldFlags(null); // 'clrF' is null
+
+        // Method calls:
+        instance.importFDF(fdfField);
+
+        // Assertions:
+        Assertions.assertEquals(0b0111, widget1.getAnnotationFlags(), "Expected widget flags to be OR-ed with setWidgetFieldFlags()"); // 0010 | 0101 = 0111
+        _doc_instance.close();
+    }
+
+    @Test
+    void importFDF_clearWidgetFieldFlagsOnly() throws IOException
+    {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+        PDTextField instance = new PDTextField(_form_instance);
+        PDAnnotationWidget widget1 = new PDAnnotationWidget(new COSDictionary());
+        widget1.setAnnotationFlags(0b1011); // Initial flags
+        instance.addWidget(widget1);
+        FDFField fdfField = new FDFField();
+        fdfField.setWidgetFieldFlags(null); // 'f' is null
+        fdfField.setSetWidgetFieldFlags(null); // 'setF' is null
+        fdfField.setClearWidgetFieldFlags(0b1101); // Value for 'clrF'
+
+        // Method calls:
+        instance.importFDF(fdfField);
+
+        // Assertions:
+        // clrFValue = 0b1101 ^ 0xFFFFFFFFL (effectively ~0b1101 for int) = 0b0010
+        // annotFlags = 0b1011 & 0b0010 = 0b0010
+        Assertions.assertEquals(0b0010, widget1.getAnnotationFlags(), "Expected widget flags to be AND-ed with inverted clearWidgetFieldFlags()");
+        _doc_instance.close();
+    }
+
+    @Test
+    void importFDF_setAndClearWidgetFieldFlags() throws IOException
+    {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+        PDTextField instance = new PDTextField(_form_instance);
+        PDAnnotationWidget widget1 = new PDAnnotationWidget(new COSDictionary());
+        widget1.setAnnotationFlags(0b0010); // Initial flags
+        instance.addWidget(widget1);
+        FDFField fdfField = new FDFField();
+        fdfField.setWidgetFieldFlags(null); // 'f' is null
+        fdfField.setSetWidgetFieldFlags(0b0101); // Value for 'setF'
+        fdfField.setClearWidgetFieldFlags(0b0011); // Value for 'clrF'
+
+        // Method calls:
+        instance.importFDF(fdfField);
+
+        // Assertions:
+        // Initial: 0b0010
+        // After setF: 0b0010 | 0b0101 = 0b0111
+        // clrFValue = 0b0011 ^ 0xFFFFFFFFL = ~0b0011 = 0b1100 (assuming 4-bit for example, in Java it's 32-bit)
+        // After clrF: 0b0111 & 0b1100 = 0b0100
+        Assertions.assertEquals(0b0100, widget1.getAnnotationFlags(), "Expected widget flags to be updated by both set and clear operations");
+        _doc_instance.close();
+    }
+
+    @Test
+    void importFDF_noWidgetFlagsChange() throws IOException
+    {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+        PDTextField instance = new PDTextField(_form_instance);
+        PDAnnotationWidget widget1 = new PDAnnotationWidget(new COSDictionary());
+        widget1.setAnnotationFlags(0b1010); // Initial flags
+        instance.addWidget(widget1);
+        FDFField fdfField = new FDFField();
+        fdfField.setWidgetFieldFlags(null); // 'f' is null
+        fdfField.setSetWidgetFieldFlags(null); // 'setF' is null
+        fdfField.setClearWidgetFieldFlags(null); // 'clrF' is null
+
+        // Method calls:
+        instance.importFDF(fdfField);
+
+        // Assertions:
+        Assertions.assertEquals(0b1010, widget1.getAnnotationFlags(), "Expected widget flags to remain unchanged");
+        _doc_instance.close();
+    }
+}

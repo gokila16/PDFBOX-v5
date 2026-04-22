@@ -1,0 +1,187 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+Implementation:
+{
+        PDAnnotationLink annotation = (PDAnnotationLink) getAnnotation();
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null)
+        {
+            // 660402-p1-AnnotationEmptyRect.pdf has /Rect entry with 0 elements
+            return;
+        }
+
+        // Adobe doesn't generate an appearance for a link annotation
+        float lineWidth = getLineWidth();
+        try (PDAppearanceContentStream contentStream = getNormalAppearanceAsContentStream())
+        {
+            PDColor color = annotation.getColor();
+            if (color == null)
+            {
+                // spec is unclear, but black is what Adobe does
+                color = new PDColor(new float[] { 0 }, PDDeviceGray.INSTANCE);
+            }
+            boolean hasStroke = contentStream.setStrokingColorOnDemand(color);
+
+            contentStream.setBorderLine(lineWidth, annotation.getBorderStyle(), annotation.getBorder());
+
+            // Acrobat applies a padding to each side of the bbox so the line is completely within
+            // the bbox.
+            PDRectangle borderEdge = getPaddedRectangle(getRectangle(),lineWidth/2);
+
+            float[] pathsArray = annotation.getQuadPoints();
+
+            if (pathsArray != null)
+            {
+                // QuadPoints shall be ignored if any coordinate in the array lies outside
+                // the region specified by Rect.
+                for (int i = 0; i < pathsArray.length / 2; ++i)
+                {
+                    if (!rect.contains(pathsArray[i * 2], pathsArray[i * 2 + 1]))
+                    {
+                        LOG.warn("At least one /QuadPoints entry (" +
+                                pathsArray[i * 2] + ";" + pathsArray[i * 2 + 1] +
+                                ") is outside of rectangle, " + rect +
+                                ", /QuadPoints are ignored and /Rect is used instead");
+                        pathsArray = null;
+                        break;
+                    }
+                }
+            }
+
+            if (pathsArray == null)
+            {
+                // Convert rectangle coordinates as if it was a /QuadPoints entry
+                pathsArray = new float[8];
+                pathsArray[0] = borderEdge.getLowerLeftX();
+                pathsArray[1] = borderEdge.getLowerLeftY();
+                pathsArray[2] = borderEdge.getUpperRightX();
+                pathsArray[3] = borderEdge.getLowerLeftY();
+                pathsArray[4] = borderEdge.getUpperRightX();
+                pathsArray[5] = borderEdge.getUpperRightY();
+                pathsArray[6] = borderEdge.getLowerLeftX();
+                pathsArray[7] = borderEdge.getUpperRightY();
+            }
+
+            boolean underlined = false;
+            if (pathsArray.length >= 8)
+            {
+                PDBorderStyleDictionary borderStyleDic = annotation.getBorderStyle();
+                if (borderStyleDic != null)
+                {
+                    underlined = PDBorderStyleDictionary.STYLE_UNDERLINE.equals(borderStyleDic.getStyle());
+                }
+            }
+            int of = 0;
+            while (of + 7 < pathsArray.length)
+            {
+                contentStream.moveTo(pathsArray[of], pathsArray[of + 1]);
+                contentStream.lineTo(pathsArray[of + 2], pathsArray[of + 3]);
+                if (!underlined)
+                {
+                    contentStream.lineTo(pathsArray[of + 4], pathsArray[of + 5]);
+                    contentStream.lineTo(pathsArray[of + 6], pathsArray[of + 7]);
+                    contentStream.closePath();
+                }
+                of += 8;
+            }
+
+            contentStream.drawShape(lineWidth, hasStroke, false);
+        }
+        catch (IOException e)
+        {
+            LOG.error(e);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: PDAnnotationLink
+    [Public Method] public void constructAppearances(PDDocument document)
+  Class: PDAppearanceContentStream
+    [Public Method] public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException
+    [Public Method] public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs,
+                                               COSArray border) throws IOException
+    [Public Method] public void setLineWidthOnDemand(float lineWidth) throws IOException
+    [Public Method] public void setNonStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setNonStrokingColorOnDemand(PDColor color) throws IOException
+    [Public Method] public void setStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setStrokingColorOnDemand(PDColor color) throws IOException
+  Class: PDBorderStyleDictionary
+    [Public Method] public PDLineDashPattern getDashStyle()
+    [Public Method] public float getWidth()
+    [Public Method] public void setWidth(float w)
+  Class: PDColor
+    [Public Method] public float[] getComponents()
+    [Public Method] public COSArray toCOSArray()
+    [Public Method] public int toRGB() throws IOException
+  Class: PDDeviceGray
+    [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+    [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(/* PDAnnotation */null);
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

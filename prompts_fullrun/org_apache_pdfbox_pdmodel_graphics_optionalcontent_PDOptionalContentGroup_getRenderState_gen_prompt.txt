@@ -1,0 +1,194 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (usage != null)` → enter if block | skip if block
+Branch 2: `if (RenderDestination.PRINT == destination)` → enter PRINT block | skip PRINT block
+Branch 3: `print == null` (ternary for state assignment) → `state = null` | `state = print.getCOSName(COSName.PRINT_STATE)`
+Branch 4: `else if (RenderDestination.VIEW == destination)` → enter VIEW block | skip VIEW block
+Branch 5: `view == null` (ternary for state assignment) → `state = null` | `state = view.getCOSName(COSName.VIEW_STATE)`
+Branch 6: `if (state == null)` (Fallback to export) → enter EXPORT block | skip EXPORT block
+Branch 7: `export == null` (ternary for state assignment) → `state = null` | `state = export.getCOSName(COSName.EXPORT_STATE)`
+Branch 8: `state == null` (final return) → return null | return `RenderState.valueOf(state)`
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import static org.junit.jupiter.api.Assertions.assertEquals
+- static org.junit.jupiter.api.Assertions.assertNull
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList
+- import org.apache.pdfbox.rendering.RenderDestination
+- import org.apache.pdfbox.rendering.RenderState
+
+TEST METHODS:
+1. getRenderState_noUsageDictionary_returnsNull
+   Scenario: Verifies that if the 'dict' does not contain a 'USAGE' dictionary, the method returns null.
+   Covers branches: Branch 1 (false), Branch 8 (true)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.PRINT;
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertNull(result);
+
+2. getRenderState_printDestination_printStateExists
+   Scenario: Verifies that if the destination is PRINT and a valid PRINT_STATE exists, it is returned.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 6 (false), Branch 8 (false)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.PRINT;
+     COSDictionary usageDict = new COSDictionary();
+     COSDictionary printDict = new COSDictionary();
+     printDict.setItem(COSName.PRINT_STATE, COSName.ON);
+     usageDict.setItem(COSName.PRINT, printDict);
+     group.dict.setItem(COSName.USAGE, usageDict);
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertEquals(RenderState.ON, result);
+
+3. getRenderState_printDestination_noPrintDictionary_fallsBackToExport
+   Scenario: Verifies that if the destination is PRINT but no PRINT dictionary exists, it falls back to EXPORT state.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 6 (true), Branch 7 (false), Branch 8 (false)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.PRINT;
+     COSDictionary usageDict = new COSDictionary();
+     COSDictionary exportDict = new COSDictionary();
+     exportDict.setItem(COSName.EXPORT_STATE, COSName.OFF);
+     usageDict.setItem(COSName.EXPORT, exportDict);
+     group.dict.setItem(COSName.USAGE, usageDict);
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertEquals(RenderState.OFF, result);
+
+4. getRenderState_printDestination_printDictionaryExistsButNoPrintState_fallsBackToExport
+   Scenario: Verifies that if the destination is PRINT and a PRINT dictionary exists but no PRINT_STATE, it falls back to EXPORT state.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 6 (true), Branch 7 (false), Branch 8 (false)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.PRINT;
+     COSDictionary usageDict = new COSDictionary();
+     COSDictionary printDict = new COSDictionary(); // No PRINT_STATE set
+     COSDictionary exportDict = new COSDictionary();
+     exportDict.setItem(COSName.EXPORT_STATE, COSName.OFF);
+     usageDict.setItem(COSName.PRINT, printDict);
+     usageDict.setItem(COSName.EXPORT, exportDict);
+     group.dict.setItem(COSName.USAGE, usageDict);
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertEquals(RenderState.OFF, result);
+
+5. getRenderState_viewDestination_viewStateExists
+   Scenario: Verifies that if the destination is VIEW and a valid VIEW_STATE exists, it is returned.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 4 (true), Branch 5 (false), Branch 6 (false), Branch 8 (false)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.VIEW;
+     COSDictionary usageDict = new COSDictionary();
+     COSDictionary viewDict = new COSDictionary();
+     viewDict.setItem(COSName.VIEW_STATE, COSName.ON);
+     usageDict.setItem(COSName.VIEW, viewDict);
+     group.dict.setItem(COSName.USAGE, usageDict);
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertEquals(RenderState.ON, result);
+
+6. getRenderState_viewDestination_noViewDictionary_fallsBackToExport
+   Scenario: Verifies that if the destination is VIEW but no VIEW dictionary exists, it falls back to EXPORT state.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 4 (true), Branch 5 (true), Branch 6 (true), Branch 7 (false), Branch 8 (false)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.VIEW;
+     COSDictionary usageDict = new COSDictionary();
+     COSDictionary exportDict = new COSDictionary();
+     exportDict.setItem(COSName.EXPORT_STATE, COSName.OFF);
+     usageDict.setItem(COSName.EXPORT, exportDict);
+     group.dict.setItem(COSName.USAGE, usageDict);
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertEquals(RenderState.OFF, result);
+
+7. getRenderState_viewDestination_viewDictionaryExistsButNoViewState_fallsBackToExport
+   Scenario: Verifies that if the destination is VIEW and a VIEW dictionary exists but no VIEW_STATE, it falls back to EXPORT state.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 4 (true), Branch 5 (false), Branch 6 (true), Branch 7 (false), Branch 8 (false)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.VIEW;
+     COSDictionary usageDict = new COSDictionary();
+     COSDictionary viewDict = new COSDictionary(); // No VIEW_STATE set
+     COSDictionary exportDict = new COSDictionary();
+     exportDict.setItem(COSName.EXPORT_STATE, COSName.OFF);
+     usageDict.setItem(COSName.VIEW, viewDict);
+     usageDict.setItem(COSName.EXPORT, exportDict);
+     group.dict.setItem(COSName.USAGE, usageDict);
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertEquals(RenderState.OFF, result);
+
+8. getRenderState_noPrintViewOrExportDictionaries_returnsNull
+   Scenario: Verifies that if no PRINT, VIEW, or EXPORT dictionaries are found, the method returns null.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 6 (true), Branch 7 (true), Branch 8 (true)
+   Setup:
+     PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+     RenderDestination destination = RenderDestination.PRINT; // Can be any destination
+     COSDictionary usageDict = new COSDictionary(); // No PRINT, VIEW, or EXPORT dictionaries set
+     group.dict.setItem(COSName.USAGE, usageDict);
+   Method calls:
+     RenderState result = group.getRenderState(destination);
+   Assertions:
+     assertNull(result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getRenderState_noUsageDictionary_returnsNull, getRenderState_printDestination_printStateExists
+- Branch 2: covered by test getRenderState_printDestination_printStateExists, getRenderState_viewDestination_viewStateExists
+- Branch 3: covered by test getRenderState_printDestination_noPrintDictionary_fallsBackToExport, getRenderState_printDestination_printStateExists
+- Branch 4: covered by test getRenderState_viewDestination_viewStateExists, getRenderState_printDestination_printStateExists
+- Branch 5: covered by test getRenderState_viewDestination_noViewDictionary_fallsBackToExport, getRenderState_viewDestination_viewStateExists
+- Branch 6: covered by test getRenderState_printDestination_noPrintDictionary_fallsBackToExport, getRenderState_printDestination_printStateExists
+- Branch 7: covered by test getRenderState_noPrintViewOrExportDictionaries_returnsNull, getRenderState_printDestination_noPrintDictionary_fallsBackToExport
+- Branch 8: covered by test getRenderState_noUsageDictionary_returnsNull, getRenderState_printDestination_printStateExists
+
+=== METHOD UNDER TEST ===
+Signature: public RenderState getRenderState(RenderDestination destination)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDOptionalContentGroup_getRenderState_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.optionalcontent
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDOptionalContentGroup_getRenderState_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDOptionalContentGroup`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDOptionalContentGroup` (e.g. `PDOptionalContentGroup obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

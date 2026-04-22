@@ -1,0 +1,130 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.geom.GeneralPath
+- java.io.IOException
+- java.util.HashMap
+- java.util.Map
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.pdmodel.font.PDFontLike
+- org.apache.pdfbox.pdmodel.font.PDSimpleFont
+- org.apache.pdfbox.pdmodel.font.PDType0Font
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. testGetPathForValidCharacterCode
+   Scenario: Verifies that a valid character code returns the correct GeneralPath.
+   Setup: 
+     - PDSimpleFont font = new PDSimpleFont(); // TODO: provide a valid font instance
+     - GlyphCache cache = new GlyphCache(font);
+     - int code = 65; // Assuming 65 corresponds to a valid glyph
+   Method calls: 
+     - GeneralPath path = cache.getPathForCharacterCode(code);
+   Assertions: 
+     - Assertions.assertNotNull(path);
+     - Assertions.assertTrue(path.getBounds2D().getWidth() > 0); // Assuming the path should have a non-zero width
+
+2. testGetPathForCharacterCodeWithNoGlyph
+   Scenario: Verifies that a character code with no glyph logs a warning and returns an empty GeneralPath.
+   Setup: 
+     - PDSimpleFont font = new PDSimpleFont(); // TODO: provide a valid font instance
+     - GlyphCache cache = new GlyphCache(font);
+     - int code = 9999; // Assuming 9999 corresponds to a code with no glyph
+   Method calls: 
+     - GeneralPath path = cache.getPathForCharacterCode(code);
+   Assertions: 
+     - Assertions.assertNotNull(path);
+     - Assertions.assertEquals(0, path.getBounds2D().getWidth()); // Expecting an empty path
+
+3. testGetPathForCharacterCodeThrowsIOException
+   Scenario: Verifies that an IOException during glyph rendering is handled and returns an empty GeneralPath.
+   Setup: 
+     - PDSimpleFont font = new PDSimpleFont(); // TODO: provide a valid font instance
+     - GlyphCache cache = new GlyphCache(font);
+     - int code = 0; // Assuming this will trigger an IOException
+   Method calls: 
+     - GeneralPath path = cache.getPathForCharacterCode(code);
+   Assertions: 
+     - Assertions.assertNotNull(path);
+     - Assertions.assertEquals(0, path.getBounds2D().getWidth()); // Expecting an empty path due to exception handling
+
+=== METHOD UNDER TEST ===
+Signature: public GeneralPath getPathForCharacterCode(int code)
+
+Implementation:
+{
+        GeneralPath path = cache.get(code);
+        if (path != null)
+        {
+            return path;
+        }
+
+        try
+        {
+            if (!font.hasGlyph(code))
+            {
+                String fontName = ((PDFontLike) font).getName();
+                if (font instanceof PDType0Font)
+                {
+                    int cid = ((PDType0Font) font).codeToCID(code);
+                    String cidHex = String.format("%04x", cid);
+                    LOG.warn("No glyph for code " + code + " (CID " + cidHex + ") in font " + fontName);
+                }
+                else if (font instanceof PDSimpleFont)
+                {
+                    PDSimpleFont simpleFont = (PDSimpleFont) font;
+                    LOG.warn("No glyph for code " + code + " in " + font.getClass().getSimpleName()
+                            + " " + fontName + " (embedded or system font used: "
+                            + simpleFont.getFontBoxFont().getName() + ")");
+                    if (code == 10 && simpleFont.isStandard14())
+                    {
+                        // PDFBOX-4001 return empty path for line feed on std14
+                        path = new GeneralPath();
+                        cache.put(code, path);
+                        return path;
+                    }
+                }
+                else
+                {
+                    LOG.warn("No glyph for code " + code + " in font " + fontName);
+                }
+            }
+
+            path = font.getNormalizedPath(code);
+            cache.put(code, path);
+            return path;
+        }
+        catch (IOException e)
+        {
+            // todo: escalate this error?
+            String fontName = ((PDFontLike) font).getName();
+            LOG.error("Glyph rendering failed for code " + code + " in font " + fontName, e);
+            return new GeneralPath();
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: GlyphCache_getPathForCharacterCode_Test
+2. Package MUST be exactly: org.apache.pdfbox.rendering
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

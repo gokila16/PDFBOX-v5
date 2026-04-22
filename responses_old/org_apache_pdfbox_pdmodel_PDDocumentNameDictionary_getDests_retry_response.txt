@@ -1,0 +1,71 @@
+Based on the compilation error you provided, it seems that the constructor of `PDDocumentNameDictionary` is expecting a `PDDocumentCatalog` instead of a `COSDictionary` for the second parameter. To fix the test, we need to create an instance of `PDDocumentCatalog` instead of using `COSDictionary` for the catalog dictionary.
+
+Here’s the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDDocumentNameDictionary_getDests_Test {
+
+    private PDDocumentNameDictionary documentNameDictionary;
+    private COSDictionary nameDictionary;
+    private PDDocumentCatalog catalog; // Changed to PDDocumentCatalog
+
+    @BeforeEach
+    void setUp() {
+        // Initialize the dictionaries and the document name dictionary
+        nameDictionary = new COSDictionary();
+        catalog = new PDDocumentCatalog(new COSDictionary()); // Create a new PDDocumentCatalog
+        documentNameDictionary = new PDDocumentNameDictionary(nameDictionary, catalog);
+    }
+
+    @Test
+    void testGetDests_WhenDestsInNameDictionary_ReturnsDestinationNameTreeNode() {
+        // Arrange
+        COSDictionary destsDictionary = new COSDictionary();
+        nameDictionary.setItem(COSName.DESTS, destsDictionary);
+
+        // Act
+        PDDestinationNameTreeNode result = documentNameDictionary.getDests();
+
+        // Assert
+        assertNotNull(result, "Expected a non-null PDDestinationNameTreeNode when Dests is present in name dictionary.");
+    }
+
+    @Test
+    void testGetDests_WhenDestsInCatalog_ReturnsDestinationNameTreeNode() {
+        // Arrange
+        COSDictionary destsDictionary = new COSDictionary();
+        catalog.getCOSObject().setItem(COSName.DESTS, destsDictionary); // Set dests in the catalog
+
+        // Act
+        PDDestinationNameTreeNode result = documentNameDictionary.getDests();
+
+        // Assert
+        assertNotNull(result, "Expected a non-null PDDestinationNameTreeNode when Dests is present in catalog.");
+    }
+
+    @Test
+    void testGetDests_WhenNoDests_ReturnsNull() {
+        // Act
+        PDDestinationNameTreeNode result = documentNameDictionary.getDests();
+
+        // Assert
+        assertNull(result, "Expected null when there are no Dests in either name dictionary or catalog.");
+    }
+}
+```
+
+### Changes Made:
+1. **Catalog Initialization**: Changed the `catalogDictionary` to be an instance of `PDDocumentCatalog` instead of `COSDictionary`.
+2. **Setting Dests in Catalog**: Used `catalog.getCOSObject().setItem(...)` to set the `DESTS` item in the catalog.
+
+This should resolve the compilation error and allow the test to run correctly. Make sure that the `PDDocumentCatalog` class has a constructor that accepts a `COSDictionary`, as assumed in the code.

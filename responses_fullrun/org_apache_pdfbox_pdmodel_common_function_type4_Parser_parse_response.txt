@@ -1,0 +1,68 @@
+package org.apache.pdfbox.pdmodel.common.function.type4;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.lang.CharSequence;
+import java.lang.NullPointerException;
+import java.lang.RuntimeException;
+import java.util.List;
+import org.apache.pdfbox.pdmodel.common.function.type4.InstructionSequence;
+import org.apache.pdfbox.pdmodel.common.function.type4.InstructionSequenceBuilder;
+import org.apache.pdfbox.pdmodel.common.function.type4.Parser;
+import org.apache.pdfbox.pdmodel.common.function.type4.SyntaxHandler;
+
+public class Parser_parse_Test {
+
+    @Test
+    public void parseValidInputWithSimpleFunction() {
+        CharSequence input = String.valueOf("{ 1 2 add }");
+        InstructionSequenceBuilder handler = new InstructionSequenceBuilder();
+
+        Parser.parse(input, handler);
+        InstructionSequence instructionSequence = handler.getInstructionSequence();
+        List<Object> instructions = instructionSequence.getInstructions();
+
+        Assertions.assertNotNull(instructionSequence);
+        Assertions.assertEquals(3, instructionSequence.size());
+        Assertions.assertEquals(1, instructions.get(0));
+        Assertions.assertEquals(2, instructions.get(1));
+        Assertions.assertEquals("add", instructions.get(2));
+    }
+
+    @Test
+    public void parseValidInputWithComplexFunction() {
+        CharSequence input = String.valueOf("{ dup 0 eq { pop true } { false } ifelse }");
+        InstructionSequenceBuilder handler = new InstructionSequenceBuilder();
+
+        Parser.parse(input, handler);
+        InstructionSequence instructionSequence = handler.getInstructionSequence();
+
+        Assertions.assertNotNull(instructionSequence);
+        Assertions.assertTrue(instructionSequence.size() > 0);
+        Assertions.assertEquals(10, instructionSequence.size());
+    }
+
+    @Test
+    public void parseNullInputThrowsNullPointerException() {
+        CharSequence input = (CharSequence) null;
+        InstructionSequenceBuilder handler = new InstructionSequenceBuilder();
+
+        Assertions.assertThrows(NullPointerException.class, () -> Parser.parse(input, handler));
+    }
+
+    @Test
+    public void parseNullHandlerThrowsNullPointerException() {
+        CharSequence input = String.valueOf("{ 1 2 add }");
+        SyntaxHandler handler = (SyntaxHandler) null;
+
+        Assertions.assertThrows(NullPointerException.class, () -> Parser.parse(input, handler));
+    }
+
+    @Test
+    public void parseMalformedInputThrowsRuntimeException() {
+        CharSequence input = String.valueOf("{ 1 2 add ");
+        InstructionSequenceBuilder handler = new InstructionSequenceBuilder();
+
+        Assertions.assertThrows(RuntimeException.class, () -> Parser.parse(input, handler));
+    }
+}

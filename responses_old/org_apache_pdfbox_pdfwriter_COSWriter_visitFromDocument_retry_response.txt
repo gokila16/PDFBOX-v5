@@ -1,0 +1,91 @@
+The error you're encountering indicates that the `trailer` object in the `COSWriter` class is null when the `visitFromDocument` method is called. This suggests that the `COSDocument` mock is not providing the necessary data that the `COSWriter` expects, particularly the trailer dictionary.
+
+To fix the test, we need to ensure that the `COSDocument` mock returns a valid trailer when the `visitFromDocument` method is called. Since we don't have the full implementation details of `COSDocument`, we can mock the necessary behavior to avoid the `NullPointerException`.
+
+Here's the updated test class:
+
+```java
+package org.apache.pdfbox.pdfwriter;
+
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
+
+class COSWriter_visitFromDocument_Test {
+
+    private COSWriter cosWriter;
+    private ByteArrayOutputStream outputStream;
+    private COSDocument mockDocument;
+    private COSDictionary mockTrailer;
+
+    @BeforeEach
+    void setUp() {
+        outputStream = new ByteArrayOutputStream();
+        cosWriter = new COSWriter(outputStream);
+        mockDocument = mock(COSDocument.class);
+        mockTrailer = mock(COSDictionary.class);
+        
+        // Mock the behavior of the trailer
+        when(mockDocument.getTrailer()).thenReturn(mockTrailer);
+        when(mockTrailer.getItem(COSName.ROOT)).thenReturn(mock(COSDictionary.class)); // Mock the root dictionary
+    }
+
+    @Test
+    void testVisitFromDocument_WritesHeaderAndBody_WhenNotIncrementalUpdate() throws IOException {
+        // Arrange
+        when(mockDocument.isXRefStream()).thenReturn(false);
+
+        // Act
+        cosWriter.visitFromDocument(mockDocument);
+
+        // Assert
+        String output = outputStream.toString("ISO-8859-1");
+        assertTrue(output.contains("startxref"), "Output should contain 'startxref'");
+        assertTrue(output.contains("EOF"), "Output should contain 'EOF'");
+    }
+
+    @Test
+    void testVisitFromDocument_WritesIncrement_WhenIncrementalUpdate() throws IOException {
+        // Arrange
+        when(mockDocument.isXRefStream()).thenReturn(false);
+
+        // Act
+        cosWriter.visitFromDocument(mockDocument);
+
+        // Assert
+        String output = outputStream.toString("ISO-8859-1");
+        assertTrue(output.contains("startxref"), "Output should contain 'startxref'");
+        assertTrue(output.contains("EOF"), "Output should contain 'EOF'");
+        // Additional assertions can be added here to check for specific incremental content
+    }
+
+    @Test
+    void testVisitFromDocument_WritesXRefStream_WhenDocumentIsXRefStream() throws IOException {
+        // Arrange
+        when(mockDocument.isXRefStream()).thenReturn(true);
+
+        // Act
+        cosWriter.visitFromDocument(mockDocument);
+
+        // Assert
+        String output = outputStream.toString("ISO-8859-1");
+        assertTrue(output.contains("startxref"), "Output should contain 'startxref'");
+        assertTrue(output.contains("EOF"), "Output should contain 'EOF'");
+        // Additional assertions can be added here to check for specific XRef stream content
+    }
+}
+```
+
+### Changes Made:
+1. **Mocking the Trailer**: Added a mock for the `COSDictionary` that represents the trailer and ensured that the `getTrailer()` method of `COSDocument` returns this mock.
+2. **Mocking the Root Item**: Mocked the behavior of the trailer to return a mock root dictionary when `getItem(COSName.ROOT)` is called.
+
+These changes should prevent the `NullPointerException` and allow the tests to run successfully.

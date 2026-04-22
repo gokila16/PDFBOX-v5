@@ -1,0 +1,65 @@
+The error you're encountering suggests that the `PDColorSpace.create(COSBase)` method is expecting a specific type of `COSBase` object (like a `COSName` or `COSArray`), but it's receiving a mock object instead. Mocks do not have the same behavior as real objects, which is likely causing the `IOException`.
+
+To fix the test, we need to ensure that the mock object returned from `mockDictionary.getDictionaryObject(COSName.COLORSPACE)` is a valid type that `PDColorSpace.create()` can handle. Since we cannot invent or guess class names, we will use a real `COSName` object for the color space.
+
+Here's the corrected test:
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class PDDeviceNProcess_getColorSpace_Test {
+
+    private PDDeviceNProcess pdDeviceNProcess;
+    private COSDictionary mockDictionary;
+
+    @BeforeEach
+    void setUp() {
+        mockDictionary = mock(COSDictionary.class);
+        pdDeviceNProcess = new PDDeviceNProcess(mockDictionary);
+    }
+
+    @Test
+    void testGetColorSpace_ReturnsColorSpace_WhenColorSpaceExists() throws IOException {
+        // Arrange
+        COSName mockColorSpace = COSName.getPDFName("DeviceRGB"); // Use a valid COSName
+        when(mockDictionary.getDictionaryObject(COSName.COLORSPACE)).thenReturn(mockColorSpace);
+
+        // Act
+        PDColorSpace resultColorSpace = pdDeviceNProcess.getColorSpace();
+
+        // Assert
+        assertEquals(PDColorSpace.create(mockColorSpace), resultColorSpace, "The returned color space should match the expected color space.");
+    }
+
+    @Test
+    void testGetColorSpace_ReturnsNull_WhenColorSpaceDoesNotExist() throws IOException {
+        // Arrange
+        when(mockDictionary.getDictionaryObject(COSName.COLORSPACE)).thenReturn(null);
+
+        // Act
+        PDColorSpace resultColorSpace = pdDeviceNProcess.getColorSpace();
+
+        // Assert
+        assertNull(resultColorSpace, "The returned color space should be null when no color space exists.");
+    }
+}
+```
+
+### Changes Made:
+1. **Changed the mock color space**: Instead of using a mock for `COSBase`, I used a real `COSName` object representing a valid color space (e.g., "DeviceRGB"). This ensures that the `PDColorSpace.create()` method can process it correctly.
+2. **Retained the original structure**: The class name, package, and method signatures remain unchanged as per your requirements.
+
+This should resolve the compilation error and allow the test to run successfully.

@@ -1,0 +1,100 @@
+METHOD SEMANTICS:
+Purpose: This method loads an FDF document from an InputStream by first buffering the stream into memory for random access, then parsing it to return an FDFDocument object.
+Input → Output map:
+  - When `input` is `null`: throws `NullPointerException`
+  - When `input` is an `InputStream` containing valid FDF data: returns an `FDFDocument` object representing the parsed FDF content.
+  - When `input` is an `InputStream` containing malformed or non-FDF data: throws `IOException`
+  - When `input` is an `InputStream` that is empty: throws `IOException`
+  - When `input` is an `InputStream` that is closed: throws `IOException`
+Assertion derivation:
+  - With `input` as `null`: assertThrows(NullPointerException.class, () -> Loader.loadFDF(null))
+  - With `input` as `InputStream` from `org/apache/pdfbox/pdfparser/withcatalog.fdf`: assertNotNull(result); assertNotNull(result.getCatalog());
+  - With `input` as `InputStream` from `org/apache/pdfbox/pdfparser/nocatalog.fdf`: assertNotNull(result); assertNull(result.getCatalog());
+  - With `input` as an empty `ByteArrayInputStream`: assertThrows(IOException.class, () -> Loader.loadFDF(new ByteArrayInputStream(new byte[0])))
+  - With `input` as `InputStream` from `cweb.pdf` (a PDF file): assertThrows(IOException.class, () -> Loader.loadFDF(getClass().getClassLoader().getResourceAsStream("cweb.pdf")))
+  - With `input` as a `ByteArrayInputStream` that is closed: assertThrows(IOException.class, () -> Loader.loadFDF(closedInputStream))
+
+BRANCH ANALYSIS:
+Branch 1: `new RandomAccessReadBuffer(input)` constructor → `readBuffer` is initialized | `NullPointerException` or `IOException` is thrown
+Branch 2: `parser.parse()` method call → `FDFDocument` is returned | `IOException` is thrown
+Branch 3: `try-with-resources` implicit close → `readBuffer.close()` is called | `readBuffer` was never successfully opened
+
+PLANNED IMPORTS:
+- java.io.ByteArrayInputStream
+- java.io.File
+- java.io.IOException
+- java.io.InputStream
+- java.net.URISyntaxException
+- org.apache.pdfbox.pdmodel.fdf.FDFDocument
+- org.junit.jupiter.api.Assertions.assertNotNull
+- org.junit.jupiter.api.Assertions.assertNull
+- org.junit.jupiter.api.Assertions.assertThrows
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. loadFDF_validFDFWithCatalog
+   Scenario: Verifies that a valid FDF document with a catalog can be loaded successfully.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup: none
+   Method calls:
+     InputStream input = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/pdfparser/withcatalog.fdf");
+     FDFDocument result = Loader.loadFDF(input);
+   Assertions:
+     assertNotNull(result);
+     assertNotNull(result.getCatalog());
+
+2. loadFDF_validFDFNoCatalog
+   Scenario: Verifies that a valid FDF document without a catalog can be loaded successfully.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup: none
+   Method calls:
+     InputStream input = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/pdfparser/nocatalog.fdf");
+     FDFDocument result = Loader.loadFDF(input);
+   Assertions:
+     assertNotNull(result);
+     assertNull(result.getCatalog());
+
+3. loadFDF_nullInputStreamThrowsNPE
+   Scenario: Verifies that passing a null InputStream throws a NullPointerException.
+   Covers branches: Branch 1 (not-taken path), Branch 3 (not-taken path)
+   Setup: none
+   Method calls:
+     assertThrows(NullPointerException.class, () -> Loader.loadFDF(null));
+   Assertions:
+     assertThrows(NullPointerException.class, () -> Loader.loadFDF(null));
+
+4. loadFDF_emptyInputStreamThrowsIOException
+   Scenario: Verifies that passing an empty InputStream throws an IOException.
+   Covers branches: Branch 1, Branch 2 (not-taken path), Branch 3
+   Setup:
+     InputStream input = new ByteArrayInputStream(new byte[0]);
+   Method calls:
+     assertThrows(IOException.class, () -> Loader.loadFDF(input));
+   Assertions:
+     assertThrows(IOException.class, () -> Loader.loadFDF(input));
+
+5. loadFDF_nonFDFContentThrowsIOException
+   Scenario: Verifies that passing an InputStream with non-FDF content (e.g., a PDF) throws an IOException.
+   Covers branches: Branch 1, Branch 2 (not-taken path), Branch 3
+   Setup: none
+   Method calls:
+     InputStream input = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+     assertThrows(IOException.class, () -> Loader.loadFDF(input));
+   Assertions:
+     assertThrows(IOException.class, () -> Loader.loadFDF(input));
+
+6. loadFDF_closedInputStreamThrowsIOException
+   Scenario: Verifies that passing an already closed InputStream throws an IOException.
+   Covers branches: Branch 1, Branch 2 (not-taken path), Branch 3
+   Setup:
+     ByteArrayInputStream closedInputStream = new ByteArrayInputStream("some data".getBytes());
+     closedInputStream.close();
+   Method calls:
+     assertThrows(IOException.class, () -> Loader.loadFDF(closedInputStream));
+   Assertions:
+     assertThrows(IOException.class, () -> Loader.loadFDF(closedInputStream));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test loadFDF_validFDFWithCatalog, loadFDF_validFDFNoCatalog, loadFDF_nullInputStreamThrowsNPE, loadFDF_emptyInputStreamThrowsIOException, loadFDF_nonFDFContentThrowsIOException, loadFDF_closedInputStreamThrowsIOException
+- Branch 2: covered by test loadFDF_validFDFWithCatalog, loadFDF_validFDFNoCatalog, loadFDF_emptyInputStreamThrowsIOException, loadFDF_nonFDFContentThrowsIOException, loadFDF_closedInputStreamThrowsIOException
+- Branch 3: covered by test loadFDF_validFDFWithCatalog, loadFDF_validFDFNoCatalog, loadFDF_nullInputStreamThrowsNPE, loadFDF_emptyInputStreamThrowsIOException, loadFDF_nonFDFContentThrowsIOException, loadFDF_closedInputStreamThrowsIOException

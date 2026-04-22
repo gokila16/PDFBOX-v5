@@ -1,0 +1,185 @@
+```java
+package org.apache.pdfbox.cos;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSInputStream;
+import org.apache.pdfbox.filter.DecodeOptions;
+import org.apache.pdfbox.filter.Filter;
+import org.apache.pdfbox.io.IOUtils;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Helper classes required by the test plan's TODOs to make COSStream instantiable and controllable.
+// These are test-specific helpers and not redefinitions of production classes.
+
+/**
+ * Minimal COSDictionary implementation for testing purposes.
+ * The test plan explicitly states: "// Assuming new COSDictionary() is possible for this plan, despite Rule 1c."
+ * This indicates COSDictionary is not otherwise available for direct import or use,
+ * but is required for the TestCOSStream constructor.
+ */
+static class COSDictionary {
+    public COSDictionary() {
+        // No specific behavior needed for these tests.
+    }
+}
+
+/**
+ * Dummy Filter implementation for testing purposes.
+ * The test plan explicitly states: "// TODO: Filter is an interface/abstract class.
+ * Assuming a dummy concrete Filter implementation can be used."
+ */
+static class DummyFilter implements Filter {
+    @Override
+    public DecodeResult decode(InputStream input, OutputStream output, COSDictionary parameters, int index) throws IOException {
+        // Simulate a filter that processes data by copying it, but doesn't change it.
+        // This ensures the output stream receives data, satisfying assertions like actualBytes.length > 0.
+        IOUtils.copy(input, output);
+        // Return a minimal DecodeResult, as its content is not under test here.
+        return new DecodeResult(new COSDictionary());
+    }
+
+    @Override
+    public void encode(InputStream input, OutputStream output, COSDictionary parameters) throws IOException {
+        // Not used in these tests, minimal implementation.
+        IOUtils.copy(input, output);
+    }
+}
+
+/**
+ * Concrete subclass of COSStream for testing.
+ * The test plan explicitly states: "// TODO: COSStream is an abstract class.
+ * A concrete subclass (e.g., TestCOSStream) is required."
+ * This class allows controlling the behavior of createRawInputStream() and getFilterList().
+ */
+static class TestCOSStream extends COSStream {
+    private InputStream rawInputStream;
+    private List<Filter> filterList;
+    private boolean throwIOExceptionOnCreateRawInputStream;
+
+    public TestCOSStream(COSDictionary dictionary) {
+        super(dictionary); // Call the protected super constructor
+        this.filterList = new ArrayList<>(); // Initialize to an empty list by default
+    }
+
+    /**
+     * Sets the InputStream to be returned by createRawInputStream().
+     */
+    public void setRawInputStream(InputStream rawInputStream) {
+        this.rawInputStream = rawInputStream;
+    }
+
+    /**
+     * Sets the list of Filters to be returned by getFilterList().
+     */
+    public void setFilterList(List<Filter> filterList) {
+        this.filterList = filterList;
+    }
+
+    /**
+     * Configures createRawInputStream() to throw an IOException.
+     */
+    public void setThrowIOExceptionOnCreateRawInputStream(boolean throwIOExceptionOnCreateRawInputStream) {
+        this.throwIOExceptionOnCreateRawInputStream = throwIOExceptionOnCreateRawInputStream;
+    }
+
+    @Override
+    protected InputStream createRawInputStream() throws IOException {
+        if (throwIOExceptionOnCreateRawInputStream) {
+            throw new IOException("Simulated IOException from createRawInputStream");
+        }
+        return rawInputStream;
+    }
+
+    @Override
+    public List<Filter> getFilterList() {
+        return filterList;
+    }
+}
+
+public class COSStream_createInputStream_Test {
+
+    // Test method 1: createInputStream_success_noFilters_nonNullOptions
+    @Test
+    void createInputStream_success_noFilters_nonNullOptions() throws IOException {
+        // Setup:
+        COSStream stream = new TestCOSStream(new COSDictionary());
+        byte[] testData = "Hello, PDFBox!".getBytes();
+        InputStream rawInput = new ByteArrayInputStream(testData);
+        ((TestCOSStream) stream).setRawInputStream(rawInput);
+        ((TestCOSStream) stream).setFilterList(new ArrayList<Filter>());
+        DecodeOptions options = new DecodeOptions();
+
+        // Method calls:
+        COSInputStream cosInputStream = stream.createInputStream(options);
+        byte[] actualBytes = IOUtils.toByteArray(cosInputStream);
+
+        // Assertions:
+        Assertions.assertNotNull(cosInputStream);
+        Assertions.assertNotNull(cosInputStream.getDecodeResult());
+        Assertions.assertArrayEquals(testData, actualBytes);
+    }
+
+    // Test method 2: createInputStream_success_withFilters_nonNullOptions
+    @Test
+    void createInputStream_success_withFilters_nonNullOptions() throws IOException {
+        // Setup:
+        COSStream stream = new TestCOSStream(new COSDictionary());
+        byte[] testData = "Filtered data".getBytes();
+        InputStream rawInput = new ByteArrayInputStream(testData);
+        ((TestCOSStream) stream).setRawInputStream(rawInput);
+        List<Filter> filters = new ArrayList<>();
+        filters.add(new DummyFilter()); // DummyFilter implements Filter
+        ((TestCOSStream) stream).setFilterList(filters);
+        DecodeOptions options = new DecodeOptions();
+
+        // Method calls:
+        COSInputStream cosInputStream = stream.createInputStream(options);
+        byte[] actualBytes = IOUtils.toByteArray(cosInputStream);
+
+        // Assertions:
+        Assertions.assertNotNull(cosInputStream);
+        Assertions.assertNotNull(cosInputStream.getDecodeResult());
+        // For now, just assert it's not empty, indicating stream processing.
+        Assertions.assertTrue(actualBytes.length > 0);
+    }
+
+    // Test method 3: createInputStream_success_nullOptions
+    @Test
+    void createInputStream_success_nullOptions() throws IOException {
+        // Setup:
+        COSStream stream = new TestCOSStream(new COSDictionary());
+        byte[] testData = "Data with null options".getBytes();
+        InputStream rawInput = new ByteArrayInputStream(testData);
+        ((TestCOSStream) stream).setRawInputStream(rawInput);
+        ((TestCOSStream) stream).setFilterList(new ArrayList<Filter>());
+        DecodeOptions options = null;
+
+        // Method calls:
+        COSInputStream cosInputStream = stream.createInputStream(options);
+        byte[] actualBytes = IOUtils.toByteArray(cosInputStream);
+
+        // Assertions:
+        Assertions.assertNotNull(cosInputStream);
+        Assertions.assertNotNull(cosInputStream.getDecodeResult());
+        Assertions.assertArrayEquals(testData, actualBytes);
+    }
+
+    // Test method 4: createInputStream_rawInputStreamThrowsIOException
+    @Test
+    void createInputStream_rawInputStreamThrowsIOException() {
+        // Setup:
+        COSStream stream = new TestCOSStream(new COSDictionary());
+        ((TestCOSStream) stream).setThrowIOExceptionOnCreateRawInputStream(true);
+        DecodeOptions options = new DecodeOptions();
+
+        // Method calls & Assertions:
+        Assertions.assertThrows(IOException.class, () -> stream.createInputStream(options));
+    }
+}
+```

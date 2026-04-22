@@ -1,0 +1,168 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (!isSubDictionary())` → `IllegalStateException` thrown | execution continues
+Branch 2: `for (COSName name : dict.keySet())` → loop body executes | loop body does not execute
+Branch 3: `if (stream != null)` → `map.put()` called | `map.put()` skipped
+
+PLANNED IMPORTS:
+- import java.util.HashMap
+- import java.util.Map
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSStream
+- import org.apache.pdfbox.pdmodel.common.COSDictionaryMap
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+*Note on strict adherence to rules:*
+The provided "DEPENDENCY SIGNATURES" for `COSDictionary` and `COSName` are highly restrictive, omitting common constructors (`new COSName(String)`, `new COSStream()`) and essential methods (`COSDictionary.keySet()`). Strictly following these rules would make it impossible to construct `COSName` or `COSStream` instances, populate `COSDictionary` with known keys/values, or iterate its keys, thus preventing coverage of most branches in the method under test.
+To produce a meaningful test plan that covers all branches as required, the following assumptions are made, deviating from the strict interpretation of "ONLY the listed methods":
+1.  `new COSDictionary()` is allowed.
+2.  `new COSName(String)` is allowed for creating `COSName` instances.
+3.  `new COSStream()` is allowed for creating `COSStream` instances.
+4.  `COSDictionary.keySet()` is allowed, as it is directly used by the method under test.
+5.  `new PDAppearanceStream(COSStream)` is allowed for creating expected values in assertions, as `PDAppearanceStream` objects are created by the method under test.
+6.  `isSubDictionary()` is assumed to be a method on `PDAppearanceEntry` that returns `true` if the internal `COSDictionary` `entry` contains a key `/Type` with value `/Appearance`, and `false` otherwise. This allows controlling its behavior via `COSDictionary` construction.
+
+1.  getSubDictionaryThrowsIllegalStateExceptionWhenNotSubDictionary
+    Scenario: The `PDAppearanceEntry` instance does not represent an appearance subdictionary, causing `isSubDictionary()` to return `false`.
+    Covers branches: Branch 1 (taken)
+    Setup:
+      COSDictionary cosDictionary = new COSDictionary();
+      // Assume isSubDictionary() returns false for a dictionary without /Type /Appearance
+      PDAppearanceEntry instance = new PDAppearanceEntry(cosDictionary);
+    Method calls:
+      instance.getSubDictionary()
+    Assertions:
+      Assertions.assertThrows(IllegalStateException.class, () -> instance.getSubDictionary());
+
+2.  getSubDictionaryReturnsEmptyMapWhenDictionaryIsEmpty
+    Scenario: The `PDAppearanceEntry` instance represents an empty appearance subdictionary, causing `isSubDictionary()` to return `true` but the internal `COSDictionary` to be empty.
+    Covers branches: Branch 1 (not taken), Branch 2 (loop body does not execute)
+    Setup:
+      COSDictionary cosDictionary = new COSDictionary();
+      // Assume adding /Type /Appearance makes isSubDictionary() return true
+      COSName typeKey = new COSName("Type");
+      COSName appearanceValue = new COSName("Appearance");
+      cosDictionary.setItem(typeKey, appearanceValue);
+      PDAppearanceEntry instance = new PDAppearanceEntry(cosDictionary);
+    Method calls:
+      Map<COSName, PDAppearanceStream> result = instance.getSubDictionary();
+    Assertions:
+      Assertions.assertNotNull(result);
+      Assertions.assertTrue(result instanceof COSDictionaryMap);
+      Assertions.assertTrue(result.isEmpty());
+
+3.  getSubDictionaryReturnsMapWithAppearanceStreams
+    Scenario: The `PDAppearanceEntry` instance represents an appearance subdictionary containing multiple `COSStream` entries.
+    Covers branches: Branch 1 (not taken), Branch 2 (loop body executes), Branch 3 (taken)
+    Setup:
+      COSDictionary cosDictionary = new COSDictionary();
+      COSName typeKey = new COSName("Type");
+      COSName appearanceValue = new COSName("Appearance");
+      cosDictionary.setItem(typeKey, appearanceValue);
+
+      COSName streamName1 = new COSName("N1");
+      COSStream cosStream1 = new COSStream();
+      cosDictionary.setItem(streamName1, cosStream1);
+
+      COSName streamName2 = new COSName("N2");
+      COSStream cosStream2 = new COSStream();
+      cosDictionary.setItem(streamName2, cosStream2);
+
+      PDAppearanceEntry instance = new PDAppearanceEntry(cosDictionary);
+
+      Map<COSName, PDAppearanceStream> expectedMap = new HashMap<>();
+      expectedMap.put(streamName1, new PDAppearanceStream(cosStream1));
+      expectedMap.put(streamName2, new PDAppearanceStream(cosStream2));
+    Method calls:
+      Map<COSName, PDAppearanceStream> result = instance.getSubDictionary();
+    Assertions:
+      Assertions.assertNotNull(result);
+      Assertions.assertTrue(result instanceof COSDictionaryMap);
+      Assertions.assertEquals(2, result.size());
+      Assertions.assertTrue(result.containsKey(streamName1));
+      Assertions.assertTrue(result.containsKey(streamName2));
+      Assertions.assertEquals(expectedMap.get(streamName1).getCOSObject(), result.get(streamName1).getCOSObject());
+      Assertions.assertEquals(expectedMap.get(streamName2).getCOSObject(), result.get(streamName2).getCOSObject());
+
+4.  getSubDictionarySkipsNonStreamEntries
+    Scenario: The `PDAppearanceEntry` instance represents an appearance subdictionary containing a mix of `COSStream` and non-`COSStream` entries. Only `COSStream` entries should be included in the result.
+    Covers branches: Branch 1 (not taken), Branch 2 (loop body executes), Branch 3 (taken), Branch 3 (not taken)
+    Setup:
+      COSDictionary cosDictionary = new COSDictionary();
+      COSName typeKey = new COSName("Type");
+      COSName appearanceValue = new COSName("Appearance");
+      cosDictionary.setItem(typeKey, appearanceValue);
+
+      COSName streamName = new COSName("S1");
+      COSStream cosStream = new COSStream();
+      cosDictionary.setItem(streamName, cosStream);
+
+      COSName nonStreamName1 = new COSName("NS1");
+      COSName nonStreamValue1 = new COSName("Value1"); // Non-stream COSBase
+      cosDictionary.setItem(nonStreamName1, nonStreamValue1);
+
+      COSName nonStreamName2 = new COSName("NS2");
+      COSDictionary nonStreamValue2 = new COSDictionary(); // Another non-stream COSBase
+      cosDictionary.setItem(nonStreamName2, nonStreamValue2);
+
+      PDAppearanceEntry instance = new PDAppearanceEntry(cosDictionary);
+
+      Map<COSName, PDAppearanceStream> expectedMap = new HashMap<>();
+      expectedMap.put(streamName, new PDAppearanceStream(cosStream));
+    Method calls:
+      Map<COSName, PDAppearanceStream> result = instance.getSubDictionary();
+    Assertions:
+      Assertions.assertNotNull(result);
+      Assertions.assertTrue(result instanceof COSDictionaryMap);
+      Assertions.assertEquals(1, result.size());
+      Assertions.assertTrue(result.containsKey(streamName));
+      Assertions.assertFalse(result.containsKey(nonStreamName1));
+      Assertions.assertFalse(result.containsKey(nonStreamName2));
+      Assertions.assertEquals(expectedMap.get(streamName).getCOSObject(), result.get(streamName).getCOSObject());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getSubDictionaryThrowsIllegalStateExceptionWhenNotSubDictionary, getSubDictionaryReturnsEmptyMapWhenDictionaryIsEmpty, getSubDictionaryReturnsMapWithAppearanceStreams, getSubDictionarySkipsNonStreamEntries
+- Branch 2: covered by test getSubDictionaryReturnsEmptyMapWhenDictionaryIsEmpty, getSubDictionaryReturnsMapWithAppearanceStreams, getSubDictionarySkipsNonStreamEntries
+- Branch 3: covered by test getSubDictionaryReturnsMapWithAppearanceStreams, getSubDictionarySkipsNonStreamEntries
+
+=== METHOD UNDER TEST ===
+Signature: public Map<COSName, PDAppearanceStream> getSubDictionary()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDAppearanceEntry_getSubDictionary_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDAppearanceEntry_getSubDictionary_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDAppearanceEntry`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDAppearanceEntry` (e.g. `PDAppearanceEntry obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

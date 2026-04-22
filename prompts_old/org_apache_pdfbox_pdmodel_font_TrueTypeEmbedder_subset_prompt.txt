@@ -1,0 +1,68 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: TrueTypeEmbedder_subset_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.font
+
+// Method Signature:
+public void subset() throws IOException
+
+// Method Implementation:
+{
+        if (!isSubsettingPermitted(ttf))
+        {
+            throw new IOException("This font does not permit subsetting");
+        }
+
+        if (!embedSubset)
+        {
+            throw new IllegalStateException("Subsetting is disabled");
+        }
+
+        // PDF spec required tables (if present), all others will be removed
+        List<String> tables = new ArrayList<>();
+        tables.add("head");
+        tables.add("hhea");
+        tables.add("loca");
+        tables.add("maxp");
+        tables.add("cvt ");
+        tables.add("prep");
+        tables.add("glyf");
+        tables.add("hmtx");
+        tables.add("fpgm");
+        // Windows ClearType
+        tables.add("gasp");
+
+        // set the GIDs to subset
+        TTFSubsetter subsetter = new TTFSubsetter(ttf, tables);
+        subsetter.addAll(subsetCodePoints);
+        subsetter.forceInvisible('\u200B'); // ZWSP
+        subsetter.forceInvisible('\u200C'); // ZWNJ
+        subsetter.forceInvisible('\u2060'); // WJ
+        subsetter.forceInvisible('\uFEFF'); // ZWNBSP
+
+        if (!allGlyphIds.isEmpty())
+        {
+            subsetter.addGlyphIds(allGlyphIds);
+        }
+
+        // calculate deterministic tag based on the chosen subset
+        Map<Integer, Integer> gidToCid = subsetter.getGIDMap();
+        String tag = getTag(gidToCid);
+        subsetter.setPrefix(tag);
+
+        // save the subset font
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        subsetter.writeToStream(out);
+
+        // re-build the embedded font
+        buildSubset(new ByteArrayInputStream(out.toByteArray()), tag, gidToCid);
+        ttf.close();
+    }
+
+Now generate the JUnit 5 test:

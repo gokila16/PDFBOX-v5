@@ -1,0 +1,92 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.interactive.measurement.PDViewportDictionary;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertNotNull;
+import org.junit.jupiter.api.Assertions.assertNull;
+import org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+public class PDPage_getViewports_Test
+{
+    @Test
+    void getViewports_noVPEntry_returnsNull()
+    {
+        COSDictionary pageDictionary = new COSDictionary();
+        PDPage page = new PDPage(pageDictionary);
+        List<PDViewportDictionary> result = page.getViewports();
+        assertNull(result);
+    }
+
+    @Test
+    void getViewports_emptyVPArray_returnsEmptyList()
+    {
+        COSDictionary pageDictionary = new COSDictionary();
+        COSArray vpArray = new COSArray();
+        pageDictionary.setItem(COSName.VP, vpArray);
+        PDPage page = new PDPage(pageDictionary);
+        List<PDViewportDictionary> result = page.getViewports();
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getViewports_VPArrayWithSingleValidDictionary_returnsListWithOneViewport()
+    {
+        COSDictionary pageDictionary = new COSDictionary();
+        COSArray vpArray = new COSArray();
+        COSDictionary viewportDict = new COSDictionary();
+        vpArray.add((COSBase) viewportDict);
+        pageDictionary.setItem(COSName.VP, vpArray);
+        PDPage page = new PDPage(pageDictionary);
+        List<PDViewportDictionary> result = page.getViewports();
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertInstanceOf(PDViewportDictionary.class, result.get(0));
+    }
+
+    @Test
+    void getViewports_VPArrayWithMultipleValidDictionaries_returnsListWithMultipleViewports()
+    {
+        COSDictionary pageDictionary = new COSDictionary();
+        COSArray vpArray = new COSArray();
+        COSDictionary viewportDict1 = new COSDictionary();
+        COSDictionary viewportDict2 = new COSDictionary();
+        vpArray.add((COSBase) viewportDict1);
+        vpArray.add((COSBase) viewportDict2);
+        pageDictionary.setItem(COSName.VP, vpArray);
+        PDPage page = new PDPage(pageDictionary);
+        List<PDViewportDictionary> result = page.getViewports();
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertInstanceOf(PDViewportDictionary.class, result.get(0));
+        assertInstanceOf(PDViewportDictionary.class, result.get(1));
+    }
+
+    @Test
+    void getViewports_VPArrayWithMixedElements_skipsNonDictionaryElements()
+    {
+        COSDictionary pageDictionary = new COSDictionary();
+        COSArray vpArray = new COSArray();
+        COSDictionary viewportDict1 = new COSDictionary();
+        COSName nonDictionaryElement = COSName.getPDFName("SomeName"); // A non-dictionary COSBase
+        COSDictionary viewportDict2 = new COSDictionary();
+        vpArray.add((COSBase) viewportDict1);
+        vpArray.add((COSBase) nonDictionaryElement);
+        vpArray.add((COSBase) viewportDict2);
+        pageDictionary.setItem(COSName.VP, vpArray);
+        PDPage page = new PDPage(pageDictionary);
+        List<PDViewportDictionary> result = page.getViewports();
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertInstanceOf(PDViewportDictionary.class, result.get(0));
+        assertInstanceOf(PDViewportDictionary.class, result.get(1));
+    }
+}

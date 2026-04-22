@@ -1,0 +1,90 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.common.PDDestinationOrAction;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionFactory;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination;
+
+public class PDDocumentCatalog_getOpenAction_Test {
+
+    @Test
+    void testOpenAction_IsCOSDictionary_ReturnsPDAction() throws IOException {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        COSDictionary actionDictionary = new COSDictionary();
+        actionDictionary.setItem(COSName.S, COSName.GOTO);
+        rootDictionary.setItem(COSName.OPEN_ACTION, actionDictionary);
+        PDDocumentCatalog catalog = new PDDocumentCatalog(rootDictionary);
+
+        // Method calls:
+        PDDestinationOrAction result = catalog.getOpenAction();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof org.apache.pdfbox.pdmodel.interactive.action.PDAction);
+    }
+
+    @Test
+    void testOpenAction_IsCOSArray_ReturnsPDDestination() throws IOException {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        COSArray destinationArray = new COSArray();
+        destinationArray.add(COSName.XYZ);
+        rootDictionary.setItem(COSName.OPEN_ACTION, destinationArray);
+        PDDocumentCatalog catalog = new PDDocumentCatalog(rootDictionary);
+
+        // Method calls:
+        PDDestinationOrAction result = catalog.getOpenAction();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDDestination);
+    }
+
+    @Test
+    void testOpenAction_IsNull_ReturnsNull() throws IOException {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        PDDocumentCatalog catalog = new PDDocumentCatalog(rootDictionary);
+
+        // Method calls:
+        PDDestinationOrAction result = catalog.getOpenAction();
+
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void testOpenAction_IsOtherCOSBase_ReturnsNull() throws IOException {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        rootDictionary.setItem(COSName.OPEN_ACTION, COSName.A);
+        PDDocumentCatalog catalog = new PDDocumentCatalog(rootDictionary);
+
+        // Method calls:
+        PDDestinationOrAction result = catalog.getOpenAction();
+
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void testOpenAction_COSArrayCausesIOException_ThrowsIOException() {
+        // Setup:
+        COSDictionary rootDictionary = new COSDictionary();
+        COSArray malformedDestinationArray = new COSArray();
+        malformedDestinationArray.add(COSName.A); // Adding a COSName where a different type might be expected by PDDestination.create
+        rootDictionary.setItem(COSName.OPEN_ACTION, malformedDestinationArray);
+        PDDocumentCatalog catalog = new PDDocumentCatalog(rootDictionary);
+
+        // Method calls & Assertions:
+        Assertions.assertThrows(IOException.class, () -> catalog.getOpenAction());
+    }
+}

@@ -1,0 +1,88 @@
+Here is a JUnit 5 test class named `FontMapperImpl_getFontBoxFont_Test` that tests the `getFontBoxFont` method. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class FontMapperImpl_getFontBoxFont_Test {
+
+    private FontMapperImpl fontMapper;
+    private PDFontDescriptor mockFontDescriptor;
+
+    @BeforeEach
+    void setUp() {
+        fontMapper = new FontMapperImpl();
+        mockFontDescriptor = mock(PDFontDescriptor.class);
+    }
+
+    @Test
+    void testGetFontBoxFont_WithValidBaseFont_ReturnsFontMapping() {
+        // Arrange
+        String baseFont = "Arial";
+        FontBoxFont expectedFont = new FontBoxFont(); // Assume this is a valid FontBoxFont instance
+        when(fontMapper.findFontBoxFont(baseFont)).thenReturn(expectedFont);
+
+        // Act
+        FontMapping<FontBoxFont> result = fontMapper.getFontBoxFont(baseFont, mockFontDescriptor);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(expectedFont, result.getFont());
+        assertEquals(false, result.isFallback());
+    }
+
+    @Test
+    void testGetFontBoxFont_WithFallbackFont_ReturnsFontMapping() {
+        // Arrange
+        String baseFont = "NonExistentFont";
+        String fallbackFontName = "Arial"; // Assume this is the fallback font
+        FontBoxFont fallbackFont = new FontBoxFont(); // Assume this is a valid FontBoxFont instance
+        when(fontMapper.findFontBoxFont(baseFont)).thenReturn(null);
+        when(fontMapper.getFallbackFontName(mockFontDescriptor)).thenReturn(fallbackFontName);
+        when(fontMapper.findFontBoxFont(fallbackFontName)).thenReturn(fallbackFont);
+
+        // Act
+        FontMapping<FontBoxFont> result = fontMapper.getFontBoxFont(baseFont, mockFontDescriptor);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(fallbackFont, result.getFont());
+        assertEquals(true, result.isFallback());
+    }
+
+    @Test
+    void testGetFontBoxFont_WithNoAvailableFonts_ReturnsLastResortFont() {
+        // Arrange
+        String baseFont = "AnotherNonExistentFont";
+        when(fontMapper.findFontBoxFont(baseFont)).thenReturn(null);
+        when(fontMapper.getFallbackFontName(mockFontDescriptor)).thenReturn("FallbackFontName");
+        when(fontMapper.findFontBoxFont("FallbackFontName")).thenReturn(null);
+        FontBoxFont lastResortFont = new FontBoxFont(); // Assume this is a valid last resort FontBoxFont instance
+        fontMapper.setLastResortFont(lastResortFont); // Assume there's a method to set the last resort font
+
+        // Act
+        FontMapping<FontBoxFont> result = fontMapper.getFontBoxFont(baseFont, mockFontDescriptor);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(lastResortFont, result.getFont());
+        assertEquals(true, result.isFallback());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `FontMapperImpl` instance and mocks the `PDFontDescriptor`.
+2. **Test Cases**:
+   - **testGetFontBoxFont_WithValidBaseFont_ReturnsFontMapping**: Tests the scenario where a valid base font is provided, and it returns the expected `FontMapping`.
+   - **testGetFontBoxFont_WithFallbackFont_ReturnsFontMapping**: Tests the scenario where the base font is not found, but a fallback font is available.
+   - **testGetFontBoxFont_WithNoAvailableFonts_ReturnsLastResortFont**: Tests the scenario where neither the base font nor the fallback font is found, and it returns a last resort font.
+3. **Assertions**: Each test includes assertions to verify that the returned `FontMapping` is not null, and that the font and fallback status are as expected. 
+
+Make sure to adjust the `FontBoxFont` and `FontMapping` instantiation according to your actual implementation.

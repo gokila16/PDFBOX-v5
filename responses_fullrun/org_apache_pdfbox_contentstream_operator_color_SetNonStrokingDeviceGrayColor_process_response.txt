@@ -1,0 +1,71 @@
+package org.apache.pdfbox.contentstream.operator.color;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import java.io.IOException;
+import java.util.List;
+import java.util.ArrayList;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertNull;
+import org.junit.jupiter.api.Assertions.assertNotNull;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+
+public class SetNonStrokingDeviceGrayColor_process_Test {
+
+    @Test
+    public void processWhenShouldNotProcessColorOperators() throws IOException {
+        // ASSUMPTION: PDFStreamEngine, PDResources, PDGraphicsState can be instantiated and have public setters/getters.
+        // ASSUMPTION: SetNonStrokingDeviceGrayColor can be constructed with a non-null PDFStreamEngine.
+        PDFStreamEngine mockContext = new PDFStreamEngine();
+        mockContext.setShouldProcessColorOperators(false); // Assume setter exists
+        PDResources mockResources = new PDResources(); // Assume constructor exists
+        mockContext.setResources(mockResources); // Assume setter exists
+        PDGraphicsState mockGraphicsState = new PDGraphicsState(); // Assume constructor exists
+        mockContext.setGraphicsState(mockGraphicsState); // Assume setter exists
+        mockGraphicsState.setNonStrokingColorSpace(null); // Assume setter exists for initial state
+        SetNonStrokingDeviceGrayColor instance = new SetNonStrokingDeviceGrayColor(mockContext);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+
+        // Method calls:
+        instance.process(operator, arguments);
+
+        // Assertions:
+        assertDoesNotThrow(() -> instance.process(operator, arguments));
+        assertNull(mockGraphicsState.getNonStrokingColorSpace(), "Non-stroking color space should not be set");
+    }
+
+    @Test
+    public void processWhenShouldProcessColorOperators() throws IOException {
+        // ASSUMPTION: PDFStreamEngine, PDResources, PDGraphicsState can be instantiated and have public setters/getters.
+        // ASSUMPTION: SetNonStrokingDeviceGrayColor can be constructed with a non-null PDFStreamEngine.
+        PDFStreamEngine mockContext = new PDFStreamEngine();
+        mockContext.setShouldProcessColorOperators(true); // Assume setter exists
+        PDResources mockResources = new PDResources(); // Assume constructor exists
+        // Assume PDResources.getColorSpace(COSName) returns a PDColorSpace instance.
+        // For this test, we need a specific PDColorSpace to assert against.
+        PDColorSpace expectedColorSpace = PDColorSpace.create(COSName.DEVICEGRAY, mockResources, false); // Assume create works
+        mockResources.setColorSpace(COSName.DEVICEGRAY, expectedColorSpace); // Assume setter exists to control return of getColorSpace
+        mockContext.setResources(mockResources); // Assume setter exists
+        PDGraphicsState mockGraphicsState = new PDGraphicsState(); // Assume constructor exists
+        mockGraphicsState.setNonStrokingColorSpace(null); // Assume setter exists for initial state
+        mockContext.setGraphicsState(mockGraphicsState); // Assume setter exists
+        SetNonStrokingDeviceGrayColor instance = new SetNonStrokingDeviceGrayColor(mockContext);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+
+        // Method calls:
+        instance.process(operator, arguments);
+
+        // Assertions:
+        assertDoesNotThrow(() -> instance.process(operator, arguments));
+        assertNotNull(mockGraphicsState.getNonStrokingColorSpace(), "Non-stroking color space should be set");
+        assertEquals(expectedColorSpace, mockGraphicsState.getNonStrokingColorSpace(), "Non-stroking color space should be DEVICEGRAY");
+    }
+}

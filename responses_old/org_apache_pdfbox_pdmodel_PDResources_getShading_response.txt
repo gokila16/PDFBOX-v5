@@ -1,0 +1,92 @@
+Here is a JUnit 5 test class named `PDResources_getShading_Test` that tests the `getShading` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+class PDResources_getShading_Test {
+
+    private PDResources pdResources;
+    private PDShading mockShading;
+    private COSName shadingName;
+    private COSObject mockIndirect;
+    private PDResources.Cache mockCache;
+
+    @BeforeEach
+    void setUp() {
+        pdResources = new PDResources();
+        mockShading = mock(PDShading.class);
+        shadingName = COSName.getPDFName("shading1");
+        mockIndirect = mock(COSObject.class);
+        mockCache = mock(PDResources.Cache.class);
+        pdResources.setCache(mockCache); // Assuming there's a method to set the cache
+    }
+
+    @Test
+    void testGetShading_ReturnsCachedShading() throws IOException {
+        // Arrange
+        when(mockCache.getShading(mockIndirect)).thenReturn(mockShading);
+        when(pdResources.getIndirect(COSName.SHADING, shadingName)).thenReturn(mockIndirect);
+
+        // Act
+        PDShading result = pdResources.getShading(shadingName);
+
+        // Assert
+        assertEquals(mockShading, result, "Expected to return the cached shading resource.");
+    }
+
+    @Test
+    void testGetShading_ReturnsNewShading() throws IOException {
+        // Arrange
+        COSDictionary mockDictionary = mock(COSDictionary.class);
+        when(pdResources.get(COSName.SHADING, shadingName)).thenReturn(mockDictionary);
+        when(mockCache.getShading(mockIndirect)).thenReturn(null);
+        when(pdResources.getIndirect(COSName.SHADING, shadingName)).thenReturn(mockIndirect);
+        when(PDShading.create(mockDictionary)).thenReturn(mockShading);
+
+        // Act
+        PDShading result = pdResources.getShading(shadingName);
+
+        // Assert
+        assertEquals(mockShading, result, "Expected to return a new shading resource created from the dictionary.");
+        verify(mockCache).put(mockIndirect, mockShading); // Verify that the shading was cached
+    }
+
+    @Test
+    void testGetShading_ReturnsNull_WhenNoShadingExists() throws IOException {
+        // Arrange
+        when(pdResources.get(COSName.SHADING, shadingName)).thenReturn(null);
+        when(pdResources.getIndirect(COSName.SHADING, shadingName)).thenReturn(mockIndirect);
+        when(mockCache.getShading(mockIndirect)).thenReturn(null);
+
+        // Act
+        PDShading result = pdResources.getShading(shadingName);
+
+        // Assert
+        assertNull(result, "Expected to return null when no shading resource exists.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the necessary objects and mocks before each test.
+2. **Test Cases**:
+   - **testGetShading_ReturnsCachedShading**: Tests that if a shading resource is cached, it is returned directly.
+   - **testGetShading_ReturnsNewShading**: Tests that if no cached shading exists, a new shading resource is created and returned.
+   - **testGetShading_ReturnsNull_WhenNoShadingExists**: Tests that if no shading resource exists, the method returns `null`.
+3. **Assertions**: Each test includes meaningful assertions to verify the expected outcomes.
+4. **Mockito**: The test uses Mockito to create mocks for dependencies, allowing for isolated unit testing. 
+
+Make sure to include the necessary dependencies for JUnit 5 and Mockito in your project to run this test successfully.

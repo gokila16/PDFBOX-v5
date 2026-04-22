@@ -1,0 +1,84 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: StandardSecurityHandler_prepareDocumentForEncryption_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.encryption
+
+// Method Signature:
+public void prepareDocumentForEncryption(PDDocument document) throws IOException
+
+// Method Implementation:
+{
+        PDEncryption encryptionDictionary = document.getEncryption();
+        if(encryptionDictionary == null)
+        {
+            encryptionDictionary = new PDEncryption();
+        }
+        int version = computeVersionNumber();
+        int revision = computeRevisionNumber(version);
+        encryptionDictionary.setFilter(FILTER);
+        encryptionDictionary.setVersion(version);
+        if (version != REVISION_4 && version != REVISION_5)
+        {
+            // remove CF, StmF, and StrF entries that may be left from a previous encryption
+            encryptionDictionary.removeV45filters();
+        }
+        encryptionDictionary.setRevision(revision);
+        encryptionDictionary.setLength(getKeyLength());
+
+        StandardProtectionPolicy protectionPolicy = getProtectionPolicy();
+        String ownerPassword = protectionPolicy.getOwnerPassword();
+        String userPassword = protectionPolicy.getUserPassword();
+        if( ownerPassword == null )
+        {
+            ownerPassword = "";
+        }
+        if( userPassword == null )
+        {
+            userPassword = "";
+        }
+
+        // If no owner password is set, use the user password instead.
+        if (ownerPassword.isEmpty())
+        {
+            ownerPassword = userPassword;
+        }
+
+        int permissionInt = protectionPolicy.getPermissions().getPermissionBytes();
+
+        encryptionDictionary.setPermissions(permissionInt);
+
+        int length = getKeyLength()/8;
+
+        if (revision == REVISION_6)
+        {
+            // PDFBOX-4155
+            ownerPassword = SaslPrep.saslPrepStored(ownerPassword);
+            userPassword = SaslPrep.saslPrepStored(userPassword);
+            prepareEncryptionDictRev6(ownerPassword, userPassword, encryptionDictionary, permissionInt);
+        }
+        else
+        {
+            prepareEncryptionDictRev234(ownerPassword, userPassword, encryptionDictionary, permissionInt,
+                    document, revision, length);
+        }
+
+        document.setEncryptionDictionary( encryptionDictionary );
+        document.getDocument().setEncryptionDictionary(encryptionDictionary.getCOSObject());
+    }
+
+// Documentation Comment:
+/**
+     * Prepare document for encryption.
+     *
+     * @param document The document to encrypt.
+     *
+     * @throws IOException If there is an error accessing data.
+     */
+
+Now generate the JUnit 5 test:

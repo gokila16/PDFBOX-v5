@@ -1,0 +1,156 @@
+```java
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDChoice_setSelectedOptionsIndex_Test {
+
+    // Helper class as per test plan assumption.
+    // This class is placed here as a static nested class to adhere to Rule 5
+    // (single type per file) and to make the test compilable within a single output.
+    // PDChoice, PDField, and PDFieldAdditionalActions are in the same package,
+    // so explicit imports for them are not required here.
+    private static class TestPDChoice extends PDChoice {
+        private final boolean multiSelectOverride;
+
+        public TestPDChoice(COSDictionary dictionary, boolean multiSelect) {
+            super(dictionary);
+            this.multiSelectOverride = multiSelect;
+        }
+
+        @Override
+        public boolean isMultiSelect() {
+            return multiSelectOverride;
+        }
+
+        // Implement abstract methods from PDField and PDChoice with minimal defaults
+        @Override
+        public String getFieldType() { return "Test"; }
+        @Override
+        public String getPartialName() { return "Test"; }
+        @Override
+        public String getFullyQualifiedName() { return "Test"; }
+        @Override
+        public String getValue() { return null; }
+        @Override
+        public void setValue(String value) { /* no-op */ }
+        @Override
+        public String getAlternateFieldName() { return null; }
+        @Override
+        public void setAlternateFieldName(String alternateFieldName) { /* no-op */ }
+        @Override
+        public String getMappingName() { return null; }
+        @Override
+        public void setMappingName(String mappingName) { /* no-op */ }
+        @Override
+        public String getRichText() { return null; }
+        @Override
+        public void setRichText(String richText) { /* no-op */ }
+        @Override
+        public PDFieldAdditionalActions getActions() { return null; }
+        @Override
+        public void setActions(PDFieldAdditionalActions actions) { /* no-op */ }
+        @Override
+        public List<String> getOptions() { return Collections.emptyList(); }
+        @Override
+        public void setOptions(List<String> options) { /* no-op */ }
+        @Override
+        public List<String> getSelectedOptions() { return Collections.emptyList(); }
+        @Override
+        public void setSelectedOptions(List<String> values) { /* no-op */ }
+    }
+
+    @Test
+    public void setSelectedOptionsIndex_nullValues_removesItem() throws IOException {
+        // Setup:
+        // ASSUMPTION: TestPDChoice is a concrete subclass of PDChoice for testing purposes.
+        // It must implement abstract methods and allow setting isMultiSelect behavior.
+        // ASSUMPTION: COSDictionary is an "AVAILABLE PROJECT CLASS" and its public methods
+        // setItem(COSName, COSBase), removeItem(COSName), and getItem(COSName) are callable.
+        COSDictionary cosDictionary = new COSDictionary();
+        // For this test, isMultiSelect() behavior doesn't matter as the first 'if' condition is false.
+        // We assume TestPDChoice has a constructor like TestPDChoice(COSDictionary, boolean).
+        PDChoice pdChoice = new TestPDChoice(cosDictionary, true);
+        // Pre-populate the dictionary to ensure removeItem has an effect
+        COSArray initialArray = COSArray.ofCOSIntegers(Arrays.asList(1, 2));
+        cosDictionary.setItem(COSName.I, initialArray);
+        List<Integer> values = null;
+
+        // Method calls:
+        pdChoice.setSelectedOptionsIndex(values);
+
+        // Assertions:
+        COSBase result = cosDictionary.getItem(COSName.I);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void setSelectedOptionsIndex_emptyValues_removesItem() throws IOException {
+        // Setup:
+        // ASSUMPTION: TestPDChoice and COSDictionary as described in test 1.
+        COSDictionary cosDictionary = new COSDictionary();
+        PDChoice pdChoice = new TestPDChoice(cosDictionary, true);
+        // Pre-populate the dictionary to ensure removeItem has an effect
+        COSArray initialArray = COSArray.ofCOSIntegers(Arrays.asList(1, 2));
+        cosDictionary.setItem(COSName.I, initialArray);
+        List<Integer> values = Collections.emptyList();
+
+        // Method calls:
+        pdChoice.setSelectedOptionsIndex(values);
+
+        // Assertions:
+        COSBase result = cosDictionary.getItem(COSName.I);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void setSelectedOptionsIndex_nonEmptyValues_singleSelectField_throwsException() throws IOException {
+        // Setup:
+        // ASSUMPTION: TestPDChoice and COSDictionary as described in test 1.
+        COSDictionary cosDictionary = new COSDictionary();
+        // Configure TestPDChoice for single-select (isMultiSelect() returns false).
+        PDChoice pdChoice = new TestPDChoice(cosDictionary, false);
+        List<Integer> values = Arrays.asList(1, 2);
+
+        // Method calls:
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pdChoice.setSelectedOptionsIndex(values));
+
+        // Assertions:
+        // Ensure no item was set in the dictionary
+        COSBase result = cosDictionary.getItem(COSName.I);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void setSelectedOptionsIndex_nonEmptyValues_multiSelectField_setsItem() throws IOException {
+        // Setup:
+        // ASSUMPTION: TestPDChoice and COSDictionary as described in test 1.
+        COSDictionary cosDictionary = new COSDictionary();
+        // Configure TestPDChoice for multi-select (isMultiSelect() returns true).
+        PDChoice pdChoice = new TestPDChoice(cosDictionary, true);
+        List<Integer> values = Arrays.asList(1, 2, 3);
+
+        // Method calls:
+        pdChoice.setSelectedOptionsIndex(values);
+
+        // Assertions:
+        COSBase result = cosDictionary.getItem(COSName.I);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof COSArray);
+        COSArray cosArray = (COSArray) result;
+        // Verify the content of the COSArray using a method from DEPENDENCY SIGNATURES
+        List<Integer> actualValues = cosArray.toCOSNumberIntegerList();
+        Assertions.assertEquals(values, actualValues);
+    }
+}
+```

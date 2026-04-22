@@ -1,47 +1,55 @@
-It looks like you're encountering a Checkstyle error while running a Maven build for a project that uses the Apache PDFBox library. The error message indicates that there is a violation of the coding standards defined in your Checkstyle configuration (`checkstyle.xml`).
+```java
+package org.apache.pdfbox;
 
-To help you resolve this issue, here are some steps you can take:
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import org.apache.pdfbox.pdmodel.fdf.FDFDocument;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
-1. **Check the Checkstyle Report**: Run Maven with the `-e` or `-X` switch to get more detailed output about the Checkstyle error. This will help you identify the specific rule that is being violated.
+public class Loader_loadFDF_Test {
 
-   ```bash
-   mvn clean install -e
-   ```
+    @Test
+    void loadFDF_validFDFWithCatalog() throws IOException {
+        InputStream input = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/pdfparser/withcatalog.fdf");
+        FDFDocument result = Loader.loadFDF(input);
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getCatalog());
+    }
 
-   or
+    @Test
+    void loadFDF_validFDFNoCatalog() throws IOException {
+        InputStream input = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/pdfparser/nocatalog.fdf");
+        FDFDocument result = Loader.loadFDF(input);
+        Assertions.assertNotNull(result);
+        Assertions.assertNull(result.getCatalog());
+    }
 
-   ```bash
-   mvn clean install -X
-   ```
+    @Test
+    void loadFDF_nullInputStreamThrowsNPE() throws Exception {
+        Assertions.assertThrows(NullPointerException.class, () -> Loader.loadFDF((InputStream) null));
+    }
 
-2. **Review the Checkstyle Configuration**: Open your `checkstyle.xml` file and review the rules defined there. Look for the specific rule that is causing the error. You may need to adjust your code to comply with these rules.
+    @Test
+    void loadFDF_emptyInputStreamThrowsIOException() throws Exception {
+        InputStream input = new ByteArrayInputStream(new byte[0]);
+        Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(input));
+    }
 
-3. **Fix the Code**: Based on the Checkstyle report, modify your code to adhere to the specified coding standards. Common issues include:
-   - Naming conventions (e.g., class names, method names)
-   - Line length
-   - Javadoc comments
-   - Whitespace issues
+    @Test
+    void loadFDF_nonFDFContentThrowsIOException() throws Exception {
+        InputStream input = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(input));
+    }
 
-4. **Run Checkstyle Locally**: You can run Checkstyle locally to see the violations without running the entire Maven build. This can be done by using the Checkstyle plugin directly or by using an IDE that supports Checkstyle.
-
-5. **Example Fix**: If you have a specific piece of code that is causing the issue, please provide it, and I can help you refactor it to comply with Checkstyle rules. For example, if your code looks like this:
-
-   ```java
-   import org.apache.pdfbox.pdmodel.fdf.FDFDocument; // Adjust the package as necessary
-
-   public class MyFDFTest {
-       public void testFDF() {
-           FDFDocument fdfDocument = new FDFDocument();
-           // Your test logic here
-       }
-   }
-   ```
-
-   You might need to ensure that:
-   - The class name follows the naming conventions (e.g., `MyFDFTest` should be `MyFDFDocumentTest` if it tests `FDFDocument`).
-   - You have appropriate Javadoc comments for the class and methods.
-   - The code adheres to the line length and other formatting rules.
-
-6. **Disable Specific Checks (if necessary)**: If you find that a specific Checkstyle rule is too strict or not applicable to your project, you can consider disabling it in your `checkstyle.xml`. However, this should be done cautiously, as it may lead to inconsistent coding standards across your project.
-
-If you provide the specific code that is failing or the Checkstyle rule that is being violated, I can give you more targeted advice on how to fix it.
+    @Test
+    void loadFDF_closedInputStreamThrowsIOException() throws Exception {
+        ByteArrayInputStream closedInputStream = new ByteArrayInputStream("some data".getBytes());
+        closedInputStream.close();
+        Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(closedInputStream));
+    }
+}
+```

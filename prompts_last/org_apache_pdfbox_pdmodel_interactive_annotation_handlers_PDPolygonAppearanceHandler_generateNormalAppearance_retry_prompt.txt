@@ -1,0 +1,241 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.292 s <<< FAILURE! -- in org.apache.pdfbox.pdmodel.interactive.annotation.handlers.PDPolygonAppearanceHandler_generateNormalAppearance_Test
+[ERROR] org.apache.pdfbox.pdmodel.interactive.annotation.handlers.PDPolygonAppearanceHandler_generateNormalAppearance_Test.generateNormalAppearance_happyPath -- Time elapsed: 0.269 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: not <null>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertNotNull.failNull(AssertNotNull.java:49)
+	at org.junit.jupiter.api.AssertNotNull.assertNotNull(AssertNotNull.java:35)
+	at org.junit.jupiter.api.AssertNotNull.assertNotNull(AssertNotNull.java:30)
+	at org.junit.jupiter.api.Assertions.assertNotNull(Assertions.java:304)
+	at org.apache.pdfbox.pdmodel.interactive.annotation.handlers.PDPolygonAppearanceHandler_generateNormalAppearance_Test.generateNormalAppearance_happyPath(PDPolygonAppearanceHandler_generateNormalAppearance_Test.java:17)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Failures: 
+[ERROR]   PDPolygonAppearanceHandler_generateNormalAppearance_Test.generateNormalAppearance_happyPath:17 expected: not <null>
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: There are test failures.
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationPolygon;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDPolygonAppearanceHandler_generateNormalAppearance_Test {
+
+    @Test
+    public void generateNormalAppearance_happyPath() throws IOException {
+        PDAnnotationPolygon annotation = new PDAnnotationPolygon();
+        PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(annotation);
+        // TODO: Set up the necessary properties for annotation and line width.
+        instance.generateNormalAppearance();
+        // Assertions will need to be adjusted based on actual expected behavior
+        Assertions.assertNotNull(annotation.getPath());
+    }
+
+    @Test
+    public void generateNormalAppearance_nullRectangle() throws IOException {
+        PDAnnotationPolygon annotation = new PDAnnotationPolygon();
+        // No method to set rectangle, so we skip this step
+        PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(annotation);
+        instance.generateNormalAppearance();
+        Assertions.assertNull(annotation.getPath()); // Assuming getPath returns null if no rectangle is set
+    }
+
+    @Test
+    public void generateNormalAppearance_nullPathArray() throws IOException {
+        PDAnnotationPolygon annotation = new PDAnnotationPolygon();
+        PDPolygonAppearanceHandler instance = new PDPolygonAppearanceHandler(annotation);
+        // TODO: Set up the necessary properties for annotation and line width.
+        // Ensure getPath() returns null.
+        instance.generateNormalAppearance();
+        Assertions.assertNull(annotation.getPath()); // Check that path remains unchanged.
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void generateNormalAppearance()
+
+// Implementation:
+{
+        PDAnnotationPolygon annotation = (PDAnnotationPolygon) getAnnotation();
+        float lineWidth = getLineWidth();
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null)
+        {
+            return;
+        }
+
+        // Adjust rectangle even if not empty
+        // CTAN-example-Annotations.pdf p2
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = Float.MIN_VALUE;
+        float maxY = Float.MIN_VALUE;
+
+        float[][] pathArray = getPathArray(annotation);
+        if (pathArray == null)
+        {
+            return;
+        }
+        for (int i = 0; i < pathArray.length; ++i)
+        {
+            for (int j = 0; j < pathArray[i].length / 2; ++j)
+            {
+                float x = pathArray[i][j * 2];
+                float y = pathArray[i][j * 2 + 1];
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+
+        rect.setLowerLeftX(Math.min(minX - lineWidth, rect.getLowerLeftX()));
+        rect.setLowerLeftY(Math.min(minY - lineWidth, rect.getLowerLeftY()));
+        rect.setUpperRightX(Math.max(maxX + lineWidth, rect.getUpperRightX()));
+        rect.setUpperRightY(Math.max(maxY + lineWidth, rect.getUpperRightY()));
+        annotation.setRectangle(rect);
+
+        try (PDAppearanceContentStream contentStream = getNormalAppearanceAsContentStream())
+        {
+            boolean hasStroke = contentStream.setStrokingColorOnDemand(getColor());
+
+            boolean hasBackground = contentStream
+                    .setNonStrokingColorOnDemand(annotation.getInteriorColor());
+
+            setOpacity(contentStream, annotation.getConstantOpacity());
+
+            contentStream.setBorderLine(lineWidth, annotation.getBorderStyle(), annotation.getBorder());
+
+            PDBorderEffectDictionary borderEffect = annotation.getBorderEffect();
+            if (borderEffect != null && borderEffect.getStyle().equals(PDBorderEffectDictionary.STYLE_CLOUDY))
+            {
+                CloudyBorder cloudyBorder = new CloudyBorder(contentStream,
+                    borderEffect.getIntensity(), lineWidth, getRectangle());
+                cloudyBorder.createCloudyPolygon(pathArray);
+                annotation.setRectangle(cloudyBorder.getRectangle());
+                PDAppearanceStream appearanceStream = annotation.getNormalAppearanceStream();
+                appearanceStream.setBBox(cloudyBorder.getBBox());
+                appearanceStream.setMatrix(cloudyBorder.getMatrix());
+            }
+            else
+            {
+                // Acrobat applies a padding to each side of the bbox so the line is
+                // completely within the bbox.
+
+                for (int i = 0; i < pathArray.length; i++)
+                {
+                    float[] pointsArray = pathArray[i];
+                    // first array shall be of size 2 and specify the moveto operator
+                    if (i == 0 && pointsArray.length == 2)
+                    {
+                        contentStream.moveTo(pointsArray[0], pointsArray[1]);
+                    }
+                    else
+                    {
+                        // entries of length 2 shall be treated as lineto operator
+                        if (pointsArray.length == 2)
+                        {
+                            contentStream.lineTo(pointsArray[0], pointsArray[1]);
+                        }
+                        else if (pointsArray.length == 6)
+                        {
+                            contentStream.curveTo(pointsArray[0], pointsArray[1],
+                                    pointsArray[2], pointsArray[3],
+                                    pointsArray[4], pointsArray[5]);
+                        }
+                    }
+                }
+                contentStream.closePath();
+            }
+            contentStream.drawShape(lineWidth, hasStroke, hasBackground);
+        }
+        catch (IOException e)
+        {
+            LOG.error(e);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDPolygonAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. You MUST ONLY call methods listed in ALLOWED DEPENDENCY SIGNATURES below. Do NOT call any method not in that list.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a meaningful test cannot be written, produce the simplest test that compiles and passes.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationPolygon
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: PDAnnotationPolygon
+    [Public Method] public void constructAppearances(PDDocument document)
+    [Public Method] public float[][] getPath()
+  Class: PDAppearanceContentStream
+    [Public Method] public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException
+    [Public Method] public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs,
+                                               COSArray border) throws IOException
+    [Public Method] public void setLineWidthOnDemand(float lineWidth) throws IOException
+    [Public Method] public void setNonStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setNonStrokingColorOnDemand(PDColor color) throws IOException
+    [Public Method] public void setStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setStrokingColorOnDemand(PDColor color) throws IOException
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

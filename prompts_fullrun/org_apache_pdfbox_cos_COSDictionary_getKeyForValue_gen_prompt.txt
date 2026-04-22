@@ -1,0 +1,243 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `for (Map.Entry<COSName, COSBase> entry : items.entrySet())` → Loop executes | Loop does not execute
+Branch 2: `nextValue.equals(value)` → Direct value match found | Direct value match not found
+Branch 3: `nextValue instanceof COSObject` → `nextValue` is an instance of `COSObject` | `nextValue` is not an instance of `COSObject`
+Branch 4: `((COSObject) nextValue).getObject().equals(value)` → COSObject's inner object matches | COSObject's inner object does not match
+Branch 5: `return entry.getKey();` → Key returned | Execution continues
+Branch 6: `return null;` → Null returned | Execution continues (end of method)
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertNull
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSObject
+
+TEST METHODS:
+1. getKeyForValue_emptyDictionary_returnsNull
+   Scenario: Verifies that `null` is returned when the dictionary is empty.
+   Covers branches: Branch 1 (Loop does not execute), Branch 6 (Null returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     Object searchValue = COSName.getPDFName("AnyValue");
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertNull(result);
+
+2. getKeyForValue_valueNotFound_returnsNull
+   Scenario: Verifies that `null` is returned when the dictionary contains entries but none match the search value.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found), Branch 3 (`nextValue` is not an instance of `COSObject`), Branch 6 (Null returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1"));
+     dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+     Object searchValue = COSName.getPDFName("NonExistentValue");
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertNull(result);
+
+3. getKeyForValue_directMatch_returnsCorrectKey
+   Scenario: Verifies that the correct key is returned when a direct match for the value is found as the first entry.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match found), Branch 5 (Key returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSName expectedKey = COSName.getPDFName("Key1");
+     COSName matchingValue = COSName.getPDFName("Value1");
+     dictionary.setItem(expectedKey, matchingValue);
+     dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+     Object searchValue = matchingValue;
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertEquals(expectedKey, result);
+
+4. getKeyForValue_directMatch_multipleEntries_returnsFirstKey
+   Scenario: Verifies that the first matching key is returned when multiple entries exist and the match is not the first.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found for initial entries, Direct value match found for matching entry), Branch 3 (`nextValue` is not an instance of `COSObject` for initial entries), Branch 5 (Key returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("OtherValue"));
+     COSName expectedKey = COSName.getPDFName("Key2");
+     COSName matchingValue = COSName.getPDFName("ValueToFind");
+     dictionary.setItem(expectedKey, matchingValue);
+     dictionary.setItem(COSName.getPDFName("Key3"), COSName.getPDFName("AnotherValue"));
+     Object searchValue = matchingValue;
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertEquals(expectedKey, result);
+
+5. getKeyForValue_cosObjectMatch_returnsCorrectKey
+   Scenario: Verifies that the correct key is returned when the value is found within a `COSObject` as the first entry.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found), Branch 3 (`nextValue` is an instance of `COSObject`), Branch 4 (COSObject's inner object matches), Branch 5 (Key returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSName expectedKey = COSName.getPDFName("Key1");
+     COSName innerValue = COSName.getPDFName("InnerValue");
+     COSObject cosObjectWithValue = new COSObject(innerValue);
+     dictionary.setItem(expectedKey, cosObjectWithValue);
+     dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+     Object searchValue = innerValue;
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertEquals(expectedKey, result);
+
+6. getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey
+   Scenario: Verifies that the first matching key is returned when the value is found within a `COSObject` in a later entry.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found for initial entries), Branch 3 (`nextValue` is not an instance of `COSObject` for initial entries, `nextValue` is an instance of `COSObject` for matching entry), Branch 4 (COSObject's inner object does not match for non-matching COSObjects, COSObject's inner object matches for matching entry), Branch 5 (Key returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("OtherValue"));
+     COSName expectedKey = COSName.getPDFName("Key2");
+     COSName innerValue = COSName.getPDFName("InnerValueToFind");
+     COSObject cosObjectWithValue = new COSObject(innerValue);
+     dictionary.setItem(expectedKey, cosObjectWithValue);
+     dictionary.setItem(COSName.getPDFName("Key3"), new COSObject(COSName.getPDFName("AnotherInnerValue")));
+     Object searchValue = innerValue;
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertEquals(expectedKey, result);
+
+7. getKeyForValue_valueIsNull_noMatch_returnsNull
+   Scenario: Verifies that `null` is returned when the search value is `null` but no dictionary entry is `null` (neither direct nor inner `COSObject`).
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found), Branch 3 (`nextValue` is not an instance of `COSObject` or `nextValue` is an instance of `COSObject`), Branch 4 (COSObject's inner object does not match), Branch 6 (Null returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1"));
+     dictionary.setItem(COSName.getPDFName("Key2"), new COSObject(COSName.getPDFName("InnerValue2")));
+     Object searchValue = null;
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertNull(result);
+
+8. getKeyForValue_valueIsNull_directMatch_returnsCorrectKey
+   Scenario: Verifies that the correct key is returned when the search value is `null` and a direct dictionary entry is `null`.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match found), Branch 5 (Key returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSName expectedKey = COSName.getPDFName("Key1");
+     dictionary.setItem(expectedKey, (COSBase) null);
+     dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+     Object searchValue = null;
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertEquals(expectedKey, result);
+
+9. getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey
+   Scenario: Verifies that the correct key is returned when the search value is `null` and a `COSObject` entry's inner object is `null`.
+   Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found), Branch 3 (`nextValue` is an instance of `COSObject`), Branch 4 (COSObject's inner object matches), Branch 5 (Key returned)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSName expectedKey = COSName.getPDFName("Key1");
+     COSObject cosObjectWithNull = new COSObject(null);
+     dictionary.setItem(expectedKey, cosObjectWithNull);
+     dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+     Object searchValue = null;
+   Method calls:
+     COSName result = dictionary.getKeyForValue(searchValue);
+   Assertions:
+     assertEquals(expectedKey, result);
+
+10. getKeyForValue_mixedTypes_noMatch_returnsNull
+    Scenario: Verifies that `null` is returned when the dictionary contains a mix of direct values and `COSObject` values, but none match the search value.
+    Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found), Branch 3 (`nextValue` is an instance of `COSObject`, `nextValue` is not an instance of `COSObject`), Branch 4 (COSObject's inner object does not match), Branch 6 (Null returned)
+    Setup:
+      COSDictionary dictionary = new COSDictionary();
+      dictionary.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1"));
+      dictionary.setItem(COSName.getPDFName("Key2"), new COSObject(COSName.getPDFName("InnerValue2")));
+      dictionary.setItem(COSName.getPDFName("Key3"), COSName.getPDFName("Value3"));
+      Object searchValue = COSName.getPDFName("NonExistent");
+    Method calls:
+      COSName result = dictionary.getKeyForValue(searchValue);
+    Assertions:
+      assertNull(result);
+
+11. getKeyForValue_valueIsCOSObject_directMatch_returnsCorrectKey
+    Scenario: Verifies that the correct key is returned when the search value itself is a `COSObject` and a direct dictionary entry matches this `COSObject`.
+    Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match found), Branch 5 (Key returned)
+    Setup:
+      COSDictionary dictionary = new COSDictionary();
+      COSName expectedKey = COSName.getPDFName("Key1");
+      COSObject searchValue = new COSObject(COSName.getPDFName("SearchObject"));
+      dictionary.setItem(expectedKey, searchValue);
+      dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+    Method calls:
+      COSName result = dictionary.getKeyForValue(searchValue);
+    Assertions:
+      assertEquals(expectedKey, result);
+
+12. getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey
+    Scenario: Verifies that the correct key is returned when the search value itself is a `COSObject` and a `COSObject` entry's inner object matches this `COSObject`.
+    Covers branches: Branch 1 (Loop executes), Branch 2 (Direct value match not found), Branch 3 (`nextValue` is an instance of `COSObject`), Branch 4 (COSObject's inner object matches), Branch 5 (Key returned)
+    Setup:
+      COSDictionary dictionary = new COSDictionary();
+      COSName expectedKey = COSName.getPDFName("Key1");
+      COSObject innerSearchValue = new COSObject(COSName.getPDFName("InnerSearchObject"));
+      COSObject dictionaryEntry = new COSObject(innerSearchValue);
+      dictionary.setItem(expectedKey, dictionaryEntry);
+      dictionary.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2"));
+      Object searchValue = innerSearchValue;
+    Method calls:
+      COSName result = dictionary.getKeyForValue(searchValue);
+    Assertions:
+      assertEquals(expectedKey, result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1 (Loop executes): covered by test getKeyForValue_valueNotFound_returnsNull, getKeyForValue_directMatch_returnsCorrectKey, getKeyForValue_directMatch_multipleEntries_returnsFirstKey, getKeyForValue_cosObjectMatch_returnsCorrectKey, getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_noMatch_returnsNull, getKeyForValue_valueIsNull_directMatch_returnsCorrectKey, getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey, getKeyForValue_mixedTypes_noMatch_returnsNull, getKeyForValue_valueIsCOSObject_directMatch_returnsCorrectKey, getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey
+- Branch 1 (Loop does not execute): covered by test getKeyForValue_emptyDictionary_returnsNull
+- Branch 2 (Direct value match found): covered by test getKeyForValue_directMatch_returnsCorrectKey, getKeyForValue_directMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_directMatch_returnsCorrectKey, getKeyForValue_valueIsCOSObject_directMatch_returnsCorrectKey
+- Branch 2 (Direct value match not found): covered by test getKeyForValue_valueNotFound_returnsNull, getKeyForValue_directMatch_multipleEntries_returnsFirstKey, getKeyForValue_cosObjectMatch_returnsCorrectKey, getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_noMatch_returnsNull, getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey, getKeyForValue_mixedTypes_noMatch_returnsNull, getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey
+- Branch 3 (`nextValue` is an instance of `COSObject`): covered by test getKeyForValue_cosObjectMatch_returnsCorrectKey, getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey, getKeyForValue_mixedTypes_noMatch_returnsNull, getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey
+- Branch 3 (`nextValue` is not an instance of `COSObject`): covered by test getKeyForValue_valueNotFound_returnsNull, getKeyForValue_directMatch_returnsCorrectKey, getKeyForValue_directMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_noMatch_returnsNull, getKeyForValue_valueIsNull_directMatch_returnsCorrectKey, getKeyForValue_mixedTypes_noMatch_returnsNull, getKeyForValue_valueIsCOSObject_directMatch_returnsCorrectKey
+- Branch 4 (COSObject's inner object matches): covered by test getKeyForValue_cosObjectMatch_returnsCorrectKey, getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey, getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey
+- Branch 4 (COSObject's inner object does not match): covered by test getKeyForValue_valueNotFound_returnsNull, getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_noMatch_returnsNull, getKeyForValue_mixedTypes_noMatch_returnsNull
+- Branch 5 (Key returned): covered by test getKeyForValue_directMatch_returnsCorrectKey, getKeyForValue_directMatch_multipleEntries_returnsFirstKey, getKeyForValue_cosObjectMatch_returnsCorrectKey, getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey, getKeyForValue_valueIsNull_directMatch_returnsCorrectKey, getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey, getKeyForValue_valueIsCOSObject_directMatch_returnsCorrectKey, getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey
+- Branch 6 (Null returned): covered by test getKeyForValue_emptyDictionary_returnsNull, getKeyForValue_valueNotFound_returnsNull, getKeyForValue_valueIsNull_noMatch_returnsNull, getKeyForValue_mixedTypes_noMatch_returnsNull
+
+=== METHOD UNDER TEST ===
+Signature: public COSName getKeyForValue(Object value)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSDictionary_getKeyForValue_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSDictionary_getKeyForValue_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSDictionary`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSDictionary` (e.g. `COSDictionary obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

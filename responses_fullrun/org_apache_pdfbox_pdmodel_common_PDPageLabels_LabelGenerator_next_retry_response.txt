@@ -1,0 +1,150 @@
+```java
+package org.apache.pdfbox.pdmodel.common.PDPageLabels;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDPageLabels;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+
+public class LabelGenerator_next_Test {
+
+    // 1. nextThrowsNoSuchElementExceptionWhenNoMorePages
+    @Test
+    void nextThrowsNoSuchElementExceptionWhenNoMorePages() throws IOException {
+        PDDocument document = new PDDocument();
+        try {
+            // Setup: Create PDPageLabels and get an iterator for a range with no pages.
+            PDPageLabels pageLabels = new PDPageLabels(document);
+            // Request labels for a range where startPage > endPage, resulting in an empty iterator.
+            Iterator<String> receiver = pageLabels.getLabelsByPage(0, -1);
+            // Assertions:
+            Assertions.assertThrows(NoSuchElementException.class, () -> receiver.next());
+        } finally {
+            document.close();
+        }
+    }
+
+    // 2. nextReturnsEmptyStringWhenPrefixAndStyleAreNull
+    @Test
+    void nextReturnsEmptyStringWhenPrefixAndStyleAreNull() throws IOException {
+        PDDocument document = new PDDocument();
+        try {
+            // Setup:
+            PDPageLabels pageLabels = new PDPageLabels(document);
+            // Set label for page 0 with null prefix and null style.
+            pageLabels.setLabelItem(0, (String) null, (String) null, 1);
+            // Get iterator for page 0.
+            Iterator<String> receiver = pageLabels.getLabelsByPage(0, 0);
+            // Method calls:
+            String result = receiver.next();
+            // Assertions:
+            Assertions.assertEquals("", result);
+        } finally {
+            document.close();
+        }
+    }
+
+    // 3. nextReturnsPrefixOnlyWhenStyleIsNullAndNoNullByte
+    @Test
+    void nextReturnsPrefixOnlyWhenStyleIsNullAndNoNullByte() throws IOException {
+        PDDocument document = new PDDocument();
+        try {
+            // Setup:
+            PDPageLabels pageLabels = new PDPageLabels(document);
+            // Set label for page 0 with a prefix and null style.
+            pageLabels.setLabelItem(0, (String) null, "Chapter ", 1);
+            // Get iterator for page 0.
+            Iterator<String> receiver = pageLabels.getLabelsByPage(0, 0);
+            // Method calls:
+            String result = receiver.next();
+            // Assertions:
+            Assertions.assertEquals("Chapter ", result);
+        } finally {
+            document.close();
+        }
+    }
+
+    // 4. nextReturnsTruncatedPrefixWhenStyleIsNullAndWithNullByte
+    @Test
+    void nextReturnsTruncatedPrefixWhenStyleIsNullAndWithNullByte() throws IOException {
+        PDDocument document = new PDDocument();
+        try {
+            // Setup:
+            PDPageLabels pageLabels = new PDPageLabels(document);
+            // Set label for page 0 with a prefix containing a null byte and null style.
+            pageLabels.setLabelItem(0, (String) null, "Section\0Appendix", 1);
+            // Get iterator for page 0.
+            Iterator<String> receiver = pageLabels.getLabelsByPage(0, 0);
+            // Method calls:
+            String result = receiver.next();
+            // Assertions:
+            Assertions.assertEquals("Section", result);
+        } finally {
+            document.close();
+        }
+    }
+
+    // 5. nextReturnsFormattedNumberOnlyWhenPrefixIsNull
+    @Test
+    void nextReturnsFormattedNumberOnlyWhenPrefixIsNull() throws IOException {
+        PDDocument document = new PDDocument();
+        try {
+            // Setup:
+            PDPageLabels pageLabels = new PDPageLabels(document);
+            // Set label for page 0 with null prefix and "D" (decimal) style, starting at 1.
+            pageLabels.setLabelItem(0, "D", (String) null, 1);
+            // Get iterator for page 0.
+            Iterator<String> receiver = pageLabels.getLabelsByPage(0, 0);
+            // Method calls:
+            String result = receiver.next();
+            // Assertions:
+            Assertions.assertEquals("1", result);
+        } finally {
+            document.close();
+        }
+    }
+
+    // 6. nextReturnsPrefixAndFormattedNumberWhenBothExistAndNoNullByte
+    @Test
+    void nextReturnsPrefixAndFormattedNumberWhenBothExistAndNoNullByte() throws IOException {
+        PDDocument document = new PDDocument();
+        try {
+            // Setup:
+            PDPageLabels pageLabels = new PDPageLabels(document);
+            // Set label for page 0 with prefix "Page " and "R" (Roman numerals) style, starting at 5.
+            pageLabels.setLabelItem(0, "R", "Page ", 5);
+            // Get iterator for page 0.
+            Iterator<String> receiver = pageLabels.getLabelsByPage(0, 0);
+            // Method calls:
+            String result = receiver.next();
+            // Assertions:
+            Assertions.assertEquals("Page V", result);
+        } finally {
+            document.close();
+        }
+    }
+
+    // 7. nextReturnsTruncatedPrefixAndFormattedNumberWhenBothExistAndWithNullByte
+    @Test
+    void nextReturnsTruncatedPrefixAndFormattedNumberWhenBothExistAndWithNullByte() throws IOException {
+        PDDocument document = new PDDocument();
+        try {
+            // Setup:
+            PDPageLabels pageLabels = new PDPageLabels(document);
+            // Set label for page 0 with prefix "Doc\0ument " and "A" (uppercase letters) style, starting at 1.
+            pageLabels.setLabelItem(0, "A", "Doc\0ument ", 1);
+            // Get iterator for page 0.
+            Iterator<String> receiver = pageLabels.getLabelsByPage(0, 0);
+            // Method calls:
+            String result = receiver.next();
+            // Assertions:
+            Assertions.assertEquals("Doc A", result);
+        } finally {
+            document.close();
+        }
+    }
+}
+```

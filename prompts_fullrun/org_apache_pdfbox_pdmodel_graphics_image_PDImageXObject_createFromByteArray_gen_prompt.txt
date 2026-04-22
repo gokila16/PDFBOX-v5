@@ -1,0 +1,207 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `fileType == null` → throw `IllegalArgumentException` | continue
+Branch 2: `fileType == FileType.JPEG` → `JPEGFactory.createFromByteArray` and return | continue
+Branch 3: `fileType == FileType.PNG` → `PNGConverter.convertPNGImage` call | continue
+Branch 4: `image != null` (result of `PNGConverter.convertPNGImage`) → return `image` | continue (fall through to `ImageIO.read` path for PNG)
+Branch 5: `fileType == FileType.TIFF` → try block | continue
+Branch 6: `CCITTFactory.createFromByteArray` succeeds → return | catch block
+Branch 7: `CCITTFactory.createFromByteArray` throws `IOException` → catch block (`LOG.debug`, `fileType = FileType.PNG`)
+Branch 8: `fileType == FileType.BMP` (part of `BMP || GIF || PNG`) → `ImageIO.read` and `LosslessFactory.createFromImage` | continue
+Branch 9: `fileType == FileType.GIF` (part of `BMP || GIF || PNG`) → `ImageIO.read` and `LosslessFactory.createFromImage` | continue
+Branch 10: `fileType == FileType.PNG` (part of `BMP || GIF || PNG`, either from `PNGConverter` fallback or TIFF fallback) → `ImageIO.read` and `LosslessFactory.createFromImage` | continue
+Branch 11: `throw new IllegalArgumentException(...)` (if no previous `if` matched)
+
+PLANNED IMPORTS:
+- import java.io.ByteArrayInputStream
+- import java.io.IOException
+- import java.io.InputStream
+- import java.net.URISyntaxException
+- import java.nio.file.Files
+- import java.nio.file.Paths
+- import javax.imageio.ImageIO
+- import org.apache.pdfbox.io.IOUtils
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+- import org.junit.jupiter.api.AfterEach
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.Test
+- import static org.junit.jupiter.api.Assertions.assertNotNull
+- import static org.junit.jupiter.api.Assertions.assertThrows
+- static org.junit.jupiter.api.Assertions.assertInstanceOf
+
+TEST METHODS:
+1. createFromByteArray_unknownFileType_throwsIllegalArgumentException
+   Scenario: Detects an unknown file type, leading to `FileTypeDetector.detectFileType` returning null.
+   Covers branches: Branch 1
+   Setup:
+     PDDocument document = new PDDocument();
+     byte[] byteArray = new byte[] {0x01, 0x02, 0x03, 0x04}; // Random bytes for unknown type
+     String name = "unknown.bin";
+   Method calls:
+     PDImageXObject.createFromByteArray(PDDocument, byte[], String)
+   Assertions:
+     assertThrows(IllegalArgumentException.class, () -> PDImageXObject.createFromByteArray(document, byteArray, name))
+
+2. createFromByteArray_validJpeg_returnsPDImageXObject
+   Scenario: Detects a JPEG file type and successfully creates a PDImageXObject using JPEGFactory.
+   Covers branches: Branch 2
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("jpeg_image.jpg"); // TODO: Ensure "jpeg_image.jpg" is available in test resources
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "jpeg_image.jpg";
+   Method calls:
+     PDImageXObject result = PDImageXObject.createFromByteArray(document, byteArray, name);
+   Assertions:
+     assertNotNull(result);
+     assertInstanceOf(PDImageXObject.class, result);
+
+3. createFromByteArray_validPngDirectConversion_returnsPDImageXObject
+   Scenario: Detects a PNG file type and successfully creates a PDImageXObject via direct PNGConverter conversion.
+   Covers branches: Branch 3, Branch 4
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("png_image_direct_convertible.png"); // TODO: Ensure "png_image_direct_convertible.png" is available and convertible by PNGConverter
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "png_image_direct_convertible.png";
+   Method calls:
+     PDImageXObject result = PDImageXObject.createFromByteArray(document, byteArray, name);
+   Assertions:
+     assertNotNull(result);
+     assertInstanceOf(PDImageXObject.class, result);
+
+4. createFromByteArray_validTiffCcitt_returnsPDImageXObject
+   Scenario: Detects a TIFF file type and successfully creates a PDImageXObject using CCITTFactory.
+   Covers branches: Branch 5, Branch 6
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("ccitt_tiff_image.tif"); // TODO: Ensure "ccitt_tiff_image.tif" is available and CCITT compressed
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "ccitt_tiff_image.tif";
+   Method calls:
+     PDImageXObject result = PDImageXObject.createFromByteArray(document, byteArray, name);
+   Assertions:
+     assertNotNull(result);
+     assertInstanceOf(PDImageXObject.class, result);
+
+5. createFromByteArray_tiffCcittFailsFallbackToImageIO_returnsPDImageXObject
+   Scenario: Detects a TIFF file type, CCITTFactory fails with IOException, and then falls back to ImageIO/LosslessFactory for PNG type.
+   Covers branches: Branch 5, Branch 7, Branch 10
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("non_ccitt_tiff_image.tif"); // TODO: Ensure "non_ccitt_tiff_image.tif" is available and causes CCITTFactory to throw IOException (e.g., LZW compressed)
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "non_ccitt_tiff_image.tif";
+   Method calls:
+     PDImageXObject result = PDImageXObject.createFromByteArray(document, byteArray, name);
+   Assertions:
+     assertNotNull(result);
+     assertInstanceOf(PDImageXObject.class, result);
+
+6. createFromByteArray_validBmp_returnsPDImageXObject
+   Scenario: Detects a BMP file type and successfully creates a PDImageXObject using ImageIO/LosslessFactory.
+   Covers branches: Branch 8
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("bmp_image.bmp"); // TODO: Ensure "bmp_image.bmp" is available in test resources
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "bmp_image.bmp";
+   Method calls:
+     PDImageXObject result = PDImageXObject.createFromByteArray(document, byteArray, name);
+   Assertions:
+     assertNotNull(result);
+     assertInstanceOf(PDImageXObject.class, result);
+
+7. createFromByteArray_validGif_returnsPDImageXObject
+   Scenario: Detects a GIF file type and successfully creates a PDImageXObject using ImageIO/LosslessFactory.
+   Covers branches: Branch 9
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("gif_image.gif"); // TODO: Ensure "gif_image.gif" is available in test resources
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "gif_image.gif";
+   Method calls:
+     PDImageXObject result = PDImageXObject.createFromByteArray(document, byteArray, name);
+   Assertions:
+     assertNotNull(result);
+     assertInstanceOf(PDImageXObject.class, result);
+
+8. createFromByteArray_pngDirectConversionFailsFallbackToImageIO_returnsPDImageXObject
+   Scenario: Detects a PNG file type, PNGConverter returns null (direct conversion fails), and then falls back to ImageIO/LosslessFactory.
+   Covers branches: Branch 3, Branch 4, Branch 10
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("png_image_force_fallback.png"); // TODO: Ensure "png_image_force_fallback.png" is available and causes PNGConverter.convertPNGImage to return null
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "png_image_force_fallback.png";
+   Method calls:
+     PDImageXObject result = PDImageXObject.createFromByteArray(document, byteArray, name);
+   Assertions:
+     assertNotNull(result);
+     assertInstanceOf(PDImageXObject.class, result);
+
+9. createFromByteArray_unhandledSupportedFileType_throwsIllegalArgumentException
+   Scenario: Detects a file type that is supported by FileTypeDetector (e.g., WEBP) but not explicitly handled by the method's if-else chain.
+   Covers branches: Branch 11
+   Setup:
+     PDDocument document = new PDDocument();
+     InputStream is = getClass().getClassLoader().getResourceAsStream("webp_image.webp"); // TODO: Ensure "webp_image.webp" is available and FileTypeDetector identifies it as WEBP
+     byte[] byteArray = IOUtils.toByteArray(is);
+     String name = "webp_image.webp";
+   Method calls:
+     PDImageXObject.createFromByteArray(PDDocument, byte[], String)
+   Assertions:
+     assertThrows(IllegalArgumentException.class, () -> PDImageXObject.createFromByteArray(document, byteArray, name));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test createFromByteArray_unknownFileType_throwsIllegalArgumentException
+- Branch 2: covered by test createFromByteArray_validJpeg_returnsPDImageXObject
+- Branch 3: covered by test createFromByteArray_validPngDirectConversion_returnsPDImageXObject, createFromByteArray_pngDirectConversionFailsFallbackToImageIO_returnsPDImageXObject
+- Branch 4: covered by test createFromByteArray_validPngDirectConversion_returnsPDImageXObject, createFromByteArray_pngDirectConversionFailsFallbackToImageIO_returnsPDImageXObject
+- Branch 5: covered by test createFromByteArray_validTiffCcitt_returnsPDImageXObject, createFromByteArray_tiffCcittFailsFallbackToImageIO_returnsPDImageXObject
+- Branch 6: covered by test createFromByteArray_validTiffCcitt_returnsPDImageXObject
+- Branch 7: covered by test createFromByteArray_tiffCcittFailsFallbackToImageIO_returnsPDImageXObject
+- Branch 8: covered by test createFromByteArray_validBmp_returnsPDImageXObject
+- Branch 9: covered by test createFromByteArray_validGif_returnsPDImageXObject
+- Branch 10: covered by test createFromByteArray_tiffCcittFailsFallbackToImageIO_returnsPDImageXObject, createFromByteArray_pngDirectConversionFailsFallbackToImageIO_returnsPDImageXObject
+- Branch 11: covered by test createFromByteArray_unhandledSupportedFileType_throwsIllegalArgumentException
+
+=== METHOD UNDER TEST ===
+Signature: public static PDImageXObject createFromByteArray(PDDocument document, byte[] byteArray, String name) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDImageXObject_createFromByteArray_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDImageXObject_createFromByteArray_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDImageXObject`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDImageXObject` (e.g. `PDImageXObject obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

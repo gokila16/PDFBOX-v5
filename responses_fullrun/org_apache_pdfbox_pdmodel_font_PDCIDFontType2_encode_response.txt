@@ -1,0 +1,386 @@
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.lang.IllegalArgumentException;
+import java.nio.charset.StandardCharsets;
+import org.apache.fontbox.cmap.CMap;
+
+// Assume COSDictionary, PDType0Font, CMap, and PDCIDFontType2 are available on the classpath.
+// The test class will use anonymous inner classes to override their behavior for testing purposes,
+// as per the constraints of not using mocking frameworks and not defining new top-level classes.
+
+public class PDCIDFontType2_encode_Test {
+
+    // Helper method to create a CMap with a specific name
+    private CMap createCMapWithName(String name) {
+        return new CMap() {
+            @Override
+            public String getName() {
+                return name;
+            }
+        };
+    }
+
+    // Helper method to create a CMap that maps unicode to a specific glyph ID
+    private CMap createCMapWithGlyphIdMapping(int unicodeToMap, int glyphId) {
+        return new CMap() {
+            @Override
+            public int getGlyphId(int unicode) {
+                return unicode == unicodeToMap ? glyphId : 0; // Default to 0 for others
+            }
+            @Override
+            public int toCID(int unicode) {
+                return unicode == unicodeToMap ? glyphId : 0; // Default to 0 for others
+            }
+        };
+    }
+
+    // Helper method to create a CMap that returns specific codes from unicode
+    private CMap createCMapWithCodesFromUnicode(String unicodeChar, byte[] codes) {
+        return new CMap() {
+            @Override
+            public byte[] getCodesFromUnicode(String unicode) {
+                return unicode.equals(unicodeChar) ? codes : null;
+            }
+        };
+    }
+
+    // 1. encodeNonEmbeddedFontWithValidCid
+    @Test
+    void encodeNonEmbeddedFontWithValidCid() {
+        int unicode = 0x0041; // 'A'
+        byte[] expectedResult = new byte[] { 0x0A }; // 10
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `false`.
+            @Override
+            protected boolean isEmbedded() {
+                return false;
+            }
+
+            // Assume `instance.cmap` is a non-null `CMap` instance.
+            // Assume `instance.cmap.getGlyphId(unicode)` returns `10` (a non-zero CID).
+            {
+                this.cmap = createCMapWithGlyphIdMapping(unicode, 10);
+            }
+
+            // Assume `instance.encodeGlyphId(10)` returns `new byte[] { 0x0A }`.
+            @Override
+            protected byte[] encodeGlyphId(int cid) {
+                return cid == 10 ? expectedResult : new byte[] { (byte) cid };
+            }
+        };
+
+        byte[] result = instance.encode(unicode);
+        Assertions.assertArrayEquals(expectedResult, result);
+    }
+
+    // 2. encodeNonEmbeddedFontWithZeroCidThrowsException
+    @Test
+    void encodeNonEmbeddedFontWithZeroCidThrowsException() {
+        int unicode = 0x0041; // 'A'
+        String fontName = "TestFont";
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `false`.
+            @Override
+            protected boolean isEmbedded() {
+                return false;
+            }
+
+            // Assume `instance.cmap` is a non-null `CMap` instance.
+            // Assume `instance.cmap.getGlyphId(unicode)` returns `0`.
+            {
+                this.cmap = createCMapWithGlyphIdMapping(unicode, 0);
+            }
+
+            // Assume `instance.getName()` returns "TestFont".
+            @Override
+            public String getName() {
+                return fontName;
+            }
+        };
+
+        IllegalArgumentException thrown = Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+        Assertions.assertTrue(thrown.getMessage().contains("No glyph for U+0041 (A) in font TestFont"));
+    }
+
+    // 3. encodeEmbeddedIdentityCMapNullCmapThrowsException
+    @Test
+    void encodeEmbeddedIdentityCMapNullCmapThrowsException() {
+        int unicode = 0x0041; // 'A'
+        String fontName = "TestFont";
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `true`.
+            @Override
+            protected boolean isEmbedded() {
+                return true;
+            }
+
+            // Assume `instance.parent` is a non-null `PDType0Font` instance.
+            // Assume `instance.parent.getCMap()` returns a `CMap` instance.
+            // Assume `instance.parent.getCMap().getName()` returns "Identity-H".
+            // Assume `instance.parent.getToUnicodeCMap()` returns `null`.
+            {
+                this.parent = new PDType0Font() {
+                    @Override
+                    public CMap getCMap() {
+                        return createCMapWithName("Identity-H");
+                    }
+
+                    @Override
+                    public CMap getToUnicodeCMap() {
+                        return null;
+                    }
+                };
+            }
+
+            // Assume `instance.cmap` is `null`.
+            // (No assignment to this.cmap means it remains null)
+
+            // Assume `instance.getName()` returns "TestFont".
+            @Override
+            public String getName() {
+                return fontName;
+            }
+        };
+
+        IllegalArgumentException thrown = Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+        Assertions.assertTrue(thrown.getMessage().contains("No glyph for U+0041 (A) in font TestFont"));
+    }
+
+    // 4. encodeEmbeddedIdentityCMapWithValidCid
+    @Test
+    void encodeEmbeddedIdentityCMapWithValidCid() {
+        int unicode = 0x0041; // 'A'
+        byte[] expectedResult = new byte[] { 0x0F }; // 15
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `true`.
+            @Override
+            protected boolean isEmbedded() {
+                return true;
+            }
+
+            // Assume `instance.parent` is a non-null `PDType0Font` instance.
+            // Assume `instance.parent.getCMap()` returns a `CMap` instance.
+            // Assume `instance.parent.getCMap().getName()` returns "Identity-H".
+            {
+                this.parent = new PDType0Font() {
+                    @Override
+                    public CMap getCMap() {
+                        return createCMapWithName("Identity-H");
+                    }
+                };
+            }
+
+            // Assume `instance.cmap` is a non-null `CMap` instance.
+            // Assume `instance.cmap.getGlyphId(unicode)` returns `15` (a non-zero CID).
+            {
+                this.cmap = createCMapWithGlyphIdMapping(unicode, 15);
+            }
+
+            // Assume `instance.encodeGlyphId(15)` returns `new byte[] { 0x0F }`.
+            @Override
+            protected byte[] encodeGlyphId(int cid) {
+                return cid == 15 ? expectedResult : new byte[] { (byte) cid };
+            }
+        };
+
+        byte[] result = instance.encode(unicode);
+        Assertions.assertArrayEquals(expectedResult, result);
+    }
+
+    // 5. encodeEmbeddedIdentityCMapWithZeroCidThrowsException
+    @Test
+    void encodeEmbeddedIdentityCMapWithZeroCidThrowsException() {
+        int unicode = 0x0041; // 'A'
+        String fontName = "TestFont";
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `true`.
+            @Override
+            protected boolean isEmbedded() {
+                return true;
+            }
+
+            // Assume `instance.parent` is a non-null `PDType0Font` instance.
+            // Assume `instance.parent.getCMap()` returns a `CMap` instance.
+            // Assume `instance.parent.getCMap().getName()` returns "Identity-H".
+            // Assume `instance.parent.getToUnicodeCMap()` returns `null`.
+            {
+                this.parent = new PDType0Font() {
+                    @Override
+                    public CMap getCMap() {
+                        return createCMapWithName("Identity-H");
+                    }
+
+                    @Override
+                    public CMap getToUnicodeCMap() {
+                        return null;
+                    }
+                };
+            }
+
+            // Assume `instance.cmap` is a non-null `CMap` instance.
+            // Assume `instance.cmap.getGlyphId(unicode)` returns `0`.
+            {
+                this.cmap = createCMapWithGlyphIdMapping(unicode, 0);
+            }
+
+            // Assume `instance.getName()` returns "TestFont".
+            @Override
+            public String getName() {
+                return fontName;
+            }
+        };
+
+        IllegalArgumentException thrown = Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+        Assertions.assertTrue(thrown.getMessage().contains("No glyph for U+0041 (A) in font TestFont"));
+    }
+
+    // 6. encodeEmbeddedNonIdentityCMapWithCMapUCS2ValidCid
+    @Test
+    void encodeEmbeddedNonIdentityCMapWithCMapUCS2ValidCid() {
+        int unicode = 0x0041; // 'A'
+        byte[] expectedResult = new byte[] { 0x14 }; // 20
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `true`.
+            @Override
+            protected boolean isEmbedded() {
+                return true;
+            }
+
+            // Assume `instance.parent` is a non-null `PDType0Font` instance.
+            // Assume `instance.parent.getCMap()` returns a `CMap` instance.
+            // Assume `instance.parent.getCMap().getName()` returns "SomeOtherCMap".
+            // Assume `instance.parent.getCMapUCS2()` returns a non-null `CMap` instance.
+            // Assume `instance.parent.getCMapUCS2().toCID(unicode)` returns `20` (a non-zero CID).
+            {
+                this.parent = new PDType0Font() {
+                    @Override
+                    public CMap getCMap() {
+                        return createCMapWithName("SomeOtherCMap");
+                    }
+
+                    @Override
+                    public CMap getCMapUCS2() {
+                        return createCMapWithGlyphIdMapping(unicode, 20);
+                    }
+                };
+            }
+
+            // Assume `instance.encodeGlyphId(20)` returns `new byte[] { 0x14 }`.
+            @Override
+            protected byte[] encodeGlyphId(int cid) {
+                return cid == 20 ? expectedResult : new byte[] { (byte) cid };
+            }
+        };
+
+        byte[] result = instance.encode(unicode);
+        Assertions.assertArrayEquals(expectedResult, result);
+    }
+
+    // 7. encodeEmbeddedNonIdentityCMapWithCMapUCS2ZeroCidThrowsException
+    @Test
+    void encodeEmbeddedNonIdentityCMapWithCMapUCS2ZeroCidThrowsException() {
+        int unicode = 0x0041; // 'A'
+        String fontName = "TestFont";
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `true`.
+            @Override
+            protected boolean isEmbedded() {
+                return true;
+            }
+
+            // Assume `instance.parent` is a non-null `PDType0Font` instance.
+            // Assume `instance.parent.getCMap()` returns a `CMap` instance.
+            // Assume `instance.parent.getCMap().getName()` returns "SomeOtherCMap".
+            // Assume `instance.parent.getCMapUCS2()` returns a non-null `CMap` instance.
+            // Assume `instance.parent.getCMapUCS2().toCID(unicode)` returns `0`.
+            // Assume `instance.parent.getToUnicodeCMap()` returns `null`.
+            {
+                this.parent = new PDType0Font() {
+                    @Override
+                    public CMap getCMap() {
+                        return createCMapWithName("SomeOtherCMap");
+                    }
+
+                    @Override
+                    public CMap getCMapUCS2() {
+                        return createCMapWithGlyphIdMapping(unicode, 0);
+                    }
+
+                    @Override
+                    public CMap getToUnicodeCMap() {
+                        return null;
+                    }
+                };
+            }
+
+            // Assume `instance.getName()` returns "TestFont".
+            @Override
+            public String getName() {
+                return fontName;
+            }
+        };
+
+        IllegalArgumentException thrown = Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+        Assertions.assertTrue(thrown.getMessage().contains("No glyph for U+0041 (A) in font TestFont"));
+    }
+
+    // 8. encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsCodes
+    @Test
+    void encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsCodes() {
+        int unicode = 0x0041; // 'A'
+        byte[] expectedResult = new byte[] { 0x01, 0x02 };
+
+        PDCIDFontType2 instance = new PDCIDFontType2(null, null) {
+            // Assume `instance.isEmbedded()` returns `true`.
+            @Override
+            protected boolean isEmbedded() {
+                return true;
+            }
+
+            // Assume `instance.parent` is a non-null `PDType0Font` instance.
+            // Assume `instance.parent.getCMap()` returns a `CMap` instance.
+            // Assume `instance.parent.getCMap().getName()` returns "SomeOtherCMap".
+            // Assume `instance.parent.getCMapUCS2()` returns `null`.
+            // Assume `instance.parent.getToUnicodeCMap()` returns a non-null `CMap` instance (`toUnicodeCMap`).
+            // Assume `toUnicodeCMap.getCodesFromUnicode(Character.toString((char) unicode))` returns `new byte[] { 0x01, 0x02 }`.
+            {
+                this.parent = new PDType0Font() {
+                    @Override
+                    public CMap getCMap() {
+                        return createCMapWithName("SomeOtherCMap");
+                    }
+
+                    @Override
+                    public CMap getCMapUCS2() {
+                        return null;
+                    }
+
+                    @Override
+                    public CMap getToUnicodeCMap() {
+                        return createCMapWithCodesFromUnicode(Character.toString((char) unicode), expectedResult);
+                    }
+                };
+            }
+        };
+
+        byte[] result = instance.encode(unicode);
+        Assertions.assertArrayEquals(expectedResult, result);
+    }
+
+    // 9. encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsNullCodesThrowsException
+    @Test
+    void encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsNullCodesThrowsException() {
+        int unicode = 0x0041; // 'A'
+        String fontName = "TestFont";
+
+        PDCIDFontType2 instance = new PDCIDFontType

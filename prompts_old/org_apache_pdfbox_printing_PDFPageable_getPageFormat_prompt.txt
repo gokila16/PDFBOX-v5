@@ -1,0 +1,76 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PDFPageable_getPageFormat_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.printing
+
+// Method Signature:
+public PageFormat getPageFormat(int pageIndex)
+
+// Method Implementation:
+{
+        PDPage page = document.getPage(pageIndex);
+        PDRectangle mediaBox = PDFPrintable.getRotatedMediaBox(page);
+        PDRectangle cropBox = PDFPrintable.getRotatedCropBox(page);
+
+        // Java does not seem to understand landscape paper sizes, i.e. where width > height, it
+        // always crops the imageable area as if the page were in portrait. I suspect that this is
+        // a JDK bug but it might be by design, see PDFBOX-2922.
+        //
+        // As a workaround, we normalise all Page(s) to be portrait, then flag them as landscape in
+        // the PageFormat.
+        Paper paper;
+        boolean isLandscape;
+        if (mediaBox.getWidth() > mediaBox.getHeight())
+        {
+            // rotate
+            paper = new Paper();
+            paper.setSize(mediaBox.getHeight(), mediaBox.getWidth());
+            paper.setImageableArea(cropBox.getLowerLeftY(), cropBox.getLowerLeftX(),
+                    cropBox.getHeight(), cropBox.getWidth());
+            isLandscape = true;
+        }
+        else
+        {
+            paper = new Paper();
+            paper.setSize(mediaBox.getWidth(), mediaBox.getHeight());
+            paper.setImageableArea(cropBox.getLowerLeftX(), cropBox.getLowerLeftY(),
+                    cropBox.getWidth(), cropBox.getHeight());
+            isLandscape = false;
+        }
+
+        PageFormat format = new PageFormat();
+        format.setPaper(paper);
+
+        // auto portrait/landscape
+        switch (orientation)
+        {
+            case AUTO:
+                format.setOrientation(isLandscape ? PageFormat.LANDSCAPE : PageFormat.PORTRAIT);
+                break;
+            case LANDSCAPE:
+                format.setOrientation(PageFormat.LANDSCAPE);
+                break;
+            case PORTRAIT:
+                format.setOrientation(PageFormat.PORTRAIT);
+                break;
+            default:
+                break;
+        }
+
+        return format;
+    }
+
+// Documentation Comment:
+/**
+     * {@inheritDoc}
+     *
+     * Returns the actual physical size of the pages in the PDF file. May not fit the local printer.
+     */
+
+Now generate the JUnit 5 test:

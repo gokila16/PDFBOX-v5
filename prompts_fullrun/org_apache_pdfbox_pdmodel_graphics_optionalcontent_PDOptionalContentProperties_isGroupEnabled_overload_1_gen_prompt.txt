@@ -1,0 +1,251 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `baseState != BaseState.OFF` → `enabled` is true | `enabled` is false
+Branch 2: `group == null` → return `enabled` | continue with group processing
+Branch 3: `on != null` → iterate `on` array | skip `on` array processing
+Branch 4: `for (COSBase o : on)` loop → loop body executes | loop body does not execute (empty `on` array)
+Branch 5: `dictionary == group.getCOSObject()` (inside `on` loop) → return `true` | continue loop
+Branch 6: `off != null` → iterate `off` array | skip `off` array processing
+Branch 7: `for (COSBase o : off)` loop → loop body executes | loop body does not execute (empty `off` array)
+Branch 8: `dictionary == group.getCOSObject()` (inside `off` loop) → return `false` | continue loop
+Branch 9: Final `return enabled` → return current `enabled` value
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.common.COSObjectable
+- import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
+- import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties
+- import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties.BaseState
+
+TEST METHODS:
+1. isGroupEnabled_groupNull_baseStateOn
+   Scenario: Verifies that if the group is null and the base state is ON, the method returns true.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 9.
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.ON); // Assumes PDOptionalContentProperties extends COSDictionary
+   PDOptionalContentGroup group = null;
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertTrue(result);
+
+2. isGroupEnabled_groupNull_baseStateOff
+   Scenario: Verifies that if the group is null and the base state is OFF, the method returns false.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 9.
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.OFF); // Assumes PDOptionalContentProperties extends COSDictionary
+   PDOptionalContentGroup group = null;
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertFalse(result);
+
+3. isGroupEnabled_groupNull_baseStateUnchanged
+   Scenario: Verifies that if the group is null and the base state is UNCHANGED, the method returns true.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 9.
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.N); // Assumes COSName.N represents UNCHANGED state
+   PDOptionalContentGroup group = null;
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertTrue(result);
+
+4. isGroupEnabled_groupInOnArray_baseStateOn
+   Scenario: Verifies that if the group is in the ON array and base state is ON, the method returns true.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true), Branch 4 (executes), Branch 5 (true).
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.ON);
+   PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+   COSBase groupCosObject = group.getCOSObject(); // Valid call as PDOptionalContentGroup implements COSObjectable
+   COSArray onArray = new COSArray();
+   onArray.add(groupCosObject);
+   instance.setItem(COSName.ON, onArray); // Assumes PDOptionalContentProperties extends COSDictionary
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertTrue(result);
+
+5. isGroupEnabled_groupInOffArray_baseStateOn
+   Scenario: Verifies that if the group is in the OFF array and base state is ON, the method returns false.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true), Branch 4 (executes, no match), Branch 6 (true), Branch 7 (executes), Branch 8 (true).
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.ON);
+   PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+   COSBase groupCosObject = group.getCOSObject();
+   COSArray onArray = new COSArray();
+   COSDictionary otherCosObject = new COSDictionary();
+   onArray.add(otherCosObject); // Add a different object to ON array to ensure loop executes but doesn't match
+   instance.setItem(COSName.ON, onArray);
+   COSArray offArray = new COSArray();
+   offArray.add(groupCosObject);
+   instance.setItem(COSName.OFF, offArray);
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertFalse(result);
+
+6. isGroupEnabled_groupNotInArrays_baseStateOn
+   Scenario: Verifies that if the group is not in ON or OFF arrays and base state is ON, the method returns true.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true), Branch 4 (executes, no match), Branch 6 (true), Branch 7 (executes, no match), Branch 9.
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.ON);
+   PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+   COSDictionary otherCosObject1 = new COSDictionary();
+   COSDictionary otherCosObject2 = new COSDictionary();
+   COSArray onArray = new COSArray();
+   onArray.add(otherCosObject1);
+   instance.setItem(COSName.ON, onArray);
+   COSArray offArray = new COSArray();
+   offArray.add(otherCosObject2);
+   instance.setItem(COSName.OFF, offArray);
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertTrue(result);
+
+7. isGroupEnabled_groupInOnArray_baseStateOff
+   Scenario: Verifies that if the group is in the ON array and base state is OFF, the method returns true.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true), Branch 4 (executes), Branch 5 (true).
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.OFF);
+   PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+   COSBase groupCosObject = group.getCOSObject();
+   COSArray onArray = new COSArray();
+   onArray.add(groupCosObject);
+   instance.setItem(COSName.ON, onArray);
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertTrue(result);
+
+8. isGroupEnabled_groupInOffArray_baseStateOff
+   Scenario: Verifies that if the group is in the OFF array and base state is OFF, the method returns false.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true), Branch 4 (executes, no match), Branch 6 (true), Branch 7 (executes), Branch 8 (true).
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.OFF);
+   PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+   COSBase groupCosObject = group.getCOSObject();
+   COSArray onArray = new COSArray();
+   COSDictionary otherCosObject = new COSDictionary();
+   onArray.add(otherCosObject); // Add a different object to ON array to ensure loop executes but doesn't match
+   instance.setItem(COSName.ON, onArray);
+   COSArray offArray = new COSArray();
+   offArray.add(groupCosObject);
+   instance.setItem(COSName.OFF, offArray);
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertFalse(result);
+
+9. isGroupEnabled_groupNotInArrays_baseStateOff
+   Scenario: Verifies that if the group is not in ON or OFF arrays and base state is OFF, the method returns false.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true), Branch 4 (executes, no match), Branch 6 (true), Branch 7 (executes, no match), Branch 9.
+   Setup:
+   PDOptionalContentProperties instance = new PDOptionalContentProperties();
+   instance.setItem(COSName.AS, COSName.OFF);
+   PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+   COSDictionary otherCosObject1 = new COSDictionary();
+   COSDictionary otherCosObject2 = new COSDictionary();
+   COSArray onArray = new COSArray();
+   onArray.add(otherCosObject1);
+   instance.setItem(COSName.ON, onArray);
+   COSArray offArray = new COSArray();
+   offArray.add(otherCosObject2);
+   instance.setItem(COSName.OFF, offArray);
+   Method calls:
+   boolean result = instance.isGroupEnabled(group);
+   Assertions:
+   Assertions.assertFalse(result);
+
+10. isGroupEnabled_onArrayNull_offArrayNull_baseStateOn
+    Scenario: Verifies behavior when both ON and OFF arrays are null and base state is ON.
+    Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false), Branch 6 (false), Branch 9.
+    Setup:
+    PDOptionalContentProperties instance = new PDOptionalContentProperties();
+    instance.setItem(COSName.AS, COSName.ON);
+    // ON and OFF arrays are null by default if not set
+    PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+    Method calls:
+    boolean result = instance.isGroupEnabled(group);
+    Assertions:
+    Assertions.assertTrue(result);
+
+11. isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+    Scenario: Verifies behavior when both ON and OFF arrays are empty and base state is OFF.
+    Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true, loop not entered), Branch 6 (true, loop not entered), Branch 9.
+    Setup:
+    PDOptionalContentProperties instance = new PDOptionalContentProperties();
+    instance.setItem(COSName.AS, COSName.OFF);
+    COSArray onArray = new COSArray();
+    instance.setItem(COSName.ON, onArray);
+    COSArray offArray = new COSArray();
+    instance.setItem(COSName.OFF, offArray);
+    PDOptionalContentGroup group = new PDOptionalContentGroup("test");
+    Method calls:
+    boolean result = instance.isGroupEnabled(group);
+    Assertions:
+    Assertions.assertFalse(result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test isGroupEnabled_groupNull_baseStateOn, isGroupEnabled_groupNull_baseStateOff, isGroupEnabled_groupNull_baseStateUnchanged, isGroupEnabled_groupInOnArray_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOnArray_baseStateOff, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff, isGroupEnabled_onArrayNull_offArrayNull_baseStateOn, isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+- Branch 2: covered by test isGroupEnabled_groupNull_baseStateOn, isGroupEnabled_groupNull_baseStateOff, isGroupEnabled_groupNull_baseStateUnchanged, isGroupEnabled_groupInOnArray_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOnArray_baseStateOff, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff, isGroupEnabled_onArrayNull_offArrayNull_baseStateOn, isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+- Branch 3: covered by test isGroupEnabled_groupInOnArray_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOnArray_baseStateOff, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff, isGroupEnabled_onArrayNull_offArrayNull_baseStateOn, isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+- Branch 4: covered by test isGroupEnabled_groupInOnArray_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOnArray_baseStateOff, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff, isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+- Branch 5: covered by test isGroupEnabled_groupInOnArray_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOnArray_baseStateOff, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff
+- Branch 6: covered by test isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff, isGroupEnabled_onArrayNull_offArrayNull_baseStateOn, isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+- Branch 7: covered by test isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff, isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+- Branch 8: covered by test isGroupEnabled_groupInOffArray_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupInOffArray_baseStateOff, isGroupEnabled_groupNotInArrays_baseStateOff
+- Branch 9: covered by test isGroupEnabled_groupNull_baseStateOn, isGroupEnabled_groupNull_baseStateOff, isGroupEnabled_groupNull_baseStateUnchanged, isGroupEnabled_groupNotInArrays_baseStateOn, isGroupEnabled_groupNotInArrays_baseStateOff, isGroupEnabled_onArrayNull_offArrayNull_baseStateOn, isGroupEnabled_onArrayEmpty_offArrayEmpty_baseStateOff
+
+=== METHOD UNDER TEST ===
+Signature: public boolean isGroupEnabled(PDOptionalContentGroup group)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDOptionalContentProperties_isGroupEnabled_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.optionalcontent
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDOptionalContentProperties_isGroupEnabled_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDOptionalContentProperties`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDOptionalContentProperties` (e.g. `PDOptionalContentProperties obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

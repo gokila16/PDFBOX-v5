@@ -1,0 +1,207 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public static BufferedImage getRGBImage(PDImage pdImage, Rectangle region, int subsampling,
+                                            COSArray colorKey) throws IOException
+Javadoc: /**
+     * Returns the content of the given image as an AWT buffered image with an RGB color space.
+     * If a color key mask is provided then an ARGB image is returned instead.
+     * This method never returns null.
+     * @param pdImage the image to read
+     * @param region The region of the source image to get, or null if the entire image is needed.
+     *               The actual region will be clipped to the dimensions of the source image.
+     * @param subsampling The amount of rows and columns to advance for every output pixel, a value
+     * of 1 meaning every pixel will be read. It must not be larger than the image width or height.
+     * @param colorKey an optional color key mask
+     * @return content of this image as an (A)RGB buffered image
+     * @throws IOException if the image cannot be read
+     */
+
+Implementation:
+{
+        if (pdImage.isEmpty())
+        {
+            throw new IOException("Image stream is empty");
+        }
+        Rectangle clipped = clipRegion(pdImage, region);
+
+        // get parameters, they must be valid or have been repaired
+        final PDColorSpace colorSpace = pdImage.getColorSpace();
+        final int numComponents = colorSpace.getNumberOfComponents();
+        final int width = (int) Math.ceil(clipped.getWidth() / subsampling);
+        final int height = (int) Math.ceil(clipped.getHeight() / subsampling);
+        final int bitsPerComponent = pdImage.getBitsPerComponent();
+
+        if (width <= 0 || height <= 0 || pdImage.getWidth() <= 0 || pdImage.getHeight() <= 0)
+        {
+            throw new IOException("image width and height must be positive");
+        }
+
+        try
+        {
+            if (bitsPerComponent == 1 && colorKey == null && numComponents == 1)
+            {
+                return from1Bit(pdImage, clipped, subsampling, width, height);
+            }
+
+            // An AWT raster must use 8/16/32 bits per component. Images with < 8bpc
+            // will be unpacked into a byte-backed raster. Images with 16bpc will be reduced
+            // in depth to 8bpc as they will be drawn to TYPE_INT_RGB images anyway. All code
+            // in PDColorSpace#toRGBImage expects an 8-bit range, i.e. 0-255.
+            // Interleaved raster allows chunk-copying for 8-bit images.
+            WritableRaster raster = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, width, height,
+                    numComponents, new Point(0, 0));
+            final float[] defaultDecode = pdImage.getColorSpace().getDefaultDecode(8);
+            final float[] decode = getDecodeArray(pdImage);
+            if (bitsPerComponent == 8 && colorKey == null && Arrays.equals(decode, defaultDecode))
+            {
+                // convert image, faster path for non-decoded, non-colormasked 8-bit images
+                return from8bit(pdImage, raster, clipped, subsampling, width, height);
+            }
+            return fromAny(pdImage, raster, colorKey, clipped, subsampling, width, height);
+        }
+        catch (NegativeArraySizeException | IllegalArgumentException ex)
+        {
+            throw new IOException(ex);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Graphics2D
+//   import java.awt.Paint
+//   import java.awt.Point
+//   import java.awt.Rectangle
+//   import java.awt.image.BufferedImage
+//   import java.awt.image.DataBuffer
+//   import java.awt.image.DataBufferByte
+//   import java.awt.image.Raster
+//   import java.awt.image.WritableRaster
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.Arrays
+//   import javax.imageio.stream.ImageInputStream
+//   import javax.imageio.stream.MemoryCacheImageInputStream
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.filter.DecodeOptions
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDIndexed
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: COSArray
+    [Public Method] public void add( COSBase object )
+    [Public Method] public void add( COSObjectable object )
+    [Public Method] public void add( int i, COSBase object)
+    [Public Method] public void addAll( Collection<COSBase> objectsList )
+    [Public Method] public void addAll( COSArray objectList )
+    [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+    [Public Method] public void clear()
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public int getInt( int index, int defaultValue )
+    [Public Method] public String getName( int index, String defaultValue )
+    [Public Method] public COSBase getObject( int index )
+    [Public Method] public String getString( int index, String defaultValue )
+    [Public Method] public void growToSize( int size, COSBase object )
+    [Public Method] public int indexOf(COSBase object)
+    [Public Method] public int indexOfObject(COSBase object)
+    [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+    [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+    [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+    [Public Method] public COSBase remove( int i )
+    [Public Method] public boolean remove( COSBase o )
+    [Public Method] public void removeAll( Collection<COSBase> objectsList )
+    [Public Method] public boolean removeObject(COSBase o)
+    [Public Method] public void retainAll( Collection<COSBase> objectsList )
+    [Public Method] public void set( int index, COSBase object )
+    [Public Method] public void set( int index, COSObjectable object )
+    [Public Method] public void setFloatArray( float[] value )
+    [Public Method] public void setString( int index, String string )
+    [Public Method] public List<String> toCOSNameStringList()
+    [Public Method] public List<Float> toCOSNumberFloatList()
+    [Public Method] public List<Integer> toCOSNumberIntegerList()
+    [Public Method] public List<String> toCOSStringStringList()
+    [Public Method] public float[] toFloatArray()
+  Class: PDColorSpace
+    [Public Static Method] public static PDColorSpace create(COSBase colorSpace,
+                                      PDResources resources,
+                                      boolean wasDefault)
+                                      throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Parameter 1: PDImage pdImage
+  // TODO: parameter could not be resolved — do not invent construction code for it.
+
+Parameter 2: Rectangle region
+  Strategy: simple
+  Construction: Rectangle region = new Rectangle(0, 0, 100, 100);
+
+Parameter 3: int subsampling
+  Strategy: primitive
+  Construction: int subsampling = 0;
+
+Parameter 4: COSArray colorKey
+  Strategy: constructor
+  Construction: COSArray colorKey = new COSArray();
+
+
+## REAL USAGE EXAMPLES FROM CODEBASE
+The following snippets show how this method is actually called in the PDFBox codebase.
+Use these as reference for realistic test inputs and assertions.
+
+Example 1 (from org.apache.pdfbox.pdmodel.graphics.image.PDInlineImage.getImage, line 350):
+}
+    
+    @Override
+    public BufferedImage getImage() throws IOException
+    {
+        return SampledImageReader.getRGBImage(this, null);
+    }
+
+    @Override
+    public BufferedImage getImage(Rectangle region, int subsampling) throws IOException
+    {
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

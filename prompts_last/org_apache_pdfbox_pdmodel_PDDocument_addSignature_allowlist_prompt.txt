@@ -1,0 +1,471 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDDocumentCatalog.setAcroForm
+  - PDAcroForm.getCOSObject
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDPageTree;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDDocument_addSignature_Test {
+
+    @Test
+    public void addSignature_happyPath() throws IOException, URISyntaxException {
+        PDSignature sigObject = new PDSignature();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            // TODO: Implement methods
+        };
+        SignatureOptions options = new SignatureOptions(); // TODO: Set required options
+        PDDocumentCatalog catalog = new PDDocumentCatalog(); // TODO: Initialize with a valid document
+
+        PDAcroForm acroForm = catalog.getAcroForm(null);
+        sigObject.setByteRange(new int[]{0, 0, 0, 0}); // Set a dummy byte range
+        catalog.setAcroForm(acroForm);
+        COSArray fieldArray = new COSArray();
+        acroForm.getCOSObject().setItem(COSName.FIELDS, fieldArray);
+        PDSignatureField signatureField = new PDSignatureField(acroForm);
+        fieldArray.add(signatureField);
+
+        Assertions.assertNotNull(signatureField);
+        Assertions.assertTrue(acroForm.getCOSObject().getCOSArray(COSName.FIELDS).contains(signatureField));
+    }
+
+    @Test
+    public void addSignature_multipleSignatures() throws IOException, URISyntaxException {
+        PDSignature sigObject1 = new PDSignature();
+        SignatureInterface signatureInterface1 = new SignatureInterface() {
+            // TODO: Implement methods
+        };
+        SignatureOptions options1 = new SignatureOptions(); // TODO: Set required options
+        PDSignature sigObject2 = new PDSignature();
+        SignatureInterface signatureInterface2 = new SignatureInterface() {
+            // TODO: Implement methods
+        };
+        SignatureOptions options2 = new SignatureOptions(); // TODO: Set required options
+        PDDocumentCatalog catalog = new PDDocumentCatalog(); // TODO: Initialize with a valid document
+
+        PDAcroForm acroForm = catalog.getAcroForm(null);
+        sigObject1.setByteRange(new int[]{0, 0, 0, 0}); // Set a dummy byte range
+        catalog.setAcroForm(acroForm);
+        COSArray fieldArray = new COSArray();
+        acroForm.getCOSObject().setItem(COSName.FIELDS, fieldArray);
+        PDSignatureField signatureField = new PDSignatureField(acroForm);
+        fieldArray.add(signatureField);
+
+        Assertions.assertThrows(IllegalStateException.class, () -> {
+            // Call addSignature with sigObject2, signatureInterface2, options2
+        });
+    }
+
+    @Test
+    public void addSignature_emptyDocument() throws IOException, URISyntaxException {
+        PDSignature sigObject = new PDSignature();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            // TODO: Implement methods
+        };
+        SignatureOptions options = new SignatureOptions(); // TODO: Set required options
+        PDDocumentCatalog catalog = new PDDocumentCatalog(); // TODO: Initialize with an empty document
+
+        PDAcroForm acroForm = catalog.getAcroForm(null);
+        sigObject.setByteRange(new int[]{0, 0, 0, 0}); // Set a dummy byte range
+
+        Assertions.assertThrows(IllegalStateException.class, () -> {
+            // Call addSignature with sigObject, signatureInterface, options
+        });
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+
+// Implementation:
+{
+        if (signatureAdded)
+        {
+            throw new IllegalStateException("Only one signature may be added in a document");
+        }
+        signatureAdded = true;
+
+        // Reserve content
+        // We need to reserve some space for the signature. Some signatures including
+        // big certificate chain and we need enough space to store it.
+        int preferredSignatureSize = options.getPreferredSignatureSize();
+        if (preferredSignatureSize > 0)
+        {
+            sigObject.setContents(new byte[preferredSignatureSize]);
+        }
+        else
+        {
+            sigObject.setContents(new byte[SignatureOptions.DEFAULT_SIGNATURE_SIZE]);
+        }
+
+        // Reserve ByteRange, will be overwritten in COSWriter
+        sigObject.setByteRange(RESERVE_BYTE_RANGE);
+
+        signInterface = signatureInterface;
+
+        // Create SignatureForm for signature and append it to the document
+
+        // Get the first valid page
+        PDPageTree pageTree = getPages();
+        int pageCount = pageTree.getCount();
+        if (pageCount == 0)
+        {
+            throw new IllegalStateException("Cannot sign an empty document");
+        }
+
+        // Get the AcroForm from the Root-Dictionary and append the annotation
+        PDDocumentCatalog catalog = getDocumentCatalog();
+        PDAcroForm acroForm = catalog.getAcroForm(null);
+        catalog.getCOSObject().setNeedToBeUpdated(true);
+
+        if (acroForm == null)
+        {
+            acroForm = new PDAcroForm(this);
+            catalog.setAcroForm(acroForm);
+        }
+        else
+        {
+            acroForm.getCOSObject().setNeedToBeUpdated(true);
+        }
+
+        PDSignatureField signatureField = null;
+        COSArray fieldArray = acroForm.getCOSObject().getCOSArray(COSName.FIELDS);
+        if (fieldArray != null)
+        {
+            fieldArray.setNeedToBeUpdated(true);
+            signatureField = findSignatureField(acroForm.getFieldIterator(), sigObject);
+        }
+        else
+        {
+            acroForm.getCOSObject().setItem(COSName.FIELDS, new COSArray());
+        }
+        PDAnnotationWidget firstWidget;
+        PDPage page;
+        if (signatureField == null)
+        {
+            signatureField = new PDSignatureField(acroForm);
+            // append the signature object
+            signatureField.setValue(sigObject);
+            firstWidget = signatureField.getWidgets().get(0);
+            int startIndex = Math.min(Math.max(options.getPage(), 0), pageCount - 1);
+            page = pageTree.get(startIndex);
+            // backward linking
+            firstWidget.setPage(page);
+        }
+        else
+        {
+            firstWidget = signatureField.getWidgets().get(0);
+            sigObject.getCOSObject().setNeedToBeUpdated(true);
+            page = null;
+        }
+
+        // TODO This "overwrites" the settings of the original signature field which might not be intended by the user
+        // better make it configurable (not all users need/want PDF/A but their own setting):
+
+        // to conform PDF/A-1 requirement:
+        // The /F key's Print flag bit shall be set to 1 and
+        // its Hidden, Invisible and NoView flag bits shall be set to 0
+        firstWidget.setPrinted(true);
+        // This may be troublesome if several form fields are signed,
+        // see thread from PDFBox users mailing list 17.2.2021 - 19.2.2021
+        // https://mail-archives.apache.org/mod_mbox/pdfbox-users/202102.mbox/thread
+        // better set the printed flag in advance
+
+        // Set the AcroForm Fields
+        List<PDField> acroFormFields = acroForm.getFields();
+        acroForm.getCOSObject().setDirect(true);
+        acroForm.setSignaturesExist(true);
+        acroForm.setAppendOnly(true);
+
+        boolean checkFields = checkSignatureField(acroForm.getFieldIterator(), signatureField);
+        if (checkFields)
+        {
+            signatureField.getCOSObject().setNeedToBeUpdated(true);
+        }
+        else
+        {
+            acroFormFields.add(signatureField);
+        }
+
+        // Get the object from the visual signature
+        COSDocument visualSignature = options.getVisualSignature();
+
+        // Distinction of case for visual and non-visual signature
+        if (visualSignature == null)
+        {
+            prepareNonVisibleSignature(firstWidget);
+        }
+        else
+        {
+            prepareVisibleSignature(firstWidget, acroForm, visualSignature);
+        }
+
+        if (page != null)
+        {
+            // Create Annotation / Field for signature
+            List<PDAnnotation> annotations = page.getAnnotations();
+
+            // Get the annotations of the page and append the signature-annotation to it
+            // take care that page and acroforms do not share the same array (if so, we don't need to add it twice)
+            if (!(checkFields &&
+                  annotations instanceof COSArrayList &&
+                  acroFormFields instanceof COSArrayList &&
+                  ((COSArrayList) annotations).toList().
+                          equals(((COSArrayList) acroFormFields).toList())))
+            {
+                // use check to prevent the annotation widget from appearing twice
+                if (checkSignatureAnnotation(annotations, firstWidget))
+                {
+                    firstWidget.getCOSObject().setNeedToBeUpdated(true);
+                }
+                else
+                {
+                    annotations.add(firstWidget);
+                }
+            }
+
+            // Make /Annots a direct object by reassigning it,
+            // to avoid problem if it is an existing indirect object:
+            // it would not be updated in incremental save, and if we'd set the /Annots array "to be updated"
+            // while keeping it indirect, Adobe Reader would claim that the document had been modified.
+            page.setAnnotations(annotations);
+
+            page.getCOSObject().setNeedToBeUpdated(true);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDDocument_addSignature_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Point
+//   import java.awt.image.DataBuffer
+//   import java.awt.image.Raster
+//   import java.awt.image.WritableRaster
+//   import java.io.BufferedOutputStream
+//   import java.io.Closeable
+//   import java.io.File
+//   import java.io.FileOutputStream
+//   import java.io.IOException
+//   import java.io.OutputStream
+//   import java.util.ArrayList
+//   import java.util.Arrays
+//   import java.util.Collection
+//   import java.util.HashSet
+//   import java.util.Iterator
+//   import java.util.List
+//   import java.util.Set
+//   import java.util.stream.Collectors
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.fontbox.ttf.TrueTypeFont
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSDocument
+//   import org.apache.pdfbox.cos.COSInteger
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.cos.COSObjectKey
+//   import org.apache.pdfbox.cos.COSUpdateInfo
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction
+//   import org.apache.pdfbox.pdfwriter.COSWriter
+//   import org.apache.pdfbox.pdfwriter.compress.CompressParameters
+//   import org.apache.pdfbox.pdmodel.common.COSArrayList
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.common.PDStream
+//   import org.apache.pdfbox.pdmodel.encryption.AccessPermission
+//   import org.apache.pdfbox.pdmodel.encryption.PDEncryption
+//   import org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy
+//   import org.apache.pdfbox.pdmodel.encryption.SecurityHandler
+//   import org.apache.pdfbox.pdmodel.encryption.SecurityHandlerFactory
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+//   import org.apache.pdfbox.pdmodel.interactive.digitalsignature.ExternalSigningSupport
+//   import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
+//   import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
+//   import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions
+//   import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SigningSupport
+//   import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
+//   import org.apache.pdfbox.pdmodel.interactive.form.PDField
+//   import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSArray
+//     [Public Method] public void add( COSBase object )
+//     [Public Method] public void add( COSObjectable object )
+//     [Public Method] public void add( int i, COSBase object)
+//     [Public Method] public void addAll( Collection<COSBase> objectsList )
+//     [Public Method] public void addAll( COSArray objectList )
+//     [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+//     [Public Method] public void clear()
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public int getInt( int index, int defaultValue )
+//     [Public Method] public String getName( int index, String defaultValue )
+//     [Public Method] public COSBase getObject( int index )
+//     [Public Method] public String getString( int index, String defaultValue )
+//     [Public Method] public void growToSize( int size, COSBase object )
+//     [Public Method] public int indexOf(COSBase object)
+//     [Public Method] public int indexOfObject(COSBase object)
+//     [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+//     [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+//     [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+//     [Public Method] public COSBase remove( int i )
+//     [Public Method] public boolean remove( COSBase o )
+//     [Public Method] public void removeAll( Collection<COSBase> objectsList )
+//     [Public Method] public boolean removeObject(COSBase o)
+//     [Public Method] public void retainAll( Collection<COSBase> objectsList )
+//     [Public Method] public void set( int index, COSBase object )
+//     [Public Method] public void set( int index, COSObjectable object )
+//     [Public Method] public void setFloatArray( float[] value )
+//     [Public Method] public void setString( int index, String string )
+//     [Public Method] public List<String> toCOSNameStringList()
+//     [Public Method] public List<Float> toCOSNumberFloatList()
+//     [Public Method] public List<Integer> toCOSNumberIntegerList()
+//     [Public Method] public List<String> toCOSStringStringList()
+//     [Public Method] public float[] toFloatArray()
+//   Class: COSArrayList
+//     [Public Method] public boolean add(E o)
+//     [Public Method] public void add(int index, E element)
+//     [Public Method] public boolean addAll(Collection<? extends E> c)
+//     [Public Method] public boolean addAll(int index, Collection<? extends E> c)
+//     [Public Method] public void clear()
+//     [Public Static Method] public static COSArray converterToCOSArray(List<?> cosObjectableList)
+//     [Public Method] public int lastIndexOf(Object o)
+//     [Public Method] public boolean remove(Object o)
+//     [Public Method] public E remove(int index)
+//     [Public Method] public boolean removeAll(Collection<?> c)
+//     [Public Method] public boolean retainAll(Collection<?> c)
+//     [Public Method] public E set(int index, E element)
+//     [Public Generic Method] public <X>X[] toArray(X[] a)
+//   Class: COSDocument
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public COSStream createCOSStream()
+//     [Public Method] public COSStream createCOSStream(COSDictionary dictionary, long startPosition,
+            long streamLength) throws IOException
+//     [Public Method] public COSDictionary getLinearizedDictionary()
+//     [Public Method] public List<COSObject> getObjectsByType(COSName type1, COSName type2)
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSWriter
+//     [Public Method] public void doWriteObject(COSObjectKey key, COSBase obj) throws IOException
+//     [Public Method] public void doWriteObject( COSBase obj ) throws IOException
+//     [Public Method] public void visitFromArray(COSArray array) throws IOException
+//     [Public Method] public void visitFromDictionary(COSDictionary obj) throws IOException
+//     [Public Method] public void visitFromDocument(COSDocument doc) throws IOException
+//     [Public Method] public void visitFromStream(COSStream obj) throws IOException
+//     [Public Method] public void visitFromString(COSString obj) throws IOException
+//     [Public Method] public void write(COSDocument doc) throws IOException
+//     [Public Method] public void write(PDDocument doc, SignatureInterface signInterface) throws IOException
+//     [Public Method] public void write(FDFDocument doc) throws IOException
+//     [Public Method] public void writeExternalSignature(byte[] cmsSignature) throws IOException
+//     [Public Method] public void writeReference(COSBase obj) throws IOException
+//   Class: PDAcroForm
+//     [Public Method] public FDFDocument exportFDF() throws IOException
+//     [Public Method] public void flatten() throws IOException
+//     [Public Method] public void flatten(List<PDField> fields, boolean refreshAppearances) throws IOException
+//     [Public Method] public List<PDField> getCalcOrder()
+//     [Public Method] public void importFDF(FDFDocument fdf) throws IOException
+//     [Public Method] public void refreshAppearances() throws IOException
+//     [Public Method] public void refreshAppearances(List<PDField> fields) throws IOException
+//     [Public Method] public void setCacheFields(boolean cache)
+//   Class: PDAnnotation
+//     [Public Static Method] public static PDAnnotation createAnnotation(COSBase base) throws IOException
+//     [Public Method] public COSArray getBorder()
+//     [Public Method] public PDAppearanceStream getNormalAppearanceStream()
+//     [Public Method] public PDRectangle getRectangle()
+//   Class: PDAnnotationWidget
+//     [Public Method] public void setHighlightingMode(String highlightingMode)
+//     [Public Method] public void setParent(PDTerminalField field)
+//   Class: PDDocumentCatalog
+//     [Public Method] public void addOutputIntent(PDOutputIntent outputIntent)
+//     [Public Method] public PDPageDestination findNamedDestinationPage(PDNamedDestination namedDest)
+            throws IOException
+//     [Public Method] public PDAcroForm getAcroForm(PDDocumentFixup acroFormFixup)
+//     [Public Method] public PDDocumentCatalogAdditionalActions getActions()
+//     [Public Method] public PDDestinationOrAction getOpenAction() throws IOException
+//     [Public Method] public List<PDOutputIntent> getOutputIntents()
+//     [Public Method] public PageLayout getPageLayout()
+//     [Public Method] public PageMode getPageMode()
+//     [Public Method] public List<PDThread> getThreads()
+//     [Public Method] public void setOCProperties(PDOptionalContentProperties ocProperties)
+//     [Public Method] public void setOutputIntents(List<PDOutputIntent> outputIntents)
+//   Class: PDField
+//     [Public Method] public String getFullyQualifiedName()
+//     [Public Method] public void setPartialName(String name)
+//   Class: PDPage
+//     [Public Method] public PDPageAdditionalActions getActions()
+//     [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+//     [Public Method] public Iterator<PDStream> getContentStreams()
+//     [Public Method] public InputStream getContents() throws IOException
+//     [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+//     [Public Method] public PDRectangle getCropBox()
+//     [Public Method] public PDRectangle getMediaBox()
+//     [Public Method] public PDResources getResources()
+//     [Public Method] public int getRotation()
+//     [Public Method] public List<PDThreadBead> getThreadBeads()
+//     [Public Method] public List<PDViewportDictionary> getViewports()
+//     [Public Method] public boolean hasContents()
+//     [Public Method] public void removePageResourceFromCache()
+//     [Public Method] public void setArtBox(PDRectangle artBox)
+//     [Public Method] public void setBleedBox(PDRectangle bleedBox)
+//     [Public Method] public void setCropBox(PDRectangle cropBox)
+//     [Public Method] public void setMediaBox(PDRectangle mediaBox)
+//     [Public Method] public void setResources(PDResources resources)
+//     [Public Method] public void setTrimBox(PDRectangle trimBox)
+//     [Public Method] public void setUserUnit(float userUnit)
+//     [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+//   Class: PDPageTree
+//     [Public Method] public void add(PDPage page)
+//     [Public Method] public PDPage get(int index)
+//     [Public Static Method] public static COSBase getInheritableAttribute(COSDictionary node, COSName key)
+//     [Public Method] public int indexOf(PDPage page)
+//     [Public Method] public void insertAfter(PDPage newPage, PDPage prevPage)
+//     [Public Method] public void insertBefore(PDPage newPage, PDPage nextPage)
+//     [Public Method] public void remove(int index)
+//   Class: PDSignature
+//     [Public Method] public int[] getByteRange()
+//     [Public Method] public byte[] getContents()
+//     [Public Method] public byte[] getContents(InputStream pdfFile) throws IOException
+//     [Public Method] public byte[] getContents(byte[] pdfFile) throws IOException
+//     [Public Method] public PDPropBuild getPropBuild()
+//     [Public Method] public void setByteRange(int[] range)
+//   Class: SignatureOptions
+//     [Public Method] public void close() throws IOException
+
+
+Generate the corrected test class now:

@@ -1,0 +1,137 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.pdmodel.font.PDCIDFontType2
+
+TEST METHODS:
+1. testCodeToGID_HappyPath
+   Scenario: Verifies that the method returns the correct GID for a valid character code when the font is not embedded.
+   Setup: PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+   Method calls: int gid = instance.codeToGID(code);
+   Assertions: Assertions.assertEquals(expectedGID, gid);
+
+2. testCodeToGID_EmbeddedFont
+   Scenario: Verifies that the method returns the correct GID for a valid character code when the font is embedded.
+   Setup: PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+   Method calls: int gid = instance.codeToGID(code);
+   Assertions: Assertions.assertEquals(expectedGID, gid);
+
+3. testCodeToGID_NoMapping
+   Scenario: Verifies that the method throws an IOException when there is no mapping for the given character code.
+   Setup: PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+   Method calls: Assertions.assertThrows(IOException.class, () -> instance.codeToGID(invalidCode));
+   Assertions: Assertions.assertThrows(IOException.class, () -> instance.codeToGID(invalidCode));
+
+=== METHOD UNDER TEST ===
+Signature: public int codeToGID(int code) throws IOException
+
+Implementation:
+{
+        if (!isEmbedded)
+        {
+            // The conforming reader shall select glyphs by translating characters from the
+            // encoding specified by the predefined CMap to one of the encodings in the TrueType
+            // font's 'cmap' table. The means by which this is accomplished are implementation-
+            // dependent.
+            // omit the CID2GID mapping if the embedded font is replaced by an external font
+            String name = getName();
+            if (cid2gid != null && !isDamaged && name != null && name.equals(ttf.getName()))
+            {
+                // Acrobat allows non-embedded GIDs - todo: can we find a test PDF for this?
+                // PDFBOX-5612: should happen only if it's really the same font
+                // this is not perfect, we may have to improve this because some identical fonts
+                // have different names
+                LOG.warn("Using non-embedded GIDs in font " + getName());
+                int cid = codeToCID(code);
+                if (cid < cid2gid.length)
+                {
+                    return cid2gid[cid];
+                }
+                else
+                {
+                    return 0;
+                }
+            }
+            else
+            {
+                // fallback to the ToUnicode CMap, test with PDFBOX-1422 and PDFBOX-2560
+                String unicode = parent.toUnicode(code);
+                if (unicode == null)
+                {
+                    if (!noMapping.contains(code))
+                    {
+                        // we keep track of which warnings have been issued, so we don't log multiple times
+                        noMapping.add(code);
+                        LOG.warn("Failed to find a character mapping for " + code + " in " + getName());
+                    }
+                    // Acrobat is willing to use the CID as a GID, even when the font isn't embedded
+                    // see PDFBOX-2599
+                    return codeToCID(code);
+                }
+                else if (unicode.length() > 1)
+                {
+                    LOG.warn("Trying to map multi-byte character using 'cmap', result will be poor");
+                }
+
+                // a non-embedded font always has a cmap (otherwise FontMapper won't load it)
+                return cmap.getGlyphId(unicode.codePointAt(0));
+            }
+        }
+        else
+        {
+            // If the TrueType font program is embedded, the Type 2 CIDFont dictionary shall contain
+            // a CIDToGIDMap entry that maps CIDs to the glyph indices for the appropriate glyph
+            // descriptions in that font program.
+
+            int cid = codeToCID(code);
+            if (cid2gid != null)
+            {
+                // use CIDToGIDMap
+                if (cid < cid2gid.length)
+                {
+                    return cid2gid[cid];
+                }
+                else
+                {
+                    return 0;
+                }
+            }
+            else
+            {
+                // "Identity" is the default for CFF-based OpenTypeFonts
+                if (otf != null && otf.isPostScript())
+                {
+                    return cid;
+                }
+                // "Identity" is the default for TrueTypeFonts if the CID is within the range
+                return cid < ttf.getNumberOfGlyphs() ? cid : 0;
+            }
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDCIDFontType2_codeToGID_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

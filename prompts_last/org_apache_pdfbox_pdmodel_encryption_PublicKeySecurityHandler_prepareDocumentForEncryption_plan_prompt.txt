@@ -1,0 +1,240 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public void prepareDocumentForEncryption(PDDocument doc) throws IOException
+Javadoc: /**
+     * Prepare the document for encryption.
+     *
+     * @param doc The document that will be encrypted.
+     *
+     * @throws IOException If there is an error while encrypting.
+     */
+
+Implementation:
+{
+        try
+        {
+            PDEncryption dictionary = doc.getEncryption();
+            if (dictionary == null)
+            {
+                dictionary = new PDEncryption();
+            }
+
+            dictionary.setFilter(FILTER);
+            dictionary.setLength(getKeyLength());
+            int version = computeVersionNumber();
+            dictionary.setVersion(version);
+
+            // remove CF, StmF, and StrF entries that may be left from a previous encryption
+            dictionary.removeV45filters();
+
+            // create the 20 bytes seed
+            byte[] seed = new byte[20];
+
+            KeyGenerator key;
+            try
+            {
+                key = KeyGenerator.getInstance("AES");
+            }
+            catch (NoSuchAlgorithmException e)
+            {
+                // should never happen
+                throw new RuntimeException(e);
+            }
+
+            key.init(192, new SecureRandom());
+            SecretKey sk = key.generateKey();
+
+            // create the 20 bytes seed
+            System.arraycopy(sk.getEncoded(), 0, seed, 0, 20);
+
+            byte[][] recipientsFields = computeRecipientsField(seed);
+
+            int shaInputLength = seed.length;
+
+            for (byte[] field : recipientsFields)
+            {
+                shaInputLength += field.length;
+            }
+
+            byte[] shaInput = new byte[shaInputLength];
+
+            System.arraycopy(seed, 0, shaInput, 0, 20);
+
+            int shaInputOffset = 20;
+
+            for (byte[] recipientsField : recipientsFields)
+            {
+                System.arraycopy(recipientsField, 0, shaInput, shaInputOffset, recipientsField.length);
+                shaInputOffset += recipientsField.length;
+            }
+
+            byte[] mdResult;
+            switch (version)
+            {
+                case 4:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV2, recipientsFields);
+                    break;
+                case 5:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA256().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV3, recipientsFields);
+                    break;
+                default:
+                    dictionary.setSubFilter(SUBFILTER4);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    dictionary.setRecipients(recipientsFields);
+                    break;
+            }
+
+            setEncryptionKey(new byte[getKeyLength() / 8]);
+            System.arraycopy(mdResult, 0, getEncryptionKey(), 0, getKeyLength() / 8);
+
+            doc.setEncryptionDictionary(dictionary);
+            doc.getDocument().setEncryptionDictionary(dictionary.getCOSObject());
+        }
+        catch(GeneralSecurityException e)
+        {
+            throw new IOException(e);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.math.BigInteger
+//   import java.security.AlgorithmParameterGenerator
+//   import java.security.AlgorithmParameters
+//   import java.security.GeneralSecurityException
+//   import java.security.InvalidKeyException
+//   import java.security.KeyStoreException
+//   import java.security.NoSuchAlgorithmException
+//   import java.security.PrivateKey
+//   import java.security.Provider
+//   import java.security.SecureRandom
+//   import java.security.cert.CertificateEncodingException
+//   import java.security.cert.X509Certificate
+//   import java.util.Collection
+//   import java.util.Iterator
+//   import javax.crypto.BadPaddingException
+//   import javax.crypto.Cipher
+//   import javax.crypto.IllegalBlockSizeException
+//   import javax.crypto.KeyGenerator
+//   import javax.crypto.NoSuchPaddingException
+//   import javax.crypto.SecretKey
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.bouncycastle.asn1.ASN1Encoding
+//   import org.bouncycastle.asn1.ASN1InputStream
+//   import org.bouncycastle.asn1.ASN1ObjectIdentifier
+//   import org.bouncycastle.asn1.ASN1Primitive
+//   import org.bouncycastle.asn1.ASN1Set
+//   import org.bouncycastle.asn1.DEROctetString
+//   import org.bouncycastle.asn1.DERSet
+//   import org.bouncycastle.asn1.cms.ContentInfo
+//   import org.bouncycastle.asn1.cms.EncryptedContentInfo
+//   import org.bouncycastle.asn1.cms.EnvelopedData
+//   import org.bouncycastle.asn1.cms.IssuerAndSerialNumber
+//   import org.bouncycastle.asn1.cms.KeyTransRecipientInfo
+//   import org.bouncycastle.asn1.cms.RecipientIdentifier
+//   import org.bouncycastle.asn1.cms.RecipientInfo
+//   import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+//   import org.bouncycastle.asn1.x509.AlgorithmIdentifier
+//   import org.bouncycastle.asn1.x509.TBSCertificate
+//   import org.bouncycastle.cert.X509CertificateHolder
+//   import org.bouncycastle.cms.CMSEnvelopedData
+//   import org.bouncycastle.cms.CMSException
+//   import org.bouncycastle.cms.KeyTransRecipientId
+//   import org.bouncycastle.cms.RecipientId
+//   import org.bouncycastle.cms.RecipientInformation
+//   import org.bouncycastle.cms.jcajce.JceKeyTransEnvelopedRecipient
+//   import org.bouncycastle.util.Arrays
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: PDDocument
+    [Public Method] public void addPage(PDPage page)
+    [Public Method] public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+    [Public Method] public void close() throws IOException
+    [Public Method] public AccessPermission getCurrentAccessPermission()
+    [Public Method] public PDDocumentInformation getDocumentInformation()
+    [Public Method] public PDEncryption getEncryption()
+    [Public Method] public PDSignature getLastSignatureDictionary()
+    [Public Method] public List<PDSignatureField> getSignatureFields()
+    [Public Method] public float getVersion()
+    [Public Method] public PDPage importPage(PDPage page) throws IOException
+    [Public Method] public void protect(ProtectionPolicy policy) throws IOException
+    [Public Method] public void save(File file, CompressParameters compressParameters) throws IOException
+    [Public Method] public void save(OutputStream output, CompressParameters compressParameters)
+            throws IOException
+    [Public Method] public void saveIncremental(OutputStream output) throws IOException
+    [Public Method] public void saveIncremental(OutputStream output, Set<COSDictionary> objectsToWrite) throws IOException
+    [Public Method] public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+    [Public Method] public void setVersion(float newVersion)
+  Class: PDEncryption
+    [Public Method] public PDCryptFilterDictionary getCryptFilterDictionary(COSName cryptFilterName)
+    [Public Method] public byte[] getOwnerEncryptionKey() throws IOException
+    [Public Method] public byte[] getOwnerKey() throws IOException
+    [Public Method] public byte[] getPerms() throws IOException
+    [Public Method] public SecurityHandler<ProtectionPolicy> getSecurityHandler() throws IOException
+    [Public Method] public byte[] getUserEncryptionKey() throws IOException
+    [Public Method] public byte[] getUserKey() throws IOException
+    [Public Method] public void removeV45filters()
+    [Public Method] public void setCryptFilterDictionary(COSName cryptFilterName, PDCryptFilterDictionary cryptFilterDictionary)
+    [Public Method] public void setRecipients(byte[][] recipients) throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PublicKeySecurityHandler instance = new PublicKeySecurityHandler();
+
+Parameter 1: PDDocument doc
+  Strategy: constructor
+  Construction: PDDocument doc = new PDDocument();
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

@@ -1,0 +1,93 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDDocument_addSignature_Test {
+
+    @Test
+    public void addSignatureThrowsIllegalStateExceptionWhenCalledTwice() throws IOException {
+        PDDocument doc = new PDDocument();
+        doc.addPage(new PDPage());
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        doc.addSignature(sigObject, signatureInterface, options); // First call to set signatureAdded = true
+        Assertions.assertThrows(IllegalStateException.class, () -> doc.addSignature(sigObject, signatureInterface, options));
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureThrowsIllegalStateExceptionForEmptyDocument() throws IOException {
+        PDDocument doc = new PDDocument(); // Document with no pages
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        Assertions.assertThrows(IllegalStateException.class, () -> doc.addSignature(sigObject, signatureInterface, options));
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureCreatesNewSignatureFieldAndAcroForm() throws IOException {
+        PDDocument doc = new PDDocument();
+        doc.addPage(new PDPage());
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        doc.addSignature(sigObject, signatureInterface, options);
+        PDDocumentCatalog catalog = doc.getDocumentCatalog();
+        Assertions.assertNotNull(catalog);
+        PDAcroForm acroForm = catalog.getAcroForm(null);
+        Assertions.assertNotNull(acroForm);
+        PDPage page = doc.getPages().get(0);
+        List<PDAnnotation> annotations = page.getAnnotations(null); // Use allowed getAnnotations(AnnotationFilter)
+        Assertions.assertFalse(annotations.isEmpty());
+        Assertions.assertEquals(1, annotations.size());
+        Assertions.assertEquals(SignatureOptions.DEFAULT_SIGNATURE_SIZE, sigObject.getContents().length);
+        PDAnnotationWidget widget = (PDAnnotationWidget) annotations.get(0);
+        // Cannot assert on widget.isPrinted() or widget.getPage() as these methods are hallucinated.
+        doc.close();
+    }
+}

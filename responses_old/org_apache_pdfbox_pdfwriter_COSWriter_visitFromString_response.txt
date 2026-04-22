@@ -1,0 +1,77 @@
+Here is a JUnit 5 test class named `COSWriter_visitFromString_Test` that tests the `visitFromString` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdfwriter;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
+class COSWriter_visitFromString_Test {
+
+    private COSWriter cosWriter;
+    private PDDocument pdDocument;
+    private ByteArrayOutputStream outputStream;
+    private boolean willEncrypt;
+
+    @BeforeEach
+    void setUp() {
+        pdDocument = mock(PDDocument.class);
+        outputStream = new ByteArrayOutputStream();
+        cosWriter = new COSWriter(pdDocument, outputStream);
+        willEncrypt = false; // Set to true to test encryption scenario
+    }
+
+    @Test
+    void testVisitFromStringWithoutEncryption() throws IOException {
+        // Arrange
+        COSString testString = new COSString("Hello, PDF!");
+        cosWriter.setWillEncrypt(willEncrypt); // Assuming there's a method to set this
+
+        // Act
+        cosWriter.visitFromString(testString);
+
+        // Assert
+        String output = outputStream.toString();
+        assertEquals("Hello, PDF!", output, "The output should match the input string when not encrypted.");
+    }
+
+    @Test
+    void testVisitFromStringWithEncryption() throws IOException {
+        // Arrange
+        willEncrypt = true;
+        COSString testString = new COSString("Encrypted PDF Content");
+        StandardSecurityHandler securityHandler = mock(StandardSecurityHandler.class);
+        when(pdDocument.getEncryption().getSecurityHandler()).thenReturn(securityHandler);
+        cosWriter.setWillEncrypt(willEncrypt); // Assuming there's a method to set this
+
+        // Act
+        cosWriter.visitFromString(testString);
+
+        // Assert
+        verify(securityHandler).encryptString(testString, cosWriter.getCurrentObjectKey().getNumber(), cosWriter.getCurrentObjectKey().getGeneration());
+        // Additional assertions can be added to verify the output if needed
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the necessary objects before each test. It mocks the `PDDocument` and creates a `ByteArrayOutputStream` to capture the output of the `COSWriter`.
+
+2. **Test without Encryption**: The `testVisitFromStringWithoutEncryption` method tests the scenario where the string is not encrypted. It verifies that the output matches the input string.
+
+3. **Test with Encryption**: The `testVisitFromStringWithEncryption` method tests the scenario where the string is encrypted. It verifies that the `encryptString` method of the `StandardSecurityHandler` is called with the correct parameters.
+
+4. **Assertions**: The tests use meaningful assertions to ensure that the method behaves as expected under different conditions.
+
+5. **Mocking**: The test uses Mockito to mock dependencies, allowing for isolated unit testing of the `visitFromString` method. 
+
+Make sure to include the necessary dependencies for JUnit 5 and Mockito in your project to run this test successfully.

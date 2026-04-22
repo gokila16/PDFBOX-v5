@@ -1,0 +1,58 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PageDrawer_showAnnotation_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.rendering
+
+// Method Signature:
+public void showAnnotation(PDAnnotation annotation) throws IOException
+
+// Method Implementation:
+{
+        lastClips = null;
+
+        if (shouldSkipAnnotation(annotation))
+        {
+            return;
+        }
+
+        //TODO support NoZoom, example can be found in p5 of PDFBOX-2348
+        PDAppearanceDictionary appearance = annotation.getAppearance();
+        if (appearance == null || appearance.getNormalAppearance() == null)
+        {
+            annotation.constructAppearances(renderer.document);
+        }
+        if (annotation.isNoRotate() && getCurrentPage().getRotation() != 0)
+        {
+            appearance = annotation.getAppearance();
+            if (appearance != null && appearance.getNormalAppearance() != null &&
+                appearance.getNormalAppearance().isStream() &&
+                hasTransparency(appearance.getNormalAppearance().getAppearanceStream()))
+            {
+                // PDFBOX-4744: avoid appearances with transparency groups until we have fixed
+                // the rendering. A real solution should probably be
+                // in PDFStreamEngine.processAnnotation().
+                annotation.constructAppearances();
+            }
+            PDRectangle rect = annotation.getRectangle();
+            AffineTransform savedTransform = graphics.getTransform();
+            // "The upper-left corner of the annotation remains at the same point in
+            //  default user space; the annotation pivots around that point."
+            graphics.rotate(Math.toRadians(getCurrentPage().getRotation()),
+                    rect.getLowerLeftX(), rect.getUpperRightY());
+            super.showAnnotation(annotation);
+            graphics.setTransform(savedTransform);
+            annotation.setAppearance(appearance); // restore
+        }
+        else
+        {
+            super.showAnnotation(annotation);
+        }
+    }
+
+Now generate the JUnit 5 test:

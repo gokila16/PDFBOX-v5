@@ -1,0 +1,100 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- java.util.ArrayList
+- java.util.List
+- org.apache.pdfbox.contentstream.operator.MissingOperandException
+- org.apache.pdfbox.contentstream.operator.Operator
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSNumber
+- org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- org.apache.pdfbox.pdmodel.graphics.color.PDPattern
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. processWithValidArguments
+   Scenario: Verifies that the method processes valid arguments correctly.
+   Setup: 
+     - Operator operator = Operator.getOperator("test");
+     - List<COSBase> arguments = new ArrayList<>();
+     - arguments.add(COSNumber.get("1.0"));
+     - arguments.add(COSNumber.get("0.5"));
+   Method calls: 
+     - receiver.process(operator, arguments);
+   Assertions: 
+     - Assertions.assertNotNull(receiver.getColor()); // Assuming getColor() returns the PDColor set by process.
+
+2. processWithMissingOperands
+   Scenario: Verifies that the method throws MissingOperandException when there are not enough arguments.
+   Setup: 
+     - Operator operator = Operator.getOperator("test");
+     - List<COSBase> arguments = new ArrayList<>();
+     - arguments.add(COSNumber.get("1.0")); // Assuming colorSpace requires more than 1 component.
+   Method calls: 
+     - assertThrows(MissingOperandException.class, () -> receiver.process(operator, arguments));
+   Assertions: 
+     - Assertions.assertThrows(MissingOperandException.class, () -> receiver.process(operator, arguments));
+
+3. processWithInvalidArgumentTypes
+   Scenario: Verifies that the method sets an invalid color when argument types are incorrect.
+   Setup: 
+     - Operator operator = Operator.getOperator("test");
+     - List<COSBase> arguments = new ArrayList<>();
+     - arguments.add(new COSBase() {}); // Adding an invalid type.
+   Method calls: 
+     - receiver.process(operator, arguments);
+   Assertions: 
+     - Assertions.assertArrayEquals(new float[0], receiver.getColor().getComponents()); // Assuming setColor sets an empty color.
+
+=== METHOD UNDER TEST ===
+Signature: public void process(Operator operator, List<COSBase> arguments) throws IOException
+
+Implementation:
+{
+        PDColorSpace colorSpace = getColorSpace();
+        if (!(colorSpace instanceof PDPattern))
+        {
+            if (arguments.size() < colorSpace.getNumberOfComponents())
+            {
+                throw new MissingOperandException(operator, arguments);
+            }
+            if (!checkArrayTypesClass(arguments, COSNumber.class))
+            {
+                // PDFBOX-5851: set an invalid color because Pattern colorspace is missing
+                // this will produce transparency in PageDrawer
+                setColor(new PDColor(new float[0], null));
+                return;
+            }
+        }
+        COSArray array = new COSArray();
+        array.addAll(arguments);
+        setColor(new PDColor(array, colorSpace));
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: SetColor_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator.color
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

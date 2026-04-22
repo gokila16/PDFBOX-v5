@@ -1,0 +1,189 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (dict.getInt(COSName.MCID) > -1 && dict.size() == 1)` → true path (simplified notation for MCID)
+Branch 2: `if (dict.getInt(COSName.MCID) > -1 && dict.size() == 1)` → false path (standard notation for property list)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.io.InputStream
+- import java.nio.charset.StandardCharsets
+- import java.util.Map
+- import java.util.regex.Matcher
+- import java.util.regex.Pattern
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.PDPage
+- import org.apache.pdfbox.pdmodel.PDPageContentStream
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.common.PDStream
+- import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. beginMarkedContentWithMcidAndSingleEntry
+   Scenario: Verifies that the method writes the simplified notation when the property list contains only an MCID with a positive value.
+   Covers branches: Branch 1
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     COSName tag = COSName.getPDFName("test");
+     COSDictionary dict = new COSDictionary();
+     dict.setItem(COSName.MCID, COSInteger.get(10));
+     PDPropertyList propertyList = PDPropertyList.create(dict);
+   Method calls:
+     instance.beginMarkedContent(tag, propertyList);
+     instance.close();
+   Assertions:
+     PDStream contentStream = _page_instance.getContentStream();
+     InputStream is = contentStream.createInputStream();
+     String content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+     Assertions.assertEquals("/test <</MCID 10>> BDC\n", content);
+     _doc_instance.close();
+
+2. beginMarkedContentWithMcidAndMultipleEntries
+   Scenario: Verifies that the method writes the standard notation when the property list contains an MCID but also other entries (size > 1).
+   Covers branches: Branch 2
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     COSName tag = COSName.getPDFName("test");
+     COSDictionary dict = new COSDictionary();
+     dict.setItem(COSName.MCID, COSInteger.get(20));
+     COSName otherKey = COSName.getPDFName("OtherKey");
+     COSName otherValue = COSName.getPDFName("OtherValue");
+     dict.setItem(otherKey, otherValue);
+     PDPropertyList propertyList = PDPropertyList.create(dict);
+   Method calls:
+     instance.beginMarkedContent(tag, propertyList);
+     instance.close();
+   Assertions:
+     PDStream contentStream = _page_instance.getContentStream();
+     InputStream is = contentStream.createInputStream();
+     String content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+     Pattern pattern = Pattern.compile("/test (/P\\d+) BDC\\n");
+     Matcher matcher = pattern.matcher(content);
+     Assertions.assertTrue(matcher.find(), "Content should match pattern for standard notation.");
+     String resourceName = matcher.group(1);
+     PDResources resources = _page_instance.getResources();
+     Map<String, PDPropertyList> properties = resources.getProperties();
+     Assertions.assertTrue(properties.containsKey(resourceName.substring(1)), "Resources should contain the added property list.");
+     PDPropertyList addedPropertyList = properties.get(resourceName.substring(1));
+     COSDictionary addedDict = addedPropertyList.getCOSObject();
+     Assertions.assertNotNull(addedDict, "Added dictionary should not be null.");
+     Assertions.assertEquals(COSInteger.get(20).intValue(), addedDict.getInt(COSName.MCID), "MCID in added dictionary should match.");
+     Assertions.assertEquals(otherValue, addedDict.getCOSName(otherKey), "OtherKey in added dictionary should match.");
+     _doc_instance.close();
+
+3. beginMarkedContentWithEmptyPropertyList
+   Scenario: Verifies that the method writes the standard notation when the property list is empty (size = 0).
+   Covers branches: Branch 2
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     COSName tag = COSName.getPDFName("test");
+     COSDictionary dict = new COSDictionary(); // Empty dictionary
+     PDPropertyList propertyList = PDPropertyList.create(dict);
+   Method calls:
+     instance.beginMarkedContent(tag, propertyList);
+     instance.close();
+   Assertions:
+     PDStream contentStream = _page_instance.getContentStream();
+     InputStream is = contentStream.createInputStream();
+     String content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+     Pattern pattern = Pattern.compile("/test (/P\\d+) BDC\\n");
+     Matcher matcher = pattern.matcher(content);
+     Assertions.assertTrue(matcher.find(), "Content should match pattern for standard notation.");
+     String resourceName = matcher.group(1);
+     PDResources resources = _page_instance.getResources();
+     Map<String, PDPropertyList> properties = resources.getProperties();
+     Assertions.assertTrue(properties.containsKey(resourceName.substring(1)), "Resources should contain the added property list.");
+     PDPropertyList addedPropertyList = properties.get(resourceName.substring(1));
+     COSDictionary addedDict = addedPropertyList.getCOSObject();
+     Assertions.assertNotNull(addedDict, "Added dictionary should not be null.");
+     // An empty dictionary will return 0 for getInt(MCID), which is > -1, but size is 0, so it goes to else.
+     Assertions.assertEquals(0, addedDict.getInt(COSName.MCID), "MCID in added dictionary should be 0 (default for non-existent).");
+     _doc_instance.close();
+
+4. beginMarkedContentWithNegativeMcid
+   Scenario: Verifies that the method writes the standard notation when the property list contains an MCID with a negative value (MCID <= -1).
+   Covers branches: Branch 2
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+     COSName tag = COSName.getPDFName("test");
+     COSDictionary dict = new COSDictionary();
+     dict.setItem(COSName.MCID, COSInteger.get(-5));
+     PDPropertyList propertyList = PDPropertyList.create(dict);
+   Method calls:
+     instance.beginMarkedContent(tag, propertyList);
+     instance.close();
+   Assertions:
+     PDStream contentStream = _page_instance.getContentStream();
+     InputStream is = contentStream.createInputStream();
+     String content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+     Pattern pattern = Pattern.compile("/test (/P\\d+) BDC\\n");
+     Matcher matcher = pattern.matcher(content);
+     Assertions.assertTrue(matcher.find(), "Content should match pattern for standard notation.");
+     String resourceName = matcher.group(1);
+     PDResources resources = _page_instance.getResources();
+     Map<String, PDPropertyList> properties = resources.getProperties();
+     Assertions.assertTrue(properties.containsKey(resourceName.substring(1)), "Resources should contain the added property list.");
+     PDPropertyList addedPropertyList = properties.get(resourceName.substring(1));
+     COSDictionary addedDict = addedPropertyList.getCOSObject();
+     Assertions.assertNotNull(addedDict, "Added dictionary should not be null.");
+     Assertions.assertEquals(COSInteger.get(-5).intValue(), addedDict.getInt(COSName.MCID), "MCID in added dictionary should match.");
+     _doc_instance.close();
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test beginMarkedContentWithMcidAndSingleEntry
+- Branch 2: covered by test beginMarkedContentWithMcidAndMultipleEntries, beginMarkedContentWithEmptyPropertyList, beginMarkedContentWithNegativeMcid
+
+=== METHOD UNDER TEST ===
+Signature: public void beginMarkedContent(COSName tag, PDPropertyList propertyList) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDAbstractContentStream_beginMarkedContent_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDAbstractContentStream_beginMarkedContent_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDAbstractContentStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDAbstractContentStream` (e.g. `PDAbstractContentStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

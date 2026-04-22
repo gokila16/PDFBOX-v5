@@ -1,0 +1,115 @@
+Here is a JUnit 5 test class named `DrawObject_process_Test` that tests the `process` method as specified. The test covers typical usage scenarios, including cases where operands are empty, where the operand is not a `COSName`, and where the `XObject` is either missing or of a specific type.
+
+```java
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup;
+import org.apache.pdfbox.pdmodel.graphics.PDFGraphicsStreamEngine;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class DrawObject_process_Test {
+
+    private DrawObject drawObject;
+    private PDFGraphicsStreamEngine graphicsStreamEngine;
+
+    @BeforeEach
+    void setUp() {
+        drawObject = new DrawObject();
+        graphicsStreamEngine = mock(PDFGraphicsStreamEngine.class);
+        drawObject.setGraphicsContext(graphicsStreamEngine); // Assuming there's a method to set the context
+    }
+
+    @Test
+    void testProcess_EmptyOperands_ShouldThrowMissingOperandException() {
+        Operator operator = new Operator("Do");
+        List<COSBase> operands = Collections.emptyList();
+
+        Exception exception = assertThrows(MissingOperandException.class, () -> {
+            drawObject.process(operator, operands);
+        });
+
+        assertEquals("Missing operand for operator: Do", exception.getMessage());
+    }
+
+    @Test
+    void testProcess_NonCOSNameOperand_ShouldReturnWithoutProcessing() throws IOException {
+        Operator operator = new Operator("Do");
+        List<COSBase> operands = List.of(mock(COSBase.class)); // Non-COSName operand
+
+        drawObject.process(operator, operands);
+        // No exception should be thrown, and nothing should be processed
+        verify(graphicsStreamEngine, never()).getResources();
+    }
+
+    @Test
+    void testProcess_MissingXObject_ShouldThrowMissingResourceException() {
+        Operator operator = new Operator("Do");
+        COSName objectName = COSName.getPDFName("image1");
+        List<COSBase> operands = List.of(objectName);
+
+        when(graphicsStreamEngine.getResources().getXObject(objectName)).thenReturn(null);
+
+        Exception exception = assertThrows(MissingResourceException.class, () -> {
+            drawObject.process(operator, operands);
+        });
+
+        assertEquals("Missing XObject: image1", exception.getMessage());
+    }
+
+    @Test
+    void testProcess_PDImageXObject_ShouldDrawImage() throws IOException {
+        Operator operator = new Operator("Do");
+        COSName objectName = COSName.getPDFName("image1");
+        List<COSBase> operands = List.of(objectName);
+        PDImageXObject imageXObject = mock(PDImageXObject.class);
+        
+        when(graphicsStreamEngine.getResources().getXObject(objectName)).thenReturn(imageXObject);
+        when(imageXObject.isStencil()).thenReturn(false);
+        when(graphicsStreamEngine.isShouldProcessColorOperators()).thenReturn(true);
+
+        drawObject.process(operator, operands);
+
+        verify(graphicsStreamEngine).drawImage(imageXObject);
+    }
+
+    @Test
+    void testProcess_PDFormXObject_ShouldShowForm() throws IOException {
+        Operator operator = new Operator("Do");
+        COSName objectName = COSName.getPDFName("form1");
+        List<COSBase> operands = List.of(objectName);
+        PDFormXObject formXObject = mock(PDFormXObject.class);
+        
+        when(graphicsStreamEngine.getResources().getXObject(objectName)).thenReturn(formXObject);
+        when(graphicsStreamEngine.getLevel()).thenReturn(1);
+
+        drawObject.process(operator, operands);
+
+        verify(graphicsStreamEngine).showForm(formXObject);
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DrawObject` instance and mocks the `PDFGraphicsStreamEngine`.
+2. **Test Cases**:
+   - **Empty Operands**: Verifies that a `MissingOperandException` is thrown when no operands are provided.
+   - **Non-COSName Operand**: Ensures that the method returns without processing if the operand is not a `COSName`.
+   - **Missing XObject**: Checks that a `MissingResourceException` is thrown when the `XObject` is not found.
+   - **PDImageXObject**: Tests that the image is drawn when a valid `PDImageXObject` is provided.
+   - **PDFormXObject**: Verifies that the form is shown when a valid `PDFormXObject` is provided.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

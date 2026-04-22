@@ -1,0 +1,168 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (numberOfFunctions == 1)` → `returnValues = functions[0].eval(input);` | `else` block (multiple or zero functions)
+Branch 2: `for (int i = 0; i < numberOfFunctions; i++)` loop (for multiple functions) → Loop entered (`numberOfFunctions > 1`) | Loop not entered (`numberOfFunctions == 0` or `numberOfFunctions == 1`)
+Branch 3: `for (int i = 0; i < returnValues.length; ++i)` loop (for clamping values) → Loop entered (`returnValues.length > 0`) | Loop not entered (`returnValues.length == 0`)
+Branch 4: `if (returnValues[i] < 0)` → `returnValues[i] = 0;` | `else if (returnValues[i] > 1)`
+Branch 5: `else if (returnValues[i] > 1)` → `returnValues[i] = 1;` | `(returnValues[i] >= 0 && returnValues[i] <= 1)` (value unchanged)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.IOException
+
+TEST METHODS:
+1. evalFunction_singleFunction_valuesWithinRange
+   Scenario: Verifies that when there is one function and its output values are within the [0, 1] range, they are returned unchanged.
+   Covers branches: Branch 1 (True), Branch 3 (Loop entered), Branch 4 (False), Branch 5 (False)
+   Setup: PDShading instance configured to return an array containing one PDFunction instance from `getFunctionsArray()`. This PDFunction instance's `eval(float[])` method is configured to return `new float[] {0.5f, 0.2f}`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {0.5f, 0.2f}, result, 0.001f);
+
+2. evalFunction_singleFunction_valuesBelowZero
+   Scenario: Verifies that when there is one function and its output values are below 0, they are clamped to 0.
+   Covers branches: Branch 1 (True), Branch 3 (Loop entered), Branch 4 (True), Branch 5 (False)
+   Setup: PDShading instance configured to return an array containing one PDFunction instance from `getFunctionsArray()`. This PDFunction instance's `eval(float[])` method is configured to return `new float[] {-0.5f, -0.2f}`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {0.0f, 0.0f}, result, 0.001f);
+
+3. evalFunction_singleFunction_valuesAboveOne
+   Scenario: Verifies that when there is one function and its output values are above 1, they are clamped to 1.
+   Covers branches: Branch 1 (True), Branch 3 (Loop entered), Branch 4 (False), Branch 5 (True)
+   Setup: PDShading instance configured to return an array containing one PDFunction instance from `getFunctionsArray()`. This PDFunction instance's `eval(float[])` method is configured to return `new float[] {1.5f, 1.2f}`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {1.0f, 1.0f}, result, 0.001f);
+
+4. evalFunction_singleFunction_mixedValues
+   Scenario: Verifies that when there is one function and its output values are mixed (below 0, within [0,1], above 1), they are clamped correctly.
+   Covers branches: Branch 1 (True), Branch 3 (Loop entered), Branch 4 (True), Branch 5 (True)
+   Setup: PDShading instance configured to return an array containing one PDFunction instance from `getFunctionsArray()`. This PDFunction instance's `eval(float[])` method is configured to return `new float[] {-0.5f, 0.5f, 1.5f}`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {0.0f, 0.5f, 1.0f}, result, 0.001f);
+
+5. evalFunction_multipleFunctions_valuesWithinRange
+   Scenario: Verifies that when there are multiple functions and their first output values are within the [0, 1] range, they are collected and returned unchanged.
+   Covers branches: Branch 1 (False), Branch 2 (Loop entered), Branch 3 (Loop entered), Branch 4 (False), Branch 5 (False)
+   Setup: PDShading instance configured to return an array containing two PDFunction instances from `getFunctionsArray()`. The first PDFunction's `eval(float[])` is configured to return `new float[] {0.5f, 0.9f}`. The second PDFunction's `eval(float[])` is configured to return `new float[] {0.2f, 0.1f}`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {0.5f, 0.2f}, result, 0.001f);
+
+6. evalFunction_multipleFunctions_valuesBelowZero
+   Scenario: Verifies that when there are multiple functions and their first output values are below 0, they are collected and clamped to 0.
+   Covers branches: Branch 1 (False), Branch 2 (Loop entered), Branch 3 (Loop entered), Branch 4 (True), Branch 5 (False)
+   Setup: PDShading instance configured to return an array containing two PDFunction instances from `getFunctionsArray()`. The first PDFunction's `eval(float[])` is configured to return `new float[] {-0.5f, 0.9f}`. The second PDFunction's `eval(float[])` is configured to return `new float[] {-0.2f, 0.1f}`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {0.0f, 0.0f}, result, 0.001f);
+
+7. evalFunction_multipleFunctions_valuesAboveOne
+   Scenario: Verifies that when there are multiple functions and their first output values are above 1, they are collected and clamped to 1.
+   Covers branches: Branch 1 (False), Branch 2 (Loop entered), Branch 3 (Loop entered), Branch 4 (False), Branch 5 (True)
+   Setup: PDShading instance configured to return an array containing two PDFunction instances from `getFunctionsArray()`. The first PDFunction's `eval(float[])` is configured to return `new float[] {1.5f, 0.9f}`. The second PDFunction's `eval(float[])` is configured to return `new float[] {1.2f, 0.1f}`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {1.0f, 1.0f}, result, 0.001f);
+
+8. evalFunction_multipleFunctions_mixedValues
+   Scenario: Verifies that when there are multiple functions and their first output values are mixed (below 0, within [0,1], above 1), they are collected and clamped correctly.
+   Covers branches: Branch 1 (False), Branch 2 (Loop entered), Branch 3 (Loop entered), Branch 4 (True), Branch 5 (True)
+   Setup: PDShading instance configured to return an array containing three PDFunction instances from `getFunctionsArray()`. Their `eval(float[])` methods are configured to return `new float[] {-0.5f, X}`, `new float[] {0.5f, Y}`, and `new float[] {1.5f, Z}` respectively.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {0.0f, 0.5f, 1.0f}, result, 0.001f);
+
+9. evalFunction_zeroFunctions
+   Scenario: Verifies that when there are no functions, an empty array is returned.
+   Covers branches: Branch 1 (False), Branch 2 (Loop not entered), Branch 3 (Loop not entered)
+   Setup: PDShading instance configured to return an empty array of PDFunction instances from `getFunctionsArray()`.
+   Method calls:
+     PDShading instance = new PDShading();
+     float[] input = new float[] {0.1f, 0.2f};
+     float[] result = instance.evalFunction(input);
+   Assertions:
+     Assertions.assertArrayEquals(new float[] {}, result);
+
+10. evalFunction_ioExceptionFromFunctionEval
+    Scenario: Verifies that an IOException thrown by a PDFunction's eval method is propagated.
+    Covers branches: Branch 1 (True, assuming 1 function), Branch 3 (Loop entered, but exception before clamping)
+    Setup: PDShading instance configured to return an array containing one PDFunction instance from `getFunctionsArray()`. This PDFunction instance's `eval(float[])` method is configured to throw an `IOException`.
+    Method calls:
+      PDShading instance = new PDShading();
+      float[] input = new float[] {0.1f, 0.2f};
+    Assertions:
+      Assertions.assertThrows(IOException.class, () -> instance.evalFunction(input));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test evalFunction_singleFunction_valuesWithinRange, evalFunction_multipleFunctions_valuesWithinRange, evalFunction_zeroFunctions
+- Branch 2: covered by test evalFunction_multipleFunctions_valuesWithinRange, evalFunction_singleFunction_valuesWithinRange, evalFunction_zeroFunctions
+- Branch 3: covered by test evalFunction_singleFunction_valuesWithinRange, evalFunction_zeroFunctions
+- Branch 4: covered by test evalFunction_singleFunction_valuesBelowZero, evalFunction_singleFunction_valuesWithinRange
+- Branch 5: covered by test evalFunction_singleFunction_valuesAboveOne, evalFunction_singleFunction_valuesWithinRange
+
+=== METHOD UNDER TEST ===
+Signature: public float[] evalFunction(float[] input) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDShading_evalFunction_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.shading
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDShading_evalFunction_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDShading`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDShading` (e.g. `PDShading obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

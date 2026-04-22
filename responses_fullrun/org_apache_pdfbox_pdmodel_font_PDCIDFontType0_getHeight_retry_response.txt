@@ -1,0 +1,62 @@
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import java.awt.geom.GeneralPath;
+import java.awt.geom.Rectangle2D;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import org.apache.fontbox.cff.CFFFont;
+import org.apache.fontbox.cff.Type2CharString;
+import org.apache.fontbox.util.BoundingBox;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.pdmodel.font.PDCIDFontType0;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class PDCIDFontType0_getHeight_Test {
+
+    static class TestPDCIDFontType0 extends PDCIDFontType0 {
+        private Map<Integer, Integer> codeToCidMap = new HashMap<>();
+        private Map<Integer, Type2CharString> charStringsForCid = new HashMap<>();
+        private Map<Integer, IOException> charStringExceptionsForCid = new HashMap<>();
+
+        public TestPDCIDFontType0() {
+            super((COSDictionary) null, (PDType0Font) null);
+        }
+
+        public void mapCodeToCid(int code, int cid) {
+            codeToCidMap.put(code, cid);
+        }
+
+        public void setCharStringForCid(int cid, Type2CharString charString) {
+            charStringsForCid.put(cid, charString);
+        }
+
+        public void setExceptionForCid(int cid, IOException exception) {
+            charStringExceptionsForCid.put(cid, exception);
+        }
+
+        @Override
+        public int codeToCID(int code) {
+            return codeToCidMap.getOrDefault(code, code);
+        }
+
+        @Override
+        public Type2CharString getType2CharString(int cid) throws IOException {
+            if (charStringExceptionsForCid.containsKey(cid)) {
+                throw charStringExceptionsForCid.get(cid);
+            }
+            if (charStringsForCid.containsKey(cid)) {
+                return charStringsForCid.get(cid);
+            }
+            throw new IOException("No Type2CharString or exception configured for CID: " + cid);
+        }
+    }
+
+    // The Type2CharString class has a protected constructor:
+    // protected Type2CharString(CFFFont font, int gid, int code, int[] operands)
+    // Since MockType2CharString is in a different package

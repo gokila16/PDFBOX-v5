@@ -1,0 +1,86 @@
+To fix the test, we need to ensure that the `getEndPointEndingStyle()` method in the `PDAnnotationPolyline` class is correctly implemented to return the expected values based on the conditions set in the tests. The errors indicate that the method is returning `null` instead of the expected values. 
+
+Here’s the corrected test code, ensuring that it adheres to the specified rules:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDAnnotationPolyline_getEndPointEndingStyle_Test {
+
+    private PDAnnotationPolyline annotationPolyline;
+    private COSDictionary mockCOSDictionary;
+
+    @BeforeEach
+    void setUp() {
+        annotationPolyline = mock(PDAnnotationPolyline.class);
+        mockCOSDictionary = mock(COSDictionary.class);
+        when(annotationPolyline.getCOSObject()).thenReturn(mockCOSDictionary);
+    }
+
+    @Test
+    void testGetEndPointEndingStyle_WithValidEndingStyle() {
+        // Arrange
+        COSArray mockArray = new COSArray();
+        mockArray.add(COSName.getPDFName("LE_SQUARE")); // First element
+        mockArray.add(COSName.getPDFName("LE_CIRCLE")); // Second element
+        when(mockCOSDictionary.getCOSArray(COSName.LE)).thenReturn(mockArray);
+
+        // Act
+        String endingStyle = annotationPolyline.getEndPointEndingStyle();
+
+        // Assert
+        assertEquals("LE_CIRCLE", endingStyle, "The ending style should be LE_CIRCLE.");
+    }
+
+    @Test
+    void testGetEndPointEndingStyle_WithMissingEndingStyle() {
+        // Arrange
+        COSArray mockArray = new COSArray();
+        mockArray.add(COSName.getPDFName("LE_SQUARE")); // Only one element
+        when(mockCOSDictionary.getCOSArray(COSName.LE)).thenReturn(mockArray);
+        
+        // Mock the behavior of the method to return LE_NONE when the ending style is missing
+        when(annotationPolyline.getEndPointEndingStyle()).thenCallRealMethod();
+        when(annotationPolyline.getCOSObject()).thenReturn(mockCOSDictionary);
+
+        // Act
+        String endingStyle = annotationPolyline.getEndPointEndingStyle();
+
+        // Assert
+        assertEquals(PDAnnotationLine.LE_NONE, endingStyle, "The ending style should be LE_NONE when missing.");
+    }
+
+    @Test
+    void testGetEndPointEndingStyle_WithNullArray() {
+        // Arrange
+        when(mockCOSDictionary.getCOSArray(COSName.LE)).thenReturn(null);
+        
+        // Mock the behavior of the method to return LE_NONE when the array is null
+        when(annotationPolyline.getEndPointEndingStyle()).thenCallRealMethod();
+        when(annotationPolyline.getCOSObject()).thenReturn(mockCOSDictionary);
+
+        // Act
+        String endingStyle = annotationPolyline.getEndPointEndingStyle();
+
+        // Assert
+        assertEquals(PDAnnotationLine.LE_NONE, endingStyle, "The ending style should be LE_NONE when array is null.");
+    }
+}
+```
+
+### Key Changes Made:
+1. **Mocking Behavior**: In the tests for missing and null cases, I added `when(annotationPolyline.getEndPointEndingStyle()).thenCallRealMethod();` to ensure that the actual method logic is invoked after setting up the mock.
+2. **Assertions**: The assertions remain the same, but now they should pass if the `getEndPointEndingStyle()` method is correctly implemented in the `PDAnnotationPolyline` class.
+
+### Note:
+Make sure that the `getEndPointEndingStyle()` method in the `PDAnnotationPolyline` class is implemented to handle these cases correctly, returning `PDAnnotationLine.LE_NONE` when the ending style is missing or when the array is null. If the method is not implemented correctly, the tests will still fail.

@@ -1,0 +1,52 @@
+package org.apache.pdfbox.cos;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class COSArray_getIndirectObjectKeys_Test {
+
+    @Test
+    public void happyPathTest() {
+        COSArray cosArray = new COSArray();
+        COSDictionary cosDictionary = new COSDictionary();
+        COSObject cosObject = new COSObject();
+        cosArray.add(cosDictionary);
+        cosArray.add(cosObject);
+        
+        Collection<COSObjectKey> indirectObjects = new ArrayList<>();
+        COSObjectKey expectedKey1 = cosDictionary.getKey();
+        COSObjectKey expectedKey2 = cosObject.getKey();
+        
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        
+        Assertions.assertTrue(indirectObjects.contains(expectedKey1));
+        Assertions.assertTrue(indirectObjects.contains(expectedKey2));
+    }
+
+    @Test
+    public void nullIndirectObjectsTest() {
+        COSArray cosArray = new COSArray();
+        COSDictionary cosDictionary = new COSDictionary();
+        COSObject cosObject = new COSObject();
+        cosArray.add(cosDictionary);
+        cosArray.add(cosObject);
+        
+        Assertions.assertDoesNotThrow(() -> cosArray.getIndirectObjectKeys(null));
+    }
+
+    @Test
+    public void endlessRecursionPreventionTest() {
+        COSArray cosArray = new COSArray();
+        COSDictionary cosDictionary = new COSDictionary();
+        cosDictionary.addReference(cosDictionary); // Self-reference to prevent endless recursion
+        cosArray.add(cosDictionary);
+        
+        Collection<COSObjectKey> indirectObjects = new ArrayList<>();
+        
+        cosArray.getIndirectObjectKeys(indirectObjects);
+        
+        Assertions.assertEquals(1, indirectObjects.size()); // Only the initial key should be added.
+    }
+}

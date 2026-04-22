@@ -1,0 +1,54 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+import org.apache.fontbox.ttf.TrueTypeFont;
+import org.apache.pdfbox.cos.COSDictionary;
+
+import java.util.HashMap;
+import java.util.Map;
+
+// Hard rule: The file must contain exactly one type: FontMapperImpl_getTrueTypeFont_Test.
+// This implies that FontMapping, FontMapperImpl, and FontFormat must be external classes
+// or nested within FontMapperImpl itself.
+// For this test to compile and run as specified, we assume:
+// 1. FontMapperImpl is a public class with a protected `lastResortFont` field,
+//    and protected `findFont` and `getFallbackFontName` methods.
+// 2. FontMapping is a public class with a constructor `FontMapping(T font, boolean isFallback)`
+//    and public getters `getFont()` and `isFallback()`.
+// 3. FontMapperImpl.FontFormat is a public nested enum within FontMapperImpl.
+// 4. PDFontDescriptor has an `equals` and `hashCode` implementation that allows
+//    `new PDFontDescriptor((COSDictionary)null)` to be used as a key in a HashMap
+//    and correctly retrieve values when another `new PDFontDescriptor((COSDictionary)null)`
+//    instance is used for lookup.
+
+class FontMapperImpl_getTrueTypeFont_Test {
+
+    // Helper class to make FontMapperImpl testable by overriding protected methods
+    private static class TestableFontMapperImpl extends FontMapperImpl {
+        private Map<String, TrueTypeFont> configuredDirectFonts = new HashMap<>();
+        private Map<PDFontDescriptor, String> configuredFallbackFontNames = new HashMap<>();
+
+        // Constructor to ensure lastResortFont is initialized, as it's protected
+        public TestableFontMapperImpl() {
+            // Initialize lastResortFont with a dummy instance to prevent NPE if not explicitly set in test
+            this.lastResortFont = new TrueTypeFont() {
+                // Minimal anonymous class implementation for TrueTypeFont
+                @Override
+                public String getName() { return "DummyLastResort"; }
+                @Override
+                public String getPostScriptName() { return "DummyLastResort"; }
+                // Add other abstract methods if TrueTypeFont requires them for compilation
+                // For Apache PDFBox's TrueTypeFont, these two are often sufficient for basic instances.
+                // If more are needed, they would be added here.
+            };
+        }
+
+        public void setDirectFont(String fontName, TrueTypeFont ttf) {
+            configuredDirectFonts.put(fontName, ttf);
+        }
+
+        public void setFallbackFontName(PDFontDescriptor descriptor, String fallbackName) {
+            configuredFallbackFontNames.put(descriptor, fallbackName);
+        

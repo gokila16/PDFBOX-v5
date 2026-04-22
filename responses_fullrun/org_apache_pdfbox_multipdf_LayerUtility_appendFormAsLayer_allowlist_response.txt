@@ -1,0 +1,199 @@
+```java
+package org.apache.pdfbox.multipdf;
+
+import java.awt.geom.AffineTransform;
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDPageContentStream.AppendMode;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties;
+import org.apache.pdfbox.util.Matrix;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Assuming LayerUtility class exists in org.apache.pdfbox.multipdf
+// with a constructor LayerUtility(PDDocument document)
+// and the method public PDOptionalContentGroup appendFormAsLayer(...)
+// as described in the test plan.
+// The actual implementation of LayerUtility is not part of this test file.
+
+public class LayerUtility_appendFormAsLayer_Test
+{
+    @Test
+    void appendFormAsLayer_createsNewOCPropertiesAndLayer() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        PDFormXObject form = new PDFormXObject(document);
+        AffineTransform transform = new AffineTransform();
+        String layerName = "NewLayer";
+        LayerUtility layerUtility = new LayerUtility(document);
+
+        // Method calls:
+        PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        // Further assertions on ocProps or result.getName() are not possible due to dependency constraints.
+
+        document.close();
+    }
+
+    @Test
+    void appendFormAsLayer_usesExistingOCPropertiesAndAddsLayer() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        PDFormXObject form = new PDFormXObject(document);
+        AffineTransform transform = new AffineTransform();
+        String layerName = "AnotherNewLayer";
+        PDOptionalContentProperties existingOcProps = new PDOptionalContentProperties();
+        document.getDocumentCatalog().setOCProperties(existingOcProps);
+        LayerUtility layerUtility = new LayerUtility(document);
+
+        // Method calls:
+        PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(existingOcProps.hasGroup(layerName));
+        Assertions.assertSame(result, existingOcProps.getGroup(layerName));
+
+        document.close();
+    }
+
+    @Test
+    void appendFormAsLayer_throwsExceptionIfLayerNameExists() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        PDFormXObject form = new PDFormXObject(document);
+        AffineTransform transform = new AffineTransform();
+        String existingLayerName = "ExistingLayer";
+        LayerUtility layerUtility = new LayerUtility(document);
+
+        // First call to create the layer, making the name exist
+        layerUtility.appendFormAsLayer(page, form, transform, existingLayerName);
+
+        // Method calls: Second call with the same name should throw
+        IllegalArgumentException thrown = Assertions.assertThrows(IllegalArgumentException.class, () -> layerUtility.appendFormAsLayer(page, form, transform, existingLayerName));
+
+        // Assertions:
+        Assertions.assertTrue(thrown.getMessage().contains("already exists"));
+
+        try
+        {
+            document.close();
+        }
+        catch (IOException e)
+        {
+            // Ignore, as this is a test cleanup
+        }
+    }
+
+    @Test
+    void appendFormAsLayer_warnsForNegativeCropBoxAndIdentityTransform() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        PDRectangle negativeCropBox = new PDRectangle(-10, -10, 100, 100);
+        page.setCropBox(negativeCropBox);
+        PDFormXObject form = new PDFormXObject(document);
+        AffineTransform transform = new AffineTransform(); // Identity transform
+        String layerName = "NegativeCropBoxLayer";
+        LayerUtility layerUtility = new LayerUtility(document);
+
+        // Method calls:
+        PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        // Further assertions on ocProps or result.getName() are not possible due to dependency constraints.
+        // Note: Direct assertion on LOG.warn is not possible due to "no mocking" rule. This test verifies the path is taken and no exception is thrown.
+
+        document.close();
+    }
+
+    @Test
+    void appendFormAsLayer_noWarnForPositiveCropBoxAndIdentityTransform() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        PDRectangle positiveCropBox = new PDRectangle(0, 0, 100, 100);
+        page.setCropBox(positiveCropBox);
+        PDFormXObject form = new PDFormXObject(document);
+        AffineTransform transform = new AffineTransform(); // Identity transform
+        String layerName = "PositiveCropBoxLayer";
+        LayerUtility layerUtility = new LayerUtility(document);
+
+        // Method calls:
+        PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        // Further assertions on ocProps or result.getName() are not possible due to dependency constraints.
+
+        document.close();
+    }
+
+    @Test
+    void appendFormAsLayer_noWarnForNegativeCropBoxAndNonIdentityTransform() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        PDRectangle negativeCropBox = new PDRectangle(-10, -10, 100, 100);
+        page.setCropBox(negativeCropBox);
+        PDFormXObject form = new PDFormXObject(document);
+        AffineTransform nonIdentityTransform = new AffineTransform(1, 0, 0, 1, 10, 10); // Non-identity transform
+        String layerName = "NonIdentityTransformLayer";
+        LayerUtility layerUtility = new LayerUtility(document);
+
+        // Method calls:
+        PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, nonIdentityTransform, layerName);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        // Further assertions on ocProps or result.getName() are not possible due to dependency constraints.
+
+        document.close();
+    }
+
+    @Test
+    void appendFormAsLayer_propagatesIOExceptionFromContentStream() throws Exception
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        PDFormXObject form = new PDFormXObject(document);
+        AffineTransform transform = new AffineTransform();
+        String layerName = "ErrorLayer";
+        LayerUtility layerUtility = new LayerUtility(document);
+        try
+        {
+            document.close(); // Closing the document before use will cause IOException in PDPageContentStream operations.
+        }
+        catch (IOException e)
+        {
+            // Ignore, as this is part of the setup to induce an error
+        }
+
+        // Method calls:
+        Assertions.assertThrows(IOException.class, () -> layerUtility.appendFormAsLayer(page, form, transform, layerName));
+
+        // Assertions:
+        // IOException is thrown, verified by assertThrows.
+    }
+}
+```

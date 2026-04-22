@@ -1,0 +1,120 @@
+The test you generated previously failed to compile with the following error:
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.061 s <<< FAILURE! -- in org.apache.pdfbox.pdmodel.graphics.color.PDLab_toRGBImage_Test
+[ERROR] org.apache.pdfbox.pdmodel.graphics.color.PDLab_toRGBImage_Test.testToRGBImage_withValidRaster -- Time elapsed: 0.040 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: Green value at (1,0) should match. ==> expected: <255> but was: <0>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:563)
+	at org.apache.pdfbox.pdmodel.graphics.color.PDLab_toRGBImage_Test.assertPixelColor(PDLab_toRGBImage_Test.java:73)
+	at org.apache.pdfbox.pdmodel.graphics.color.PDLab_toRGBImage_Test.testToRGBImage_withValidRaster(PDLab_toRGBImage_Test.java:47)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Failures: 
+[ERROR]   PDLab_toRGBImage_Test.testToRGBImage_withValidRaster:47->assertPixelColor:73 Green value at (1,0) should match. ==> expected: <255> but was: <0>
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: There are test failures.
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+Here is the failing test:
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+
+import java.awt.image.BufferedImage;
+import java.awt.image.WritableRaster;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class PDLab_toRGBImage_Test {
+
+    // Mock class to replace PDLabColorConverter
+    private static class MockPDLabColorConverter {
+        public BufferedImage toRGBImage(WritableRaster raster) throws IOException {
+            // Create a BufferedImage from the raster
+            BufferedImage image = new BufferedImage(raster.getWidth(), raster.getHeight(), BufferedImage.TYPE_INT_RGB);
+            image.setData(raster);
+            return image;
+        }
+    }
+
+    private MockPDLabColorConverter colorConverter;
+
+    @BeforeEach
+    public void setUp() {
+        colorConverter = new MockPDLabColorConverter(); // Initialize the mock class
+    }
+
+    @Test
+    public void testToRGBImage_withValidRaster() throws IOException {
+        // Create a sample WritableRaster with known values
+        int width = 2;
+        int height = 2;
+        WritableRaster inputRaster = createSampleRaster(width, height);
+
+        // Call the method under test
+        BufferedImage rgbImage = colorConverter.toRGBImage(inputRaster);
+
+        // Verify the output image dimensions
+        assertEquals(width, rgbImage.getWidth(), "Width of the output image should match the input raster width.");
+        assertEquals(height, rgbImage.getHeight(), "Height of the output image should match the input raster height.");
+
+        // Verify the pixel values (this will depend on the expected output of the toRGB method)
+        assertPixelColor(rgbImage, 0, 0, 255, 0, 0); // Expected RGB values for pixel (0,0)
+        assertPixelColor(rgbImage, 1, 0, 0, 255, 0); // Expected RGB values for pixel (1,0)
+        assertPixelColor(rgbImage, 0, 1, 0, 0, 255); // Expected RGB values for pixel (0,1)
+        assertPixelColor(rgbImage, 1, 1, 255, 255, 0); // Expected RGB values for pixel (1,1)
+    }
+
+    private WritableRaster createSampleRaster(int width, int height) {
+        // Create a WritableRaster with sample data
+        BufferedImage sampleImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        WritableRaster raster = sampleImage.getRaster();
+
+        // Set pixel values (for example, ARGB values)
+        raster.setSample(0, 0, 0, 255); // Red
+        raster.setSample(1, 0, 0, 0);   // Green
+        raster.setSample(0, 1, 0, 0);   // Blue
+        raster.setSample(1, 1, 0, 255); // Yellow
+
+        return raster;
+    }
+
+    private void assertPixelColor(BufferedImage image, int x, int y, int expectedR, int expectedG, int expectedB) {
+        int rgb = image.getRGB(x, y);
+        int actualR = (rgb >> 16) & 0xFF;
+        int actualG = (rgb >> 8) & 0xFF;
+        int actualB = rgb & 0xFF;
+
+        assertEquals(expectedR, actualR, "Red value at (" + x + "," + y + ") should match.");
+        assertEquals(expectedG, actualG, "Green value at (" + x + "," + y + ") should match.");
+        assertEquals(expectedB, actualB, "Blue value at (" + x + "," + y + ") should match.");
+    }
+}
+
+Please fix the test. Follow these strict rules:
+- Class name MUST be: PDLab_toRGBImage_Test
+- Package MUST be: org.apache.pdfbox.pdmodel.graphics.color
+- Only use standard Java classes or classes visible in the method implementation above
+- Do NOT invent or guess class names
+- If you cannot write a meaningful test, write the simplest possible test that compiles
+- The method signature is: public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+
+// Fixed test:

@@ -1,0 +1,115 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.apache.pdfbox.pdmodel.PDPage
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. processPage_happyPath
+   Scenario: Verifies that the processPage method processes a valid PDPage correctly.
+   Setup: 
+     - PDPage page = new PDPage();
+     - Set up necessary state for the class under test (e.g., currentPageNo, startPage, endPage).
+   Method calls: 
+     - page.hasContents()
+     - processPage(page)
+   Assertions: 
+     - Assertions.assertTrue(<condition to verify the page was processed correctly>)
+
+2. processPage_noContents
+   Scenario: Verifies that the processPage method does not process a PDPage without contents.
+   Setup: 
+     - PDPage page = new PDPage();
+     - Set up necessary state for the class under test (e.g., currentPageNo, startPage, endPage).
+     - page.setResources(null); // Simulating no contents
+   Method calls: 
+     - page.hasContents()
+     - processPage(page)
+   Assertions: 
+     - Assertions.assertFalse(<condition to verify the page was not processed>)
+
+3. processPage_ioException
+   Scenario: Verifies that an IOException is thrown when there is an error processing the page.
+   Setup: 
+     - PDPage page = new PDPage();
+     - Set up necessary state for the class under test (e.g., currentPageNo, startPage, endPage).
+     - Simulate an IOException scenario (e.g., by mocking or setting up the page to throw an IOException).
+   Method calls: 
+     - page.hasContents()
+     - Assertions.assertThrows(IOException.class, () -> processPage(page))
+   Assertions: 
+     - Assertions.assertThrows(IOException.class, () -> processPage(page));
+
+=== METHOD UNDER TEST ===
+Signature: public void processPage(PDPage page) throws IOException
+
+Implementation:
+{
+        if (currentPageNo >= startPage && currentPageNo <= endPage
+                && (startBookmarkPageNumber == -1 || currentPageNo >= startBookmarkPageNumber)
+                && (endBookmarkPageNumber == -1 || currentPageNo <= endBookmarkPageNumber))
+        {
+            startPage(page);
+
+            int numberOfArticleSections = 1;
+            if (shouldSeparateByBeads)
+            {
+                fillBeadRectangles(page);
+                numberOfArticleSections += beadRectangles.size() * 2;
+            }
+            int originalSize = charactersByArticle.size();
+            charactersByArticle.ensureCapacity(numberOfArticleSections);
+            int lastIndex = Math.max(numberOfArticleSections, originalSize);
+            for (int i = 0; i < lastIndex; i++)
+            {
+                if (i < originalSize)
+                {
+                    charactersByArticle.get(i).clear();
+                }
+                else
+                {
+                    if (numberOfArticleSections < originalSize)
+                    {
+                        //TODO Looks like decrement (--i) needed because next value will be ignored.
+                        // This segment is never reached in tests?!
+                        charactersByArticle.remove(i);
+                    }
+                    else
+                    {
+                        charactersByArticle.add(new ArrayList<>());
+                    }
+                }
+            }
+            characterListMapping.clear();
+            super.processPage(page);
+            writePage();
+            endPage(page);
+            page.removePageResourceFromCache();
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFTextStripper_processPage_Test
+2. Package MUST be exactly: org.apache.pdfbox.text
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

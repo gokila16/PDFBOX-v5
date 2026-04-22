@@ -1,0 +1,301 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `!isEmbedded` → non-embedded font logic | embedded font logic
+Branch 2: `cid2gid != null && !isDamaged && name != null && name.equals(ttf.getName())` → use non-embedded GIDs from `cid2gid` | fallback to ToUnicode CMap
+Branch 3: `cid < cid2gid.length` (within Branch 2 true) → return `cid2gid[cid]` | return 0
+Branch 4: `else` (within Branch 2 true, `cid >= cid2gid.length`) → return 0
+Branch 5: `else` (within Branch 1 true, `cid2gid == null || isDamaged || name == null || !name.equals(ttf.getName())`) → fallback to ToUnicode CMap
+Branch 6: `unicode == null` (within Branch 5) → log warning and return `codeToCID(code)` | check `unicode.length()`
+Branch 7: `!noMapping.contains(code)` (within Branch 6 true) → add to `noMapping` and log warning | do not log warning
+Branch 8: `unicode.length() > 1` (within Branch 6 false) → log warning | return `cmap.getGlyphId()`
+Branch 9: `else` (i.e., `isEmbedded` is true) → embedded font logic
+Branch 10: `cid2gid != null` (within Branch 9) → use `cid2gid` | use identity mapping
+Branch 11: `cid < cid2gid.length` (within Branch 10 true) → return `cid2gid[cid]` | return 0
+Branch 12: `else` (within Branch 10 true, `cid >= cid2gid.length`) → return 0
+Branch 13: `else` (within Branch 9, `cid2gid == null`) → use identity mapping
+Branch 14: `otf != null && otf.isPostScript()` (within Branch 13) → return `cid` | TrueType identity mapping
+Branch 15: `else` (within Branch 13, `otf == null || !otf.isPostScript()`) → TrueType identity mapping
+Branch 16: `cid < ttf.getNumberOfGlyphs()` (within Branch 15, ternary true) → return `cid`
+Branch 17: `cid < ttf.getNumberOfGlyphs()` (within Branch 15, ternary false) → return `0`
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions.*
+- org.junit.jupiter.api.Test
+- java.io.IOException
+- java.util.HashSet
+- java.util.Set
+
+TEST METHODS:
+1. codeToGID_nonEmbedded_cid2gidMapped_cidInRange
+   Scenario: Tests non-embedded font with a valid CID-to-GID mapping where the CID is within the `cid2gid` array bounds.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is false
+     // instance.isDamaged is false
+     // instance.cid2gid is initialized to {100, 200, 300}
+     // instance.getName() returns "TestFont"
+     // instance.ttf is a TrueTypeFont instance
+     // instance.ttf.getName() returns "TestFont"
+     // instance.codeToCID(code) returns code (e.g., 1)
+     int code = 1;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(200, result);
+
+2. codeToGID_nonEmbedded_cid2gidMapped_cidOutOfRange
+   Scenario: Tests non-embedded font with a valid CID-to-GID mapping where the CID is outside the `cid2gid` array bounds.
+   Covers branches: Branch 1, Branch 2, Branch 4
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is false
+     // instance.isDamaged is false
+     // instance.cid2gid is initialized to {100, 200, 300}
+     // instance.getName() returns "TestFont"
+     // instance.ttf is a TrueTypeFont instance
+     // instance.ttf.getName() returns "TestFont"
+     // instance.codeToCID(code) returns code (e.g., 5)
+     int code = 5;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(0, result);
+
+3. codeToGID_nonEmbedded_fallbackToUnicode_unicodeNull_noMappingNotContains
+   Scenario: Tests non-embedded font where `cid2gid` is null, `parent.toUnicode` returns null, and the character code is not yet in `noMapping`.
+   Covers branches: Branch 1, Branch 5, Branch 6, Branch 7
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is false
+     // instance.cid2gid is null
+     // instance.parent is a PDType0Font instance
+     // instance.parent.toUnicode(code) returns null
+     // instance.noMapping is an empty HashSet<Integer>
+     // instance.codeToCID(code) returns code (e.g., 65)
+     int code = 65;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(65, result); // Acrobat fallback to CID as GID
+     // Assert that LOG.warn was called (conceptually, not directly testable with current constraints)
+     // Assert that instance.noMapping.contains(code) is true (conceptually)
+
+4. codeToGID_nonEmbedded_fallbackToUnicode_unicodeNull_noMappingContains
+   Scenario: Tests non-embedded font where `cid2gid` is null, `parent.toUnicode` returns null, and the character code is already in `noMapping`.
+   Covers branches: Branch 1, Branch 5, Branch 6, Branch 7
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is false
+     // instance.cid2gid is null
+     // instance.parent is a PDType0Font instance
+     // instance.parent.toUnicode(code) returns null
+     // instance.noMapping is a HashSet<Integer> containing code (e.g., {65})
+     // instance.codeToCID(code) returns code (e.g., 65)
+     int code = 65;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(65, result); // Acrobat fallback to CID as GID
+     // Assert that LOG.warn was NOT called (conceptually)
+
+5. codeToGID_nonEmbedded_fallbackToUnicode_singleCharUnicode
+   Scenario: Tests non-embedded font where `cid2gid` is null, `parent.toUnicode` returns a single character, and `cmap` provides a GID.
+   Covers branches: Branch 1, Branch 5, Branch 6, Branch 8
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is false
+     // instance.cid2gid is null
+     // instance.parent is a PDType0Font instance
+     // instance.parent.toUnicode(code) returns "A"
+     // instance.cmap is a CMap instance
+     // instance.cmap.getGlyphId('A') returns 50
+     int code = 65;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(50, result);
+
+6. codeToGID_nonEmbedded_fallbackToUnicode_multiCharUnicode
+   Scenario: Tests non-embedded font where `cid2gid` is null, `parent.toUnicode` returns a multi-character string.
+   Covers branches: Branch 1, Branch 5, Branch 6, Branch 8
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is false
+     // instance.cid2gid is null
+     // instance.parent is a PDType0Font instance
+     // instance.parent.toUnicode(code) returns "AB"
+     // instance.cmap is a CMap instance
+     // instance.cmap.getGlyphId('A') returns 50
+     int code = 65;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(50, result); // Should map 'A' (first char)
+     // Assert that LOG.warn was called (conceptually)
+
+7. codeToGID_embedded_cid2gidMapped_cidInRange
+   Scenario: Tests embedded font with a valid CID-to-GID mapping where the CID is within the `cid2gid` array bounds.
+   Covers branches: Branch 1, Branch 9, Branch 10, Branch 11
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is true
+     // instance.cid2gid is initialized to {100, 200, 300}
+     // instance.codeToCID(code) returns code (e.g., 1)
+     int code = 1;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(200, result);
+
+8. codeToGID_embedded_cid2gidMapped_cidOutOfRange
+   Scenario: Tests embedded font with a valid CID-to-GID mapping where the CID is outside the `cid2gid` array bounds.
+   Covers branches: Branch 1, Branch 9, Branch 10, Branch 12
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is true
+     // instance.cid2gid is initialized to {100, 200, 300}
+     // instance.codeToCID(code) returns code (e.g., 5)
+     int code = 5;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(0, result);
+
+9. codeToGID_embedded_cid2gidNull_otfPostScript
+   Scenario: Tests embedded font where `cid2gid` is null, but `otf` is present and is a PostScript font.
+   Covers branches: Branch 1, Branch 9, Branch 10, Branch 13, Branch 14
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume internal state:
+     // instance.isEmbedded is true
+     // instance.cid2gid is null
+     // instance.otf is an OpenTypeFont instance
+     // instance.otf.isPostScript() returns true
+     // instance.codeToCID(code) returns code (e.g., 70)
+     int code = 70;
+   Method calls:
+     int result = instance.codeToGID(code);
+   Assertions:
+     assertEquals(70, result);
+
+10. codeToGID_embedded_cid2gidNull_otfNull_ttfCidInRange
+    Scenario: Tests embedded font where `cid2gid` is null, `otf` is null, and the CID is within the TrueType font's glyph count.
+    Covers branches: Branch 1, Branch 9, Branch 10, Branch 13, Branch 14, Branch 15, Branch 16
+    Setup:
+      PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+      // Assume internal state:
+      // instance.isEmbedded is true
+      // instance.cid2gid is null
+      // instance.otf is null
+      // instance.ttf is a TrueTypeFont instance
+      // instance.ttf.getNumberOfGlyphs() returns 100
+      // instance.codeToCID(code) returns code (e.g., 80)
+      int code = 80;
+    Method calls:
+      int result = instance.codeToGID(code);
+    Assertions:
+      assertEquals(80, result);
+
+11. codeToGID_embedded_cid2gidNull_otfNotPostScript_ttfCidInRange
+    Scenario: Tests embedded font where `cid2gid` is null, `otf` is present but not PostScript, and the CID is within the TrueType font's glyph count.
+    Covers branches: Branch 1, Branch 9, Branch 10, Branch 13, Branch 14, Branch 15, Branch 16
+    Setup:
+      PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+      // Assume internal state:
+      // instance.isEmbedded is true
+      // instance.cid2gid is null
+      // instance.otf is an OpenTypeFont instance
+      // instance.otf.isPostScript() returns false
+      // instance.ttf is a TrueTypeFont instance
+      // instance.ttf.getNumberOfGlyphs() returns 100
+      // instance.codeToCID(code) returns code (e.g., 80)
+      int code = 80;
+    Method calls:
+      int result = instance.codeToGID(code);
+    Assertions:
+      assertEquals(80, result);
+
+12. codeToGID_embedded_cid2gidNull_otfNull_ttfCidOutOfRange
+    Scenario: Tests embedded font where `cid2gid` is null, `otf` is null, and the CID is outside the TrueType font's glyph count.
+    Covers branches: Branch 1, Branch 9, Branch 10, Branch 13, Branch 14, Branch 15, Branch 17
+    Setup:
+      PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+      // Assume internal state:
+      // instance.isEmbedded is true
+      // instance.cid2gid is null
+      // instance.otf is null
+      // instance.ttf is a TrueTypeFont instance
+      // instance.ttf.getNumberOfGlyphs() returns 100
+      // instance.codeToCID(code) returns code (e.g., 120)
+      int code = 120;
+    Method calls:
+      int result = instance.codeToGID(code);
+    Assertions:
+      assertEquals(0, result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test codeToGID_nonEmbedded_cid2gidMapped_cidInRange, codeToGID_embedded_cid2gidMapped_cidInRange
+- Branch 2: covered by test codeToGID_nonEmbedded_cid2gidMapped_cidInRange
+- Branch 3: covered by test codeToGID_nonEmbedded_cid2gidMapped_cidInRange
+- Branch 4: covered by test codeToGID_nonEmbedded_cid2gidMapped_cidOutOfRange
+- Branch 5: covered by test codeToGID_nonEmbedded_fallbackToUnicode_unicodeNull_noMappingNotContains
+- Branch 6: covered by test codeToGID_nonEmbedded_fallbackToUnicode_unicodeNull_noMappingNotContains, codeToGID_nonEmbedded_fallbackToUnicode_singleCharUnicode
+- Branch 7: covered by test codeToGID_nonEmbedded_fallbackToUnicode_unicodeNull_noMappingNotContains, codeToGID_nonEmbedded_fallbackToUnicode_unicodeNull_noMappingContains
+- Branch 8: covered by test codeToGID_nonEmbedded_fallbackToUnicode_singleCharUnicode, codeToGID_nonEmbedded_fallbackToUnicode_multiCharUnicode
+- Branch 9: covered by test codeToGID_embedded_cid2gidMapped_cidInRange
+- Branch 10: covered by test codeToGID_embedded_cid2gidMapped_cidInRange, codeToGID_embedded_cid2gidNull_otfPostScript
+- Branch 11: covered by test codeToGID_embedded_cid2gidMapped_cidInRange
+- Branch 12: covered by test codeToGID_embedded_cid2gidMapped_cidOutOfRange
+- Branch 13: covered by test codeToGID_embedded_cid2gidNull_otfPostScript
+- Branch 14: covered by test codeToGID_embedded_cid2gidNull_otfPostScript, codeToGID_embedded_cid2gidNull_otfNull_ttfCidInRange
+- Branch 15: covered by test codeToGID_embedded_cid2gidNull_otfNull_ttfCidInRange, codeToGID_embedded_cid2gidNull_otfNotPostScript_ttfCidInRange
+- Branch 16: covered by test codeToGID_embedded_cid2gidNull_otfNull_ttfCidInRange, codeToGID_embedded_cid2gidNull_otfNotPostScript_ttfCidInRange
+- Branch 17: covered by test codeToGID_embedded_cid2gidNull_otfNull_ttfCidOutOfRange
+
+=== METHOD UNDER TEST ===
+Signature: public int codeToGID(int code) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDCIDFontType2_codeToGID_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDCIDFontType2_codeToGID_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDCIDFontType2`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDCIDFontType2` (e.g. `PDCIDFontType2 obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

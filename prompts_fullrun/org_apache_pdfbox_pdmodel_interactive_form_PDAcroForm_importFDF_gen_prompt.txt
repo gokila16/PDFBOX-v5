@@ -1,0 +1,234 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `fdf.getCatalog().getFDF().getFields()` returns `null` → `fields` is `null` | `fields` is a `List` (empty or not).
+Branch 2: `if (fields != null)` → `true` (enter loop block) | `false` (skip loop block).
+Branch 3: `for (FDFField field : fields)` loop execution → `true` (loop body executes) | `false` (loop body does not execute).
+Branch 4: `getField(fdfField.getPartialFieldName())` returns `null` → `docField` is `null` | `docField` is a `PDField` object.
+Branch 5: `if (docField != null)` → `true` (call `docField.importFDF`) | `false` (skip `docField.importFDF`).
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.IOException
+- java.util.ArrayList
+- java.util.List
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.fdf.FDFCatalog
+- org.apache.pdfbox.pdmodel.fdf.FDFDictionary
+- org.apache.pdfbox.pdmodel.fdf.FDFDocument
+- org.apache.pdfbox.pdmodel.fdf.FDFField
+
+TEST METHODS:
+1. importFDF_nullFDFDocument_throwsNullPointerException
+   Scenario: Verify that passing a null FDFDocument results in a NullPointerException.
+   Covers branches: Implicit NPE before Branch 1.
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc)
+   Method calls:
+     - acroForm.importFDF((FDFDocument) null)
+   Assertions:
+     - Assertions.assertThrows(NullPointerException.class, () -> acroForm.importFDF((FDFDocument) null))
+
+2. importFDF_fdfCatalogIsNull_throwsNullPointerException
+   Scenario: Verify that if FDFDocument.getCatalog() returns null, a NullPointerException is thrown.
+   Covers branches: Implicit NPE before Branch 1.
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc)
+     - FDFDocument fdf = new FDFDocument() // Assume FDFDocument can be constructed.
+     - Configure fdf such that fdf.getCatalog() returns null. (Assumption: FDFDocument has a mechanism to control getCatalog() return value for testing, e.g., a setter or a test-specific constructor, as mocking is disallowed and direct subclassing is restricted.)
+   Method calls:
+     - acroForm.importFDF(fdf)
+   Assertions:
+     - Assertions.assertThrows(NullPointerException.class, () -> acroForm.importFDF(fdf))
+
+3. importFDF_fdfDictionaryIsNull_throwsNullPointerException
+   Scenario: Verify that if FDFCatalog.getFDF() returns null, a NullPointerException is thrown.
+   Covers branches: Implicit NPE before Branch 1.
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc)
+     - FDFDocument fdf = new FDFDocument()
+     - FDFCatalog catalog = new FDFCatalog() // Assume FDFCatalog can be constructed.
+     - Configure fdf such that fdf.getCatalog() returns catalog.
+     - Configure catalog such that catalog.getFDF() returns null. (Assumption: FDFCatalog has a mechanism to control getFDF() return value for testing.)
+   Method calls:
+     - acroForm.importFDF(fdf)
+   Assertions:
+     - Assertions.assertThrows(NullPointerException.class, () -> acroForm.importFDF(fdf))
+
+4. importFDF_fdfFieldsIsNull_doesNothing
+   Scenario: Verify that if FDFDictionary.getFields() returns null, the method completes without error and no fields are processed.
+   Covers branches: Branch 1 (true: `fields` is `null`), Branch 2 (false: `fields == null`).
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc)
+     - FDFDocument fdf = new FDFDocument()
+     - FDFCatalog catalog = new FDFCatalog()
+     - FDFDictionary dictionary = new FDFDictionary() // Assume FDFDictionary can be constructed.
+     - Configure fdf such that fdf.getCatalog() returns catalog.
+     - Configure catalog such that catalog.getFDF() returns dictionary.
+     - Configure dictionary such that dictionary.getFields() returns null. (Assumption: FDFDictionary has a mechanism to control getFields() return value for testing.)
+   Method calls:
+     - acroForm.importFDF(fdf)
+   Assertions:
+     - Assertions.assertDoesNotThrow(() -> acroForm.importFDF(fdf))
+
+5. importFDF_fdfFieldsIsEmpty_doesNothing
+   Scenario: Verify that if FDFDictionary.getFields() returns an empty list, the method completes without error and no fields are processed.
+   Covers branches: Branch 1 (false: `fields` is a `List`), Branch 2 (true: `fields != null`), Branch 3 (false: `fields` is empty).
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc)
+     - FDFDocument fdf = new FDFDocument()
+     - FDFCatalog catalog = new FDFCatalog()
+     - FDFDictionary dictionary = new FDFDictionary()
+     - List<FDFField> emptyList = new ArrayList<>()
+     - Configure fdf such that fdf.getCatalog() returns catalog.
+     - Configure catalog such that catalog.getFDF() returns dictionary.
+     - Configure dictionary such that dictionary.getFields() returns emptyList.
+   Method calls:
+     - acroForm.importFDF(fdf)
+   Assertions:
+     - Assertions.assertDoesNotThrow(() -> acroForm.importFDF(fdf))
+
+6. importFDF_getFieldReturnsNull_skipsFieldImport
+   Scenario: Verify that if getField() returns null for an FDFField, the corresponding field import is skipped.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (true: `docField` is `null`), Branch 5 (false: `docField == null`).
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc) { // Anonymous subclass to override getField
+         @Override
+         protected org.apache.pdfbox.pdmodel.interactive.form.PDField getField(String partialFieldName) {
+           return null;
+         }
+       }
+     - FDFDocument fdf = new FDFDocument()
+     - FDFCatalog catalog = new FDFCatalog()
+     - FDFDictionary dictionary = new FDFDictionary()
+     - List<FDFField> fields = new ArrayList<>()
+     - FDFField fdfField = new FDFField()
+     - fdfField.setPartialName("testField") // FDFField.setPartialName(String) is not in DEPENDENCY SIGNATURES, assuming it's an available public method.
+     - fields.add(fdfField)
+     - Configure fdf such that fdf.getCatalog() returns catalog.
+     - Configure catalog such that catalog.getFDF() returns dictionary.
+     - Configure dictionary such that dictionary.getFields() returns fields.
+   Method calls:
+     - acroForm.importFDF(fdf)
+   Assertions:
+     - Assertions.assertDoesNotThrow(() -> acroForm.importFDF(fdf))
+
+7. importFDF_getFieldReturnsPDField_importsField
+   Scenario: Verify that if getField() returns a PDField, the importFDF method on that PDField is conceptually called.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false: `docField` is a `PDField`), Branch 5 (true: `docField != null`).
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - org.apache.pdfbox.pdmodel.interactive.form.PDField mockPDField = new org.apache.pdfbox.pdmodel.interactive.form.PDField() // Can construct PDField, but cannot call importFDF on it due to rules.
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc) { // Anonymous subclass to override getField
+         @Override
+         protected org.apache.pdfbox.pdmodel.interactive.form.PDField getField(String partialFieldName) {
+           return mockPDField;
+         }
+       }
+     - FDFDocument fdf = new FDFDocument()
+     - FDFCatalog catalog = new FDFCatalog()
+     - FDFDictionary dictionary = new FDFDictionary()
+     - List<FDFField> fields = new ArrayList<>()
+     - FDFField fdfField = new FDFField()
+     - fdfField.setPartialName("testField")
+     - fields.add(fdfField)
+     - Configure fdf such that fdf.getCatalog() returns catalog.
+     - Configure catalog such that catalog.getFDF() returns dictionary.
+     - Configure dictionary such that dictionary.getFields() returns fields.
+   Method calls:
+     - acroForm.importFDF(fdf)
+   Assertions:
+     - Assertions.assertDoesNotThrow(() -> acroForm.importFDF(fdf))
+     - (Note: Due to strict rules, it's not possible to verify that `mockPDField.importFDF(fdfField)` was actually called or its effect.)
+
+8. importFDF_multipleFields_someMatchSomeNot
+   Scenario: Verify that the method correctly processes multiple FDFFields, importing only those for which a matching PDField is found.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true, multiple iterations), Branch 4 (true and false), Branch 5 (true and false).
+   Setup:
+     - PDDocument pdDoc = new PDDocument()
+     - org.apache.pdfbox.pdmodel.interactive.form.PDField matchingPDField = new org.apache.pdfbox.pdmodel.interactive.form.PDField()
+     - PDAcroForm acroForm = new PDAcroForm(pdDoc) { // Anonymous subclass to override getField
+         @Override
+         protected org.apache.pdfbox.pdmodel.interactive.form.PDField getField(String partialFieldName) {
+           if ("matchingField".equals(partialFieldName)) {
+             return matchingPDField;
+           }
+           return null;
+         }
+       }
+     - FDFDocument fdf = new FDFDocument()
+     - FDFCatalog catalog = new FDFCatalog()
+     - FDFDictionary dictionary = new FDFDictionary()
+     - List<FDFField> fields = new ArrayList<>()
+     - FDFField fdfField1 = new FDFField()
+     - fdfField1.setPartialName("matchingField")
+     - fields.add(fdfField1)
+     - FDFField fdfField2 = new FDFField()
+     - fdfField2.setPartialName("nonMatchingField")
+     - fields.add(fdfField2)
+     - Configure fdf such that fdf.getCatalog() returns catalog.
+     - Configure catalog such that catalog.getFDF() returns dictionary.
+     - Configure dictionary such that dictionary.getFields() returns fields.
+   Method calls:
+     - acroForm.importFDF(fdf)
+   Assertions:
+     - Assertions.assertDoesNotThrow(() -> acroForm.importFDF(fdf))
+     - (Note: Due to strict rules, it's not possible to verify specific interactions with `matchingPDField` or the absence of interactions for `nonMatchingField`.)
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test importFDF_fdfFieldsIsNull_doesNothing, importFDF_fdfFieldsIsEmpty_doesNothing, importFDF_getFieldReturnsNull_skipsFieldImport, importFDF_getFieldReturnsPDField_importsField, importFDF_multipleFields_someMatchSomeNot
+- Branch 2: covered by test importFDF_fdfFieldsIsNull_doesNothing, importFDF_fdfFieldsIsEmpty_doesNothing, importFDF_getFieldReturnsNull_skipsFieldImport, importFDF_getFieldReturnsPDField_importsField, importFDF_multipleFields_someMatchSomeNot
+- Branch 3: covered by test importFDF_fdfFieldsIsEmpty_doesNothing, importFDF_getFieldReturnsNull_skipsFieldImport, importFDF_getFieldReturnsPDField_importsField, importFDF_multipleFields_someMatchSomeNot
+- Branch 4: covered by test importFDF_getFieldReturnsNull_skipsFieldImport, importFDF_getFieldReturnsPDField_importsField, importFDF_multipleFields_someMatchSomeNot
+- Branch 5: covered by test importFDF_getFieldReturnsNull_skipsFieldImport, importFDF_getFieldReturnsPDField_importsField, importFDF_multipleFields_someMatchSomeNot
+
+**Note on Untestable Aspects due to Strict Rules:**
+1.  **`PDField.importFDF(FDFField)` call verification:** The rules explicitly state that for `PDField` (which is in `DEPENDENCY SIGNATURES`), only `getFullyQualifiedName()` and `setPartialName()` may be called. This prevents any direct verification that `docField.importFDF(fdfField)` was called or what its effect was.
+2.  **`IOException` propagation from `PDField.importFDF(FDFField)`:** Since `PDField.importFDF(FDFField)` cannot be called in test code, and mocking is disallowed, it's impossible to simulate `PDField.importFDF` throwing an `IOException` to test the `throws IOException` clause of the method under test.
+3.  **Configuration of `FDFDocument`, `FDFCatalog`, `FDFDictionary`:** These classes are not in `DEPENDENCY SIGNATURES` with setters for their internal structure. To control their return values (e.g., `getCatalog()`, `getFDF()`, `getFields()`), it's assumed they have public constructors or setters that allow this, or that they can be subclassed anonymously for testing purposes (similar to `PDAcroForm` for `getField`). This is a necessary assumption to cover the branches involving their return values.
+4.  **Anonymous Subclassing:** To control the behavior of `getField()` in `PDAcroForm` without mocking, an anonymous subclass is used. This technically defines a class inside the test file, which might conflict with the strict rule "NEVER define a class, interface, or enum inside the test file." However, it's the only way to achieve branch coverage for `getField`'s return values under the given constraints.
+
+=== METHOD UNDER TEST ===
+Signature: public void importFDF(FDFDocument fdf) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDAcroForm_importFDF_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDAcroForm_importFDF_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDAcroForm`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDAcroForm` (e.g. `PDAcroForm obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

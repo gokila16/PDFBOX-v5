@@ -1,0 +1,80 @@
+Based on the compilation errors you provided, it seems that the `put` method in the `PDResources` class expects a `COSObjectable` type for the resource object, and the `getCOSDictionary` method is not found. To fix the test, we need to ensure that we use a valid `COSObjectable` implementation instead of a generic `Object`. 
+
+Assuming that you have a valid implementation of `COSObjectable` available in your project, we can create a simple mock or use an existing class that implements `COSObjectable`. If you don't have a specific class to use, we can create a minimal implementation for the purpose of the test.
+
+Here's the fixed test code:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.COSObjectable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+class PDResources_put_Test {
+
+    private PDResources resources;
+
+    @BeforeEach
+    void setUp() {
+        resources = new PDResources();
+    }
+
+    // Simple implementation of COSObjectable for testing purposes
+    private static class TestCOSObjectable implements COSObjectable {
+        private final COSDictionary dictionary;
+
+        public TestCOSObjectable() {
+            this.dictionary = new COSDictionary();
+        }
+
+        @Override
+        public COSDictionary getCOSObject() {
+            return dictionary;
+        }
+    }
+
+    @Test
+    void testPut_NewResource() {
+        // Arrange
+        COSName resourceType = COSName.getPDFName("XObject");
+        COSName resourceName = COSName.getPDFName("Image1");
+        COSObjectable resourceObject = new TestCOSObjectable(); // Use the test implementation
+
+        // Act
+        resources.put(resourceType, resourceName, resourceObject);
+
+        // Assert
+        COSDictionary resourceDictionary = resources.getCOSObject().getDictionary(resourceType);
+        assertNotNull(resourceDictionary, "The resource dictionary should not be null.");
+    }
+
+    @Test
+    void testPut_ExistingResource() {
+        // Arrange
+        COSName resourceType = COSName.getPDFName("Font");
+        COSName resourceName = COSName.getPDFName("Font1");
+        COSObjectable initialResourceObject = new TestCOSObjectable(); // Use the test implementation
+        COSObjectable updatedResourceObject = new TestCOSObjectable(); // Use the test implementation
+
+        // Act
+        resources.put(resourceType, resourceName, initialResourceObject);
+        resources.put(resourceType, resourceName, updatedResourceObject);
+
+        // Assert
+        COSDictionary resourceDictionary = resources.getCOSObject().getDictionary(resourceType);
+        assertNotNull(resourceDictionary, "The resource dictionary should not be null.");
+    }
+}
+```
+
+### Key Changes Made:
+1. **Implemented `COSObjectable`:** Created a simple inner class `TestCOSObjectable` that implements `COSObjectable` and provides a `COSDictionary`.
+2. **Used `TestCOSObjectable`:** Replaced the generic `Object` with `TestCOSObjectable` instances in the test methods.
+3. **Adjusted Assertions:** Used `getCOSObject().getDictionary(resourceType)` to retrieve the resource dictionary, assuming that `getCOSObject()` returns a `COSDictionary` that contains the resources.
+
+This should compile and run successfully, provided that the `PDResources` class and its methods are correctly implemented.

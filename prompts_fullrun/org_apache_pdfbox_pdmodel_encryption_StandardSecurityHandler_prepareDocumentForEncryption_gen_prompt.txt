@@ -1,0 +1,161 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if(encryptionDictionary == null)` → `encryptionDictionary = new PDEncryption();` | `use existing encryptionDictionary`
+Branch 2: `if (version != REVISION_4 && version != REVISION_5)` → `encryptionDictionary.removeV45filters();` | `skip removeV45filters()`
+Branch 3: `if( ownerPassword == null )` → `ownerPassword = "";` | `use existing ownerPassword`
+Branch 4: `if( userPassword == null )` → `userPassword = "";` | `use existing userPassword`
+Branch 5: `if (ownerPassword.isEmpty())` → `ownerPassword = userPassword;` | `use existing ownerPassword`
+Branch 6: `if (revision == REVISION_6)` → `prepareEncryptionDictRev6(...)` | `prepareEncryptionDictRev234(...)`
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Test`
+- `org.junit.jupiter.api.Assertions.assertNotNull`
+- `org.junit.jupiter.api.Assertions.assertEquals`
+- `java.io.IOException`
+- `org.apache.pdfbox.pdmodel.PDDocument`
+- `org.apache.pdfbox.pdmodel.encryption.PDEncryption` // Assumed importable as it's in DEPENDENCY SIGNATURES and used in method signature/implementation.
+- `org.apache.pdfbox.cos.COSName` // Assumed importable as it's used in the implementation (FILTER constant).
+
+TEST METHODS:
+
+**Assumptions for Test Plan Feasibility:**
+1.  **Internal Method Control:** For testing purposes, it is assumed that the internal helper methods of `StandardSecurityHandler` (e.g., `computeVersionNumber()`, `computeRevisionNumber()`, `getKeyLength()`, `getProtectionPolicy().getOwnerPassword()`, `getProtectionPolicy().getUserPassword()`, `getProtectionPolicy().getPermissions().getPermissionBytes()`) can be conceptually controlled to return specific values, as described in the "Setup" section of each test. This is necessary to reliably hit all branches, as direct programmatic control (e.g., via mocking or public setters) is not allowed by the rules.
+2.  **PDEncryption Getters:** It is assumed that `PDEncryption` has public getter methods corresponding to its setter methods (`getFilter()`, `getVersion()`, `getRevision()`, `getLength()`, `getPermissions()`) that return types compatible for `assertEquals` with the setter arguments (e.g., `getPermissions()` returns `int`). This is crucial for making meaningful assertions about the state changes within `PDEncryption`, as only `getPerms()` (returning `byte[]`) is explicitly listed in `DEPENDENCY SIGNATURES`. Without this assumption, most assertions on `PDEncryption`'s state would be impossible.
+
+**Constants used in plan (conceptual):**
+`COSName FILTER_STANDARD = COSName.getPDFName("Standard");`
+`int REVISION_2 = 2;`
+`int REVISION_4 = 4;`
+`int REVISION_5 = 5;`
+`int REVISION_6 = 6;`
+
+1.  `prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6`
+    Scenario: Verifies the method when no encryption dictionary exists, `computeVersionNumber()` returns a version not equal to `REVISION_4` or `REVISION_5`, owner password is empty, user password is non-empty, and `computeRevisionNumber()` returns a revision not equal to `REVISION_6`.
+    Covers branches: Branch 1.1, Branch 2.1, Branch 3.2, Branch 4.2, Branch 5.1, Branch 6.2
+    Setup:
+        StandardSecurityHandler instance = new StandardSecurityHandler();
+        PDDocument document = new PDDocument();
+        // Assume internal state of 'instance' is configured such that:
+        // - computeVersionNumber() returns REVISION_2
+        // - computeRevisionNumber(REVISION_2) returns REVISION_2
+        // - getKeyLength() returns 128
+        // - getProtectionPolicy().getOwnerPassword() returns ""
+        // - getProtectionPolicy().getUserPassword() returns "userPass"
+        // - getProtectionPolicy().getPermissions().getPermissionBytes() returns 1024
+    Method calls:
+        instance.prepareDocumentForEncryption(document);
+    Assertions:
+        PDEncryption encryptionDictionary = document.getEncryption();
+        assertNotNull(encryptionDictionary);
+        assertEquals(FILTER_STANDARD, encryptionDictionary.getFilter()); // Assumes getFilter() exists and returns COSName
+        assertEquals(REVISION_2, encryptionDictionary.getVersion()); // Assumes getVersion() exists and returns int
+        assertEquals(REVISION_2, encryptionDictionary.getRevision()); // Assumes getRevision() exists and returns int
+        assertEquals(128, encryptionDictionary.getLength()); // Assumes getLength() exists and returns int
+        assertEquals(1024, encryptionDictionary.getPermissions()); // Assumes getPermissions() exists and returns int
+        // Limitation: Cannot assert that encryptionDictionary.removeV45filters() was called, as it does not expose observable state changes via listed public getters.
+        // Limitation: Cannot assert that prepareEncryptionDictRev234() was called, as it's an internal method.
+
+2.  `prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6`
+    Scenario: Verifies the method when an encryption dictionary already exists, `computeVersionNumber()` returns `REVISION_4`, owner password is non-empty, user password is null, and `computeRevisionNumber()` returns `REVISION_6`.
+    Covers branches: Branch 1.2, Branch 2.2, Branch 3.2, Branch 4.1, Branch 5.2, Branch 6.1
+    Setup:
+        StandardSecurityHandler instance = new StandardSecurityHandler();
+        PDDocument document = new PDDocument();
+        PDEncryption existingEncryption = new PDEncryption();
+        document.setEncryptionDictionary(existingEncryption);
+        // Assume internal state of 'instance' is configured such that:
+        // - computeVersionNumber() returns REVISION_4
+        // - computeRevisionNumber(REVISION_4) returns REVISION_6
+        // - getKeyLength() returns 256
+        // - getProtectionPolicy().getOwnerPassword() returns "ownerPass"
+        // - getProtectionPolicy().getUserPassword() returns (String) null
+        // - getProtectionPolicy().getPermissions().getPermissionBytes() returns 2048
+    Method calls:
+        instance.prepareDocumentForEncryption(document);
+    Assertions:
+        PDEncryption encryptionDictionary = document.getEncryption();
+        assertNotNull(encryptionDictionary);
+        assertEquals(existingEncryption, encryptionDictionary); // Should be the same instance
+        assertEquals(FILTER_STANDARD, encryptionDictionary.getFilter()); // Assumes getFilter() exists and returns COSName
+        assertEquals(REVISION_4, encryptionDictionary.getVersion()); // Assumes getVersion() exists and returns int
+        assertEquals(REVISION_6, encryptionDictionary.getRevision()); // Assumes getRevision() exists and returns int
+        assertEquals(256, encryptionDictionary.getLength()); // Assumes getLength() exists and returns int
+        assertEquals(2048, encryptionDictionary.getPermissions()); // Assumes getPermissions() exists and returns int
+        // Limitation: Cannot assert that encryptionDictionary.removeV45filters() was NOT called, as it does not expose observable state changes.
+        // Limitation: Cannot assert that prepareEncryptionDictRev6() was called, as it's an internal method.
+
+3.  `prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6`
+    Scenario: Verifies the method when an encryption dictionary already exists, `computeVersionNumber()` returns `REVISION_5`, owner password is null, user password is empty, and `computeRevisionNumber()` returns a revision not equal to `REVISION_6`.
+    Covers branches: Branch 1.2, Branch 2.2, Branch 3.1, Branch 4.2, Branch 5.1, Branch 6.2
+    Setup:
+        StandardSecurityHandler instance = new StandardSecurityHandler();
+        PDDocument document = new PDDocument();
+        PDEncryption existingEncryption = new PDEncryption();
+        document.setEncryptionDictionary(existingEncryption);
+        // Assume internal state of 'instance' is configured such that:
+        // - computeVersionNumber() returns REVISION_5
+        // - computeRevisionNumber(REVISION_5) returns REVISION_2
+        // - getKeyLength() returns 128
+        // - getProtectionPolicy().getOwnerPassword() returns (String) null
+        // - getProtectionPolicy().getUserPassword() returns ""
+        // - getProtectionPolicy().getPermissions().getPermissionBytes() returns 4096
+    Method calls:
+        instance.prepareDocumentForEncryption(document);
+    Assertions:
+        PDEncryption encryptionDictionary = document.getEncryption();
+        assertNotNull(encryptionDictionary);
+        assertEquals(existingEncryption, encryptionDictionary); // Should be the same instance
+        assertEquals(FILTER_STANDARD, encryptionDictionary.getFilter()); // Assumes getFilter() exists and returns COSName
+        assertEquals(REVISION_5, encryptionDictionary.getVersion()); // Assumes getVersion() exists and returns int
+        assertEquals(REVISION_2, encryptionDictionary.getRevision()); // Assumes getRevision() exists and returns int
+        assertEquals(128, encryptionDictionary.getLength()); // Assumes getLength() exists and returns int
+        assertEquals(4096, encryptionDictionary.getPermissions()); // Assumes getPermissions() exists and returns int
+        // Limitation: Cannot assert that encryptionDictionary.removeV45filters() was NOT called.
+        // Limitation: Cannot assert that prepareEncryptionDictRev234() was called.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test `prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6` (1.1), `prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6` (1.2), `prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6` (1.2)
+- Branch 2: covered by test `prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6` (2.1), `prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6` (2.2), `prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6` (2.2)
+- Branch 3: covered by test `prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6` (3.2), `prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6` (3.2), `prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6` (3.1)
+- Branch 4: covered by test `prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6` (4.2), `prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6` (4.1), `prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6` (4.2)
+- Branch 5: covered by test `prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6` (5.1), `prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6` (5.2), `prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6` (5.1)
+- Branch 6: covered by test `prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6` (6.2), `prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6` (6.1), `prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6` (6.2)
+
+=== METHOD UNDER TEST ===
+Signature: public void prepareDocumentForEncryption(PDDocument document) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: StandardSecurityHandler_prepareDocumentForEncryption_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `StandardSecurityHandler_prepareDocumentForEncryption_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `StandardSecurityHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `StandardSecurityHandler` (e.g. `StandardSecurityHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,90 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+
+public class PDType1CFont_getStringWidth_Test {
+
+    // Helper method to create a PDType1CFont instance with a CFF font stream
+    // This is not part of the test plan's setup, but a common pattern to avoid code duplication
+    // However, the hard rule "Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it."
+    // means I must repeat the setup code in each test method where it's needed.
+    // So, no helper method.
+
+    @Test
+    @DisplayName("getStringWidth_cffFontIsNull_returnsZero")
+    void getStringWidth_cffFontIsNull_returnsZero() throws IOException {
+        // Setup
+        PDType1CFont instance = new PDType1CFont((COSDictionary)null);
+        String string = "test";
+
+        // Method calls
+        float result = instance.getStringWidth(string);
+
+        // Assertions
+        Assertions.assertEquals(0.0f, result);
+    }
+
+    @Test
+    @DisplayName("getStringWidth_emptyString_cffFontIsNotNull_returnsZero")
+    void getStringWidth_emptyString_cffFontIsNotNull_returnsZero() throws IOException {
+        // Setup
+        COSDictionary dictionary = new COSDictionary();
+        InputStream cffStream = getClass().getClassLoader().getResource("cff_test_font.cff").openStream();
+        PDStream fontStream = new PDStream(dictionary, cffStream);
+        dictionary.setItem(COSName.FONT_FILE3, fontStream);
+        PDType1CFont instance = new PDType1CFont(dictionary);
+        cffStream.close();
+        String string = "";
+
+        // Method calls
+        float result = instance.getStringWidth(string);
+
+        // Assertions
+        Assertions.assertEquals(0.0f, result);
+    }
+
+    @Test
+    @DisplayName("getStringWidth_validString_allGlyphsPresent_returnsCorrectWidth")
+    void getStringWidth_validString_allGlyphsPresent_returnsCorrectWidth() throws IOException {
+        // Setup
+        COSDictionary dictionary = new COSDictionary();
+        InputStream cffStream = getClass().getClassLoader().getResource("cff_test_font.cff").openStream();
+        PDStream fontStream = new PDStream(dictionary, cffStream);
+        dictionary.setItem(COSName.FONT_FILE3, fontStream);
+        PDType1CFont instance = new PDType1CFont(dictionary);
+        cffStream.close();
+        String string = "abc"; // Assuming 'a', 'b', 'c' are present in cff_test_font.cff
+        // TODO: Determine expected width based on the actual glyph widths of 'a', 'b', 'c' in 'cff_test_font.cff'.
+        float expectedWidth = 100.0f; // Placeholder for actual sum of glyph widths
+
+        // Method calls
+        float result = instance.getStringWidth(string);
+
+        // Assertions
+        Assertions.assertEquals(expectedWidth, result, 0.001f);
+    }
+
+    @Test
+    @DisplayName("getStringWidth_stringWithMissingGlyph_throwsIllegalArgumentException")
+    void getStringWidth_stringWithMissingGlyph_throwsIllegalArgumentException() throws IOException {
+        // Setup
+        COSDictionary dictionary = new COSDictionary();
+        InputStream cffStream = getClass().getClassLoader().getResource("cff_test_font.cff").openStream();
+        PDStream fontStream = new PDStream(dictionary, cffStream);
+        dictionary.setItem(COSName.FONT_FILE3, fontStream);
+        PDType1CFont instance = new PDType1CFont(dictionary);
+        cffStream.close();
+        String string = "axz"; // Assuming 'x' is NOT present in cff_test_font.cff
+
+        // Method calls and Assertions
+        Assertions.assertThrows(IllegalArgumentException.class, () -> instance.getStringWidth(string));
+    }
+}

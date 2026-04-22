@@ -1,0 +1,86 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.geom.AffineTransform
+- java.awt.geom.GeneralPath
+- java.io.IOException
+- org.apache.pdfbox.pdmodel.font.PDTrueTypeFont
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. happyPathTest
+   Scenario: Verifies that a valid code returns a non-null GeneralPath.
+   Setup: PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null); int code = 0;
+   Method calls: instance.getNormalizedPath(code)
+   Assertions: Assertions.assertNotNull(result);
+
+2. edgeCaseTest
+   Scenario: Verifies that a code that results in a GID of 0 for non-embedded and non-standard14 fonts returns an empty GeneralPath.
+   Setup: PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null); int code = 1; // Assuming this code leads to GID 0
+   Method calls: instance.getNormalizedPath(code)
+   Assertions: Assertions.assertEquals(new GeneralPath(), result);
+
+3. exceptionTest
+   Scenario: Verifies that an IOException is thrown when an invalid code is provided.
+   Setup: PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null); int code = -1; // Assuming negative code is invalid
+   Method calls: Assertions.assertThrows(IOException.class, () -> instance.getNormalizedPath(code));
+   Assertions: Assertions.assertThrows(IOException.class, () -> instance.getNormalizedPath(code));
+
+=== METHOD UNDER TEST ===
+Signature: public GeneralPath getNormalizedPath(int code) throws IOException
+
+Implementation:
+{
+        GeneralPath path = null;
+        if (otf != null && otf.isPostScript())
+        {
+            path = getPathFromOutlines(code);
+        }
+        else
+        {
+            int gid = codeToGID(code);
+            path = getPath(code);
+            // Acrobat only draws GID 0 for embedded or "Standard 14" fonts, see PDFBOX-2372
+            if (gid == 0 && !isEmbedded() && !isStandard14())
+            {
+                path = null;
+            }
+        }
+        if (path == null)
+        {
+            return new GeneralPath();
+        }
+        if (ttf.getUnitsPerEm() != 1000)
+        {
+            float scale = 1000f / ttf.getUnitsPerEm();
+            // path will have to be cloned if it is cached in the future, see PDFBOX-5567
+            path.transform(AffineTransform.getScaleInstance(scale, scale));
+        }
+        return path;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDTrueTypeFont_getNormalizedPath_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

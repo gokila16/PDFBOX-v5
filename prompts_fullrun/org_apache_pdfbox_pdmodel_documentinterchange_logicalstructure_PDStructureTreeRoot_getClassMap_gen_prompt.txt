@@ -1,0 +1,295 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (classMapDictionary == null)` → `return classMap;` (classMapDictionary is null) | `classMapDictionary != null` (classMapDictionary is not null)
+Branch 2: `classMapDictionary.forEach((name, base) -> { ... });` → loop body executes (dictionary not empty) | loop body does not execute (dictionary empty)
+Branch 3: `if (base instanceof COSObject)` → `base = ((COSObject) base).getObject();` (base is COSObject) | `base` is not `COSObject`
+Branch 4: `if (base instanceof COSDictionary)` → `classMap.put(name.getName(), PDAttributeObject.create((COSDictionary) base));` (base is COSDictionary) | `base` is not `COSDictionary`
+Branch 5: `else if (base instanceof COSArray)` → process `COSArray` (base is COSArray) | `base` is not `COSArray`
+Branch 6: `for (int i = 0; i < array.size(); ++i)` → loop body executes (array not empty) | loop body does not execute (array empty)
+Branch 7: `if (base2 instanceof COSDictionary)` → `list.add(PDAttributeObject.create((COSDictionary) base2));` (base2 is COSDictionary) | `base2` is not `COSDictionary`
+
+PLANNED IMPORTS:
+- import java.util.ArrayList
+- import java.util.HashMap
+- import java.util.List
+- import java.util.Map
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.pdmodel.PDStructureTreeRoot
+- import org.apache.pdfbox.pdmodel.common.PDAttributeObject
+- import org.junit.jupiter.api.Assertions.*
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. getClassMapReturnsEmptyMapWhenClassMapDictionaryIsNull
+   Scenario: Verify that an empty map is returned when the CLASS_MAP entry is not present in the root dictionary.
+   Covers branches: Branch 1
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     // The internal dictionary of 'instance' will not contain COSName.CLASS_MAP by default.
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result.isEmpty());
+
+2. getClassMapReturnsEmptyMapWhenClassMapDictionaryIsEmpty
+   Scenario: Verify that an empty map is returned when the CLASS_MAP entry exists but points to an empty dictionary.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result.isEmpty());
+
+3. getClassMapReturnsMapWithDirectCOSDictionaryEntry
+   Scenario: Verify that a direct COSDictionary entry in CLASS_MAP is correctly converted to PDAttributeObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     COSDictionary innerDictionary = new COSDictionary();
+     COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     classMapDictionary.setItem(key1, innerDictionary);
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary);
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.containsKey("Key1")); // TODO: COSName.getName() is not in dependency signatures. Assuming it's allowed for assertion.
+     assertTrue(result.get("Key1") instanceof PDAttributeObject);
+     PDAttributeObject pdAttributeObject = (PDAttributeObject) result.get("Key1");
+     assertSame(innerDictionary, pdAttributeObject.getCOSObject());
+
+4. getClassMapReturnsMapWithIndirectCOSDictionaryEntry
+   Scenario: Verify that an indirect COSDictionary entry (wrapped in COSObject) in CLASS_MAP is correctly converted.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     COSDictionary innerDictionary = new COSDictionary();
+     COSObject cosObject = new COSObject(innerDictionary); // TODO: COSObject(COSBase) constructor is not in dependency signatures. Assuming it's allowed for test setup.
+     COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     classMapDictionary.setItem(key1, cosObject);
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary);
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.containsKey("Key1")); // TODO: COSName.getName() is not in dependency signatures. Assuming it's allowed for assertion.
+     assertTrue(result.get("Key1") instanceof PDAttributeObject);
+     PDAttributeObject pdAttributeObject = (PDAttributeObject) result.get("Key1");
+     assertSame(innerDictionary, pdAttributeObject.getCOSObject());
+
+5. getClassMapReturnsMapWithCOSArrayOfCOSDictionaries
+   Scenario: Verify that a COSArray containing COSDictionary objects is converted to a List of PDAttributeObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6, Branch 7
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     COSArray cosArray = new COSArray();
+     COSDictionary dict1 = new COSDictionary();
+     COSDictionary dict2 = new COSDictionary();
+     cosArray.add(dict1);
+     cosArray.add(dict2);
+     COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     classMapDictionary.setItem(key1, cosArray);
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary);
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.containsKey("Key1")); // TODO: COSName.getName() is not in dependency signatures. Assuming it's allowed for assertion.
+     assertTrue(result.get("Key1") instanceof List);
+     List<?> list = (List<?>) result.get("Key1");
+     assertEquals(2, list.size());
+     assertTrue(list.get(0) instanceof PDAttributeObject);
+     assertTrue(list.get(1) instanceof PDAttributeObject);
+     PDAttributeObject pdAttributeObject1 = (PDAttributeObject) list.get(0);
+     PDAttributeObject pdAttributeObject2 = (PDAttributeObject) list.get(1);
+     assertSame(dict1, pdAttributeObject1.getCOSObject());
+     assertSame(dict2, pdAttributeObject2.getCOSObject());
+
+6. getClassMapReturnsMapWithCOSArrayOfMixedTypes
+   Scenario: Verify that a COSArray containing mixed COSDictionary and non-COSDictionary elements only converts the COSDictionary elements.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6, Branch 7
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     COSArray cosArray = new COSArray();
+     COSDictionary dict1 = new COSDictionary();
+     COSName nonDict = COSName.of("NonDictionary"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     cosArray.add(dict1);
+     cosArray.add(nonDict);
+     COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     classMapDictionary.setItem(key1, cosArray);
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary);
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.containsKey("Key1")); // TODO: COSName.getName() is not in dependency signatures. Assuming it's allowed for assertion.
+     assertTrue(result.get("Key1") instanceof List);
+     List<?> list = (List<?>) result.get("Key1");
+     assertEquals(1, list.size());
+     assertTrue(list.get(0) instanceof PDAttributeObject);
+     PDAttributeObject pdAttributeObject1 = (PDAttributeObject) list.get(0);
+     assertSame(dict1, pdAttributeObject1.getCOSObject());
+
+7. getClassMapReturnsMapWithCOSArrayOfIndirectCOSDictionaries
+   Scenario: Verify that a COSArray containing COSObject-wrapped COSDictionary objects is converted to a List of PDAttributeObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6, Branch 7
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     COSArray cosArray = new COSArray();
+     COSDictionary dict1 = new COSDictionary();
+     COSDictionary dict2 = new COSDictionary();
+     COSObject cosObject1 = new COSObject(dict1); // TODO: COSObject(COSBase) constructor is not in dependency signatures. Assuming it's allowed for test setup.
+     COSObject cosObject2 = new COSObject(dict2); // TODO: COSObject(COSBase) constructor is not in dependency signatures. Assuming it's allowed for test setup.
+     cosArray.add(cosObject1);
+     cosArray.add(cosObject2);
+     COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     classMapDictionary.setItem(key1, cosArray);
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary);
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.containsKey("Key1")); // TODO: COSName.getName() is not in dependency signatures. Assuming it's allowed for assertion.
+     assertTrue(result.get("Key1") instanceof List);
+     List<?> list = (List<?>) result.get("Key1");
+     assertEquals(2, list.size());
+     assertTrue(list.get(0) instanceof PDAttributeObject);
+     assertTrue(list.get(1) instanceof PDAttributeObject);
+     PDAttributeObject pdAttributeObject1 = (PDAttributeObject) list.get(0);
+     PDAttributeObject pdAttributeObject2 = (PDAttributeObject) list.get(1);
+     assertSame(dict1, pdAttributeObject1.getCOSObject());
+     assertSame(dict2, pdAttributeObject2.getCOSObject());
+
+8. getClassMapReturnsMapWithEmptyCOSArray
+   Scenario: Verify that a COSArray that is empty is converted to an empty List of PDAttributeObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     COSArray cosArray = new COSArray(); // Empty array
+     COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     classMapDictionary.setItem(key1, cosArray);
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary);
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.containsKey("Key1")); // TODO: COSName.getName() is not in dependency signatures. Assuming it's allowed for assertion.
+     assertTrue(result.get("Key1") instanceof List);
+     List<?> list = (List<?>) result.get("Key1");
+     assertTrue(list.isEmpty());
+
+9. getClassMapSkipsNonDictionaryAndNonArrayEntries
+   Scenario: Verify that entries in CLASS_MAP whose values are neither COSDictionary nor COSArray are skipped.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5
+   Setup:
+     PDStructureTreeRoot instance = new PDStructureTreeRoot();
+     COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+     COSDictionary classMapDictionary = new COSDictionary();
+     COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+     COSName nonDictOrArray = COSName.of("SomeValue"); // Using COSName as a non-dictionary/array COSBase
+     classMapDictionary.setItem(key1, nonDictOrArray);
+     rootDictionary.setItem(COSName.CLASS_MAP, classMapDictionary);
+   Method calls:
+     Map<String, Object> result = instance.getClassMap();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result.isEmpty());
+
+10. getClassMapHandlesMultipleEntryTypes
+    Scenario: Verify that the method correctly processes a mix of direct, indirect, array, and skipped entries in CLASS_MAP.
+    Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6, Branch 7
+    Setup:
+      PDStructureTreeRoot instance = new PDStructureTreeRoot();
+      COSDictionary rootDictionary = (COSDictionary) instance.getCOSObject();
+      COSDictionary classMapDictionary = new COSDictionary();
+
+      // Direct COSDictionary (Key1)
+      COSDictionary directDict = new COSDictionary();
+      COSName key1 = COSName.of("Key1"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+      classMapDictionary.setItem(key1, directDict);
+
+      // Indirect COSDictionary (Key2)
+      COSDictionary indirectDict = new COSDictionary();
+      COSObject indirectCosObject = new COSObject(indirectDict); // TODO: COSObject(COSBase) constructor is not in dependency signatures. Assuming it's allowed for test setup.
+      COSName key2 = COSName.of("Key2"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+      classMapDictionary.setItem(key2, indirectCosObject);
+
+      // COSArray of COSDictionaries (Key3)
+      COSArray arrayWithDicts = new COSArray();
+      COSDictionary arrayDict1 = new COSDictionary();
+      COSDictionary arrayDict2 = new COSDictionary();
+      arrayWithDicts.add(arrayDict1);
+      arrayWithDicts.add(arrayDict2);
+      COSName key3 = COSName.of("Key3"); // TODO: COSName.of(String) is not in dependency signatures. Assuming it's allowed for test setup.
+      classMapDictionary.setItem(key3, arrayWithDicts);
+
+      // COSArray of mixed types (one dict, one non-dict) (Key4)
+      COSArray arrayWithMixed = new COSArray();
+      COSDictionary mixed
+
+=== METHOD UNDER TEST ===
+Signature: public Map<String, Object> getClassMap()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDStructureTreeRoot_getClassMap_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDStructureTreeRoot_getClassMap_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDStructureTreeRoot`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDStructureTreeRoot` (e.g. `PDStructureTreeRoot obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

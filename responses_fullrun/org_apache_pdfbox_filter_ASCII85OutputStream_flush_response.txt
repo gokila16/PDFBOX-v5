@@ -1,0 +1,318 @@
+package org.apache.pdfbox.filter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+public class ASCII85OutputStream_flush_Test {
+
+    // Helper method to create an ASCII85OutputStream instance and set its initial state.
+    // This assumes that the fields (flushed, count, indata, outdata, lineBreak, maxline,
+    // terminator, Z, OFFSET, NEWLINE) of the ASCII85OutputStream class are accessible
+    // (e.g., package-private) from this test class, which is in the same package.
+    private ASCII85OutputStream createAndSetupReceiver(OutputStream out, boolean flushed, int count, byte[] indata, byte[] outdata, int lineBreak, int maxline, byte terminator, byte Z, byte OFFSET, byte NEWLINE) {
+        // The actual ASCII85OutputStream class is assumed to exist in the same package
+        // and have these fields accessible for testing purposes.
+        ASCII85OutputStream receiver = new ASCII85OutputStream(out);
+        receiver.flushed = flushed;
+        receiver.count = count;
+        if (indata != null) {
+            System.arraycopy(indata, 0, receiver.indata, 0, indata.length);
+        }
+        if (outdata != null) {
+            System.arraycopy(outdata, 0, receiver.outdata, 0, outdata.length);
+        }
+        receiver.lineBreak = lineBreak;
+        receiver.maxline = maxline;
+        receiver.terminator = terminator;
+        receiver.Z = Z;
+        receiver.OFFSET = OFFSET;
+        receiver.NEWLINE = NEWLINE;
+        return receiver;
+    }
+
+    // Overload for simpler cases where not all fields need explicit setting, using typical defaults.
+    private ASCII85OutputStream createAndSetupReceiver(OutputStream out) {
+        // Default values for fields if not specified in test plan, assuming typical ASCII85OutputStream defaults
+        return createAndSetupReceiver(out, false, 0, new byte[4], new byte[5], 76, 76, (byte) '~', (byte) 'z', (byte) '!', (byte) '\n');
+    }
+
+
+    @Test
+    public void flushWhenAlreadyFlushed() throws IOException {
+        // Scenario: Verify that flush() does nothing if the stream has already been flushed.
+        // Covers branches: Branch 1 (True)
+        // Setup:
+        ByteArrayOutputStream mockOut = new ByteArrayOutputStream();
+        ASCII85OutputStream receiver = createAndSetupReceiver(mockOut);
+        receiver.flushed = true;
+        receiver.count = 5; // Arbitrary value, should not change
+        receiver.lineBreak = 10; // Arbitrary value, should not change
+        int initialCount = receiver.count;
+        int initialLineBreak = receiver.lineBreak;
+
+        // Method calls: receiver.flush()
+        receiver.flush();
+
+        // Assertions:
+        Assertions.assertEquals(0, mockOut.size());
+        // Assert that internal state (flushed, count, lineBreak) remains unchanged.
+        Assertions.assertTrue(receiver.flushed); // Should remain true
+        Assertions.assertEquals(initialCount, receiver.count);
+        Assertions.assertEquals(initialLineBreak, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushWhenNoData() throws IOException {
+        // Scenario: Verify flush() writes only the terminator sequence when no data has been buffered (count is 0).
+        // Covers branches: Branch 1 (False), Branch 2 (False), Branch 12 (False), Branch 13 (Not Executed), Branch 14, Branch 15, Branch 16, Branch 17
+        // Setup:
+        ByteArrayOutputStream mockOut = new ByteArrayOutputStream();
+        ASCII85OutputStream receiver = createAndSetupReceiver(mockOut);
+        receiver.flushed = false;
+        receiver.count = 0;
+        receiver.lineBreak = 10; // Greater than 0, so Branch 12 is false
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Method calls: receiver.flush()
+        receiver.flush();
+
+        // Assertions:
+        Assertions.assertEquals("~>\n", mockOut.toString());
+        // Assert that receiver.flushed is true, receiver.count is 0, receiver.lineBreak is receiver.maxline.
+        Assertions.assertTrue(receiver.flushed);
+        Assertions.assertEquals(0, receiver.count);
+        Assertions.assertEquals(receiver.maxline, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushWithDataNoZNoLineBreak() throws IOException {
+        // Scenario: Verify flush() processes buffered data, performs no 'z' expansion, and no line breaks are inserted.
+        // Covers branches: Branch 1 (False), Branch 2 (True), Branch 3 (Taken), Branch 4 (Executed), Branch 5 (False), Branch 6 (Not Taken), Branch 7 (Not Executed), Branch 8 (Taken), Branch 9 (Executed), Branch 10 (False), Branch 11 (Not Executed), Branch 12 (False), Branch 13 (Not Executed), Branch 14, Branch 15, Branch 16, Branch 17
+        // Setup:
+        ByteArrayOutputStream mockOut = new ByteArrayOutputStream();
+        ASCII85OutputStream receiver = createAndSetupReceiver(mockOut);
+        receiver.flushed = false;
+        receiver.count = 3; // Example: 3 input bytes
+        receiver.indata = new byte[] { 'A', 'B', 'C', 0 }; // indata is 4 bytes, last one padded
+        receiver.outdata = new byte[] { 'a', 'b', 'c', 'd', 'e' }; // After transformASCII85(), outdata[0] != Z
+        receiver.lineBreak = 10; // Sufficiently large to avoid line breaks
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.Z = (byte) 'z';
+        receiver.OFFSET = (byte) '!';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Method calls: receiver.flush()
+        receiver.flush();
+
+        // Assertions:
+        Assertions.assertEquals("abcd~>\n", mockOut.toString()); // Assuming 3 input bytes result in 4 output bytes (count+1)
+        // Assert that receiver.flushed is true, receiver.count is 0, receiver.lineBreak is receiver.maxline.
+        Assertions.assertTrue(receiver.flushed);
+        Assertions.assertEquals(0, receiver.count);
+        Assertions.assertEquals(receiver.maxline, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushWithDataAndZExpansion() throws IOException {
+        // Scenario: Verify flush() processes buffered data, including 'z' expansion when outdata[0] is Z.
+        // Covers branches: Branch 1 (False), Branch 2 (True), Branch 3 (Taken), Branch 4 (Executed), Branch 5 (True), Branch 6 (Taken), Branch 7 (Executed), Branch 8 (Taken), Branch 9 (Executed), Branch 10 (False), Branch 11 (Not Executed), Branch 12 (False), Branch 13 (Not Executed), Branch 14, Branch 15, Branch 16, Branch 17
+        // Setup:
+        ByteArrayOutputStream mockOut = new ByteArrayOutputStream();
+        ASCII85OutputStream receiver = createAndSetupReceiver(mockOut);
+        receiver.flushed = false;
+        receiver.count = 4; // Example: 4 input bytes
+        receiver.indata = new byte[] { 0, 0, 0, 0 }; // Input that typically results in 'z'
+        receiver.outdata = new byte[] { receiver.Z, 0, 0, 0, 0 }; // Assume transformASCII85() converts indata to outdata such that outdata[0] == Z.
+        receiver.lineBreak = 10;
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.Z = (byte) 'z';
+        receiver.OFFSET = (byte) '!';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Method calls: receiver.flush()
+        receiver.flush();
+
+        // Assertions:
+        Assertions.assertEquals("!!!!!~>\n", mockOut.toString()); // 'z' expands to 5 OFFSET bytes
+        // Assert that receiver.flushed is true, receiver.count is 0, receiver.lineBreak is receiver.maxline.
+        Assertions.assertTrue(receiver.flushed);
+        Assertions.assertEquals(0, receiver.count);
+        Assertions.assertEquals(receiver.maxline, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushWithDataAndLineBreakInLoop() throws IOException {
+        // Scenario: Verify flush() inserts a newline character when lineBreak reaches 0 during the output loop.
+        // Covers branches: Branch 1 (False), Branch 2 (True), Branch 3 (Taken), Branch 4 (Executed), Branch 5 (False), Branch 6 (Not Taken), Branch 7 (Not Executed), Branch 8 (Taken), Branch 9 (Executed), Branch 10 (True), Branch 11 (Executed), Branch 12 (False), Branch 13 (Not Executed), Branch 14, Branch 15, Branch 16, Branch 17
+        // Setup:
+        ByteArrayOutputStream mockOut = new ByteArrayOutputStream();
+        ASCII85OutputStream receiver = createAndSetupReceiver(mockOut);
+        receiver.flushed = false;
+        receiver.count = 4; // 5 output bytes
+        receiver.indata = new byte[] { 'A', 'B', 'C', 'D' };
+        receiver.outdata = new byte[] { '1', '2', '3', '4', '5' }; // After transformASCII85()
+        receiver.lineBreak = 3; // Will cause a newline after 3 output bytes
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.Z = (byte) 'z';
+        receiver.OFFSET = (byte) '!';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Method calls: receiver.flush()
+        receiver.flush();
+
+        // Assertions:
+        Assertions.assertEquals("123\n45~>\n", mockOut.toString());
+        // Assert that receiver.flushed is true, receiver.count is 0, receiver.lineBreak is receiver.maxline.
+        Assertions.assertTrue(receiver.flushed);
+        Assertions.assertEquals(0, receiver.count);
+        Assertions.assertEquals(receiver.maxline, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushWithDataAndLineBreakAfterLoop() throws IOException {
+        // Scenario: Verify flush() inserts a newline character when lineBreak reaches 0 immediately after the output loop.
+        // Covers branches: Branch 1 (False), Branch 2 (True), Branch 3 (Taken), Branch 4 (Executed), Branch 5 (False), Branch 6 (Not Taken), Branch 7 (Not Executed), Branch 8 (Taken), Branch 9 (Executed), Branch 10 (False), Branch 11 (Not Executed), Branch 12 (True), Branch 13 (Executed), Branch 14, Branch 15, Branch 16, Branch 17
+        // Setup:
+        ByteArrayOutputStream mockOut = new ByteArrayOutputStream();
+        ASCII85OutputStream receiver = createAndSetupReceiver(mockOut);
+        receiver.flushed = false;
+        receiver.count = 4; // 5 output bytes
+        receiver.indata = new byte[] { 'A', 'B', 'C', 'D' };
+        receiver.outdata = new byte[] { '1', '2', '3', '4', '5' }; // After transformASCII85()
+        receiver.lineBreak = 5; // Will cause a newline after 5 output bytes (i.e., after the loop)
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.Z = (byte) 'z';
+        receiver.OFFSET = (byte) '!';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Method calls: receiver.flush()
+        receiver.flush();
+
+        // Assertions:
+        Assertions.assertEquals("12345\n~>\n", mockOut.toString());
+        // Assert that receiver.flushed is true, receiver.count is 0, receiver.lineBreak is receiver.maxline.
+        Assertions.assertTrue(receiver.flushed);
+        Assertions.assertEquals(0, receiver.count);
+        Assertions.assertEquals(receiver.maxline, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushWithCountGreaterThanOrEqualTo4() throws IOException {
+        // Scenario: Verify flush() correctly handles count being 4 or more, skipping the indata padding loop.
+        // Covers branches: Branch 1 (False), Branch 2 (True), Branch 3 (Not Taken), Branch 4 (Not Executed), Branch 5 (False), Branch 6 (Not Taken), Branch 7 (Not Executed), Branch 8 (Taken), Branch 9 (Executed), Branch 10 (False), Branch 11 (Not Executed), Branch 12 (False), Branch 13 (Not Executed), Branch 14, Branch 15, Branch 16, Branch 17
+        // Setup:
+        ByteArrayOutputStream mockOut = new ByteArrayOutputStream();
+        ASCII85OutputStream receiver = createAndSetupReceiver(mockOut);
+        receiver.flushed = false;
+        receiver.count = 4; // Exactly 4, so padding loop is skipped
+        receiver.indata = new byte[] { 'A', 'B', 'C', 'D' };
+        receiver.outdata = new byte[] { '1', '2', '3', '4', '5' }; // After transformASCII85()
+        receiver.lineBreak = 10;
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.Z = (byte) 'z';
+        receiver.OFFSET = (byte) '!';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Method calls: receiver.flush()
+        receiver.flush();
+
+        // Assertions:
+        Assertions.assertEquals("12345~>\n", mockOut.toString());
+        // Assert that receiver.flushed is true, receiver.count is 0, receiver.lineBreak is receiver.maxline.
+        Assertions.assertTrue(receiver.flushed);
+        Assertions.assertEquals(0, receiver.count);
+        Assertions.assertEquals(receiver.maxline, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushThrowsIOExceptionDuringDataWrite() {
+        // Scenario: Verify flush() throws an IOException if an error occurs while writing transformed data to the underlying stream.
+        // Covers branches: Branch 1 (False), Branch 2 (True), Branch 3 (Taken), Branch 4 (Executed), Branch 5 (False), Branch 6 (Not Taken), Branch 7 (Not Executed), Branch 8 (Taken), Branch 9 (Executed), Branch 18 (Thrown)
+        // Setup:
+        // Custom OutputStream that throws IOException on its first write call.
+        OutputStream throwingOut = new OutputStream() {
+            private boolean firstWrite = true;
+            @Override public void write(int b) throws IOException {
+                if (firstWrite) {
+                    firstWrite = false;
+                    throw new IOException("Simulated write error during data output");
+                }
+                // Subsequent writes would succeed if the method continued, but it should throw on the first.
+            }
+        };
+        ASCII85OutputStream receiver = createAndSetupReceiver(throwingOut);
+        receiver.flushed = false;
+        receiver.count = 1; // Ensure data processing path is taken
+        receiver.indata = new byte[] { 'A', 0, 0, 0 };
+        receiver.outdata = new byte[] { 'a', 'b', 'c', 'd', 'e' }; // After transformASCII85()
+        receiver.lineBreak = 10;
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.Z = (byte) 'z';
+        receiver.OFFSET = (byte) '!';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Capture initial state to assert no change
+        boolean initialFlushed = receiver.flushed;
+        int initialCount = receiver.count;
+        int initialLineBreak = receiver.lineBreak;
+
+        // Method calls: assertThrows(IOException.class, () -> receiver.flush());
+        Assertions.assertThrows(IOException.class, () -> receiver.flush());
+
+        // Assertions:
+        // Assert that internal state (flushed, count, lineBreak) remains unchanged as the method exited early.
+        Assertions.assertEquals(initialFlushed, receiver.flushed);
+        Assertions.assertEquals(initialCount, receiver.count);
+        Assertions.assertEquals(initialLineBreak, receiver.lineBreak);
+    }
+
+    @Test
+    public void flushThrowsIOExceptionDuringTerminatorWrite() {
+        // Scenario: Verify flush() throws an IOException if an error occurs while writing the terminator sequence.
+        // Covers branches: Branch 1 (False), Branch 2 (False), Branch 12 (False), Branch 13 (Not Executed), Branch 14 (Executed), Branch 18 (Thrown)
+        // Setup:
+        // Custom OutputStream that throws IOException on its first write call (which would be the terminator if count is 0).
+        OutputStream throwingOut = new OutputStream() {
+            private boolean firstWrite = true;
+            @Override public void write(int b) throws IOException {
+                if (firstWrite) {
+                    firstWrite = false;
+                    throw new IOException("Simulated write error during terminator output");
+                }
+            }
+        };
+        ASCII85OutputStream receiver = createAndSetupReceiver(throwingOut);
+        receiver.flushed = false;
+        receiver.count = 0; // Ensure data processing path is skipped
+        receiver.lineBreak = 10;
+        receiver.maxline = 76;
+        receiver.terminator = (byte) '~';
+        receiver.NEWLINE = (byte) '\n';
+
+        // Capture initial state to assert no change
+        boolean initialFlushed = receiver.flushed;
+        int initialCount = receiver.count;
+        int initialLineBreak = receiver.lineBreak;
+
+        // Method calls: assertThrows(IOException.class, () -> receiver.flush());
+        Assertions.assertThrows(IOException.class, () -> receiver.flush());
+
+        // Assertions:
+        // Assert that internal state (flushed, count, lineBreak) remains unchanged as the method exited early.
+        Assertions.assertEquals(initialFlushed, receiver.flushed);
+        Assertions.assertEquals(initialCount, receiver.count);
+        Assertions.assertEquals(initialLineBreak, receiver.lineBreak);
+    }
+}

@@ -1,0 +1,79 @@
+Based on the compilation errors you provided, it seems that the `COSObject` class does not have the `getInt` method that you are trying to use in your test. Instead, it appears that you should be using `COSDictionary`, which is likely the correct type for the object returned by `getCOSObject()`.
+
+To fix the test, we will change the type of `mockCOSObject` to `COSDictionary` and adjust the mock setup accordingly. Here’s the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.shading;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDTriangleBasedShadingType_getBitsPerComponent_Test {
+
+    private PDTriangleBasedShadingType shadingType;
+    private COSDictionary mockCOSDictionary;
+
+    @BeforeEach
+    void setUp() {
+        // Create a mock COSDictionary
+        mockCOSDictionary = mock(COSDictionary.class);
+        
+        // Create a mock subclass of PDTriangleBasedShadingType
+        shadingType = mock(PDTriangleBasedShadingType.class);
+        
+        // Set up the behavior for the getCOSObject method to return the mock COSDictionary
+        when(shadingType.getCOSObject()).thenReturn(mockCOSDictionary);
+    }
+
+    @Test
+    void testGetBitsPerComponent_WhenBitsPerColorComponentIsNotSet_ShouldReturnDefaultValue() {
+        // Arrange
+        when(mockCOSDictionary.getInt(COSName.BITS_PER_COMPONENT, -1)).thenReturn(8);
+        
+        // Act
+        int bitsPerComponent = shadingType.getBitsPerComponent();
+        
+        // Assert
+        assertEquals(8, bitsPerComponent, "Expected bits per component to be 8 when it is set in COSDictionary.");
+    }
+
+    @Test
+    void testGetBitsPerComponent_WhenBitsPerColorComponentIsSetToMinusOne_ShouldReturnMinusOne() {
+        // Arrange
+        when(mockCOSDictionary.getInt(COSName.BITS_PER_COMPONENT, -1)).thenReturn(-1);
+        
+        // Act
+        int bitsPerComponent = shadingType.getBitsPerComponent();
+        
+        // Assert
+        assertEquals(-1, bitsPerComponent, "Expected bits per component to be -1 when it is not set.");
+    }
+
+    @Test
+    void testGetBitsPerComponent_CachesValueAfterFirstCall() {
+        // Arrange
+        when(mockCOSDictionary.getInt(COSName.BITS_PER_COMPONENT, -1)).thenReturn(16);
+        
+        // Act
+        int firstCall = shadingType.getBitsPerComponent();
+        int secondCall = shadingType.getBitsPerComponent();
+        
+        // Assert
+        assertEquals(16, firstCall, "Expected bits per component to be 16 on first call.");
+        assertEquals(16, secondCall, "Expected bits per component to be 16 on second call (should be cached).");
+        verify(mockCOSDictionary, times(1)).getInt(COSName.BITS_PER_COMPONENT, -1);
+    }
+}
+```
+
+### Changes Made:
+1. **Changed `COSObject` to `COSDictionary`:** The mock object is now of type `COSDictionary`, which is the correct type that has the `getInt` method.
+2. **Updated the mock setup:** The method `getCOSObject()` now returns a `COSDictionary` instead of a `COSObject`.
+3. **Adjusted the assertions and comments:** Updated the comments to reflect the change from `COSObject` to `COSDictionary`.
+
+This should resolve the compilation errors and allow the test to run correctly.

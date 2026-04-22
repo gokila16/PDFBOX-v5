@@ -1,0 +1,99 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.lang.ref.SoftReference
+- java.util.HashMap
+- java.util.HashSet
+- java.util.Map
+- java.util.Set
+- org.apache.pdfbox.cos.COSObject
+- org.apache.pdfbox.pdmodel.graphics.shading.PDShading
+- org.junit.jupiter.api.Assertions.*
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. removeShading_happyPath
+   Scenario: Verifies that a shading is removed successfully when it exists in the cache.
+   Setup: 
+     DefaultResourceCache instance = new DefaultResourceCache();
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // TODO: Add shading to the cache to ensure it exists before removal
+   Method calls: 
+     PDShading result = instance.removeShading(indirect);
+   Assertions: 
+     assertNotNull(result, "Expected shading to be removed successfully.");
+
+2. removeShading_edgeCase
+   Scenario: Verifies that the method returns null when the shading has already been removed the maximum number of times.
+   Setup: 
+     DefaultResourceCache instance = new DefaultResourceCache();
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // TODO: Add shading to the cache and set maxRemovals to a low value
+     // TODO: Call removeShading multiple times to reach maxRemovals
+   Method calls: 
+     PDShading result = instance.removeShading(indirect);
+   Assertions: 
+     assertNull(result, "Expected shading to be null after reaching max removals.");
+
+3. removeShading_nullInput
+   Scenario: Verifies that passing a null COSObject throws a NullPointerException.
+   Setup: 
+     DefaultResourceCache instance = new DefaultResourceCache();
+     COSObject indirect = null;
+   Method calls: 
+     assertThrows(NullPointerException.class, () -> instance.removeShading(indirect));
+   Assertions: 
+     // No additional assertions needed as the exception is the expected outcome.
+
+=== METHOD UNDER TEST ===
+Signature: public PDShading removeShading(COSObject indirect)
+
+Implementation:
+{
+        Long objectKey = stableCacheEnabled && indirect.getKey() != null
+                ? indirect.getKey().getInternalHash() : null;
+        if (objectKey != null)
+        {
+            if (stableShadings.contains(objectKey))
+            {
+                return null;
+            }
+            Integer counter = removedShadings.computeIfAbsent(objectKey, v -> 1);
+            if (counter < maxRemovals)
+            {
+                removedShadings.put(objectKey, ++counter);
+            }
+            else
+            {
+                stableShadings.add(objectKey);
+                removedShadings.remove(objectKey);
+                return null;
+            }
+        }
+        SoftReference<PDShading> shading = shadings.remove(indirect);
+        return shading != null ? shading.get() : null;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: DefaultResourceCache_removeShading_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,128 @@
+package org.apache.pdfbox.pdmodel.common;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.cos.COSNull;
+
+public class COSArrayList_addAll_Test {
+
+    // Assuming COSArrayList has a constructor like this for testing purposes:
+    // public COSArrayList(List<E> actualList, COSArray cosArray, COSDictionary parentDict, COSName dictKey, boolean isFiltered) {
+    //     this.actualList = actualList;
+    //     this.array = cosArray;
+    //     this.parentDict = parentDict;
+    //     this.dictKey = dictKey;
+    //     this.isFiltered = isFiltered;
+    // }
+    // And that parentDict is accessible (e.g., package-private or protected) for assertions.
+
+    @Test
+    public void testAddAllThrowsOnFilteredList() {
+        // Scenario: Verifies that `addAll` throws `UnsupportedOperationException` when the list is filtered (`isFiltered` is true).
+        // Covers branches: Branch 1 (true)
+        // Setup:
+        List<String> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = new COSDictionary();
+        COSName dictKey = COSName.getPDFName("Key");
+        boolean isFiltered = true;
+        // Receiver Construction Note: Assuming a constructor exists for COSArrayList to set internal state for testing.
+        // If not, this test (and others manipulating internal state) cannot be fully implemented as per rules.
+        COSArrayList<String> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey, isFiltered);
+        Collection<String> c = new ArrayList<>();
+        c.add("item1");
+        int index = 0;
+        // Method calls:
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> list.addAll(index, c));
+    }
+
+    @Test
+    public void testAddAllWithParentDictAndNonEmptyCollection() {
+        // Scenario: Verifies that `addAll` correctly adds elements, updates `parentDict` with `array`, and clears `parentDict` when `isFiltered` is false, `parentDict` is not null, and the collection `c` is not empty.
+        // Covers branches: Branch 1 (false), Branch 2 (true)
+        // Setup:
+        List<String> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = new COSDictionary();
+        COSName dictKey = COSName.getPDFName("Key");
+        parentDict.setItem(dictKey, COSNull.NULL);
+        boolean isFiltered = false;
+        // Receiver Construction Note: Assuming a constructor exists for COSArrayList to set internal state for testing.
+        COSArrayList<String> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey, isFiltered);
+        Collection<String> c = new ArrayList<>();
+        c.add("item1");
+        c.add("item2");
+        int index = 0;
+        // Method calls:
+        boolean result = list.addAll(index, c);
+        // Assertions:
+        Assertions.assertTrue(result);
+        Assertions.assertEquals(2, actualList.size());
+        Assertions.assertEquals("item1", actualList.get(0));
+        Assertions.assertEquals("item2", actualList.get(1));
+        Assertions.assertEquals(2, cosArray.size());
+        Assertions.assertInstanceOf(COSString.class, cosArray.get(0));
+        Assertions.assertInstanceOf(COSString.class, cosArray.get(1));
+        Assertions.assertNull(list.parentDict); // Assuming parentDict field in COSArrayList is accessible
+        Assertions.assertSame(cosArray, parentDict.getItem(dictKey));
+    }
+
+    @Test
+    public void testAddAllWithoutParentDict() {
+        // Scenario: Verifies that `addAll` correctly adds elements and does not attempt to update `parentDict` when `isFiltered` is false, `parentDict` is null, and the collection `c` is not empty.
+        // Covers branches: Branch 1 (false), Branch 3 (true)
+        // Setup:
+        List<String> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = null;
+        COSName dictKey = null;
+        boolean isFiltered = false;
+        // Receiver Construction Note: Assuming a constructor exists for COSArrayList to set internal state for testing.
+        COSArrayList<String> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey, isFiltered);
+        Collection<String> c = new ArrayList<>();
+        c.add("item1");
+        int index = 0;
+        // Method calls:
+        boolean result = list.addAll(index, c);
+        // Assertions:
+        Assertions.assertTrue(result);
+        Assertions.assertEquals(1, actualList.size());
+        Assertions.assertEquals("item1", actualList.get(0));
+        Assertions.assertEquals(1, cosArray.size());
+        Assertions.assertInstanceOf(COSString.class, cosArray.get(0));
+        Assertions.assertNull(list.parentDict); // Assuming parentDict field in COSArrayList is accessible
+    }
+
+    @Test
+    public void testAddAllWithParentDictAndEmptyCollection() {
+        // Scenario: Verifies that `addAll` correctly handles an empty collection `c` and does not attempt to update `parentDict` when `isFiltered` is false and `parentDict` is not null.
+        // Covers branches: Branch 1 (false), Branch 4 (true)
+        // Setup:
+        List<String> actualList = new ArrayList<>();
+        COSArray cosArray = new COSArray();
+        COSDictionary parentDict = new COSDictionary();
+        COSName dictKey = COSName.getPDFName("Key");
+        parentDict.setItem(dictKey, COSNull.NULL);
+        boolean isFiltered = false;
+        // Receiver Construction Note: Assuming a constructor exists for COSArrayList to set internal state for testing.
+        COSArrayList<String> list = new COSArrayList<>(actualList, cosArray, parentDict, dictKey, isFiltered);
+        Collection<String> c = new ArrayList<>(); // Empty collection
+        int index = 0;
+        // Method calls:
+        boolean result = list.addAll(index, c);
+        // Assertions:
+        Assertions.assertFalse(result);
+        Assertions.assertEquals(0, actualList.size());
+        Assertions.assertEquals(0, cosArray.size());
+        Assertions.assertNotNull(list.parentDict); // Assuming parentDict field in COSArrayList is accessible
+        Assertions.assertInstanceOf(COSNull.class, parentDict.getItem(dictKey));
+    }
+}

@@ -1,0 +1,65 @@
+Here is a JUnit 5 test class for the `getStencilImage` method. This test class is named `SampledImageReader_getStencilImage_Test` and is placed in the package `org.apache.pdfbox.pdmodel.graphics.image`. The test verifies the functional correctness of the method by checking that the output image is filled correctly based on the provided paint and the stencil mask.
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.image;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+class SampledImageReader_getStencilImage_Test {
+
+    @Test
+    void testGetStencilImage_withValidInputs_returnsCorrectMaskedImage() throws IOException {
+        // Arrange
+        int imageWidth = 8;
+        int imageHeight = 8;
+        PDImage mockPDImage = Mockito.mock(PDImage.class);
+        Mockito.when(mockPDImage.getWidth()).thenReturn(imageWidth);
+        Mockito.when(mockPDImage.getHeight()).thenReturn(imageHeight);
+        
+        // Create a stencil mask (1s and 0s) for the test
+        byte[] stencilData = new byte[] { (byte) 0b10101010 }; // Example stencil
+        Mockito.when(mockPDImage.createInputStream()).thenReturn(new ByteArrayInputStream(stencilData));
+        
+        // Paint to fill the visible portions
+        Paint fillPaint = Color.RED;
+
+        // Act
+        BufferedImage resultImage = SampledImageReader.getStencilImage(mockPDImage, fillPaint);
+
+        // Assert
+        assertNotNull(resultImage, "The resulting image should not be null");
+        assertEquals(imageWidth, resultImage.getWidth(), "The width of the resulting image should match the input width");
+        assertEquals(imageHeight, resultImage.getHeight(), "The height of the resulting image should match the input height");
+
+        // Check specific pixels to ensure they are filled correctly
+        // Pixels corresponding to 1s in the stencil should be red (ARGB: 0xFFFF0000)
+        assertEquals(Color.RED.getRGB(), resultImage.getRGB(0, 0), "Pixel (0,0) should be filled with red");
+        assertEquals(Color.RED.getRGB(), resultImage.getRGB(2, 0), "Pixel (2,0) should be filled with red");
+        assertEquals(Color.RED.getRGB(), resultImage.getRGB(4, 0), "Pixel (4,0) should be filled with red");
+        assertEquals(Color.RED.getRGB(), resultImage.getRGB(6, 0), "Pixel (6,0) should be filled with red");
+
+        // Pixels corresponding to 0s in the stencil should be transparent (ARGB: 0x00FFFFFF)
+        assertEquals(0x00FFFFFF, resultImage.getRGB(1, 0), "Pixel (1,0) should be transparent");
+        assertEquals(0x00FFFFFF, resultImage.getRGB(3, 0), "Pixel (3,0) should be transparent");
+        assertEquals(0x00FFFFFF, resultImage.getRGB(5, 0), "Pixel (5,0) should be transparent");
+        assertEquals(0x00FFFFFF, resultImage.getRGB(7, 0), "Pixel (7,0) should be transparent");
+    }
+}
+```
+
+### Explanation:
+1. **Mocking**: The `PDImage` class is mocked to simulate the behavior of the image without needing an actual image file.
+2. **Stencil Data**: A simple stencil mask is created using a byte array, which is passed to the mocked `PDImage`.
+3. **Assertions**: The test checks that the resulting image is not null, has the correct dimensions, and verifies specific pixels to ensure they are filled with the expected color or are transparent based on the stencil mask.
+4. **Color Checking**: The test uses `Color.RED.getRGB()` to compare the expected filled color and checks for transparency using the ARGB value for transparent pixels. 
+
+This test covers a typical usage scenario for the `getStencilImage` method and ensures that it behaves as expected.

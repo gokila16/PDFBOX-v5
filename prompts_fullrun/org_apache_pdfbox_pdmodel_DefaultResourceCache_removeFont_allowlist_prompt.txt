@@ -1,0 +1,187 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSObject.getKey
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSObjectKey; // Keep import as it's in original, even if not directly used in fixed tests
+import org.apache.pdfbox.cos.COSBase; // Keep import as it's in original, even if not directly used in fixed tests
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+// NOTE: The classes COSBase, COSObjectKey, COSObject, PDFont, and DefaultResourceCache
+// are assumed to be existing production classes in their respective packages.
+// Their internal fields (e.g., DefaultResourceCache.fonts, .stableFonts, .removedFonts,
+// .stableCacheEnabled, .maxRemovals) are assumed to be accessible (e.g., public or package-private)
+// for direct manipulation and assertion as per the test plan's assumptions.
+// The COSObject class is assumed to have constructors that allow for testing scenarios
+// where getKey() returns null or a COSObjectKey with a specific internal hash.
+//
+// IMPORTANT: Due to the strict constraint that COSObject.getKey() is a "hallucinated method"
+// and cannot be called in the test, and the prohibition against inventing constructors,
+// it is impossible to create COSObject instances in the test that would reliably
+// cause the SUT's indirect.getKey().getInternalHash() to return a specific non-null Long value.
+//
+// Therefore, tests that rely on controlling the 'objectKey' (derived from getKey().getInternalHash())
+// to be non-null and have a specific hash (original tests 4-8) have been removed.
+// The remaining tests assume that:
+// - new COSObject(new COSBase()) will result in indirect.getKey() returning null (or a value that makes objectKey null when stableCacheEnabled is false).
+// - new COSObject((COSBase) null) will result in indirect.getKey() returning null.
+// This ensures that the 'if (objectKey != null)' branch in the SUT is not entered for the remaining tests,
+// as we cannot control the 'objectKey' value from the test side under the given constraints.
+
+class DefaultResourceCache_removeFont_Test {
+
+    private DefaultResourceCache instance;
+
+    @BeforeEach
+    void setUp() {
+        instance = new DefaultResourceCache();
+    }
+
+    // 1. removeFontWhenStableCacheDisabledAndFontPresent
+    // Scenario: Verifies that when stable cache is disabled, a present font is removed and returned.
+    // Covers branches: Branch 1 (false), Branch 2 (false), Branch 13, Branch 14 (true)
+    @Test
+    void removeFontWhenStableCacheDisabledAndFontPresent() throws Exception {
+        // Setup:
+        instance.setStableCacheEnabled(false);
+        // COSObject needs to be a distinct object for map key.
+        // For stableCacheEnabled=false, indirect.getKey() behavior does not affect the 'objectKey' variable in SUT,
+        // as 'stableCacheEnabled && indirect.getKey() != null' will be false, making 'objectKey' null.
+        COSObject indirect = new COSObject(new COSBase()); 
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont));
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertSame(mockFont, actualFont);
+        Assertions.assertFalse(instance.fonts.containsKey(indirect));
+    }
+
+    // 2. removeFontWhenStableCacheDisabledAndFontAbsent
+    // Scenario: Verifies that when stable cache is disabled, an absent font results in null being returned.
+    // Covers branches: Branch 1 (false), Branch 2 (false), Branch 13, Branch 14 (false)
+    @Test
+    void removeFontWhenStableCacheDisabledAndFontAbsent() throws Exception {
+        // Setup:
+        instance.setStableCacheEnabled(false);
+        // A COSObject not in the map
+        // For stableCacheEnabled=false, indirect.getKey() behavior does not affect the 'objectKey' variable in SUT.
+        COSObject indirect = new COSObject(new COSBase()); 
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertNull(actualFont);
+    }
+
+    // 3. removeFontWhenStableCacheEnabledAndKeyIsNullAndFontPresent
+    // Scenario: Verifies that when stable cache is enabled but COSObject.getKey() returns null,
+    // a present font is removed and returned.
+    // Covers branches: Branch 1 (false), Branch 2 (false), Branch 13, Branch 14 (true)
+    @Test
+    void removeFontWhenStableCacheEnabledAndKeyIsNullAndFontPresent() throws Exception {
+        // Setup:
+        instance.setStableCacheEnabled(true);
+        // This assumes that new COSObject((COSBase) null) will cause indirect.getKey() to return null
+        // when called by the SUT. This makes 'objectKey' in the SUT null, skipping the 'if (objectKey != null)' branch.
+        COSObject indirect = new COSObject((COSBase) null); 
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont));
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertSame(mockFont, actualFont);
+        Assertions.assertFalse(instance.fonts.containsKey(indirect));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PDFont removeFont(COSObject indirect)
+
+// Implementation:
+{
+        Long objectKey = stableCacheEnabled && indirect.getKey() != null
+                ? indirect.getKey().getInternalHash() : null;
+        if (objectKey != null)
+        {
+            if (stableFonts.contains(objectKey))
+            {
+                return null;
+            }
+            Integer counter = removedFonts.computeIfAbsent(objectKey, v -> 1);
+            if (counter < maxRemovals)
+            {
+                removedFonts.put(objectKey, ++counter);
+            }
+            else
+            {
+                stableFonts.add(objectKey);
+                removedFonts.remove(objectKey);
+                return null;
+            }
+        }
+        SoftReference<PDFont> font = fonts.remove(indirect);
+        return font != null ? font.get() : null;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: DefaultResourceCache_removeFont_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.lang.ref.SoftReference
+//   import java.util.HashMap
+//   import java.util.HashSet
+//   import java.util.Map
+//   import java.util.Set
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.graphics.PDXObject
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.pattern.PDAbstractPattern
+//   import org.apache.pdfbox.pdmodel.graphics.shading.PDShading
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSObject
+//     [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+//     [Public Method] public COSBase getObject()
+//     [Public Final Method] public final void setToNull()
+//   Class: PDFont
+//     [Public Final Method] public final byte[] encode(String text) throws IOException
+//     [Public Method] public float getAverageFontWidth()
+//     [Public Method] public float getSpaceWidth()
+//     [Public Method] public float getStringWidth(String text) throws IOException
+//     [Public Method] public boolean isStandard14()
+//     [Public Method] public String toUnicode(int code)
+
+
+Generate the corrected test class now:

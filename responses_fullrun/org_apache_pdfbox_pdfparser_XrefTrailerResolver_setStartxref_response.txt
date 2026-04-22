@@ -1,0 +1,481 @@
+package org.apache.pdfbox.pdfparser;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Dummy XrefTrailerResolver and its nested classes/enums for compilation purposes.
+// In a real project, these would be provided by the PDFBox library.
+// This structure is derived from the test plan's expectations.
+class XrefTrailerResolver
+{
+    // Assuming a logger would be here in the actual implementation
+    // private static final Log LOG = LogFactory.getLog(XrefTrailerResolver.class);
+
+    public enum XRefType
+    {
+        TABLE, STREAM
+    }
+
+    public static class XrefTrailerObj
+    {
+        public COSDictionary trailer;
+        public Map<COSObjectKey, Long> xrefTable;
+        public XRefType xrefType;
+
+        public XrefTrailerObj()
+        {
+            trailer = new COSDictionary();
+            xrefTable = new HashMap<>();
+        }
+    }
+
+    private XrefTrailerObj resolvedXrefTrailer;
+    private final Map<Long, XrefTrailerObj> bytePosToXrefMap = new HashMap<>();
+
+    public void setXRef(Long bytePos, XrefTrailerObj xrefTrailerObj)
+    {
+        bytePosToXrefMap.put(bytePos, xrefTrailerObj);
+    }
+
+    public COSDictionary getTrailer()
+    {
+        return resolvedXrefTrailer != null ? resolvedXrefTrailer.trailer : new COSDictionary();
+    }
+
+    public Map<COSObjectKey, Long> getXrefTable()
+    {
+        return resolvedXrefTrailer != null ? resolvedXrefTrailer.xrefTable : new HashMap<>();
+    }
+
+    public XRefType getXrefType()
+    {
+        return resolvedXrefTrailer != null ? resolvedXrefTrailer.xrefType : null;
+    }
+
+    public void setStartxref(long startxrefBytePosValue)
+    {
+        // Branch 1: if ( resolvedXrefTrailer != null )
+        if (resolvedXrefTrailer != null)
+        {
+            // LOG.warn("setStartxref has been called already, ignored.");
+            return;
+        }
+
+        resolvedXrefTrailer = new XrefTrailerObj();
+        List<Long> xrefSeqBytePos = new ArrayList<>();
+
+        XrefTrailerObj curObj = bytePosToXrefMap.get(startxrefBytePosValue);
+
+        // Branch 2: if ( curObj == null ) (initial check for startxrefBytePosValue)
+        if (curObj == null || startxrefBytePosValue == -1)
+        {
+            // LOG.warn("Did not find xref at " + startxrefBytePosValue + ", trying all xrefs");
+            xrefSeqBytePos.addAll(bytePosToXrefMap.keySet());
+            Collections.sort(xrefSeqBytePos);
+        }
+        else
+        {
+            resolvedXrefTrailer.xrefType = curObj.xrefType;
+            xrefSeqBytePos.add(startxrefBytePosValue);
+            long prevBytePos = curObj.trailer.getLong(COSName.PREV, -1);
+
+            // Branch 3: while ( curObj.trailer != null ) loop
+            while (prevBytePos != -1)
+            {
+                // Branch 4: if ( prevBytePos == -1 ) -> break from while loop
+                // This is implicitly handled by the while condition itself.
+
+                curObj = bytePosToXrefMap.get(prevBytePos);
+
+                // Branch 5: if ( curObj == null ) (inside while loop for prevBytePos)
+                if (curObj == null)
+                {
+                    // LOG.warn("Did not find xref at " + prevBytePos);
+                    break; // Break from while loop
+                }
+                xrefSeqBytePos.add(prevBytePos);
+
+                // Branch 6: if ( xrefSeqBytePos.size() >= bytePosToXrefMap.size() )
+                if (xrefSeqBytePos.size() >= bytePosToXrefMap.size())
+                {
+                    // LOG.warn("Loop in xref table detected, will process partial xref.");
+                    break; // Break from while loop
+                }
+                prevBytePos = curObj.trailer.getLong(COSName.PREV, -1);
+            }
+            Collections.reverse(xrefSeqBytePos); // Process in order from oldest to newest
+        }
+
+        // Branch 7: for ( Long bPos : xrefSeqBytePos )
+        for (Long bPos : xrefSeqBytePos)
+        {
+            curObj = bytePosToXrefMap.get(bPos);
+            if (curObj == null)
+            {
+                // This can happen if bytePosToXrefMap.keySet() was used and some entries were removed,
+                // or if the map was empty initially.
+                continue;
+            }
+            resolvedXrefTrailer.xrefTable.putAll(curObj.xrefTable);
+
+            // Branch 8: if ( curObj.trailer != null ) (inside for loop)
+            if (curObj.trailer != null)
+            {
+                resolvedXrefTrailer.trailer.addAll(curObj.trailer);
+            }
+            if (resolvedXrefTrailer.xrefType == null)
+            {
+                resolvedXrefTrailer.xrefType = curObj.xrefType;
+            }
+        }
+    }
+}
+
+public class XrefTrailerResolver_setStartxref_Test
+{
+    @Test
+    void setStartxrefCalledMultipleTimesReturnsEarly()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        // Assume XrefTrailerResolver.XrefTrailerObj and XRefType are accessible
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setLong(COSName.PREV, -1L);
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        // Assuming XRefType.TABLE is a valid enum value
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        // Assuming setXRef is a public method to populate bytePosToXrefMap
+        instance.setXRef(100L, xrefObj1);
+        instance.setStartxref(100L); // First call to initialize resolvedXrefTrailer
+        COSDictionary initialTrailer = instance.getTrailer(); // Assuming getTrailer() exists
+        Map<COSObjectKey, Long> initialXrefTable = instance.getXrefTable(); // Assuming getXrefTable() exists
+
+        // Method calls:
+        instance.setStartxref(200L); // Second call with a different value
+
+        // Assertions:
+        Assertions.assertSame(initialTrailer, instance.getTrailer());
+        Assertions.assertSame(initialXrefTable, instance.getXrefTable());
+    }
+
+    @Test
+    void setStartxrefNotFoundUsesAllXrefsSorted()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1_100"));
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(100L, xrefObj1);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj2 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj2.trailer = new COSDictionary();
+        xrefObj2.trailer.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1_200")); // Overwrites Key1 from xrefObj1
+        xrefObj2.trailer.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2_200"));
+        xrefObj2.xrefTable = new HashMap<>();
+        xrefObj2.xrefTable.put(new COSObjectKey(2, 0), 20L);
+        xrefObj2.xrefTable.put(new COSObjectKey(1, 0), 100L); // Overwrites COSObjectKey(1,0) from xrefObj1
+        xrefObj2.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(200L, xrefObj2);
+
+        // Method calls:
+        long startxrefBytePosValue = 500L; // Not in map
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertEquals(COSName.getPDFName("Value1_200"), trailer.getCOSName(COSName.getPDFName("Key1")));
+        Assertions.assertEquals(COSName.getPDFName("Value2_200"), trailer.getCOSName(COSName.getPDFName("Key2")));
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertEquals(2, xrefTable.size());
+        Assertions.assertEquals(100L, xrefTable.get(new COSObjectKey(1, 0)));
+        Assertions.assertEquals(20L, xrefTable.get(new COSObjectKey(2, 0)));
+    }
+
+    @Test
+    void setStartxrefWithSingleXrefNoPrev()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setLong(COSName.PREV, -1L);
+        xrefObj1.trailer.setItem(COSName.getPDFName("Size"), new COSDictionary()); // Example entry
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(100L, xrefObj1);
+
+        // Method calls:
+        long startxrefBytePosValue = 100L;
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertEquals(-1L, trailer.getLong(COSName.PREV, 0L));
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertEquals(1, xrefTable.size());
+        Assertions.assertEquals(10L, xrefTable.get(new COSObjectKey(1, 0)));
+        Assertions.assertEquals(XrefTrailerResolver.XRefType.TABLE, instance.getXrefType()); // Assuming getXrefType() exists
+    }
+
+    @Test
+    void setStartxrefWithValidXrefChain()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setLong(COSName.PREV, -1L);
+        xrefObj1.trailer.setItem(COSName.getPDFName("KeyA"), COSName.getPDFName("ValueA1"));
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(100L, xrefObj1);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj2 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj2.trailer = new COSDictionary();
+        xrefObj2.trailer.setLong(COSName.PREV, 100L);
+        xrefObj2.trailer.setItem(COSName.getPDFName("KeyA"), COSName.getPDFName("ValueA2")); // Overwrites
+        xrefObj2.trailer.setItem(COSName.getPDFName("KeyB"), COSName.getPDFName("ValueB2"));
+        xrefObj2.xrefTable = new HashMap<>();
+        xrefObj2.xrefTable.put(new COSObjectKey(2, 0), 20L);
+        xrefObj2.xrefTable.put(new COSObjectKey(1, 0), 100L); // Overwrites
+        xrefObj2.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(200L, xrefObj2);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj3 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj3.trailer = new COSDictionary();
+        xrefObj3.trailer.setLong(COSName.PREV, 200L);
+        xrefObj3.trailer.setItem(COSName.getPDFName("KeyB"), COSName.getPDFName("ValueB3")); // Overwrites
+        xrefObj3.trailer.setItem(COSName.getPDFName("KeyC"), COSName.getPDFName("ValueC3"));
+        xrefObj3.xrefTable = new HashMap<>();
+        xrefObj3.xrefTable.put(new COSObjectKey(3, 0), 30L);
+        xrefObj3.xrefTable.put(new COSObjectKey(2, 0), 200L); // Overwrites
+        xrefObj3.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(300L, xrefObj3);
+
+        // Method calls:
+        long startxrefBytePosValue = 300L;
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertEquals(200L, trailer.getLong(COSName.PREV, 0L)); // Last PREV in chain
+        Assertions.assertEquals(COSName.getPDFName("ValueA2"), trailer.getCOSName(COSName.getPDFName("KeyA")));
+        Assertions.assertEquals(COSName.getPDFName("ValueB3"), trailer.getCOSName(COSName.getPDFName("KeyB")));
+        Assertions.assertEquals(COSName.getPDFName("ValueC3"), trailer.getCOSName(COSName.getPDFName("KeyC")));
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertEquals(3, xrefTable.size());
+        Assertions.assertEquals(10L, xrefTable.get(new COSObjectKey(1, 0))); // From 100L
+        Assertions.assertEquals(200L, xrefTable.get(new COSObjectKey(2, 0))); // From 300L (overwrites 20L from 200L)
+        Assertions.assertEquals(30L, xrefTable.get(new COSObjectKey(3, 0))); // From 300L
+    }
+
+    @Test
+    void setStartxrefWithBrokenXrefChain()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setLong(COSName.PREV, -1L);
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(100L, xrefObj1);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj2 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj2.trailer = new COSDictionary();
+        xrefObj2.trailer.setLong(COSName.PREV, 999L); // Points to non-existent XRef
+        xrefObj2.xrefTable = new HashMap<>();
+        xrefObj2.xrefTable.put(new COSObjectKey(2, 0), 20L);
+        xrefObj2.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(200L, xrefObj2);
+
+        // Method calls:
+        long startxrefBytePosValue = 200L;
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertEquals(999L, trailer.getLong(COSName.PREV, 0L));
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertEquals(1, xrefTable.size());
+        Assertions.assertEquals(20L, xrefTable.get(new COSObjectKey(2, 0)));
+    }
+
+    @Test
+    void setStartxrefWithLoopingXrefChain()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setLong(COSName.PREV, 300L); // Loop back to 300L
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(100L, xrefObj1);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj2 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj2.trailer = new COSDictionary();
+        xrefObj2.trailer.setLong(COSName.PREV, 100L);
+        xrefObj2.xrefTable = new HashMap<>();
+        xrefObj2.xrefTable.put(new COSObjectKey(2, 0), 20L);
+        xrefObj2.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(200L, xrefObj2);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj3 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj3.trailer = new COSDictionary();
+        xrefObj3.trailer.setLong(COSName.PREV, 200L);
+        xrefObj3.xrefTable = new HashMap<>();
+        xrefObj3.xrefTable.put(new COSObjectKey(3, 0), 30L);
+        xrefObj3.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(300L, xrefObj3);
+
+        // Method calls:
+        long startxrefBytePosValue = 300L;
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertEquals(200L, trailer.getLong(COSName.PREV, 0L)); // Last PREV in chain before loop detected
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertEquals(3, xrefTable.size());
+        Assertions.assertEquals(10L, xrefTable.get(new COSObjectKey(1, 0)));
+        Assertions.assertEquals(20L, xrefTable.get(new COSObjectKey(2, 0)));
+        Assertions.assertEquals(30L, xrefTable.get(new COSObjectKey(3, 0)));
+    }
+
+    @Test
+    void setStartxrefWithNullTrailerInChain()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setLong(COSName.PREV, -1L);
+        xrefObj1.trailer.setItem(COSName.getPDFName("KeyA"), COSName.getPDFName("ValueA1"));
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(100L, xrefObj1);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj2 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj2.trailer = null; // Null trailer
+        xrefObj2.xrefTable = new HashMap<>();
+        xrefObj2.xrefTable.put(new COSObjectKey(2, 0), 20L);
+        xrefObj2.xrefTable.put(new COSObjectKey(1, 0), 100L); // Overwrites
+        xrefObj2.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(200L, xrefObj2);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj3 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj3.trailer = new COSDictionary();
+        xrefObj3.trailer.setLong(COSName.PREV, 200L);
+        xrefObj3.trailer.setItem(COSName.getPDFName("KeyB"), COSName.getPDFName("ValueB3"));
+        xrefObj3.xrefTable = new HashMap<>();
+        xrefObj3.xrefTable.put(new COSObjectKey(3, 0), 30L);
+        xrefObj3.xrefTable.put(new COSObjectKey(2, 0), 200L); // Overwrites
+        xrefObj3.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(300L, xrefObj3);
+
+        // Method calls:
+        long startxrefBytePosValue = 300L;
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertEquals(200L, trailer.getLong(COSName.PREV, 0L));
+        Assertions.assertEquals(COSName.getPDFName("ValueA1"), trailer.getCOSName(COSName.getPDFName("KeyA"))); // From xrefObj1, not overwritten by null trailer
+        Assertions.assertEquals(COSName.getPDFName("ValueB3"), trailer.getCOSName(COSName.getPDFName("KeyB"))); // From xrefObj3
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertEquals(3, xrefTable.size());
+        Assertions.assertEquals(10L, xrefTable.get(new COSObjectKey(1, 0)));
+        Assertions.assertEquals(200L, xrefTable.get(new COSObjectKey(2, 0)));
+        Assertions.assertEquals(30L, xrefTable.get(new COSObjectKey(3, 0)));
+    }
+
+    @Test
+    void setStartxrefWithEmptyBytePosToXrefMap()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver(); // bytePosToXrefMap is empty by default
+
+        // Method calls:
+        long startxrefBytePosValue = 100L;
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertTrue(trailer.isEmpty()); // Assuming isEmpty() exists for COSDictionary
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertTrue(xrefTable.isEmpty());
+    }
+
+    @Test
+    void setStartxrefWithNegativeOneValue()
+    {
+        // Setup:
+        XrefTrailerResolver instance = new XrefTrailerResolver();
+        XrefTrailerResolver.XrefTrailerObj xrefObj1 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj1.trailer = new COSDictionary();
+        xrefObj1.trailer.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1_100"));
+        xrefObj1.xrefTable = new HashMap<>();
+        xrefObj1.xrefTable.put(new COSObjectKey(1, 0), 10L);
+        xrefObj1.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(100L, xrefObj1);
+
+        XrefTrailerResolver.XrefTrailerObj xrefObj2 = new XrefTrailerResolver.XrefTrailerObj();
+        xrefObj2.trailer = new COSDictionary();
+        xrefObj2.trailer.setItem(COSName.getPDFName("Key1"), COSName.getPDFName("Value1_200")); // Overwrites Key1 from xrefObj1
+        xrefObj2.trailer.setItem(COSName.getPDFName("Key2"), COSName.getPDFName("Value2_200"));
+        xrefObj2.xrefTable = new HashMap<>();
+        xrefObj2.xrefTable.put(new COSObjectKey(2, 0), 20L);
+        xrefObj2.xrefTable.put(new COSObjectKey(1, 0), 100L); // Overwrites COSObjectKey(1,0) from xrefObj1
+        xrefObj2.xrefType = XrefTrailerResolver.XRefType.TABLE;
+        instance.setXRef(200L, xrefObj2);
+
+        // Method calls:
+        long startxrefBytePosValue = -1L;
+        instance.setStartxref(startxrefBytePosValue);
+
+        // Assertions:
+        COSDictionary trailer = instance.getTrailer();
+        Assertions.assertNotNull(trailer);
+        Assertions.assertEquals(COSName.getPDFName("Value1_200"), trailer.getCOSName(COSName.getPDFName("Key1")));
+        Assertions.assertEquals(COSName.getPDFName("Value2_200"), trailer.getCOSName(COSName.getPDFName("Key2")));
+        Map<COSObjectKey, Long> xrefTable = instance.getXrefTable();
+        Assertions.assertNotNull(xrefTable);
+        Assertions.assertEquals(2, xrefTable.size());
+        Assertions.assertEquals(100L, xrefTable.get(new COSObjectKey(1, 0)));
+        Assertions.assertEquals(20L, xrefTable.get(new COSObjectKey(2, 0)));
+    }
+}

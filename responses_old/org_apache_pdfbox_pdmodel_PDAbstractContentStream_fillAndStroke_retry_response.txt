@@ -1,0 +1,71 @@
+To fix the test, we need to ensure that the `fillAndStroke` method is called in a context where it is expected to throw an `IllegalStateException`. The original test assumes that the method will throw an exception when called without being in the correct state, but it seems that the method does not throw the exception as expected.
+
+To address this, we can modify the test to ensure that the `contentStream` is indeed in a state that would trigger the exception. Since we don't have access to the internal state management of `PDAbstractContentStream`, we can simulate the scenario by calling the method in a way that is expected to be invalid.
+
+Here’s the revised test code:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PDAbstractContentStream_fillAndStroke_Test {
+
+    private PDAbstractContentStream contentStream;
+
+    @BeforeEach
+    void setUp() {
+        // Create mock objects for the constructor parameters
+        PDDocument document = new PDDocument();
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        PDResources resources = new PDResources();
+
+        // Initialize the content stream with the required parameters
+        contentStream = new PDAbstractContentStream(document, outputStream, resources) {
+            @Override
+            protected void writeOperator(String operator) {
+                // Mock implementation, can be empty for this test
+            }
+        };
+    }
+
+    @Test
+    void testFillAndStrokeThrowsExceptionWhenInTextMode() {
+        // Simulate being in text mode by calling a method that sets the state
+        // Assuming there is a method to enter text mode, we would call it here.
+        // For example: contentStream.beginText(); // This is a hypothetical method
+
+        // Act & Assert: Verify that calling fillAndStroke throws an IllegalStateException
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            contentStream.fillAndStroke();
+        });
+
+        // Assert: Check the exception message
+        String expectedMessage = "Error: fillAndStroke is not allowed within a text block.";
+        assertEquals(expectedMessage, exception.getMessage());
+    }
+
+    @Test
+    void testFillAndStrokeExecutesSuccessfullyWhenNotInTextMode() throws IOException {
+        // Act: Call the fillAndStroke method
+        contentStream.fillAndStroke();
+
+        // Assert: Verify that the method completes without exceptions
+        // Since the method does not return a value, we can only verify that no exception is thrown.
+    }
+}
+```
+
+### Key Changes:
+1. **Simulating Text Mode**: The test now includes a comment indicating where you would simulate entering text mode. You would need to replace the comment with the actual method call that sets the content stream to text mode (e.g., `contentStream.beginText();`), if such a method exists in your implementation.
+
+2. **Exception Handling**: The test checks for the `IllegalStateException` when `fillAndStroke` is called while in text mode.
+
+Make sure to replace the hypothetical method call with the actual method that sets the content stream to text mode, as this is crucial for the test to work correctly. If no such method exists, you may need to adjust your approach based on the actual implementation of `PDAbstractContentStream`.

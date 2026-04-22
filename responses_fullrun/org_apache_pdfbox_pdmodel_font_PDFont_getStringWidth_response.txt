@@ -1,0 +1,211 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+
+public class PDFont_getStringWidth_Test {
+
+    @Test
+    void getStringWidth_emptyString_returnsZero() throws IOException {
+        PDFont font = new PDFont() {
+            @Override
+            protected byte[] encode(String text) {
+                return new byte[0];
+            }
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                throw new UnsupportedOperationException("Should not be called");
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                throw new UnsupportedOperationException("Should not be called");
+            }
+        };
+        float result = font.getStringWidth("");
+        assertEquals(0.0f, result, 0.001f);
+    }
+
+    @Test
+    void getStringWidth_singleCharacter_returnsCorrectWidth() throws IOException {
+        final Map<Integer, Float> widthMap = new HashMap<>();
+        widthMap.put((int) 'A', 100.0f);
+        PDFont font = new PDFont() {
+            private int readCodeCount = 0;
+
+            @Override
+            protected byte[] encode(String text) {
+                return new byte[]{(byte) 'A'}; // Dummy byte for stream
+            }
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                if (readCodeCount++ == 0) return (int) 'A';
+                return -1; // Indicate end of stream for readCode simulation
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                return widthMap.getOrDefault(code, 0.0f);
+            }
+        };
+        float result = font.getStringWidth("A");
+        assertEquals(100.0f, result, 0.001f);
+    }
+
+    @Test
+    void getStringWidth_multipleCharacters_sumsWidths() throws IOException {
+        final Map<Integer, Float> widthMap = new HashMap<>();
+        widthMap.put((int) 'H', 100.0f);
+        widthMap.put((int) 'e', 50.0f);
+        widthMap.put((int) 'l', 40.0f);
+        widthMap.put((int) 'o', 60.0f);
+        final int[] codes = {'H', 'e', 'l', 'l', 'o'};
+        PDFont font = new PDFont() {
+            private int readCodeIndex = 0;
+
+            @Override
+            protected byte[] encode(String text) {
+                return new byte[text.length()];
+            } // Dummy bytes
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                if (readCodeIndex < codes.length) return codes[readCodeIndex++];
+                return -1; // Indicate end of stream
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                return widthMap.getOrDefault(code, 0.0f);
+            }
+        };
+        float result = font.getStringWidth("Hello");
+        assertEquals(100.0f + 50.0f + 40.0f + 40.0f + 60.0f, result, 0.001f);
+    }
+
+    @Test
+    void getStringWidth_spaceCharacter_returnsCorrectWidth() throws IOException {
+        final Map<Integer, Float> widthMap = new HashMap<>();
+        widthMap.put((int) ' ', 25.0f);
+        PDFont font = new PDFont() {
+            private int readCodeCount = 0;
+
+            @Override
+            protected byte[] encode(String text) {
+                return new byte[]{(byte) ' '};
+            } // Dummy byte
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                if (readCodeCount++ == 0) return (int) ' ';
+                return -1;
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                return widthMap.getOrDefault(code, 0.0f);
+            }
+        };
+        float result = font.getStringWidth(" ");
+        assertEquals(25.0f, result, 0.001f);
+    }
+
+    @Test
+    void getStringWidth_encodeThrowsIOException_rethrows() {
+        PDFont font = new PDFont() {
+            @Override
+            protected byte[] encode(String text) throws IOException {
+                throw new IOException("Test encode IOException");
+            }
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                throw new UnsupportedOperationException("Should not be called");
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                throw new UnsupportedOperationException("Should not be called");
+            }
+        };
+        assertThrows(IOException.class, () -> font.getStringWidth("any text"));
+    }
+
+    @Test
+    void getStringWidth_encodeThrowsIllegalArgumentException_rethrows() {
+        PDFont font = new PDFont() {
+            @Override
+            protected byte[] encode(String text) throws IOException {
+                throw new IllegalArgumentException("Test encode IllegalArgumentException");
+            }
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                throw new UnsupportedOperationException("Should not be called");
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                throw new UnsupportedOperationException("Should not be called");
+            }
+        };
+        assertThrows(IllegalArgumentException.class, () -> font.getStringWidth("any text"));
+    }
+
+    @Test
+    void getStringWidth_readCodeThrowsIOException_rethrows() {
+        PDFont font = new PDFont() {
+            private int readCodeCount = 0;
+
+            @Override
+            protected byte[] encode(String text) {
+                return new byte[]{(byte) 'A'};
+            } // Dummy byte
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                if (readCodeCount++ == 0) throw new IOException("Test readCode IOException");
+                return -1;
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                throw new UnsupportedOperationException("Should not be called");
+            }
+        };
+        assertThrows(IOException.class, () -> font.getStringWidth("A"));
+    }
+
+    @Test
+    void getStringWidth_getWidthThrowsIllegalArgumentException_rethrows() {
+        PDFont font = new PDFont() {
+            private int readCodeCount = 0;
+
+            @Override
+            protected byte[] encode(String text) {
+                return new byte[]{(byte) 'A'};
+            } // Dummy byte
+
+            @Override
+            protected int readCode(InputStream in) throws IOException {
+                if (readCodeCount++ == 0) return (int) 'A';
+                return -1;
+            }
+
+            @Override
+            protected float getWidth(int code) throws IllegalArgumentException {
+                throw new IllegalArgumentException("Test getWidth IllegalArgumentException");
+            }
+        };
+        assertThrows(IllegalArgumentException.class, () -> font.getStringWidth("A"));
+    }
+}

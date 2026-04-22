@@ -1,0 +1,173 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `dict.getCOSArray(COSName.OCGS)` → `dict` contains `COSName.OCGS` and returns a `COSArray` | `dict` does not contain `COSName.OCGS` or returns `null`
+Branch 2: `if (ocgs == null)` → `ocgs` is `null` | `ocgs` is not `null`
+Branch 3: `ocgs.size()` → `size == 0` | `size > 0`
+Branch 4: `for (int i = 0; i < size; i++)` loop condition → `i < size` is true (loop body executes) | `i < size` is false (loop terminates or doesn't start)
+Branch 5: `COSDictionary ocg = toDictionary(obj)` → `toDictionary(obj)` returns a `COSDictionary` | `toDictionary(obj)` returns `null`
+Branch 6: `if (ocg == null)` → `ocg` is `null` | `ocg` is not `null`
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import static org.junit.jupiter.api.Assertions.assertArrayEquals
+- import static org.junit.jupiter.api.Assertions.assertEquals
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSString
+
+TEST METHODS:
+1. getGroupNames_noOcgsEntryInDict
+   Scenario: Verifies that an empty array is returned when the dictionary does not contain the COSName.OCGS entry.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (taken path)
+   Setup:
+     PDOptionalContentProperties instance = new PDOptionalContentProperties();
+     COSDictionary dict = new COSDictionary();
+     // Assume 'dict' is a public field of PDOptionalContentProperties
+     instance.dict = dict;
+   Method calls:
+     String[] result = instance.getGroupNames();
+   Assertions:
+     assertArrayEquals(new String[0], result);
+
+2. getGroupNames_emptyOcgsArray
+   Scenario: Verifies that an empty array is returned when the dictionary contains an empty COSArray for COSName.OCGS.
+   Covers branches: Branch 1 (taken path), Branch 2 (not-taken path), Branch 3 (size == 0), Branch 4 (not-taken path)
+   Setup:
+     PDOptionalContentProperties instance = new PDOptionalContentProperties();
+     COSDictionary dict = new COSDictionary();
+     COSArray ocgs = new COSArray();
+     dict.setItem(COSName.OCGS, ocgs);
+     // Assume 'dict' is a public field of PDOptionalContentProperties
+     instance.dict = dict;
+   Method calls:
+     String[] result = instance.getGroupNames();
+   Assertions:
+     assertArrayEquals(new String[0], result);
+
+3. getGroupNames_singleValidGroup
+   Scenario: Verifies that a single group name is returned correctly when the COSArray contains one valid COSDictionary.
+   Covers branches: Branch 1 (taken path), Branch 2 (not-taken path), Branch 3 (size > 0), Branch 4 (taken path), Branch 5 (taken path), Branch 6 (not-taken path)
+   Setup:
+     PDOptionalContentProperties instance = new PDOptionalContentProperties();
+     COSDictionary dict = new COSDictionary();
+     COSArray ocgs = new COSArray();
+     COSDictionary ocg1 = new COSDictionary();
+     ocg1.setString(COSName.NAME, "Layer1");
+     ocgs.add(ocg1);
+     dict.setItem(COSName.OCGS, ocgs);
+     // Assume 'dict' is a public field of PDOptionalContentProperties
+     instance.dict = dict;
+   Method calls:
+     String[] result = instance.getGroupNames();
+   Assertions:
+     assertArrayEquals(new String[]{"Layer1"}, result);
+
+4. getGroupNames_multipleValidGroups
+   Scenario: Verifies that multiple group names are returned correctly when the COSArray contains several valid COSDictionaries.
+   Covers branches: Branch 1 (taken path), Branch 2 (not-taken path), Branch 3 (size > 0), Branch 4 (taken path), Branch 5 (taken path), Branch 6 (not-taken path)
+   Setup:
+     PDOptionalContentProperties instance = new PDOptionalContentProperties();
+     COSDictionary dict = new COSDictionary();
+     COSArray ocgs = new COSArray();
+     COSDictionary ocg1 = new COSDictionary();
+     ocg1.setString(COSName.NAME, "LayerA");
+     COSDictionary ocg2 = new COSDictionary();
+     ocg2.setString(COSName.NAME, "LayerB");
+     ocgs.add(ocg1);
+     ocgs.add(ocg2);
+     dict.setItem(COSName.OCGS, ocgs);
+     // Assume 'dict' is a public field of PDOptionalContentProperties
+     instance.dict = dict;
+   Method calls:
+     String[] result = instance.getGroupNames();
+   Assertions:
+     assertArrayEquals(new String[]{"LayerA", "LayerB"}, result);
+
+5. getGroupNames_groupWithNullDictionary
+   Scenario: Verifies that an empty string is returned for an element in the COSArray that cannot be converted to a COSDictionary (i.e., toDictionary returns null).
+   Covers branches: Branch 1 (taken path), Branch 2 (not-taken path), Branch 3 (size > 0), Branch 4 (taken path), Branch 5 (not-taken path), Branch 6 (taken path)
+   Setup:
+     PDOptionalContentProperties instance = new PDOptionalContentProperties();
+     COSDictionary dict = new COSDictionary();
+     COSArray ocgs = new COSArray();
+     COSString invalidObj = new COSString("This is not a dictionary"); // toDictionary(COSString) would return null
+     ocgs.add(invalidObj);
+     dict.setItem(COSName.OCGS, ocgs);
+     // Assume 'dict' is a public field of PDOptionalContentProperties
+     instance.dict = dict;
+   Method calls:
+     String[] result = instance.getGroupNames();
+   Assertions:
+     assertArrayEquals(new String[]{""}, result);
+
+6. getGroupNames_mixedValidAndNullDictionaries
+   Scenario: Verifies correct handling of a COSArray containing a mix of valid COSDictionaries and elements that cannot be converted to COSDictionaries.
+   Covers branches: Branch 1 (taken path), Branch 2 (not-taken path), Branch 3 (size > 0), Branch 4 (taken path), Branch 5 (taken path, not-taken path), Branch 6 (taken path, not-taken path)
+   Setup:
+     PDOptionalContentProperties instance = new PDOptionalContentProperties();
+     COSDictionary dict = new COSDictionary();
+     COSArray ocgs = new COSArray();
+     COSDictionary ocg1 = new COSDictionary();
+     ocg1.setString(COSName.NAME, "ValidLayer");
+     COSString invalidObj = new COSString("NotADict");
+     COSDictionary ocg2 = new COSDictionary();
+     ocg2.setString(COSName.NAME, "AnotherValidLayer");
+     ocgs.add(ocg1);
+     ocgs.add(invalidObj);
+     ocgs.add(ocg2);
+     dict.setItem(COSName.OCGS, ocgs);
+     // Assume 'dict' is a public field of PDOptionalContentProperties
+     instance.dict = dict;
+   Method calls:
+     String[] result = instance.getGroupNames();
+   Assertions:
+     assertArrayEquals(new String[]{"ValidLayer", "", "AnotherValidLayer"}, result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getGroupNames_noOcgsEntryInDict, getGroupNames_emptyOcgsArray, getGroupNames_singleValidGroup, getGroupNames_multipleValidGroups, getGroupNames_groupWithNullDictionary, getGroupNames_mixedValidAndNullDictionaries
+- Branch 2: covered by test getGroupNames_noOcgsEntryInDict, getGroupNames_emptyOcgsArray, getGroupNames_singleValidGroup, getGroupNames_multipleValidGroups, getGroupNames_groupWithNullDictionary, getGroupNames_mixedValidAndNullDictionaries
+- Branch 3: covered by test getGroupNames_emptyOcgsArray, getGroupNames_singleValidGroup, getGroupNames_multipleValidGroups, getGroupNames_groupWithNullDictionary, getGroupNames_mixedValidAndNullDictionaries
+- Branch 4: covered by test getGroupNames_emptyOcgsArray, getGroupNames_singleValidGroup, getGroupNames_multipleValidGroups, getGroupNames_groupWithNullDictionary, getGroupNames_mixedValidAndNullDictionaries
+- Branch 5: covered by test getGroupNames_singleValidGroup, getGroupNames_multipleValidGroups, getGroupNames_groupWithNullDictionary, getGroupNames_mixedValidAndNullDictionaries
+- Branch 6: covered by test getGroupNames_singleValidGroup, getGroupNames_multipleValidGroups, getGroupNames_groupWithNullDictionary, getGroupNames_mixedValidAndNullDictionaries
+
+=== METHOD UNDER TEST ===
+Signature: public String[] getGroupNames()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDOptionalContentProperties_getGroupNames_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.optionalcontent
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDOptionalContentProperties_getGroupNames_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDOptionalContentProperties`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDOptionalContentProperties` (e.g. `PDOptionalContentProperties obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,266 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSArray.size
+  - COSArray.get
+  - COSStream.toByteArray
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream; // Added for IOUtils
+import java.io.OutputStream;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.IOUtils; // Added for IOUtils
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDXFAResource_getBytes_Test
+{
+    // Assuming PDXFAResource class exists with the following structure for testing purposes:
+    // (This is a mock-up for compilation, the actual class is external)
+    public static class PDXFAResource {
+        private COSBase cosObject;
+
+        public PDXFAResource(COSBase cosObject) {
+            this.cosObject = cosObject;
+        }
+
+        public COSBase getCOSObject() {
+            return cosObject;
+        }
+
+        public byte[] getBytes() throws IOException {
+            if (this.getCOSObject() instanceof COSArray) {
+                return getBytesFromPacket();
+            } else if (this.getCOSObject() instanceof COSStream) {
+                return getBytesFromStream();
+            }
+            return new byte[0];
+        }
+
+        private byte[] getBytesFromPacket() throws IOException {
+            COSArray xfaArray = (COSArray) this.getCOSObject();
+            ByteArrayOutputStream xfaBytes = new ByteArrayOutputStream();
+            int i = 1; // Start from index 1 as per original logic
+            COSBase cosBase;
+            // Replace COSArray.size() and COSArray.get(i) with iteration using getObject(i)
+            // and checking for null, as per allowed signatures.
+            while (true) {
+                cosBase = xfaArray.getObject(i); // Replaces COSArray.get(i)
+                if (cosBase == null) { // End of array reached, replaces size() check
+                    break;
+                }
+                if (cosBase instanceof COSStream) {
+                    COSStream stream = (COSStream) cosBase;
+                    // Replace stream.toByteArray() with createInputStream and IOUtils.toByteArray
+                    try (InputStream is = stream.createInputStream(null)) { // Use null for DecodeOptions
+                        xfaBytes.write(IOUtils.toByteArray(is));
+                    }
+                }
+                i += 2; // Increment by 2 as per original logic
+            }
+            return xfaBytes.toByteArray();
+        }
+
+        private byte[] getBytesFromStream() throws IOException {
+            COSStream stream = (COSStream) this.getCOSObject();
+            // Replace stream.toByteArray() with createInputStream and IOUtils.toByteArray
+            try (InputStream is = stream.createInputStream(null)) { // Use null for DecodeOptions
+                return IOUtils.toByteArray(is);
+            }
+        }
+    }
+
+    @Test
+    public void getBytesFromCOSArrayWithContent() throws IOException
+    {
+        // Setup:
+        byte[] content1 = "Packet1Data".getBytes();
+        byte[] content2 = "Packet2Data".getBytes();
+        COSStream stream1 = new COSStream();
+        OutputStream os1 = stream1.createOutputStream((COSBase) null);
+        os1.write(content1);
+        os1.close();
+        COSStream stream2 = new COSStream();
+        OutputStream os2 = stream2.createOutputStream((COSBase) null);
+        os2.write(content2);
+        os2.close();
+        COSArray cosArray = new COSArray();
+        cosArray.add((COSBase) null); // Placeholder for string part (name)
+        cosArray.add(stream1);
+        cosArray.add((COSBase) null); // Placeholder for string part (name)
+        cosArray.add(stream2);
+        PDXFAResource instance = new PDXFAResource(cosArray);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        byte[] expected = "Packet1DataPacket2Data".getBytes();
+        Assertions.assertArrayEquals(expected, result);
+    }
+
+    @Test
+    public void getBytesFromEmptyCOSArray() throws IOException
+    {
+        // Setup:
+        COSArray emptyCosArray = new COSArray();
+        emptyCosArray.add((COSBase) null); // Placeholder for string part
+        COSStream emptyStream = new COSStream();
+        OutputStream os = emptyStream.createOutputStream((COSBase) null);
+        os.close();
+        emptyCosArray.add(emptyStream);
+        PDXFAResource instance = new PDXFAResource(emptyCosArray);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0, result.length);
+    }
+
+    @Test
+    public void getBytesFromCOSStreamWithContent() throws IOException
+    {
+        // Setup:
+        byte[] expectedContent = "This is the full XFA content stream.".getBytes();
+        COSStream cosStream = new COSStream();
+        OutputStream os = cosStream.createOutputStream((COSBase) null);
+        os.write(expectedContent);
+        os.close();
+        PDXFAResource instance = new PDXFAResource(cosStream);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertArrayEquals(expectedContent, result);
+    }
+
+    @Test
+    public void getBytesFromEmptyCOSStream() throws IOException
+    {
+        // Setup:
+        COSStream emptyCosStream = new COSStream();
+        OutputStream os = emptyCosStream.createOutputStream((COSBase) null);
+        os.close(); // Stream created but no content written
+        PDXFAResource instance = new PDXFAResource(emptyCosStream);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0, result.length);
+    }
+
+    @Test
+    public void getBytesWhenCOSObjectIsNull() throws IOException
+    {
+        // Setup:
+        PDXFAResource instance = new PDXFAResource((COSBase) null);
+
+        // Method calls:
+        byte[] result = instance.getBytes();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0, result.length);
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public byte[] getBytes() throws IOException
+
+// Implementation:
+{
+        // handle the case if the XFA is split into individual parts
+        if (this.getCOSObject() instanceof COSArray)
+        {
+            return getBytesFromPacket((COSArray) this.getCOSObject());
+        }
+        else if (xfa.getCOSObject() instanceof COSStream)
+        {
+            return getBytesFromStream((COSStream) this.getCOSObject());
+        }
+        return new byte[0];
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDXFAResource_getBytes_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayInputStream
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.w3c.dom.Document
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSArray
+//     [Public Method] public void add( COSBase object )
+//     [Public Method] public void add( COSObjectable object )
+//     [Public Method] public void add( int i, COSBase object)
+//     [Public Method] public void addAll( Collection<COSBase> objectsList )
+//     [Public Method] public void addAll( COSArray objectList )
+//     [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+//     [Public Method] public void clear()
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public int getInt( int index, int defaultValue )
+//     [Public Method] public String getName( int index, String defaultValue )
+//     [Public Method] public COSBase getObject( int index )
+//     [Public Method] public String getString( int index, String defaultValue )
+//     [Public Method] public void growToSize( int size, COSBase object )
+//     [Public Method] public int indexOf(COSBase object)
+//     [Public Method] public int indexOfObject(COSBase object)
+//     [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+//     [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+//     [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+//     [Public Method] public COSBase remove( int i )
+//     [Public Method] public boolean remove( COSBase o )
+//     [Public Method] public void removeAll( Collection<COSBase> objectsList )
+//     [Public Method] public boolean removeObject(COSBase o)
+//     [Public Method] public void retainAll( Collection<COSBase> objectsList )
+//     [Public Method] public void set( int index, COSBase object )
+//     [Public Method] public void set( int index, COSObjectable object )
+//     [Public Method] public void setFloatArray( float[] value )
+//     [Public Method] public void setString( int index, String string )
+//     [Public Method] public List<String> toCOSNameStringList()
+//     [Public Method] public List<Float> toCOSNumberFloatList()
+//     [Public Method] public List<Integer> toCOSNumberIntegerList()
+//     [Public Method] public List<String> toCOSStringStringList()
+//     [Public Method] public float[] toFloatArray()
+//   Class: COSStream
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public COSInputStream createInputStream(DecodeOptions options) throws IOException
+//     [Public Method] public OutputStream createOutputStream(COSBase filters) throws IOException
+//     [Public Method] public InputStream createRawInputStream() throws IOException
+//     [Public Method] public OutputStream createRawOutputStream() throws IOException
+//     [Public Method] public RandomAccessRead createView() throws IOException
+//     [Public Method] public long getLength()
+//     [Public Method] public String toTextString()
+
+
+Generate the corrected test class now:

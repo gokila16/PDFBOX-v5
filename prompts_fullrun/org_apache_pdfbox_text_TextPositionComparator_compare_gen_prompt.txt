@@ -1,0 +1,168 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `cmp1 != 0` → `cmp1` is non-zero, execution enters `if` block | `cmp1` is zero, execution skips `if` block
+Branch 2: `return cmp1;` → `cmp1` is returned
+Branch 3: `cmp1 == 0` → `cmp1` is zero, execution continues after first `if` block
+Branch 4: `yDifference < .1` → `yDifference` is less than 0.1 | `yDifference` is 0.1 or greater
+Branch 5: `pos2YBottom >= pos1YTop && pos2YBottom <= pos1YBottom` → `pos2YBottom` overlaps `pos1`'s Y range | `pos2YBottom` does not overlap `pos1`'s Y range
+Branch 6: `pos1YBottom >= pos2YTop && pos1YBottom <= pos2YBottom` → `pos1YBottom` overlaps `pos2`'s Y range | `pos1YBottom` does not overlap `pos2`'s Y range
+Branch 7: `return Float.compare(x1, x2);` → `Float.compare(x1, x2)` is returned
+Branch 8: `pos1YBottom < pos2YBottom` → `pos1YBottom` is less than `pos2YBottom` | `pos1YBottom` is greater than or equal to `pos2YBottom`
+Branch 9: `return -1;` → `-1` is returned
+Branch 10: `else` block (when conditions for Branch 4, 5, 6, and 8 are all false) → `pos1YBottom` is greater than or equal to `pos2YBottom`
+Branch 11: `return 1;` → `1` is returned
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import java.util.Comparator
+
+TEST METHODS:
+1. testCompareDifferentDirections
+   Scenario: Verifies that if TextPositions have different directions, the comparison is based solely on their direction.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     TextPositionComparator instance = new TextPositionComparator();
+     // Assuming 2nd float parameter (x) maps to getDir()
+     TextPosition pos1 = new TextPosition(0, 1.0f, 0.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+     TextPosition pos2 = new TextPosition(0, 2.0f, 0.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+   Method calls:
+     int result = instance.compare(pos1, pos2);
+   Assertions:
+     Assertions.assertEquals(-1, result);
+
+2. testCompareSameDirectionYDifferenceLessThanTolerance
+   Scenario: Verifies that if TextPositions have the same direction and their Y-bottom difference is within tolerance, comparison is based on X-direction adjusted coordinates.
+   Covers branches: Branch 3, Branch 4, Branch 7
+   Setup:
+     TextPositionComparator instance = new TextPositionComparator();
+     // Assuming 2nd float parameter (x) maps to getDir() and getXDirAdj()
+     // Assuming 3rd float parameter (y) maps to getYDirAdj()
+     TextPosition pos1 = new TextPosition(0, 5.0f, 10.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+     TextPosition pos2 = new TextPosition(0, 6.0f, 10.05f, (Matrix)null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+   Method calls:
+     int result = instance.compare(pos1, pos2);
+   Assertions:
+     Assertions.assertEquals(-1, result); // Float.compare(5.0f, 6.0f)
+
+3. testCompareSameDirectionPos2YOverlapsPos1Y
+   Scenario: Verifies comparison when directions are same, Y-difference is outside tolerance, but pos2's Y range overlaps pos1's Y range.
+   Covers branches: Branch 3, Branch 4 (false), Branch 5, Branch 7
+   Setup:
+     TextPositionComparator instance = new TextPositionComparator();
+     // Assuming 2nd float parameter (x) maps to getDir() and getXDirAdj()
+     // Assuming 3rd float parameter (y) maps to getYDirAdj()
+     // Assuming 8th float parameter (height) maps to getHeightDir()
+     // pos1YBottom=10.0, pos1Height=2.0 -> pos1YTop=8.0
+     // pos2YBottom=9.0, pos2Height=2.0 -> pos2YTop=7.0
+     // yDifference = |10.0-9.0| = 1.0 (not < 0.1)
+     // pos2YBottom (9.0) >= pos1YTop (8.0) && pos2YBottom (9.0) <= pos1YBottom (10.0) -> true
+     TextPosition pos1 = new TextPosition(0, 5.0f, 10.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+     TextPosition pos2 = new TextPosition(0, 6.0f, 9.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+   Method calls:
+     int result = instance.compare(pos1, pos2);
+   Assertions:
+     Assertions.assertEquals(-1, result); // Float.compare(5.0f, 6.0f)
+
+4. testCompareSameDirectionPos1YOverlapsPos2Y
+   Scenario: Verifies comparison when directions are same, Y-difference is outside tolerance, and pos1's Y range overlaps pos2's Y range.
+   Covers branches: Branch 3, Branch 4 (false), Branch 5 (false), Branch 6, Branch 7
+   Setup:
+     TextPositionComparator instance = new TextPositionComparator();
+     // pos1YBottom=9.0, pos1Height=2.0 -> pos1YTop=7.0
+     // pos2YBottom=10.0, pos2Height=2.0 -> pos2YTop=8.0
+     // yDifference = |9.0-10.0| = 1.0 (not < 0.1)
+     // pos2YBottom (10.0) >= pos1YTop (7.0) && pos2YBottom (10.0) <= pos1YBottom (9.0) -> false
+     // pos1YBottom (9.0) >= pos2YTop (8.0) && pos1YBottom (9.0) <= pos2YBottom (10.0) -> true
+     TextPosition pos1 = new TextPosition(0, 5.0f, 9.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+     TextPosition pos2 = new TextPosition(0, 6.0f, 10.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+   Method calls:
+     int result = instance.compare(pos1, pos2);
+   Assertions:
+     Assertions.assertEquals(-1, result); // Float.compare(5.0f, 6.0f)
+
+5. testCompareSameDirectionPos1YBelowPos2YNoOverlap
+   Scenario: Verifies comparison when directions are same, no Y-overlap, and pos1 is entirely below pos2.
+   Covers branches: Branch 3, Branch 4 (false), Branch 5 (false), Branch 6 (false), Branch 8, Branch 9
+   Setup:
+     TextPositionComparator instance = new TextPositionComparator();
+     // pos1YBottom=10.0, pos1Height=2.0 -> pos1YTop=8.0
+     // pos2YBottom=15.0, pos2Height=2.0 -> pos2YTop=13.0
+     // yDifference = |10.0-15.0| = 5.0 (not < 0.1)
+     // No overlap conditions met.
+     // pos1YBottom (10.0) < pos2YBottom (15.0) -> true
+     TextPosition pos1 = new TextPosition(0, 0.0f, 10.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+     TextPosition pos2 = new TextPosition(0, 0.0f, 15.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+   Method calls:
+     int result = instance.compare(pos1, pos2);
+   Assertions:
+     Assertions.assertEquals(-1, result);
+
+6. testCompareSameDirectionPos1YAbovePos2YNoOverlap
+   Scenario: Verifies comparison when directions are same, no Y-overlap, and pos1 is entirely above pos2.
+   Covers branches: Branch 3, Branch 4 (false), Branch 5 (false), Branch 6 (false), Branch 8 (false), Branch 10, Branch 11
+   Setup:
+     TextPositionComparator instance = new TextPositionComparator();
+     // pos1YBottom=15.0, pos1Height=2.0 -> pos1YTop=13.0
+     // pos2YBottom=10.0, pos2Height=2.0 -> pos2YTop=8.0
+     // yDifference = |15.0-10.0| = 5.0 (not < 0.1)
+     // No overlap conditions met.
+     // pos1YBottom (15.0) < pos2YBottom (10.0) -> false
+     TextPosition pos1 = new TextPosition(0, 0.0f, 15.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+     TextPosition pos2 = new TextPosition(0, 0.0f, 10.0f, (Matrix)null, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, "test", (int[])null, (PDFont)null, 0.0f, 0);
+   Method calls:
+     int result = instance.compare(pos1, pos2);
+   Assertions:
+     Assertions.assertEquals(1, result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testCompareDifferentDirections
+- Branch 2: covered by test testCompareDifferentDirections
+- Branch 3: covered by test testCompareSameDirectionYDifferenceLessThanTolerance, testCompareSameDirectionPos2YOverlapsPos1Y, testCompareSameDirectionPos1YOverlapsPos2Y, testCompareSameDirectionPos1YBelowPos2YNoOverlap, testCompareSameDirectionPos1YAbovePos2YNoOverlap
+- Branch 4: covered by test testCompareSameDirectionYDifferenceLessThanTolerance
+- Branch 5: covered by test testCompareSameDirectionPos2YOverlapsPos1Y
+- Branch 6: covered by test testCompareSameDirectionPos1YOverlapsPos2Y
+- Branch 7: covered by test testCompareSameDirectionYDifferenceLessThanTolerance, testCompareSameDirectionPos2YOverlapsPos1Y, testCompareSameDirectionPos1YOverlapsPos2Y
+- Branch 8: covered by test testCompareSameDirectionPos1YBelowPos2YNoOverlap
+- Branch 9: covered by test testCompareSameDirectionPos1YBelowPos2YNoOverlap
+- Branch 10: covered by test testCompareSameDirectionPos1YAbovePos2YNoOverlap
+- Branch 11: covered by test testCompareSameDirectionPos1YAbovePos2YNoOverlap
+
+=== METHOD UNDER TEST ===
+Signature: public int compare(TextPosition pos1, TextPosition pos2)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: TextPositionComparator_compare_Test
+2. Package MUST be exactly: org.apache.pdfbox.text
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `TextPositionComparator_compare_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `TextPositionComparator`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `TextPositionComparator` (e.g. `TextPositionComparator obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

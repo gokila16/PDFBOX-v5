@@ -1,0 +1,140 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PDFPrintable_print_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.printing
+
+// Method Signature:
+public int print(Graphics graphics, PageFormat pageFormat, int pageIndex)
+            throws PrinterException
+
+// Method Implementation:
+{
+        if (pageIndex < 0 || pageIndex >= pageTree.getCount())
+        {
+            return NO_SUCH_PAGE;
+        }
+        try
+        {
+            Graphics2D graphics2D = (Graphics2D)graphics;
+
+            // capture the DPI that will be used for rasterizing the image
+            // if rasterizing is specified
+            float rasterDpi = dpi;
+            if (rasterDpi == RASTERIZE_DPI_AUTO)
+            {
+                rasterDpi = (float) graphics2D.getTransform().getScaleX() * 72.0f;
+                LOG.debug("auto raster dpi: " + rasterDpi);
+            }
+
+            PDPage page = pageTree.get(pageIndex);
+            PDRectangle cropBox = getRotatedCropBox(page);
+
+            // the imageable area is the area within the page margins
+            final double imageableWidth = pageFormat.getImageableWidth();
+            final double imageableHeight = pageFormat.getImageableHeight();
+
+            double scale = 1;
+            if (scaling != Scaling.ACTUAL_SIZE)
+            {
+                // scale to fit
+                double scaleX = imageableWidth / cropBox.getWidth();
+                double scaleY = imageableHeight / cropBox.getHeight();
+                scale = Math.min(scaleX, scaleY);
+
+                // only shrink to fit when enabled
+                if (scale > 1 && scaling == Scaling.SHRINK_TO_FIT)
+                {
+                    scale = 1;
+                }
+
+                // only stretch to fit when enabled
+                if (scale < 1 && scaling == Scaling.STRETCH_TO_FIT)
+                {
+                    scale = 1;
+                }
+            }
+
+            // set the graphics origin to the origin of the imageable area (i.e the margins)
+            graphics2D.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
+
+            // center on page
+            if (center)
+            {
+                double dx = (imageableWidth - cropBox.getWidth() * scale) / 2;
+                double dy = (imageableHeight - cropBox.getHeight() * scale) / 2;
+                if (dx >= 0 && dy >= 0)
+                {
+                    graphics2D.translate(dx, dy);
+                }
+                else
+                {
+                    // PDFBOX-3117 and https://lists.apache.org/thread/12s9tc93ofgmjfq1dpqfps9p725l0wwr
+                    LOG.warn("Centering disabled because of negative translation value (" +
+                            dx + "," + dy + ")");
+                }
+            }
+
+            // rasterize to bitmap (optional)
+            Graphics2D printerGraphics = null;
+            BufferedImage image = null;
+            if (dpi > 0 || dpi == RASTERIZE_DPI_AUTO)
+            {
+                if (LOG.isDebugEnabled())
+                {
+                    LOG.debug("dpi set to " + rasterDpi);
+                }
+                float dpiScale = rasterDpi / 72;
+                image = new BufferedImage((int)(imageableWidth * dpiScale / scale),
+                                          (int)(imageableHeight * dpiScale / scale),
+                                          BufferedImage.TYPE_INT_ARGB);
+
+                printerGraphics = graphics2D;
+                graphics2D = image.createGraphics();
+
+                // rescale
+                printerGraphics.scale(scale / dpiScale, scale / dpiScale);
+                scale = dpiScale;
+            }
+
+            // draw to graphics using PDFRender
+            AffineTransform transform = graphics2D.getTransform();
+            graphics2D.setBackground(Color.WHITE);
+            renderer.setSubsamplingAllowed(subsamplingAllowed);
+            renderer.setRenderingHints(renderingHints);
+            renderer.renderPageToGraphics(pageIndex, graphics2D, (float) scale, (float) scale, RenderDestination.PRINT);
+
+            // draw crop box
+            if (showPageBorder)
+            {
+                graphics2D.setTransform(transform);
+                graphics2D.setClip(0, 0, (int)imageableWidth, (int)imageableHeight);
+                graphics2D.scale(scale, scale);
+                graphics2D.setColor(Color.GRAY);
+                graphics2D.setStroke(new BasicStroke(0.5f));
+                graphics.drawRect(0, 0, (int)cropBox.getWidth(), (int)cropBox.getHeight());
+            }
+
+            // draw rasterized bitmap (optional)
+            if (printerGraphics != null)
+            {
+                printerGraphics.setBackground(Color.WHITE);
+                printerGraphics.clearRect(0, 0, image.getWidth(), image.getHeight());
+                printerGraphics.drawImage(image, 0, 0, null);
+                graphics2D.dispose();
+            }
+
+            return PAGE_EXISTS;
+        }
+        catch (IOException e)
+        {
+            throw new PrinterIOException(e);
+        }
+    }
+
+Now generate the JUnit 5 test:

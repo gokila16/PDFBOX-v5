@@ -1,0 +1,165 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (pdfSource == null)` → `throw new IllegalStateException("document was not loaded from a file or a stream")` | `continue execution`
+Branch 2: `for (PDSignature sig : getSignatureDictionaries())` → `loop body executes` | `loop body does not execute`
+Branch 3: `if (sig.getCOSObject().isNeedToBeUpdated())` → `break from loop` | `continue loop`
+Branch 4: `if (foundSignature == null)` → `throw new IllegalStateException("document does not contain signature fields")` | `continue execution`
+Branch 5: `if (!Arrays.equals(byteRange, RESERVE_BYTE_RANGE))` → `throw new IllegalStateException("signature reserve byte range has been changed...")` | `continue execution`
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Test`
+- `org.junit.jupiter.api.Assertions`
+- `java.io.ByteArrayOutputStream`
+- `java.io.File`
+- `java.io.IOException`
+- `java.io.OutputStream`
+- `java.net.URISyntaxException`
+- `org.apache.pdfbox.pdmodel.PDDocument`
+- `org.apache.pdfbox.pdmodel.interactive.digitalsignature.ExternalSigningSupport`
+- `org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature`
+- `org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions`
+
+TEST METHODS:
+1. saveIncrementalForExternalSigning_successWithNewSignature
+   Scenario: Verifies that the method successfully prepares a document for external signing when a new signature is added, and its byte range is correctly reserved.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken), Branch 5 (not taken)
+   Setup:
+     - `PDDocument pdDocument = PDDocument.load(new File(getClass().getClassLoader().getResource("input/hello3.pdf").toURI()));`
+     - `PDSignature pdSignature = new PDSignature();`
+     - `pdSignature.setByteRange(new int[]{0, 0, 0, 0});` // Simulates RESERVE_BYTE_RANGE
+     - `SignatureOptions signatureOptions = null;`
+     - `pdDocument.addSignature(pdSignature, signatureOptions);` // This marks the signature as needing update (Branch 3 taken)
+     - `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+   Method calls:
+     - `ExternalSigningSupport externalSigningSupport = pdDocument.saveIncrementalForExternalSigning(outputStream);`
+   Assertions:
+     - `Assertions.assertNotNull(externalSigningSupport);`
+     - `Assertions.assertTrue(outputStream.size() > 0);`
+
+2. saveIncrementalForExternalSigning_throwsIllegalStateException_whenPdfSourceIsNull
+   Scenario: Verifies that an `IllegalStateException` is thrown when the `PDDocument` was not loaded from a file or stream (`pdfSource` is null).
+   Covers branches: Branch 1 (taken)
+   Setup:
+     - `PDDocument pdDocument = new PDDocument();` // This constructor leaves pdfSource null
+     - `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+   Method calls:
+     - `pdDocument.saveIncrementalForExternalSigning(outputStream);`
+   Assertions:
+     - `Assertions.assertThrows(IllegalStateException.class, () -> pdDocument.saveIncrementalForExternalSigning(outputStream));`
+
+3. saveIncrementalForExternalSigning_throwsIllegalStateException_whenNoSignatureFields
+   Scenario: Verifies that an `IllegalStateException` is thrown when the document does not contain any signature fields.
+   Covers branches: Branch 1 (not taken), Branch 2 (not taken), Branch 4 (taken)
+   Setup:
+     - `PDDocument pdDocument = PDDocument.load(new File(getClass().getClassLoader().getResource("input/hello3.pdf").toURI()));` // A simple PDF without signatures
+     - `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+   Method calls:
+     - `pdDocument.saveIncrementalForExternalSigning(outputStream);`
+   Assertions:
+     - `Assertions.assertThrows(IllegalStateException.class, () -> pdDocument.saveIncrementalForExternalSigning(outputStream));`
+
+4. saveIncrementalForExternalSigning_throwsIllegalStateException_whenByteRangeMismatch
+   Scenario: Verifies that an `IllegalStateException` is thrown when the signature's byte range does not match the `RESERVE_BYTE_RANGE`.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken), Branch 5 (taken)
+   Setup:
+     - `PDDocument pdDocument = PDDocument.load(new File(getClass().getClassLoader().getResource("input/hello3.pdf").toURI()));`
+     - `PDSignature pdSignature = new PDSignature();`
+     - `pdSignature.setByteRange(new int[]{1, 2, 3, 4});` // Does not match RESERVE_BYTE_RANGE {0,0,0,0}
+     - `SignatureOptions signatureOptions = null;`
+     - `pdDocument.addSignature(pdSignature, signatureOptions);` // This marks the signature as needing update (Branch 3 taken)
+     - `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+   Method calls:
+     - `pdDocument.saveIncrementalForExternalSigning(outputStream);`
+   Assertions:
+     - `Assertions.assertThrows(IllegalStateException.class, () -> pdDocument.saveIncrementalForExternalSigning(outputStream));`
+
+5. saveIncrementalForExternalSigning_unreachableBranch3NotTaken
+   Scenario: This test documents that Branch 3 (not taken) cannot be covered under the given constraints.
+   Covers branches: Branch 3 (not taken) - *UNREACHABLE*
+   Setup:
+     - `// Branch 3 (not taken) requires that for all PDSignature objects returned by pdDocument.getSignatureDictionaries(),`
+     - `// sig.getCOSObject().isNeedToBeUpdated() returns false.`
+     - `// The pdDocument.addSignature() method, as per its Javadoc, always marks the added signature as needing to be updated.`
+     - `// Therefore, if a signature is added via addSignature(), Branch 3 (taken) will always be hit.`
+     - `// To hit Branch 3 (not taken), the document must contain signatures that were loaded from a file,`
+     - `// and none of these loaded signatures should have the 'isNeedToBeUpdated' flag set to true.`
+     - `// Furthermore, to satisfy Branch 5 (not taken) in this scenario, the 'byteRange' of the 'foundSignature'`
+     - `// (which would be the last signature in the list if no update flag is found) must match RESERVE_BYTE_RANGE.`
+     - `// However, the test plan rules prohibit calling pdDocument.getSignatureDictionaries() in setup (as it's not a listed public method for PDDocument).`
+     - `// This means we cannot retrieve PDSignature objects from a loaded document to inspect or modify their state (e.g., set byteRange).`
+     - `// Without the ability to control the '
+
+=== METHOD UNDER TEST ===
+Signature: public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+
+## AVAILABLE TEST RESOURCE FILES
+The following real test files are available in src/test/resources/ and are
+guaranteed to be valid and parseable by the project under test:
+
+.ai files: input/rendering/26101_Colors.ai, input/rendering/ARCHIVERGB.ai, input/rendering/FANTASTICCMYK.ai, input/rendering/HOTRODCMYK.ai
+.bin files: org/apache/pdfbox/filter/PDFBOX-1977.bin
+.copying files: org/apache/pdfbox/pdmodel/sRGB.icc.COPYING
+.der files: org/apache/pdfbox/encryption/test1.der, org/apache/pdfbox/encryption/test2.der
+.fdf files: org/apache/pdfbox/pdfparser/nocatalog.fdf, org/apache/pdfbox/pdfparser/withcatalog.fdf
+.gif files: org/apache/pdfbox/pdmodel/graphics/image/gif-1bit-transparent.gif, org/apache/pdfbox/pdmodel/graphics/image/gif.gif
+.icc files: org/apache/pdfbox/pdmodel/sRGB.icc, org/apache/pdfbox/resources/icc/ISOcoated_v2_300_bas.icc
+.jpg files: org/apache/pdfbox/pdmodel/graphics/image/jpeg.jpg, org/apache/pdfbox/pdmodel/graphics/image/jpeg256.jpg, org/apache/pdfbox/pdmodel/graphics/image/jpegcmyk.jpg
+.license-zlib files: org/apache/pdfbox/pdmodel/sRGB.icc.LICENSE-ZLIB
+.p12 files: org/apache/pdfbox/encryption/PDFBOX-5249.p12
+.pdf files: input/FC60_Times.pdf, input/Liste732004001452_001_0.pdf_0_.pdf, input/PDFBOX-2984-rotations.pdf, input/PDFBOX-3025.pdf, input/PDFBOX-3038-001033-p2.pdf, input/PDFBOX-3042-003177-p2.pdf, input/PDFBOX-3044-010197-p5-ligatures.pdf, input/PDFBOX-3053-reduced.pdf, input/PDFBOX-3061-092465-reduced.pdf, input/PDFBOX-3062-002207-p1.pdf, input/PDFBOX-3062-005717-p1.pdf, input/PDFBOX-3062-N2MOQ7YZICIYGTPLQJAWJ4HLN6CCEMHZ-reduced.pdf, input/PDFBOX-3067-negativeTf.pdf, input/PDFBOX-3110-poems-beads-cropbox.pdf, input/PDFBOX-3110-poems-beads.pdf, input/PDFBOX-3123-ADSFWTRB3HBZBZKEVESVTBRZC2MNKZF5_reduced.pdf, input/PDFBOX-3127-RAU4G6QMOVRYBISJU7R6MOVZCRFUO7P4-VFont.pdf, input/PDFBOX-3195.pdf, input/PDFBOX-3498-Y5TLCWTIAE3FYDVJTV2TXRZGXLEDUNSW.pdf, input/PDFBOX-3833-reduced.pdf, input/PDFBOX-4322-Empty-ToUnicode-reduced.pdf, input/PDFBOX-4531-bidi-ligature-1.pdf, input/PDFBOX-4531-bidi-ligature-2.pdf, input/PDFBOX-4532-reduced.pdf, input/PDFBOX-5002.pdf, input/PDFBOX-5350-JX57O5E5YG6XM4FZABPULQGTW4OXPCWA-p1-reduced.pdf, input/PDFBOX-5747-unicode-surrogate-with-diacritic-reduced.pdf, input/PDFBOX-5920-4MQTG6ZXOYSMTQ444KGQOVC6ZFQHWFNY-spaces-reduced.pdf, input/PDFBOX-5920-Y5U2XZCKG2U6TO3FC36NCGOZECHQA2PY-p39-reduced.pdf, input/compression/acroform.pdf, input/compression/attachment.pdf, input/compression/unencrypted.pdf, input/cweb.pdf, input/data-000001.pdf, input/eu-001.pdf, input/hello3.pdf, input/merge/PDFA3A.pdf, input/merge/PDFBOX-4417-001031.pdf, input/merge/PDFBOX-4417-054080.pdf, input/merge/PDFBOX-5762-722238.pdf, input/merge/PDFBOX-5792-240045.pdf, input/merge/PDFBOX-5809-509329.pdf, input/merge/PDFBOX-5811-362972.pdf, input/merge/PDFBOX-5840-410609.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc01.decoded.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc01.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc02.decoded.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc02.pdf, input/merge/jpegrgb.pdf, input/merge/multitiff.pdf, input/openoffice-test-document.pdf, input/rendering/4PP-Highlighting.pdf, input/rendering/PDFBOX-4372-2DAYCLVOFG3FTVO4RMAJJL3VTPNYDFRO-p4_reduced.pdf, input/rendering/source.pdf, input/rendering/survey.pdf, input/rendering/test-landscape2.pdf, input/rendering/tiger-as-form-xobject.pdf, input/rotation.pdf, input/sampleForSpec.pdf, input/sample_fonts_solidconvertor.pdf, input/simple-openoffice.pdf, input/yaddatest.pdf, org/apache/pdfbox/encryption/AES128ExposedMeta.pdf, org/apache/pdfbox/encryption/AES256ExposedMeta.pdf, org/apache/pdfbox/encryption/AESkeylength128.pdf, org/apache/pdfbox/encryption/AESkeylength256.pdf, org/apache/pdfbox/encryption/Acroform-PDFBOX-2333.pdf, org/apache/pdfbox/encryption/PasswordSample-128bit.pdf, org/apache/pdfbox/encryption/PasswordSample-256bit.pdf, org/apache/pdfbox/encryption/PasswordSample-40bit.pdf, org/apache/pdfbox/encryption/preEnc_20141025_105451.pdf, org/apache/pdfbox/encryption/test.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-DifferentExportValues.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-DifferentFieldType.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-DifferentOptions.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-SameNameNode.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-TextFieldsOnly.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentExportValues-WasMaster.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentExportValues.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentFieldType-WasMaster.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentFieldType.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentOptions-WasMaster.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentOptions.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-SameMerged.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-SameNameNode.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-TextFieldsOnly-SameMerged.pdf, org/apache/pdfbox/multipdf/OverlayTestBaseRot0.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot0.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot180.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot270.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot90.pdf, org/apache/pdfbox/multipdf/PDFBoxLegacyMerge-SameMerged.pdf, org/apache/pdfbox/multipdf/rot0.pdf, org/apache/pdfbox/multipdf/rot180.pdf, org/apache/pdfbox/multipdf/rot270.pdf, org/apache/pdfbox/multipdf/rot90.pdf, org/apache/pdfbox/pdfparser/MissingCatalog.pdf, org/apache/pdfbox/pdfparser/SimpleForm2Fields.pdf, org/apache/pdfbox/pdfparser/embedded_zip.pdf, org/apache/pdfbox/pdmodel/PDFBOX-3068.pdf, org/apache/pdfbox/pdmodel/badpagelabels.pdf, org/apache/pdfbox/pdmodel/common/null_PDComplexFileSpecification.pdf, org/apache/pdfbox/pdmodel/common/testPDF_multiFormatEmbFiles.pdf, org/apache/pdfbox/pdmodel/documentinterchange/logicalstructure/PDFBOX-2725-878725.pdf, org/apache/pdfbox/pdmodel/font/F001u_3_7j.pdf, org/apache/pdfbox/pdmodel/interactive/annotation/AnnotationTypes.pdf, org/apache/pdfbox/pdmodel/interactive/annotation/PDFBOX-5797-SO79271803.pdf, org/apache/pdfbox/pdmodel/interactive/annotation/PDSquareAnnotationTest.pdf, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsBasicFields.pdf, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsRotation.pdf, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests.pdf, org/apache/pdfbox/pdmodel/interactive/form/CombTest.pdf, org/apache/pdfbox/pdmodel/interactive/form/ControlCharacters.pdf, org/apache/pdfbox/pdmodel/interactive/form/DifferentDALevels.pdf, org/apache/pdfbox/pdmodel/interactive/form/MultilineFields.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-3835-input-acrobat-wrap.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-4958.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-5784.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX3812-acrobat-multiline-auto.pdf, org/apache/pdfbox/pdmodel/interactive/pagenavigation/transitions_test.pdf, org/apache/pdfbox/pdmodel/page_tree_multiple_levels.pdf, org/apache/pdfbox/pdmodel/test.unc.pdf, org/apache/pdfbox/pdmodel/test_pagelabels.pdf, org/apache/pdfbox/pdmodel/with_outline.pdf, org/apache/pdfbox/text/BidiSample.pdf
+.pfx files: org/apache/pdfbox/encryption/PDFBOX-4421-keystore.pfx, org/apache/pdfbox/encryption/test1.pfx, org/apache/pdfbox/encryption/test2.pfx
+.png files: input/rendering/26101_Colors.ai-1.png, input/rendering/4PP-Highlighting.pdf-1.png, input/rendering/ARCHIVERGB.ai-1.png, input/rendering/FANTASTICCMYK.ai-1.png, input/rendering/HOTRODCMYK.ai-1.png, input/rendering/PDFBOX-4372-2DAYCLVOFG3FTVO4RMAJJL3VTPNYDFRO-p4_reduced.pdf-1.png, input/rendering/source.pdf-1.png, input/rendering/survey.pdf-1.png, input/rendering/survey.pdf-2.png, input/rendering/survey.pdf-3.png, input/rendering/survey.pdf-4.png, input/rendering/survey.pdf-5.png, input/rendering/survey.pdf-6.png, input/rendering/survey.pdf-7.png, input/rendering/survey.pdf-8.png, input/rendering/survey.pdf-9.png, input/rendering/test-landscape2.pdf-1.png, input/rendering/tiger-as-form-xobject.pdf-1.png, org/apache/pdfbox/cos/simple.png, org/apache/pdfbox/pdmodel/graphics/image/929316.png, org/apache/pdfbox/pdmodel/graphics/image/png.png, org/apache/pdfbox/pdmodel/graphics/image/png_alpha_gray.png, org/apache/pdfbox/pdmodel/graphics/image/png_alpha_rgb.png, org/apache/pdfbox/pdmodel/graphics/image/png_gray.png, org/apache/pdfbox/pdmodel/graphics/image/png_gray_with_gama.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_1bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_2bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_4bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_8bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_rgb_gamma.png, org/apache/pdfbox/pdmodel/graphics/image/png_rgb_romm_16bit.png, org/apache/pdfbox/pdmodel/interactive/annotation/AnnotationTypes.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsRotation.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsRotation.pdf-2.png, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests-flattened-noRef.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests-flattened.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/MultilineFields.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-5784.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/combtest.pdf-1.png, org/apache/pdfbox/ttf/Bengali.pdf-1.png, org/apache/pdfbox/ttf/Devanagari.pdf-1.png, org/apache/pdfbox/ttf/Gujarati.pdf-1.png, org/apache/pdfbox/ttf/PDFBOX-5812.pdf-1.png
+.properties files: commons-logging.properties, junit-platform.properties
+.readme files: org/apache/pdfbox/pdmodel/sRGB.icc.README
+.tif files: org/apache/pdfbox/pdmodel/graphics/image/ccittg3-garbage-padded-fields-bigendian.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg3-garbage-padded-fields.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg3.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg4.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg4multi.tif, org/apache/pdfbox/pdmodel/graphics/image/lzw.tif
+.ttf files: org/apache/pdfbox/ttf/Lohit-Bengali.ttf, org/apache/pdfbox/ttf/Lohit-Devanagari.ttf, org/apache/pdfbox/ttf/Lohit-Gujarati.ttf
+.txt files: input/FC60_Times.pdf-sorted.txt, input/FC60_Times.pdf.txt, input/Liste732004001452_001_0.pdf_0_.pdf-sorted.txt, input/Liste732004001452_001_0.pdf_0_.pdf.txt, input/PDFBOX-2984-rotations.pdf-sorted.txt, input/PDFBOX-2984-rotations.pdf.txt, input/PDFBOX-3025.pdf-sorted.txt, input/PDFBOX-3025.pdf.txt, input/PDFBOX-3038-001033-p2.pdf-sorted.txt, input/PDFBOX-3038-001033-p2.pdf.txt, input/PDFBOX-3042-003177-p2.pdf-sorted.txt, input/PDFBOX-3042-003177-p2.pdf.txt, input/PDFBOX-3044-010197-p5-ligatures.pdf-sorted.txt, input/PDFBOX-3044-010197-p5-ligatures.pdf.txt, input/PDFBOX-3053-reduced.pdf-sorted.txt, input/PDFBOX-3053-reduced.pdf.txt, input/PDFBOX-3061-092465-reduced.pdf-sorted.txt, input/PDFBOX-3061-092465-reduced.pdf.txt, input/PDFBOX-3062-002207-p1.pdf-sorted.txt, input/PDFBOX-3062-002207-p1.pdf.txt, input/PDFBOX-3062-005717-p1.pdf-sorted.txt, input/PDFBOX-3062-005717-p1.pdf.txt, input/PDFBOX-3062-N2MOQ7YZICIYGTPLQJAWJ4HLN6CCEMHZ-reduced.pdf-sorted.txt, input/PDFBOX-3062-N2MOQ7YZICIYGTPLQJAWJ4HLN6CCEMHZ-reduced.pdf.txt, input/PDFBOX-3067-negativeTf.pdf-sorted.txt, input/PDFBOX-3067-negativeTf.pdf.txt, input/PDFBOX-3110-poems-beads-cropbox.pdf-sorted.txt, input/PDFBOX-3110-poems-beads-cropbox.pdf.txt, input/PDFBOX-3110-poems-beads.pdf-sorted.txt, input/PDFBOX-3110-poems-beads.pdf.txt, input/PDFBOX-3123-ADSFWTRB3HBZBZKEVESVTBRZC2MNKZF5_reduced.pdf-sorted.txt, input/PDFBOX-3123-ADSFWTRB3HBZBZKEVESVTBRZC2MNKZF5_reduced.pdf.txt, input/PDFBOX-3127-RAU4G6QMOVRYBISJU7R6MOVZCRFUO7P4-VFont.pdf-sorted.txt, input/PDFBOX-3127-RAU4G6QMOVRYBISJU7R6MOVZCRFUO7P4-VFont.pdf.txt, input/PDFBOX-3195.pdf-sorted.txt, input/PDFBOX-3195.pdf.txt, input/PDFBOX-3498-Y5TLCWTIAE3FYDVJTV2TXRZGXLEDUNSW.pdf-sorted.txt, input/PDFBOX-3498-Y5TLCWTIAE3FYDVJTV2TXRZGXLEDUNSW.pdf.txt, input/PDFBOX-3833-reduced.pdf-sorted.txt, input/PDFBOX-3833-reduced.pdf.txt, input/PDFBOX-4322-Empty-ToUnicode-reduced.pdf-sorted.txt, input/PDFBOX-4322-Empty-ToUnicode-reduced.pdf.txt, input/PDFBOX-4531-bidi-ligature-1.pdf-sorted.txt, input/PDFBOX-4531-bidi-ligature-1.pdf.txt, input/PDFBOX-4531-bidi-ligature-2.pdf-sorted.txt, input/PDFBOX-4531-bidi-ligature-2.pdf.txt, input/PDFBOX-4532-reduced.pdf-sorted.txt, input/PDFBOX-4532-reduced.pdf.txt, input/PDFBOX-5002.pdf-sorted.txt, input/PDFBOX-5002.pdf.txt, input/PDFBOX-5350-JX57O5E5YG6XM4FZABPULQGTW4OXPCWA-p1-reduced.pdf-sorted.txt, input/PDFBOX-5350-JX57O5E5YG6XM4FZABPULQGTW4OXPCWA-p1-reduced.pdf.txt, input/PDFBOX-5747-unicode-surrogate-with-diacritic-reduced.pdf-sorted.txt, input/PDFBOX-5747-unicode-surrogate-with-diacritic-reduced.pdf.txt, input/PDFBOX-5920-4MQTG6ZXOYSMTQ444KGQOVC6ZFQHWFNY-spaces-reduced.pdf-sorted.txt, input/PDFBOX-5920-4MQTG6ZXOYSMTQ444KGQOVC6ZFQHWFNY-spaces-reduced.pdf.txt, input/PDFBOX-5920-Y5U2XZCKG2U6TO3FC36NCGOZECHQA2PY-p39-reduced.pdf-sorted.txt, input/PDFBOX-5920-Y5U2XZCKG2U6TO3FC36NCGOZECHQA2PY-p39-reduced.pdf.txt, input/cweb.pdf-sorted.txt, input/cweb.pdf.txt, input/data-000001.pdf-sorted.txt, input/data-000001.pdf.txt, input/eu-001.pdf-sorted.txt, input/eu-001.pdf-tabula.txt, input/eu-001.pdf.txt, input/hello3.pdf-sorted.txt, input/hello3.pdf.txt, input/openoffice-test-document.pdf-sorted.txt, input/openoffice-test-document.pdf.txt, input/rotation.pdf-sorted.txt, input/rotation.pdf.txt, input/sampleForSpec.pdf-sorted.txt, input/sampleForSpec.pdf.txt, input/sample_fonts_solidconvertor.pdf-sorted.txt, input/sample_fonts_solidconvertor.pdf.txt, input/simple-openoffice.pdf-sorted.txt, input/simple-openoffice.pdf.txt, input/yaddatest.pdf-sorted.txt, input/yaddatest.pdf.txt, org/apache/pdfbox/text/BidiSample.pdf-sorted.txt, org/apache/pdfbox/text/BidiSample.pdf.txt
+.xml files: log4j2.xml, org/apache/pdfbox/pdmodel/fdf/xfdf-test-document-annotations.xml
+
+Access them in tests using:
+    new File(getClass().getClassLoader().getResource("FILENAME").toURI())
+
+RULES:
+- Always use one of these files for happy path tests that require a valid file input.
+- Never construct file content programmatically for happy path tests.
+- Never use File.createTempFile() for happy path tests — temp files are empty and will fail format parsing.
+- File.createTempFile() is only acceptable when explicitly testing the empty-file or corrupt-file error case.
+- Never hardcode placeholder paths like "path/to/file.fdf" or "validDocument.fdf".
+- Always include java.net.URISyntaxException in PLANNED IMPORTS when using getResource(). Never include java.net.URL — it is not needed with the single-line pattern.
+- When accessing test resources, always use the single-line pattern: new File(getClass().getClassLoader().getResource("FILENAME").toURI()). Never declare a URL variable — this avoids needing to import java.net.URL.
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDDocument_saveIncrementalForExternalSigning_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDDocument_saveIncrementalForExternalSigning_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDDocument`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDDocument` (e.g. `PDDocument obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

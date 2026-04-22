@@ -1,0 +1,168 @@
+```java
+package org.apache.pdfbox.pdmodel;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDocumentNameDestinationDictionary;
+
+public class PDDocumentCatalog_findNamedDestinationPage_Test
+{
+    // No BeforeEach or AfterEach needed as document.close() is handled in each test.
+
+    @Test
+    void findNamedDestinationPage_foundInNamesTree() throws IOException, URISyntaxException
+    {
+        PDDocument document = null;
+        try
+        {
+            document = PDDocument.load(new File(getClass().getClassLoader().getResource("test_document_with_named_destinations.pdf").toURI()));
+            PDDocumentCatalog catalog = document.getDocumentCatalog();
+            PDNamedDestination namedDest = new PDNamedDestination("DestInNamesTree"); // Assuming this exists in the test PDF
+            PDPageDestination result = catalog.findNamedDestinationPage(namedDest);
+            Assertions.assertNotNull(result);
+            Assertions.assertInstanceOf(PDPageDestination.class, result);
+        }
+        finally
+        {
+            if (document != null)
+            {
+                document.close();
+            }
+        }
+    }
+
+    @Test
+    void findNamedDestinationPage_foundInDestsDict() throws IOException, URISyntaxException
+    {
+        PDDocument document = null;
+        try
+        {
+            document = PDDocument.load(new File(getClass().getClassLoader().getResource("test_document_with_named_destinations.pdf").toURI()));
+            PDDocumentCatalog catalog = document.getDocumentCatalog();
+            PDNamedDestination namedDest = new PDNamedDestination("DestInDestsDict"); // Assuming this exists only in /Dests dict in the test PDF
+            PDPageDestination result = catalog.findNamedDestinationPage(namedDest);
+            Assertions.assertNotNull(result);
+            Assertions.assertInstanceOf(PDPageDestination.class, result);
+        }
+        finally
+        {
+            if (document != null)
+            {
+                document.close();
+            }
+        }
+    }
+
+    @Test
+    void findNamedDestinationPage_notFound() throws IOException, URISyntaxException
+    {
+        PDDocument document = null;
+        try
+        {
+            document = PDDocument.load(new File(getClass().getClassLoader().getResource("test_document_with_named_destinations.pdf").toURI()));
+            PDDocumentCatalog catalog = document.getDocumentCatalog();
+            PDNamedDestination namedDest = new PDNamedDestination("NonExistentDest");
+            PDPageDestination result = catalog.findNamedDestinationPage(namedDest);
+            Assertions.assertNull(result);
+        }
+        finally
+        {
+            if (document != null)
+            {
+                document.close();
+            }
+        }
+    }
+
+    @Test
+    void findNamedDestinationPage_namesDictIsNull() throws IOException
+    {
+        PDDocument document = new PDDocument();
+        try
+        {
+            COSDictionary catalogDict = new COSDictionary();
+            PDDocumentCatalog catalog = new PDDocumentCatalog(document, catalogDict);
+            PDNamedDestination namedDest = new PDNamedDestination("AnyDest");
+            PDPageDestination result = catalog.findNamedDestinationPage(namedDest);
+            Assertions.assertNull(result);
+        }
+        finally
+        {
+            document.close();
+        }
+    }
+
+    @Test
+    void findNamedDestinationPage_destsTreeIsNull() throws IOException
+    {
+        PDDocument document = new PDDocument();
+        try
+        {
+            COSDictionary namesDictCos = new COSDictionary(); // Empty dict for names, so getDests() on it will be null
+            PDDocumentNameDictionary namesDict = new PDDocumentNameDictionary(namesDictCos);
+            COSDictionary catalogDict = new COSDictionary();
+            catalogDict.setItem(COSName.NAMES, namesDict.getCOSObject());
+            PDDocumentCatalog catalog = new PDDocumentCatalog(document, catalogDict);
+            PDNamedDestination namedDest = new PDNamedDestination("AnyDest");
+            PDPageDestination result = catalog.findNamedDestinationPage(namedDest);
+            Assertions.assertNull(result);
+        }
+        finally
+        {
+            document.close();
+        }
+    }
+
+    @Test
+    void findNamedDestinationPage_nameDestDictIsNull() throws IOException
+    {
+        PDDocument document = new PDDocument();
+        try
+        {
+            // Setup namesDict to be non-null but its destsTree to return null for "AnyDest"
+            COSDictionary namesDictCos = new COSDictionary();
+            PDDocumentNameDictionary namesDict = new PDDocumentNameDictionary(namesDictCos);
+            COSDictionary catalogDict = new COSDictionary();
+            catalogDict.setItem(COSName.NAMES, namesDict.getCOSObject());
+            // Do NOT set COSName.DESTS in catalogDict, so catalog.getDests() returns null
+            PDDocumentCatalog catalog = new PDDocumentCatalog(document, catalogDict);
+            PDNamedDestination namedDest = new PDNamedDestination("AnyDest");
+            PDPageDestination result = catalog.findNamedDestinationPage(namedDest);
+            Assertions.assertNull(result);
+        }
+        finally
+        {
+            document.close();
+        }
+    }
+
+    @Test
+    void findNamedDestinationPage_namedDestIsNull() throws IOException
+    {
+        PDDocument document = new PDDocument();
+        try
+        {
+            COSDictionary catalogDict = new COSDictionary();
+            PDDocumentCatalog catalog = new PDDocumentCatalog(document, catalogDict);
+            PDNamedDestination namedDest = (PDNamedDestination) null;
+            Assertions.assertThrows(NullPointerException.class, () -> catalog.findNamedDestinationPage(namedDest));
+        }
+        finally
+        {
+            document.close();
+        }
+    }
+}
+```

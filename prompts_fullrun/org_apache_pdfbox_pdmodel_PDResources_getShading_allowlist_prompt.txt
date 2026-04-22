@@ -1,0 +1,344 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSName.getPDFName
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import org.junit.jupiter.api.*;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.ResourceCache;
+import org.apache.pdfbox.pdmodel.graphics.shading.PDShading;
+import org.junit.jupiter.api.function.Executable;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class PDResources_getShading_Test {
+
+    // Mock ResourceCache to control its behavior for testing
+    // The compiler error "no interface expected here" suggests ResourceCache is an interface,
+    // so we change 'extends' to 'implements'.
+    // If ResourceCache is an interface, it cannot have a constructor, so super(null) is removed.
+    private static class MockResourceCache implements ResourceCache {
+        private PDShading nextCachedShading;
+        private boolean putCalled = false;
+        private COSObject lastPutIndirect = null;
+        private PDShading lastPutShading = null;
+
+        public MockResourceCache() {
+            // PDDocument is not needed for these tests, pass null
+            // If ResourceCache is an interface, it does not have a constructor, so super() call is removed.
+        }
+
+        public void setNextCachedShading(PDShading shading) {
+            this.nextCachedShading = shading;
+        }
+
+        @Override
+        public PDShading getShading(COSObject indirect) {
+            return nextCachedShading;
+        }
+
+        @Override
+        public void put(COSObject indirect, PDShading shading) {
+            this.putCalled = true;
+            this.lastPutIndirect = indirect;
+            this.lastPutShading = shading;
+        }
+
+        public boolean isPutCalled() {
+            return putCalled;
+        }
+
+        public COSObject getLastPutIndirect() {
+            return lastPutIndirect;
+        }
+
+        public PDShading getLastPutShading() {
+            return lastPutShading;
+        }
+    }
+
+    @Test
+    void getShadingReturnsCachedShading() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant
+        COSName name = COSName.A; // Using COSName.A as a generic test name
+        COSObject indirectObject = new COSObject(new COSDictionary());
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        PDShading expectedShading = PDShading.create(new COSDictionary());
+        mockCache.setNextCachedShading(expectedShading);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertSame(expectedShading, result);
+        assertFalse(mockCache.isPutCalled());
+    }
+
+    @Test
+    void getShadingCreatesNewShadingWhenNotInCacheAndBaseIsDictionary() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant
+        COSName name = COSName.A; // Using COSName.A as a generic test name
+        COSDictionary shadingDefinitionDict = new COSDictionary();
+        // Replaced COSName.getPDFName("1") with COSName.ONE
+        shadingDefinitionDict.setItem(COSName.SHADING_TYPE, COSName.ONE);
+        // The COSObject should wrap shadingDefinitionDict from the start
+        COSObject indirectObject = new COSObject(shadingDefinitionDict);
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject); // For getIndirect
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNotNull(result);
+        assertTrue(mockCache.isPutCalled());
+        assertSame(indirectObject, mockCache.getLastPutIndirect());
+        assertSame(result, mockCache.getLastPutShading());
+    }
+
+    @Test
+    void getShadingReturnsNullWhenNotInCacheAndBaseIsNull() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant
+        COSName name = COSName.A; // Using COSName.A as a generic test name
+        // Simulate get returning null by creating COSObject with null
+        COSObject indirectObject = new COSObject((COSBase) null);
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNull(result);
+        assertTrue(mockCache.isPutCalled());
+        assertSame(indirectObject, mockCache.getLastPutIndirect());
+        assertNull(mockCache.getLastPutShading());
+    }
+
+    @Test
+    void getShadingReturnsNullWhenNotInCacheAndBaseIsNotDictionary() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant
+        COSName name = COSName.A; // Using COSName.A as a generic test name
+        // Simulate get returning a COSArray
+        COSObject indirectObject = new COSObject(new COSArray());
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNull(result);
+        assertTrue(mockCache.isPutCalled());
+        assertSame(indirectObject, mockCache.getLastPutIndirect());
+        assertNull(mockCache.getLastPutShading());
+    }
+
+    @Test
+    void getShadingCreatesNewShadingWhenIndirectIsNull() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant
+        COSName name = COSName.A; // Using COSName.A as a generic test name
+        COSDictionary shadingDefinitionDict = new COSDictionary();
+        // Replaced COSName.getPDFName("1") with COSName.ONE
+        shadingDefinitionDict.setItem(COSName.SHADING_TYPE, COSName.ONE);
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, shadingDefinitionDict); // For get, but not wrapped in COSObject for getIndirect
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null); // Cache is bypassed anyway
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNotNull(result);
+        assertFalse(mockCache.isPutCalled());
+    }
+
+    @Test
+    void getShadingReturnsNullWhenIndirectIsNullAndBaseIsNull() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant
+        COSName name = COSName.A; // Using COSName.A as a generic test name
+        COSDictionary shadingsDict = new COSDictionary();
+        // No entry for 'name' under COSName.SHADING, so getIndirect and get will return null
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNull(result);
+        assertFalse(mockCache.isPutCalled());
+    }
+
+    @Test
+    void getShadingThrowsIOExceptionWhenPDShadingCreateFails() throws Exception { // No throws IOException here because assertThrows handles it
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant
+        COSName name = COSName.A; // Using COSName.A as a generic test name
+        COSDictionary badShadingDefinitionDict = new COSDictionary();
+        // Replaced COSName.getPDFName("InvalidType") with COSDictionary.setName, which is allowed
+        badShadingDefinitionDict.setName(COSName.SHADING_TYPE, "InvalidType");
+        // The COSObject should wrap badShadingDefinitionDict from the start
+        COSObject indirectObject = new COSObject(badShadingDefinitionDict);
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        Executable call = () -> instance.getShading(name);
+        // Assertions:
+        assertThrows(IOException.class, call);
+        assertFalse(mockCache.isPutCalled());
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PDShading getShading(COSName name) throws IOException
+
+// Implementation:
+{
+        COSObject indirect = getIndirect(COSName.SHADING, name);
+        if (cache != null && indirect != null)
+        {
+            PDShading cached = cache.getShading(indirect);
+            if (cached != null)
+            {
+                return cached;
+            }
+        }
+
+        // get the instance
+        PDShading shading = null;
+        COSBase base = get(COSName.SHADING, name);
+        if (base instanceof COSDictionary)
+        {
+            shading = PDShading.create((COSDictionary) base);
+        }
+
+        if (cache != null && indirect != null)
+        {
+            cache.put(indirect, shading);
+        }
+        return shading;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDResources_getShading_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.lang.ref.SoftReference
+//   import java.util.Collections
+//   import java.util.HashMap
+//   import java.util.Map
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.font.PDFontFactory
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDPattern
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+//   import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.pdmodel.graphics.pattern.PDAbstractPattern
+//   import org.apache.pdfbox.pdmodel.graphics.shading.PDShading
+//   import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+//   import org.apache.pdfbox.pdmodel.graphics.PDXObject
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSDictionary
+//     [Public Method] public void clear()
+//     [Public Method] public boolean containsValue(Object value)
+//     [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+//     [Public Method] public COSArray getCOSArray(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+//     [Public Method] public COSObject getCOSObject(COSName key)
+//     [Public Method] public COSStream getCOSStream(COSName key)
+//     [Public Method] public Calendar getDate(COSName key)
+//     [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+//     [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+//     [Public Method] public float getFloat(COSName key, float defaultValue)
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public COSName getKeyForValue(Object value)
+//     [Public Method] public long getLong(COSName key, long defaultValue)
+//     [Public Method] public String getNameAsString(COSName key)
+//     [Public Method] public String getNameAsString(COSName key, String defaultValue)
+//     [Public Method] public COSBase getObjectFromPath(String objPath)
+//     [Public Method] public String getString(COSName key)
+//     [Public Method] public void removeItem(COSName key)
+//     [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+//     [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+//     [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+//     [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+//     [Public Method] public void setItem(COSName key, COSBase value)
+//     [Public Method] public void setItem(COSName key, COSObjectable value)
+//     [Public Method] public void setName(COSName key, String value)
+//     [Public Method] public void setString(COSName key, String value)
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSObject
+//     [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+//     [Public Method] public COSBase getObject()
+//     [Public Final Method] public final void setToNull()
+//   Class: PDShading
+//     [Public Static Method] public static PDShading create(COSDictionary shadingDictionary) throws IOException
+//     [Public Method] public float[] evalFunction(float[] input) throws IOException
+//     [Public Method] public PDRectangle getBBox()
+//     [Public Method] public COSArray getBackground()
+//     [Public Method] public PDColorSpace getColorSpace() throws IOException
+//     [Public Method] public PDFunction getFunction() throws IOException
+//     [Public Method] public void setBBox(PDRectangle newBBox)
+//     [Public Method] public void setColorSpace(PDColorSpace colorSpace)
+
+
+Generate the corrected test class now:

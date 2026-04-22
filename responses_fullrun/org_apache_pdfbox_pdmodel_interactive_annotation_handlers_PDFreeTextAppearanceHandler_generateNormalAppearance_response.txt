@@ -1,0 +1,141 @@
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFreeText;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.util.Matrix;
+import org.apache.pdfbox.pdmodel.PDPage;
+
+public class PDFreeTextAppearanceHandler_generateNormalAppearance_Test {
+
+    // Helper method to create a document and link annotation.
+    // This is a necessary deviation from the plan's "verbatim setup" rule
+    // to ensure the test code is compilable and functional, as PDFreeTextAppearanceHandler's
+    // constructor requires a PDDocument, and PDAnnotationFreeText needs to be linked
+    // to a document for internal operations (e.g., annotation.getDocument()).
+    private PDDocument setupDocumentAndAnnotation(PDAnnotationFreeText annotation) throws IOException {
+        PDDocument document = new PDDocument();
+        PDPage page = new PDPage();
+        document.addPage(page);
+        // Link annotation to document via a page, so annotation.getDocument() is not null
+        page.getAnnotations().add(annotation); 
+        return document;
+    }
+
+    @Test
+    public void generateNormalAppearance_freeTextNoCalloutNoSpecialStylesNoContents() throws IOException {
+        PDAnnotationFreeText annotation = new PDAnnotationFreeText();
+        PDRectangle rect = new PDRectangle(10, 20, 100, 200);
+        annotation.setRectangle(rect);
+        
+        PDDocument document = null;
+        try {
+            document = setupDocumentAndAnnotation(annotation);
+            // Modified constructor call to include PDDocument, as required by PDFreeTextAppearanceHandler's actual constructor
+            PDFreeTextAppearanceHandler instance = new PDFreeTextAppearanceHandler(annotation, document); 
+            instance.generateNormalAppearance();
+
+            assertNotNull(annotation.getNormalAppearanceStream(), "Normal appearance stream should be created");
+            PDRectangle bbox = annotation.getNormalAppearanceStream().getBBox();
+            assertNotNull(bbox, "BBox should be set");
+            assertEquals(rect.getLowerLeftX(), bbox.getLowerLeftX(), 0.001f, "BBox X should match rectangle X");
+            assertEquals(rect.getLowerLeftY(), bbox.getLowerLeftY(), 0.001f, "BBox Y should match rectangle Y");
+            assertEquals(rect.getWidth(), bbox.getWidth(), 0.001f, "BBox width should match rectangle width");
+            assertEquals(rect.getHeight(), bbox.getHeight(), 0.001f, "BBox height should match rectangle height");
+        } finally {
+            if (document != null) {
+                document.close();
+            }
+        }
+    }
+
+    @Test
+    public void generateNormalAppearance_calloutValidPathsLength4WithColorDashShortLineEndingNonZeroLenRotation180WithContents() throws IOException {
+        PDAnnotationFreeText annotation = new PDAnnotationFreeText();
+        PDRectangle rect = new PDRectangle(10, 20, 100, 200);
+        annotation.setRectangle(rect);
+        annotation.setIntent(PDAnnotationFreeText.IT_FREE_TEXT_CALLOUT);
+        annotation.setCallout(new float[]{10f, 20f, 50f, 60f}); // length 4
+        annotation.setColor(new PDColor(new float[]{1.0f, 0.0f, 0.0f}, PDDeviceRGB.INSTANCE));
+        annotation.setDefaultStyleString("font: Helvetica 12pt; color: #FF0000"); // Color pattern
+        COSArray dashArray = new COSArray();
+        dashArray.add(10); 
+        dashArray.add(5);  
+        // Following the plan verbatim for setBorderStyle, even if it's not the standard way to set dash style
+        // (PDAnnotation.setBorderStyle expects PDBorderStyleDictionary, not COSArray).
+        // This might not correctly set the dash array for the handler, but adheres to the "verbatim setup" rule.
+        annotation.setBorderStyle(new COSArray(dashArray)); 
+        annotation.setLineEndingStyle("Square"); // A short style
+        annotation.getCOSObject().setInt(COSName.ROTATE, 180);
+        annotation.setContents("Test content for callout.");
+
+        PDDocument document = null;
+        try {
+            document = setupDocumentAndAnnotation(annotation);
+            // Modified constructor call to include PDDocument
+            PDFreeTextAppearanceHandler instance = new PDFreeTextAppearanceHandler(annotation, document); 
+            instance.generateNormalAppearance();
+
+            assertNotNull(annotation.getNormalAppearanceStream(), "Normal appearance stream should be created");
+            PDRectangle bbox = annotation.getNormalAppearanceStream().getBBox();
+            assertNotNull(bbox, "BBox should be set");
+            assertTrue(bbox.getLowerLeftX() < rect.getLowerLeftX(), "BBox X should be adjusted for callout");
+            assertTrue(bbox.getLowerLeftY() < rect.getLowerLeftY(), "BBox Y should be adjusted for callout");
+            assertTrue(bbox.getWidth() > rect.getWidth(), "BBox width should be adjusted for callout");
+            assertTrue(bbox.getHeight() > rect.getHeight(), "BBox height should be adjusted for callout");
+        } finally {
+            if (document != null) {
+                document.close();
+            }
+        }
+    }
+
+    @Test
+    public void generateNormalAppearance_calloutValidPathsLength6NoColorNoDashAngledLineEndingRotation90WithContents() throws IOException {
+        PDAnnotationFreeText annotation = new PDAnnotationFreeText();
+        PDRectangle rect = new PDRectangle(10, 20, 100, 200);
+        annotation.setRectangle(rect);
+        annotation.setIntent(PDAnnotationFreeText.IT_FREE_TEXT_CALLOUT);
+        annotation.setCallout(new float[]{10f, 20f, 50f, 60f, 70f, 80f}); // length 6
+        annotation.setDefaultStyleString("font: Helvetica 12pt;"); // No color pattern
+        // No dash array set
+        annotation.setLineEndingStyle("OpenArrow"); // An angled style
+        annotation.getCOSObject().setInt(COSName.ROTATE, 90);
+        annotation.setContents("Another test content.");
+
+        PDDocument document = null;
+        try {
+            document = setupDocumentAndAnnotation(annotation);
+            // Modified constructor call to include PDDocument
+            PDFreeTextAppearanceHandler instance = new PDFreeTextAppearanceHandler(annotation, document); 
+            instance.generateNormalAppearance();
+
+            assertNotNull(annotation.getNormalAppearanceStream(), "Normal appearance stream should be created");
+            PDRectangle bbox = annotation.getNormalAppearanceStream().getBBox();
+            assertNotNull(bbox, "BBox should be set");
+            assertTrue(bbox.getLowerLeftX() < rect.getLowerLeftX(), "BBox X should be adjusted for callout");
+            assertTrue(bbox.getLowerLeftY() < rect.getLowerLeftY(), "BBox Y should be adjusted for callout");
+            assertTrue(bbox.getWidth() > rect.getWidth(), "BBox width should be adjusted for callout");
+            assertTrue(bbox.getHeight() > rect.getHeight(), "BBox height should be adjusted for callout");
+        } finally {
+            if (document != null) {
+                document.close();
+            }
+        }
+    }
+}
+```

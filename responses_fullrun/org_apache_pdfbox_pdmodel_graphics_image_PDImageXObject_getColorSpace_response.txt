@@ -1,0 +1,337 @@
+package org.apache.pdfbox.pdmodel.graphics.image;
+
+import java.io.IOException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.ResourceCache;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+
+public class PDImageXObject_getColorSpace_Test {
+
+    /**
+     * A concrete, testable subclass of PDImageXObject that allows controlling its internal state
+     * and abstract method behaviors for testing purposes, without using mocking frameworks.
+     */
+    private static class TestablePDImageXObject extends PDImageXObject {
+        private COSDictionary cosObjectDict;
+        private boolean isStencilValue;
+        private boolean initJPXValuesCalled = false;
+
+        /**
+         * Constructor for TestablePDImageXObject.
+         *
+         * @param dictionary The COSDictionary to be returned by getCOSObject().
+         * @throws IOException if there's an issue during superclass construction.
+         */
+        protected TestablePDImageXObject(COSDictionary dictionary) throws IOException {
+            super(dictionary);
+            this.cosObjectDict = dictionary;
+        }
+
+        /**
+         * Allows setting the protected 'colorSpace' field of PDImageXObject.
+         *
+         * @param cs The PDColorSpace to set.
+         */
+        public void setInternalColorSpace(PDColorSpace cs) {
+            this.colorSpace = cs;
+        }
+
+        /**
+         * Allows setting the protected 'resources' field of PDImageXObject.
+         *
+         * @param resources The PDResources to set.
+         */
+        public void setInternalResources(PDResources resources) {
+            this.resources = resources;
+        }
+
+        @Override
+        public COSDictionary getCOSObject() {
+            return cosObjectDict;
+        }
+
+        @Override
+        public boolean isStencil() {
+            return isStencilValue;
+        }
+
+        public void setStencil(boolean isStencilValue) {
+            this.isStencilValue = isStencilValue;
+        }
+
+        @Override
+        protected void initJPXValues() throws IOException {
+            initJPXValuesCalled = true;
+            // No actual JPX initialization needed for this test.
+        }
+
+        public boolean isInitJPXValuesCalled() {
+            return initJPXValuesCalled;
+        }
+    }
+
+    /**
+     * A custom ResourceCache implementation to capture interactions and simulate cache hits/misses.
+     */
+    private static class TestResourceCache extends ResourceCache {
+        private PDColorSpace cachedColorSpaceToReturn = null;
+        private COSObject putKey = null;
+        private PDColorSpace putValue = null;
+        private int putCallCount = 0;
+
+        public TestResourceCache() {
+            super(null); // PDRectangle is not relevant for color space caching in this context
+        }
+
+        public void setCachedColorSpaceToReturn(PDColorSpace cs) {
+            this.cachedColorSpaceToReturn = cs;
+        }
+
+        @Override
+        public PDColorSpace getColorSpace(COSObject indirect) {
+            return cachedColorSpaceToReturn;
+        }
+
+        @Override
+        public void put(COSObject indirect, PDColorSpace colorSpace) {
+            this.putKey = indirect;
+            this.putValue = colorSpace;
+            this.putCallCount++;
+        }
+
+        public COSObject getPutKey() {
+            return putKey;
+        }
+
+        public PDColorSpace getPutValue() {
+            return putValue;
+        }
+
+        public int getPutCallCount() {
+            return putCallCount;
+        }
+    }
+
+    @Test
+    public void colorSpaceAlreadySetReturnsCachedInstance() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        PDColorSpace expectedColorSpace = PDDeviceGray.INSTANCE;
+        // Simulate imageXObject.colorSpace being initialized to expectedColorSpace.
+        imageXObject.setInternalColorSpace(expectedColorSpace);
+
+        // Method calls:
+        PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+
+        // Assertions:
+        Assertions.assertSame(expectedColorSpace, actualColorSpace);
+    }
+
+    @Test
+    public void noColorSpaceEntryNotStencilThrowsIOException() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning null.
+        // This is the default behavior if COSName.COLORSPACE or COSName.CS is not in the dictionary.
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        // Simulate imageXObject.colorSpace being null. (Default behavior for new instance)
+        // Simulate imageXObject.isStencil() returning false.
+        imageXObject.setStencil(false);
+        // Simulate imageXObject.initJPXValues() being called (no direct assertion needed for this void method).
+
+        // Method calls:
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> imageXObject.getColorSpace());
+
+        // Assertions:
+        Assertions.assertTrue(thrown.getMessage().contains("could not determine color space"));
+        Assertions.assertTrue(imageXObject.isInitJPXValuesCalled(), "initJPXValues() should have been called");
+    }
+
+    @Test
+    public void noColorSpaceEntryIsStencilSetsDeviceGray() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning null.
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        // Simulate imageXObject.colorSpace being null. (Default behavior for new instance)
+        // Simulate imageXObject.isStencil() returning true.
+        imageXObject.setStencil(true);
+
+        // Method calls:
+        PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+
+        // Assertions:
+        Assertions.assertSame(PDDeviceGray.INSTANCE, actualColorSpace);
+        // Verify that imageXObject.colorSpace is now PDDeviceGray.INSTANCE (internal state check).
+        Assertions.assertSame(PDDeviceGray.INSTANCE, imageXObject.colorSpace);
+    }
+
+    @Test
+    public void colorSpaceFromNonCOSObjectEntry() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray cosArray = new COSArray();
+        cosArray.add(COSName.DEVICERGB); // Make it a valid color space for PDColorSpace.create
+        dictionary.setItem(COSName.COLORSPACE, cosArray); // Simulate getCOSObject().getItem(...) returning cosArray.
+
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        // Simulate imageXObject.colorSpace being null. (Default behavior for new instance)
+
+        PDResources resources = new PDResources();
+        // Simulate resources.getResourceCache() returning null (or a cache object whose getColorSpace returns null).
+        // By default, PDResources has a null cache. So, no need to set anything specific.
+        imageXObject.setInternalResources(resources);
+
+        // PDColorSpace.create(cosArray, resources) will return PDDeviceRGB.INSTANCE for COSName.DEVICERGB
+        PDColorSpace expectedColorSpace = PDDeviceRGB.INSTANCE;
+
+        // Method calls:
+        PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+
+        // Assertions:
+        Assertions.assertSame(expectedColorSpace, actualColorSpace);
+        // Verify that imageXObject.colorSpace is now expectedColorSpace (internal state check).
+        Assertions.assertSame(expectedColorSpace, imageXObject.colorSpace);
+        // Verify that the object returned by resources.getResourceCache()'s put method was NOT called.
+        // Since resources.getResourceCache() is null, put cannot be called.
+    }
+
+    @Test
+    public void colorSpaceFromCOSObjectEntryNoResourceCache() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary colorSpaceDict = new COSDictionary();
+        colorSpaceDict.setItem(COSName.N, COSName.DEVICERGB); // Example for a dictionary-based color space
+        COSObject cosObject = new COSObject(colorSpaceDict);
+        dictionary.setItem(COSName.COLORSPACE, cosObject); // Simulate getCOSObject().getItem(...) returning cosObject.
+
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        // Simulate imageXObject.colorSpace being null. (Default behavior for new instance)
+
+        PDResources resources = new PDResources();
+        // Simulate resources.getResourceCache() returning null. (Default for new PDResources)
+        imageXObject.setInternalResources(resources);
+
+        // PDColorSpace.create(cosObject, resources) will return PDDeviceRGB.INSTANCE for this setup.
+        PDColorSpace expectedColorSpace = PDDeviceRGB.INSTANCE;
+
+        // Method calls:
+        PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+
+        // Assertions:
+        Assertions.assertSame(expectedColorSpace, actualColorSpace);
+        // Verify that imageXObject.colorSpace is now expectedColorSpace (internal state check).
+        Assertions.assertSame(expectedColorSpace, imageXObject.colorSpace);
+        // Verify that the object returned by resources.getResourceCache()'s put method was NOT called.
+        // Since resources.getResourceCache() is null, put cannot be called.
+    }
+
+    @Test
+    public void colorSpaceFromCacheHitReturnsCachedInstance() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary colorSpaceDict = new COSDictionary();
+        colorSpaceDict.setItem(COSName.N, COSName.DEVICERGB);
+        COSObject cosObject = new COSObject(colorSpaceDict);
+        dictionary.setItem(COSName.COLORSPACE, cosObject);
+
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        // Simulate imageXObject.colorSpace being null. (Default behavior for new instance)
+
+        PDResources resources = new PDResources();
+        TestResourceCache testCache = new TestResourceCache();
+        PDColorSpace cachedColorSpace = PDDeviceGray.INSTANCE; // A specific PDColorSpace instance
+        testCache.setCachedColorSpaceToReturn(cachedColorSpace); // Simulate cache hit
+        resources.setResourceCache(testCache); // Set the custom cache
+        imageXObject.setInternalResources(resources);
+
+        // Method calls:
+        PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+
+        // Assertions:
+        Assertions.assertSame(cachedColorSpace, actualColorSpace);
+        // Verify that imageXObject.colorSpace is now cachedColorSpace (internal state check).
+        Assertions.assertSame(cachedColorSpace, imageXObject.colorSpace);
+        // Verify that PDColorSpace.create was NOT called. (Implicit, as cache hit returns early)
+        // Verify that the object returned by resources.getResourceCache()'s put method was NOT called.
+        Assertions.assertEquals(0, testCache.getPutCallCount());
+    }
+
+    @Test
+    public void colorSpaceFromCacheMissCreatesAndPutsToCache() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary colorSpaceDict = new COSDictionary();
+        colorSpaceDict.setItem(COSName.N, COSName.DEVICERGB);
+        COSObject cosObject = new COSObject(colorSpaceDict);
+        dictionary.setItem(COSName.COLORSPACE, cosObject);
+
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        // Simulate imageXObject.colorSpace being null. (Default behavior for new instance)
+
+        PDResources resources = new PDResources();
+        TestResourceCache testCache = new TestResourceCache();
+        testCache.setCachedColorSpaceToReturn(null); // Simulate cache miss
+        resources.setResourceCache(testCache);
+        imageXObject.setInternalResources(resources);
+
+        // PDColorSpace.create(cosObject, resources) will return PDDeviceRGB.INSTANCE for this setup.
+        PDColorSpace createdColorSpace = PDDeviceRGB.INSTANCE; // This is what PDColorSpace.create would return
+
+        // Method calls:
+        PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+
+        // Assertions:
+        Assertions.assertSame(createdColorSpace, actualColorSpace);
+        // Verify that imageXObject.colorSpace is now createdColorSpace (internal state check).
+        Assertions.assertSame(createdColorSpace, imageXObject.colorSpace);
+        // Verify that the object returned by resources.getResourceCache()'s put(cosObject, createdColorSpace) was called exactly once.
+        Assertions.assertEquals(1, testCache.getPutCallCount());
+        Assertions.assertSame(cosObject, testCache.getPutKey());
+        Assertions.assertSame(createdColorSpace, testCache.getPutValue());
+    }
+
+    @Test
+    public void colorSpaceFromCacheMissCreateFailsThrowsIOException() throws IOException {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        // Create a COSObject that will cause PDColorSpace.create to fail (e.g., an empty dictionary)
+        COSDictionary invalidColorSpaceDict = new COSDictionary();
+        COSObject cosObject = new COSObject(invalidColorSpaceDict); // This will likely cause PDColorSpace.create to throw IOException
+        dictionary.setItem(COSName.COLORSPACE, cosObject);
+
+        TestablePDImageXObject imageXObject = new TestablePDImageXObject(dictionary);
+        // Simulate imageXObject.colorSpace being null. (Default behavior for new instance)
+
+        PDResources resources = new PDResources();
+        TestResourceCache testCache = new TestResourceCache();
+        testCache.setCachedColorSpaceToReturn(null); // Simulate cache miss
+        resources.setResourceCache(testCache);
+        imageXObject.setInternalResources(resources);
+
+        // Simulate PDColorSpace.create(cosObject, resources) returning null.
+        // As PDColorSpace.create throws IOException on failure, we expect getColorSpace() to catch
+        // and rethrow its own IOException with the specified message.
+
+        // Method calls:
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> imageXObject.getColorSpace());
+
+        // Assertions:
+        Assertions.assertTrue(thrown.getMessage().contains("could not determine color space"));
+        // If PDColorSpace.create throws an exception, the assignment to colorSpace and the put to cache
+        // will not happen. Thus, put should not be called.
+        Assertions.assertEquals(0, testCache.getPutCallCount(), "Cache put should not be called if PDColorSpace.create fails");
+        // Verify that imageXObject.colorSpace remains null (internal state check).
+        Assertions.assertNull(imageXObject.colorSpace);
+    }
+}

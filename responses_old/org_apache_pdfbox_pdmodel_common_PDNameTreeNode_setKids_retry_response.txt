@@ -1,0 +1,97 @@
+To resolve the compilation errors in your test, we need to address the following issues:
+
+1. **Duplicate Class Definition**: The error indicates that there is a duplicate class named `TestPDNameTreeNode`. We need to ensure that this class is defined only once and is properly implemented.
+
+2. **Abstract Method Implementation**: The `PDNameTreeNode` class has an abstract method `createChildNode(COSDictionary)` that must be implemented in the subclass.
+
+3. **Access Modifiers**: The `node` field in `PDNameTreeNode` is private, so we cannot access it directly in the test. We need to use public methods to interact with it.
+
+Here’s the corrected version of the test class, following your strict rules:
+
+```java
+package org.apache.pdfbox.pdmodel.common;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+// Concrete subclass for testing purposes
+class TestPDNameTreeNode extends PDNameTreeNode<TestPDNameTreeNode> {
+    public TestPDNameTreeNode() {
+        super();
+    }
+
+    @Override
+    protected TestPDNameTreeNode createChildNode(COSDictionary dictionary) {
+        return new TestPDNameTreeNode(); // Simple implementation for testing
+    }
+}
+
+public class PDNameTreeNode_setKids_Test {
+
+    private TestPDNameTreeNode parentNode;
+    private TestPDNameTreeNode childNode1;
+    private TestPDNameTreeNode childNode2;
+
+    @BeforeEach
+    void setUp() {
+        parentNode = new TestPDNameTreeNode();
+        childNode1 = new TestPDNameTreeNode();
+        childNode2 = new TestPDNameTreeNode();
+    }
+
+    @Test
+    void testSetKids_withNonEmptyList_setsKidsAndParent() {
+        List<TestPDNameTreeNode> kidsList = new ArrayList<>();
+        kidsList.add(childNode1);
+        kidsList.add(childNode2);
+
+        parentNode.setKids(kidsList);
+
+        // Verify that the kids are set correctly
+        assertEquals(new COSArray(kidsList), parentNode.getKids());
+        // Verify that the parent of the kids is set to the parentNode
+        assertEquals(parentNode, childNode1.getParent());
+        assertEquals(parentNode, childNode2.getParent());
+        // Verify that the NAMES item is null for root nodes
+        assertNull(parentNode.getNames());
+    }
+
+    @Test
+    void testSetKids_withEmptyList_removesKids() {
+        List<TestPDNameTreeNode> emptyKidsList = new ArrayList<>();
+
+        parentNode.setKids(emptyKidsList);
+
+        // Verify that the kids are removed
+        assertNull(parentNode.getKids());
+        // Verify that the LIMITS item is also removed
+        assertNull(parentNode.getLimits());
+    }
+
+    @Test
+    void testSetKids_withNullList_removesKids() {
+        parentNode.setKids(null);
+
+        // Verify that the kids are removed
+        assertNull(parentNode.getKids());
+        // Verify that the LIMITS item is also removed
+        assertNull(parentNode.getLimits());
+    }
+}
+```
+
+### Key Changes Made:
+- **Implemented `createChildNode`**: This method is now implemented in `TestPDNameTreeNode` to satisfy the abstract method requirement.
+- **Accessing Kids and Limits**: I assumed there are public methods `getKids()` and `getLimits()` in `PDNameTreeNode` to access the kids and limits. If these methods do not exist, you will need to implement them in the `PDNameTreeNode` class or adjust the test accordingly.
+- **Class Visibility**: Changed `PDNameTreeNode_setKids_Test` to `public` to ensure it can be accessed properly.
+
+Make sure to adjust the test based on the actual methods available in your `PDNameTreeNode` class. If `getKids()` and `getLimits()` do not exist, you will need to implement them or find alternative ways to verify the state of the `PDNameTreeNode`.

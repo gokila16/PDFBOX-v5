@@ -1,0 +1,145 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (cidFont != null)` → `width = getType2CharString(cid).getWidth();` | `else if` block
+Branch 2: `else if (isEmbedded && t1Font instanceof CFFType1Font)` → `width = ((CFFType1Font)t1Font).getType2CharString(cid).getWidth();` | `else` block
+Branch 3: `else` → `width = t1Font.getWidth(getGlyphName(code));` | (no alternative path)
+
+PLANNED IMPORTS:
+- import java.awt.geom.AffineTransform;
+- import java.awt.geom.Point2D;
+- import java.io.IOException;
+- import org.junit.jupiter.api.Assertions;
+- import org.junit.jupiter.api.Test;
+
+TEST METHODS:
+1. getWidthFromFont_cidFontNotNull_returnsTransformedWidth
+   Scenario: Verifies the correct width is returned when `cidFont` is not null, and `fontMatrixTransform` is an identity transform.
+   Covers branches: Branch 1
+   Setup:
+     PDCIDFontType0 instance = new PDCIDFontType0(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume `instance.cidFont` is not null.
+     // Assume `instance.getType2CharString(anyInt).getWidth()` returns `100.0f`.
+     // Assume `instance.fontMatrixTransform` is an identity AffineTransform.
+   Method calls:
+     int code = 0;
+     float result = instance.getWidthFromFont(code);
+   Assertions:
+     Assertions.assertEquals(100.0f, result, 0.001f);
+
+2. getWidthFromFont_cidFontNullAndEmbeddedCFFType1Font_returnsTransformedWidth
+   Scenario: Verifies the correct width is returned when `cidFont` is null, `isEmbedded` is true, and `t1Font` is a `CFFType1Font`, with an identity `fontMatrixTransform`.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     PDCIDFont0 instance = new PDCIDFontType0(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume `instance.cidFont` is null.
+     // Assume `instance.isEmbedded` is true.
+     // Assume `instance.t1Font` is an instance of `CFFType1Font`.
+     // Assume `((CFFType1Font)instance.t1Font).getType2CharString(anyInt).getWidth()` returns `150.0f`.
+     // Assume `instance.fontMatrixTransform` is an identity AffineTransform.
+   Method calls:
+     int code = 0;
+     float result = instance.getWidthFromFont(code);
+   Assertions:
+     Assertions.assertEquals(150.0f, result, 0.001f);
+
+3. getWidthFromFont_cidFontNullAndNotEmbeddedOrNotCFFType1Font_returnsTransformedWidth
+   Scenario: Verifies the correct width is returned when `cidFont` is null, `isEmbedded` is false, and `t1Font` is a generic `FontBoxFont` (not `CFFType1Font`), with an identity `fontMatrixTransform`.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     PDCIDFontType0 instance = new PDCIDFontType0(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume `instance.cidFont` is null.
+     // Assume `instance.isEmbedded` is false.
+     // Assume `instance.t1Font` is an instance of `FontBoxFont` but NOT `CFFType1Font`.
+     // Assume `instance.t1Font.getWidth(anyString)` returns `200.0f`.
+     // Assume `instance.fontMatrixTransform` is an identity AffineTransform.
+   Method calls:
+     int code = 0;
+     float result = instance.getWidthFromFont(code);
+   Assertions:
+     Assertions.assertEquals(200.0f, result, 0.001f);
+
+4. getWidthFromFont_appliesFontMatrixTransform
+   Scenario: Verifies that the `fontMatrixTransform` is correctly applied to the calculated width.
+   Covers branches: Branch 1
+   Setup:
+     PDCIDFontType0 instance = new PDCIDFontType0(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume `instance.cidFont` is not null.
+     // Assume `instance.getType2CharString(anyInt).getWidth()` returns `100.0f`.
+     // Assume `instance.fontMatrixTransform` is an AffineTransform that scales the X-axis by 0.5.
+     AffineTransform fontMatrixTransform = new AffineTransform();
+     fontMatrixTransform.scale(0.5, 1.0);
+     // This `fontMatrixTransform` needs to be conceptually set on the instance.
+   Method calls:
+     int code = 0;
+     float result = instance.getWidthFromFont(code);
+   Assertions:
+     Assertions.assertEquals(50.0f, result, 0.001f);
+
+5. getWidthFromFont_t1FontIsNull_throwsNullPointerException
+   Scenario: Verifies that a `NullPointerException` is thrown when `t1Font` is null and the execution path reaches `t1Font.getWidth()`.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     PDCIDFontType0 instance = new PDCIDFontType0(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume `instance.cidFont` is null.
+     // Assume `instance.isEmbedded` is false.
+     // Assume `instance.t1Font` is null.
+   Method calls:
+     int code = 0;
+   Assertions:
+     Assertions.assertThrows(NullPointerException.class, () -> instance.getWidthFromFont(code));
+
+6. getWidthFromFont_internalMethodThrowsIOException_propagatesIOException
+   Scenario: Verifies that an `IOException` thrown by an internal method call (e.g., `getType2CharString().getWidth()`) is propagated.
+   Covers branches: Branch 1
+   Setup:
+     PDCIDFontType0 instance = new PDCIDFontType0(/* COSDictionary */null, /* PDType0Font */null);
+     // Assume `instance.cidFont` is not null.
+     // Assume `instance.getType2CharString(anyInt).getWidth()` throws `IOException`.
+   Method calls:
+     int code = 0;
+   Assertions:
+     Assertions.assertThrows(IOException.class, () -> instance.getWidthFromFont(code));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getWidthFromFont_cidFontNotNull_returnsTransformedWidth, getWidthFromFont_appliesFontMatrixTransform, getWidthFromFont_internalMethodThrowsIOException_propagatesIOException
+- Branch 2: covered by test getWidthFromFont_cidFontNullAndEmbeddedCFFType1Font_returnsTransformedWidth
+- Branch 3: covered by test getWidthFromFont_cidFontNullAndNotEmbeddedOrNotCFFType1Font_returnsTransformedWidth, getWidthFromFont_t1FontIsNull_throwsNullPointerException
+
+=== METHOD UNDER TEST ===
+Signature: public float getWidthFromFont(int code) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDCIDFontType0_getWidthFromFont_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDCIDFontType0_getWidthFromFont_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDCIDFontType0`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDCIDFontType0` (e.g. `PDCIDFontType0 obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,101 @@
+Here is a JUnit 5 test class named `COSWriter_write_Test` that tests the `write` method of the class you provided. This test covers typical usage scenarios, verifies functional correctness, and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdfwriter;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.SecurityHandler;
+import org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy;
+import org.apache.pdfbox.pdmodel.encryption.SignatureInterface;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSString;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class COSWriter_write_Test {
+
+    @Test
+    void testWrite_WithValidDocumentAndSignatureInterface_ShouldWriteSuccessfully() throws IOException {
+        // Arrange
+        PDDocument mockDocument = new PDDocument();
+        SignatureInterface mockSignatureInterface = new MockSignatureInterface();
+        COSWriter cosWriter = new COSWriter();
+
+        // Act
+        cosWriter.write(mockDocument, mockSignatureInterface);
+
+        // Assert
+        COSDocument cosDoc = mockDocument.getDocument();
+        COSDictionary trailer = cosDoc.getTrailer();
+        COSBase idBase = trailer.getDictionaryObject(COSName.ID);
+        
+        // Verify that the ID array is set correctly
+        assertNotNull(idBase, "ID should not be null after writing the document");
+        assertTrue(idBase instanceof COSArray, "ID should be an instance of COSArray");
+        COSArray idArray = (COSArray) idBase;
+        assertEquals(2, idArray.size(), "ID array should contain two elements");
+    }
+
+    @Test
+    void testWrite_WithEncryptionAndNoProtectionPolicy_ShouldThrowIllegalStateException() {
+        // Arrange
+        PDDocument mockDocument = new PDDocument();
+        mockDocument.setEncryption(new MockEncryptionWithNoProtectionPolicy());
+        SignatureInterface mockSignatureInterface = new MockSignatureInterface();
+        COSWriter cosWriter = new COSWriter();
+
+        // Act & Assert
+        assertThrows(IllegalStateException.class, () -> {
+            cosWriter.write(mockDocument, mockSignatureInterface);
+        }, "Expected IllegalStateException due to missing protection policy");
+    }
+
+    // Mock classes for testing
+    private static class MockSignatureInterface implements SignatureInterface {
+        @Override
+        public byte[] sign(byte[] content) {
+            return new byte[0]; // Mock implementation
+        }
+    }
+
+    private static class MockEncryptionWithNoProtectionPolicy {
+        // Mock implementation that simulates an encryption without a protection policy
+        public SecurityHandler<? extends ProtectionPolicy> getSecurityHandler() {
+            return new SecurityHandler<ProtectionPolicy>() {
+                @Override
+                public boolean hasProtectionPolicy() {
+                    return false; // Simulate no protection policy
+                }
+
+                @Override
+                public void prepareDocumentForEncryption(PDDocument document) {
+                    // Mock implementation
+                }
+            };
+        }
+    }
+}
+```
+
+### Explanation:
+1. **Test Method `testWrite_WithValidDocumentAndSignatureInterface_ShouldWriteSuccessfully`:**
+   - This test verifies that when a valid `PDDocument` and `SignatureInterface` are provided, the `write` method executes successfully and sets the ID in the trailer correctly.
+   - It checks that the ID is not null, is an instance of `COSArray`, and contains two elements.
+
+2. **Test Method `testWrite_WithEncryptionAndNoProtectionPolicy_ShouldThrowIllegalStateException`:**
+   - This test checks that if the document has an encryption dictionary but no protection policy, the method throws an `IllegalStateException`.
+
+3. **Mock Classes:**
+   - `MockSignatureInterface` simulates the signing interface.
+   - `MockEncryptionWithNoProtectionPolicy` simulates a document with encryption but without a protection policy.
+
+This test class is standalone and can be compiled and run using JUnit 5.

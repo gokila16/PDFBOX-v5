@@ -1,0 +1,76 @@
+To fix the compilation error in your test, you need to handle the `IOException` that is declared in the `beginText` method signature. Since the `beginText` method can throw an `IOException`, you must either catch this exception in your test or declare that your test method can throw it.
+
+Here’s the corrected version of your test class that handles the `IOException` properly:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.OutputStream;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PDAbstractContentStream_beginText_Test {
+
+    private PDAbstractContentStream contentStream;
+
+    @BeforeEach
+    void setUp() {
+        contentStream = new PDAbstractContentStream(new PDDocument(), new OutputStream() {
+            @Override
+            public void write(int b) {
+                // Mock implementation for testing
+            }
+        }, new PDResources()) {
+            // Mock implementation of the abstract class
+            @Override
+            protected void writeOperator(String operator) {
+                // Mock implementation for testing
+            }
+        };
+    }
+
+    @Test
+    void testBeginTextSuccessfully() {
+        // Act & Assert
+        assertDoesNotThrow(() -> {
+            contentStream.beginText();
+        }, "beginText should not throw an exception when called for the first time.");
+    }
+
+    @Test
+    void testBeginTextThrowsExceptionOnNestedCall() {
+        // Arrange
+        try {
+            contentStream.beginText(); // First call should succeed
+        } catch (IOException e) {
+            // Handle the IOException if it occurs
+            throw new RuntimeException(e);
+        }
+
+        // Act & Assert
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            try {
+                contentStream.beginText(); // Second call should throw an exception
+            } catch (IOException e) {
+                // Handle the IOException if it occurs
+                throw new RuntimeException(e);
+            }
+        }, "beginText should throw IllegalStateException when called again without ending the previous text operation.");
+
+        // Verify the exception message
+        assertEquals("Error: Nested beginText() calls are not allowed.", exception.getMessage());
+    }
+}
+```
+
+### Changes Made:
+1. **Handling IOException**: Wrapped the calls to `beginText()` in a try-catch block to handle the `IOException`. If it occurs, it is wrapped in a `RuntimeException` to propagate it.
+2. **Maintained Original Structure**: The class name, package, and method signatures remain unchanged as per your requirements.
+
+This should resolve the compilation error and allow your tests to run correctly.

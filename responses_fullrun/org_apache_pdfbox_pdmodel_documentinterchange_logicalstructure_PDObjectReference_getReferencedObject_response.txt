@@ -1,0 +1,209 @@
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.common.COSObjectable;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationUnknown;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Mock COSObject to wrap a COSBase (COSDictionary in this case)
+// This is a helper class to satisfy the super constructor of PDObjectReference
+// and allow MockPDObjectReference to return a COSDictionary from getCOSObject()
+// as implied by the SUT's cast `(COSDictionary) getCOSObject()`.
+class MockCOSObject extends COSObject {
+    private COSBase base;
+    public MockCOSObject(COSBase base) {
+        super(null); // Call super constructor with null or some ID
+        this.base = base;
+    }
+    @Override
+    public COSBase getObject() {
+        return base;
+    }
+}
+
+// Mock PDObjectReference to control the COSDictionary returned by getCOSObject().
+// This addresses Deviation 1 from the test plan.
+class MockPDObjectReference extends PDObjectReference {
+    private COSDictionary injectedDictionary;
+
+    public MockPDObjectReference(COSDictionary dictionary) {
+        // Call the actual super constructor with a COSObject wrapping the dictionary.
+        // This satisfies the real PDObjectReference's constructor.
+        super(new MockCOSObject(dictionary));
+        this.injectedDictionary = dictionary;
+    }
+
+    // Override getCOSObject to return the injected dictionary directly,
+    // as implied by the SUT's cast: `COSDictionary objDictionary = (COSDictionary) getCOSObject();`
+    @Override
+    public COSBase getCOSObject() {
+        return injectedDictionary;
+    }
+}
+
+// Mock COSDictionary to provide a controlled return value for getCOSDictionary(COSName.OBJ).
+// This addresses Deviation 2 from the test plan, assuming this method exists.
+class MockCOSDictionary extends COSDictionary {
+    private COSDictionary objDictionaryForObjKey; // This will be the value for COSName.OBJ
+
+    public MockCOSDictionary() {
+        super();
+    }
+
+    // This method is assumed to exist in the production COSDictionary class for testability
+    // as per Deviation 2. It's not an @Override as the real COSDictionary doesn't have it.
+    public COSDictionary getCOSDictionary(COSName key) {
+        if (COSName.OBJ.equals(key)) {
+            return objDictionaryForObjKey;
+        }
+        // For other keys, return null as the SUT only calls it with COSName.OBJ.
+        return null;
+    }
+
+    // Helper to set the return value for getCOSDictionary(COSName.OBJ)
+    public void setObjDictionaryForObjKey(COSDictionary dict) {
+        this.objDictionaryForObjKey = dict;
+    }
+}
+
+public class PDObjectReference_getReferencedObject_Test {
+
+    // 1. returnsNullWhenObjDictionaryIsNull
+    @Test
+    void returnsNullWhenObjDictionaryIsNull() {
+        MockCOSDictionary mockCosDictionary = new MockCOSDictionary();
+        // Assume mockCosDictionary.getCOSDictionary(COSName.OBJ) returns null
+        // By default, MockCOSDictionary.getCOSDictionary(COSName.OBJ) will return null if not set.
+        MockPDObjectReference instance = new MockPDObjectReference(mockCosDictionary); // Deviation 1 & 2
+
+        COSObjectable result = instance.getReferencedObject();
+
+        Assertions.assertNull(result);
+    }
+
+    // 2. returnsPDXObjectWhenObjDictionaryIsCOSStreamAndXObjectCreated
+    @Test
+    void returnsPDXObjectWhenObjDictionaryIsCOSStreamAndXObjectCreated() throws IOException {
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.TYPE, COSName.XOBJECT);
+        stream.setItem(COSName.SUBTYPE, COSName.IMAGE); // This will make createXObject return PDImageXObject
+
+        MockCOSDictionary innerDict = new MockCOSDictionary(); // This will be the dictionary returned by getCOSObject()
+        innerDict.setObjDictionaryForObjKey(stream); // This is the dictionary that getCOSDictionary(COSName.OBJ) returns
+
+        MockPDObjectReference instance = new MockPDObjectReference(innerDict); // Deviation 1 & 2
+
+        COSObjectable result = instance.getReferencedObject();
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDXObject);
+    }
+
+    // 3. returnsNullWhenObjDictionaryIsCOSStreamAndXObjectCreationFailsAndAnnotationIsUnknown
+    @Test
+    void returnsNullWhenObjDictionaryIsCOSStreamAndXObjectCreationFailsAndAnnotationIsUnknown() throws IOException {
+        COSStream stream = new COSStream();
+        // Configure stream so PDXObject.createXObject(stream, null) returns null (Deviation 3)
+        // Set TYPE to something that is not XObject, so createXObject returns null.
+        // Also, set TYPE to something that is not ANNOT, so createAnnotation returns PDAnnotationUnknown
+        // and the final check for COSName.ANNOT.equals(objDictionary.getCOSName(COSName.TYPE)) is false.
+        stream.setItem(COSName.TYPE, COSName.getPDFName("SomeOtherType")); // Not XObject, Not Annot
+
+        MockCOSDictionary innerDict = new MockCOSDictionary();
+        innerDict.setObjDictionaryForObjKey(stream);
+
+        MockPDObjectReference instance = new MockPDObjectReference(innerDict);
+
+        COSObjectable result = instance.getReferencedObject();
+
+        Assertions.assertNull(result);
+    }
+
+    // 4. returnsNullWhenXObjectCreationThrowsIOException
+    @Test
+    void returnsNullWhenXObjectCreationThrowsIOException() throws IOException {
+        COSStream stream = new COSStream();
+        stream.setItem(COSName.TYPE, COSName.XOBJECT);
+        stream.setItem(COSName.SUBTYPE, COSName.IMAGE);
+        // Configure stream so PDXObject.createXObject(stream, null) throws IOException (Deviation 3)
+        // A non-existent filter should cause an IOException when the stream is processed.
+        stream.setItem(COSName.FILTER, COSName.getPDFName("NonExistentFilter"));
+        // Ensure there's some data, even if empty, so it tries to decode.
+        stream.createOutputStream().close();
+
+        MockCOSDictionary innerDict = new MockCOSDictionary();
+        innerDict.setObjDictionaryForObjKey(stream);
+
+        MockPDObjectReference instance = new MockPDObjectReference(innerDict);
+
+        COSObjectable result = instance.getReferencedObject();
+
+        Assertions.assertNull(result);
+    }
+
+    // 5. returnsPDAnnotationWhenObjDictionaryIsNotCOSStreamAndAnnotationIsKnown
+    @Test
+    void returnsPDAnnotationWhenObjDictionaryIsNotCOSStreamAndAnnotationIsKnown() throws IOException {
+        COSDictionary annotationDict = new COSDictionary();
+        annotationDict.setItem(COSName.TYPE, COSName.ANNOT);
+        annotationDict.setItem(COSName.SUBTYPE, COSName.getPDFName("Text")); // This will make createAnnotation return PDAnnotationText
+
+        MockCOSDictionary innerDict = new MockCOSDictionary();
+        innerDict.setObjDictionaryForObjKey(annotationDict);
+
+        MockPDObjectReference instance = new MockPDObjectReference(innerDict);
+
+        COSObjectable result = instance.getReferencedObject();
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDAnnotation);
+        Assertions.assertFalse(result instanceof PDAnnotationUnknown); // Ensure it's a known type
+    }
+
+    // 6. returnsPDAnnotationWhenObjDictionaryIsNotCOSStreamAndAnnotationIsUnknownButTypeIsAnnot
+    @Test
+    void returnsPDAnnotationWhenObjDictionaryIsNotCOSStreamAndAnnotationIsUnknownButTypeIsAnnot() throws IOException {
+        COSDictionary annotationDict = new COSDictionary();
+        annotationDict.setItem(COSName.TYPE, COSName.ANNOT); // For Branch 7 (taken)
+        // Configure annotationDict so PDAnnotation.createAnnotation(annotationDict) returns PDAnnotationUnknown (Deviation 3)
+        // Set SUBTYPE to an unknown value.
+        annotationDict.setItem(COSName.SUBTYPE, COSName.getPDFName("UnknownAnnotationType"));
+
+        MockCOSDictionary innerDict = new MockCOSDictionary();
+        innerDict.setObjDictionaryForObjKey(annotationDict);
+
+        MockPDObjectReference instance = new MockPDObjectReference(innerDict);
+
+        COSObjectable result = instance.getReferencedObject();
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDAnnotationUnknown); // It should be PDAnnotationUnknown
+    }
+
+    // 7. returnsNullWhenObjDictionaryIsNotCOSStreamAndAnnotationIsUnknownAndTypeIsNotAnnot
+    @Test
+    void returnsNullWhenObjDictionaryIsNotCOSStreamAndAnnotationIsUnknownAndTypeIsNotAnnot() throws IOException {
+        COSDictionary annotationDict = new COSDictionary();
+        annotationDict.setItem(COSName.TYPE, COSName.getPDFName("SomeOtherType")); // For Branch 7 (not taken)
+        // Configure annotationDict so PDAnnotation.createAnnotation(annotationDict) returns PDAnnotationUnknown (Deviation 3)
+        // This is already achieved by TYPE not being ANNOT.
+
+        MockCOSDictionary innerDict = new MockCOSDictionary();
+        innerDict.setObjDictionaryForObjKey(annotationDict);
+
+        MockPDObjectReference instance = new MockPDObjectReference(innerDict);
+
+        COSObjectable result = instance.getReferencedObject();
+
+        Assertions.assertNull(result);
+    }
+}

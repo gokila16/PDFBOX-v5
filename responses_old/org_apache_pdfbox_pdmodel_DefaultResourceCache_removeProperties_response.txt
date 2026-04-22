@@ -1,0 +1,94 @@
+Here is a JUnit 5 test class named `DefaultResourceCache_removeProperties_Test` that tests the `removeProperties` method from the specified package. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+class DefaultResourceCache_removeProperties_Test {
+
+    private DefaultResourceCache defaultResourceCache;
+
+    @Mock
+    private COSObject mockIndirect;
+
+    @BeforeEach
+    void setUp() {
+        MockitoAnnotations.openMocks(this);
+        defaultResourceCache = new DefaultResourceCache();
+        defaultResourceCache.stableCacheEnabled = true; // Assuming this is a public field for testing
+        defaultResourceCache.maxRemovals = 3; // Set a max removals limit for testing
+        defaultResourceCache.removedProperties = new HashMap<>();
+        defaultResourceCache.stableProperties = new HashSet<>();
+        defaultResourceCache.properties = new HashMap<>();
+    }
+
+    @Test
+    void testRemoveProperties_WhenObjectKeyIsNull_ShouldReturnNull() {
+        // Arrange
+        when(mockIndirect.getKey()).thenReturn(null);
+
+        // Act
+        PDPropertyList result = defaultResourceCache.removeProperties(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected result to be null when object key is null");
+    }
+
+    @Test
+    void testRemoveProperties_WhenObjectKeyIsPresentAndNotInStableProperties_ShouldRemoveAndReturnPropertyList() {
+        // Arrange
+        Long objectKey = 123L;
+        when(mockIndirect.getKey()).thenReturn(new COSKey(objectKey));
+        PDPropertyList propertyList = new PDPropertyList();
+        defaultResourceCache.properties.put(mockIndirect, new SoftReference<>(propertyList));
+
+        // Act
+        PDPropertyList result = defaultResourceCache.removeProperties(mockIndirect);
+
+        // Assert
+        assertNotNull(result, "Expected to return the PDPropertyList when it exists");
+        assertEquals(propertyList, result, "Expected returned PDPropertyList to match the one stored");
+        assertFalse(defaultResourceCache.removedProperties.containsKey(objectKey), "Expected removedProperties to not contain the object key");
+    }
+
+    @Test
+    void testRemoveProperties_WhenMaxRemovalsReached_ShouldAddToStableProperties() {
+        // Arrange
+        Long objectKey = 456L;
+        when(mockIndirect.getKey()).thenReturn(new COSKey(objectKey));
+        defaultResourceCache.removedProperties.put(objectKey, 3); // Simulate max removals reached
+        defaultResourceCache.stableProperties.add(objectKey); // Simulate already in stable properties
+
+        // Act
+        PDPropertyList result = defaultResourceCache.removeProperties(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected result to be null when max removals reached");
+        assertTrue(defaultResourceCache.stableProperties.contains(objectKey), "Expected object key to be added to stable properties");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DefaultResourceCache` instance and mocks the `COSObject` used in the tests.
+2. **Test Cases**:
+   - **testRemoveProperties_WhenObjectKeyIsNull_ShouldReturnNull**: Tests the scenario where the `COSObject` does not have a key, expecting a null return.
+   - **testRemoveProperties_WhenObjectKeyIsPresentAndNotInStableProperties_ShouldRemoveAndReturnPropertyList**: Tests the case where the `COSObject` has a valid key, and the property list exists, expecting it to be returned.
+   - **testRemoveProperties_WhenMaxRemovalsReached_ShouldAddToStableProperties**: Tests the scenario where the maximum number of removals has been reached, expecting the object key to be added to stable properties and the method to return null.
+
+### Note:
+- The `COSKey` class is assumed to exist and is used to create a key for the `COSObject`. You may need to adjust the implementation based on the actual structure of your classes.
+- The `DefaultResourceCache` class is assumed to have public fields for testing purposes. If they are private, you may need to use reflection or provide setter methods for testing.

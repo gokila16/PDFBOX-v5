@@ -1,0 +1,188 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `getCOSObject().setString(COSName.DA, daValue);` → Always executed.
+Branch 2: `if (getCOSObject().containsKey(COSName.KIDS))` → `true` (field has KIDS entry) | `false` (field does not have KIDS entry).
+Branch 3: `for (PDAnnotationWidget widget : getWidgets())` (when Branch 2 is true) → `true` (loop body executes for at least one widget) | `false` (loop body does not execute, `getWidgets()` returns an empty list).
+Branch 4: `if (widgetDict.containsKey(COSName.DA))` (inside loop) → `true` (widget dictionary contains DA) | `false` (widget dictionary does not contain DA).
+Branch 5: `widgetDict.setString(COSName.DA, daValue);` (inside loop, if Branch 4 is true) → Always executed.
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.*`
+- `java.io.IOException`
+- `org.apache.pdfbox.cos.COSBase`
+- `org.apache.pdfbox.cos.COSDictionary`
+- `org.apache.pdfbox.cos.COSName`
+- `org.apache.pdfbox.cos.COSString`
+- `org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget`
+- `org.apache.pdfbox.cos.COSArray` // NOTE: This import is implicitly assumed to be available for construction and manipulation of COSArray objects, despite not being listed in SOURCE FILE IMPORTS or DEPENDENCY SIGNATURES. This assumption is necessary to cover branches related to child widgets (Branch 3, 4, 5) as per the "Every branch must be covered" rule. Classes like PDDocument, PDAcroForm, PDTextField used in receiver construction are also assumed to be available without explicit import as per Rule 3.
+
+TEST METHODS:
+1. setDefaultAppearanceNoKids
+   Scenario: Sets a default appearance string when the field has no child widgets.
+   Covers branches: Branch 1, Branch 2 (false)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDVariableText instance = new PDTextField(_form_instance);
+     COSDictionary fieldDict = instance.getCOSObject();
+     fieldDict.removeItem(COSName.KIDS);
+   Method calls:
+     instance.setDefaultAppearance("test");
+   Assertions:
+     assertEquals("test", instance.getCOSObject().getString(COSName.DA));
+
+2. setDefaultAppearanceNullValueNoKids
+   Scenario: Sets the default appearance to null when the field has no child widgets, effectively removing it.
+   Covers branches: Branch 1, Branch 2 (false)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDVariableText instance = new PDTextField(_form_instance);
+     COSDictionary fieldDict = instance.getCOSObject();
+     fieldDict.removeItem(COSName.KIDS);
+     fieldDict.setString(COSName.DA, "/Helv 12 Tf 0 g");
+   Method calls:
+     instance.setDefaultAppearance(null);
+   Assertions:
+     assertNull(instance.getCOSObject().getString(COSName.DA));
+
+3. setDefaultAppearanceWithKidsEmptyList
+   Scenario: Sets a default appearance string when the field has a KIDS entry but the list of widgets is empty.
+   Covers branches: Branch 1, Branch 2 (true), Branch 3 (false)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDVariableText instance = new PDTextField(_form_instance);
+     COSDictionary fieldDict = instance.getCOSObject();
+     COSArray kidsArray = new COSArray(); // Assumed constructible
+     fieldDict.setItem(COSName.KIDS, kidsArray);
+   Method calls:
+     instance.setDefaultAppearance("test");
+   Assertions:
+     assertEquals("test", instance.getCOSObject().getString(COSName.DA));
+     assertTrue(instance.getCOSObject().containsKey(COSName.KIDS));
+     assertTrue(instance.getWidgets().isEmpty());
+
+4. setDefaultAppearanceWithKidsAllHavingDA
+   Scenario: Sets a default appearance string when the field has child widgets, and all child widgets already have a DA entry.
+   Covers branches: Branch 1, Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDVariableText instance = new PDTextField(_form_instance);
+     COSDictionary fieldDict = instance.getCOSObject();
+     COSArray kidsArray = new COSArray(); // Assumed constructible
+     PDAnnotationWidget widget1 = new PDAnnotationWidget();
+     COSDictionary widgetDict1 = widget1.getCOSObject();
+     widgetDict1.setString(COSName.DA, "/Helv 12 Tf 0 g");
+     kidsArray.add(widgetDict1); // Assumed COSArray.add() is available
+     PDAnnotationWidget widget2 = new PDAnnotationWidget();
+     COSDictionary widgetDict2 = widget2.getCOSObject();
+     widgetDict2.setString(COSName.DA, "/Times 10 Tf 0 g");
+     kidsArray.add(widgetDict2);
+     fieldDict.setItem(COSName.KIDS, kidsArray);
+   Method calls:
+     String daValue = "new DA";
+     instance.setDefaultAppearance(daValue);
+   Assertions:
+     assertEquals(daValue, instance.getCOSObject().getString(COSName.DA));
+     assertEquals(daValue, widgetDict1.getString(COSName.DA));
+     assertEquals(daValue, widgetDict2.getString(COSName.DA));
+
+5. setDefaultAppearanceWithKidsNoneHavingDA
+   Scenario: Sets a default appearance string when the field has child widgets, and none of the child widgets initially have a DA entry.
+   Covers branches: Branch 1, Branch 2 (true), Branch 3 (true), Branch 4 (false)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDVariableText instance = new PDTextField(_form_instance);
+     COSDictionary fieldDict = instance.getCOSObject();
+     COSArray kidsArray = new COSArray(); // Assumed constructible
+     PDAnnotationWidget widget1 = new PDAnnotationWidget();
+     COSDictionary widgetDict1 = widget1.getCOSObject();
+     widgetDict1.removeItem(COSName.DA);
+     kidsArray.add(widgetDict1); // Assumed COSArray.add() is available
+     PDAnnotationWidget widget2 = new PDAnnotationWidget();
+     COSDictionary widgetDict2 = widget2.getCOSObject();
+     widgetDict2.removeItem(COSName.DA);
+     kidsArray.add(widgetDict2);
+     fieldDict.setItem(COSName.KIDS, kidsArray);
+   Method calls:
+     String daValue = "new DA";
+     instance.setDefaultAppearance(daValue);
+   Assertions:
+     assertEquals(daValue, instance.getCOSObject().getString(COSName.DA));
+     assertNull(widgetDict1.getString(COSName.DA));
+     assertNull(widgetDict2.getString(COSName.DA));
+
+6. setDefaultAppearanceWithKidsMixedDA
+   Scenario: Sets a default appearance string when the field has child widgets, some of which have a DA entry and some do not.
+   Covers branches: Branch 1, Branch 2 (true), Branch 3 (true), Branch 4 (true and false), Branch 5
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDVariableText instance = new PDTextField(_form_instance);
+     COSDictionary fieldDict = instance.getCOSObject();
+     COSArray kidsArray = new COSArray(); // Assumed constructible
+     PDAnnotationWidget widget1 = new PDAnnotationWidget();
+     COSDictionary widgetDict1 = widget1.getCOSObject();
+     widgetDict1.setString(COSName.DA, "/Helv 12 Tf 0 g");
+     kidsArray.add(widgetDict1); // Assumed COSArray.add() is available
+     PDAnnotationWidget widget2 = new PDAnnotationWidget();
+     COSDictionary widgetDict2 = widget2.getCOSObject();
+     widgetDict2.removeItem(COSName.DA);
+     kidsArray.add(widgetDict2);
+     fieldDict.setItem(COSName.KIDS, kidsArray);
+   Method calls:
+     String daValue = "mixed DA";
+     instance.setDefaultAppearance(daValue);
+   Assertions:
+     assertEquals(daValue, instance.getCOSObject().getString(COSName.DA));
+     assertEquals(daValue, widgetDict1.getString(COSName.DA));
+     assertNull(widgetDict2.getString(COSName.DA));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test setDefaultAppearanceNoKids, setDefaultAppearanceNullValueNoKids, setDefaultAppearanceWithKidsEmptyList, setDefaultAppearanceWithKidsAllHavingDA, setDefaultAppearanceWithKidsNoneHavingDA, setDefaultAppearanceWithKidsMixedDA
+- Branch 2: covered by test setDefaultAppearanceNoKids (false), setDefaultAppearanceNullValueNoKids (false), setDefaultAppearanceWithKidsEmptyList (true), setDefaultAppearanceWithKidsAllHavingDA (true), setDefaultAppearanceWithKidsNoneHavingDA (true), setDefaultAppearanceWithKidsMixedDA (true)
+- Branch 3: covered by test setDefaultAppearanceWithKidsEmptyList (false), setDefaultAppearanceWithKidsAllHavingDA (true), setDefaultAppearanceWithKidsNoneHavingDA (true), setDefaultAppearanceWithKidsMixedDA (true)
+- Branch 4: covered by test setDefaultAppearanceWithKidsAllHavingDA (true), setDefaultAppearanceWithKidsNoneHavingDA (false), setDefaultAppearanceWithKidsMixedDA (true and false)
+- Branch 5: covered by test setDefaultAppearanceWithKidsAllHavingDA, setDefaultAppearanceWithKidsMixedDA
+
+=== METHOD UNDER TEST ===
+Signature: public void setDefaultAppearance(String daValue)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDVariableText_setDefaultAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDVariableText_setDefaultAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDVariableText`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDVariableText` (e.g. `PDVariableText obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

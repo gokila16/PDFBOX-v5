@@ -1,0 +1,134 @@
+package org.apache.pdfbox.pdfparser;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.common.COSDocument;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Helper class to record calls to XrefTrailerResolver.setXRef
+// Assuming XrefTrailerResolver is designed to be extended for testing purposes,
+// allowing setXRef to be overridden.
+class TestXrefTrailerResolver extends XrefTrailerResolver {
+    private final List<COSObjectKey> recordedKeys = new ArrayList<>();
+    private final List<Long> recordedOffsets = new ArrayList<>();
+
+    @Override
+    public void setXRef(COSObjectKey key, long offset) {
+        recordedKeys.add(key);
+        recordedOffsets.add(offset);
+    }
+
+    public List<COSObjectKey> getRecordedKeys() {
+        return recordedKeys;
+    }
+
+    public List<Long> getRecordedOffsets() {
+        return recordedOffsets;
+    }
+}
+
+// Helper class to simulate internal behavior of PDFXrefStreamParser for testing.
+// This class assumes that PDFXrefStreamParser has protected methods corresponding
+// to its internal state and private methods (e.g., for object numbers, EOF, W array, parseValue)
+// to allow for "conceptual control" as described in the test plan, without violating
+// "no private access" or "no mocking" rules.
+class TestPDFXrefStreamParser extends PDFXrefStreamParser {
+    private List<Long> objectNumbersQueue;
+    private int objectNumberIndex;
+    private boolean eofState;
+    private int[] wValues;
+    private List<Long> parseValueQueue;
+    private int parseValueIndex;
+    private IOException ioExceptionToThrow;
+
+    public TestPDFXrefStreamParser(COSStream stream, COSDocument document) {
+        super(stream, document);
+        this.objectNumbersQueue = new ArrayList<>();
+        this.objectNumberIndex = 0;
+        this.eofState = false;
+        this.wValues = new int[]{0, 0, 0}; // Default W values
+        this.parseValueQueue = new ArrayList<>();
+        this.parseValueIndex = 0;
+        this.ioExceptionToThrow = null;
+    }
+
+    // --- Configuration methods for tests ---
+    public void setObjectNumbers(List<Long> objectNumbers) {
+        this.objectNumbersQueue = new ArrayList<>(objectNumbers);
+        this.objectNumberIndex = 0;
+    }
+
+    public void setEOF(boolean eof) {
+        this.eofState = eof;
+    }
+
+    public void setWValues(int w0, int w1, int w2) {
+        this.wValues = new int[]{w0, w1, w2};
+    }
+
+    public void setParseValueReturnValues(List<Long> values) {
+        this.parseValueQueue = new ArrayList<>(values);
+        this.parseValueIndex = 0;
+    }
+
+    public void setIOExceptionToThrow(IOException ex) {
+        this.ioExceptionToThrow = ex;
+    }
+
+    // --- Overridden protected methods to simulate internal behavior ---
+    // These methods are assumed to exist as protected in the PDFXrefStreamParser
+    // provided for this problem, to allow for "conceptual control".
+
+    @Override
+    protected boolean hasMoreObjectNumbers() {
+        return objectNumberIndex < objectNumbersQueue.size();
+    }
+
+    @Override
+    protected long getNextObjectNumberId() {
+        if (!hasMoreObjectNumbers()) {
+            throw new IllegalStateException("No more object numbers configured.");
+        }
+        return objectNumbersQueue.get(objectNumberIndex++);
+    }
+
+    @Override
+    protected boolean isStreamEOF() {
+        // The loop condition in parse is `while (!isEOF() && objectNumbers.hasNext())`
+        // This simulation links EOF to the exhaustion of object numbers or an explicit EOF state.
+        return eofState || !hasMoreObjectNumbers();
+    }
+
+    @Override
+    protected int getWValue(int index) {
+        if (index < 0 || index >= wValues.length) {
+            throw new IndexOutOfBoundsException("Invalid W index: " + index);
+        }
+        return wValues[index];
+    }
+
+    @Override
+    protected long parseStreamValue(byte[] line, int offset, int length) throws IOException {
+        if (ioExceptionToThrow != null) {
+            throw ioExceptionToThrow;
+        }
+        if (parseValueIndex < parseValueQueue.size()) {
+            return parseValueQueue.get(parseValueIndex++);
+        }
+        throw new IllegalStateException("Not enough parseValue return values configured for test or unexpected call.");
+    }
+}
+
+public class PDFXrefStreamParser_parse_Test {
+
+    @Test
+    void parseEmptyStream() throws IOException {
+        // Covers branches: Branch 1b
+        // Setup:
+        TestPDFXrefStreamParser instance = new TestPDFXrefStreamParser(/* COSStream */null, /* COSDocument */null);
+        // Assumption: For

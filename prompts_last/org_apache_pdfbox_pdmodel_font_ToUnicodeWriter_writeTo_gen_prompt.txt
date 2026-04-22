@@ -1,0 +1,160 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.BufferedWriter
+- java.io.IOException
+- java.io.OutputStream
+- java.io.OutputStreamWriter
+- java.nio.charset.StandardCharsets
+- java.util.ArrayList
+- java.util.List
+- java.util.Map
+- java.util.TreeMap
+- org.apache.pdfbox.util.Hex
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.File
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. writeTo_validOutputStream_writesExpectedContent
+   Scenario: Verifies that the method writes the expected ASCII content to a valid OutputStream.
+   Setup: 
+     - Create a ByteArrayOutputStream to capture the output.
+     - Create a valid input for cidToUnicode (e.g., a TreeMap with some mappings).
+   Method calls: 
+     - new ByteArrayOutputStream()
+     - writeTo(out)
+   Assertions: 
+     - Assertions.assertEquals(expectedOutput, Hex.getString(out.toByteArray()));
+
+2. writeTo_emptyOutputStream_throwsIOException
+   Scenario: Verifies that the method throws an IOException when the OutputStream cannot be written to.
+   Setup: 
+     - Create a mock OutputStream that simulates an IOException when writing.
+   Method calls: 
+     - writeTo(mockOutputStream)
+   Assertions: 
+     - Assertions.assertThrows(IOException.class, () -> writeTo(mockOutputStream));
+
+3. writeTo_nullOutputStream_throwsNullPointerException
+   Scenario: Verifies that the method throws a NullPointerException when a null OutputStream is provided.
+   Setup: none
+   Method calls: 
+     - writeTo(null)
+   Assertions: 
+     - Assertions.assertThrows(NullPointerException.class, () -> writeTo(null));
+
+=== METHOD UNDER TEST ===
+Signature: public void writeTo(OutputStream out) throws IOException
+
+Implementation:
+{
+        BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.US_ASCII));
+
+        writeLine(writer, "/CIDInit /ProcSet findresource begin");
+        writeLine(writer, "12 dict begin\n");
+
+        writeLine(writer, "begincmap");
+        writeLine(writer, "/CIDSystemInfo");
+        writeLine(writer, "<< /Registry (Adobe)");
+        writeLine(writer, "/Ordering (UCS)");
+        writeLine(writer, "/Supplement 0");
+        writeLine(writer, ">> def\n");
+
+        writeLine(writer, "/CMapName /Adobe-Identity-UCS" + " def");
+        writeLine(writer, "/CMapType 2 def\n"); // 2 = ToUnicode
+
+        if (wMode != 0)
+        {
+            writeLine(writer, "/WMode /" + wMode + " def");
+        }
+
+        // ToUnicode always uses 16-bit CIDs
+        writeLine(writer, "1 begincodespacerange");
+        writeLine(writer, "<0000> <FFFF>");
+        writeLine(writer, "endcodespacerange\n");
+
+        // CID -> Unicode mappings, we use ranges to generate a smaller CMap
+        List<Integer> srcFrom = new ArrayList<>();
+        List<Integer> srcTo = new ArrayList<>();
+        List<String> dstString = new ArrayList<>();
+
+        Map.Entry<Integer, String> prev = null;
+
+        for (Map.Entry<Integer, String> next : cidToUnicode.entrySet())
+        {
+            if (allowCIDToUnicodeRange(prev, next))
+            {
+                // extend range
+                srcTo.set(srcTo.size() - 1, next.getKey());
+            }
+            else
+            {
+                // begin range
+                srcFrom.add(next.getKey());
+                srcTo.add(next.getKey());
+                dstString.add(next.getValue());
+            }
+            prev = next;
+        }
+
+        // limit entries per operator
+        int batchCount = (int) Math.ceil(srcFrom.size() /
+                                         (double) MAX_ENTRIES_PER_OPERATOR);
+        for (int batch = 0; batch < batchCount; batch++)
+        {
+            int count = batch == batchCount - 1 ?
+                            srcFrom.size() - MAX_ENTRIES_PER_OPERATOR * batch :
+                            MAX_ENTRIES_PER_OPERATOR;
+            writer.write(count + " beginbfrange\n");
+            for (int j = 0; j < count; j++)
+            {
+                int index = batch * MAX_ENTRIES_PER_OPERATOR + j;
+                writer.write('<');
+                writer.write(Hex.getChars(srcFrom.get(index).shortValue()));
+                writer.write("> ");
+
+                writer.write('<');
+                writer.write(Hex.getChars(srcTo.get(index).shortValue()));
+                writer.write("> ");
+
+                writer.write('<');
+                writer.write(Hex.getCharsUTF16BE(dstString.get(index)));
+                writer.write(">\n");
+            }
+            writeLine(writer, "endbfrange\n");
+        }
+
+        // footer
+        writeLine(writer, "endcmap");
+        writeLine(writer, "CMapName currentdict /CMap defineresource pop");
+        writeLine(writer, "end");
+        writeLine(writer, "end");
+
+        writer.flush();
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: ToUnicodeWriter_writeTo_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

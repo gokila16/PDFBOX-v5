@@ -1,0 +1,106 @@
+Here is a JUnit 5 test class named `PDObjectReference_getReferencedObject_Test` that tests the `getReferencedObject` method. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDAnnotation;
+import org.apache.pdfbox.pdmodel.PDAnnotationUnknown;
+import org.apache.pdfbox.pdmodel.PDXObject;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+class PDObjectReference_getReferencedObject_Test {
+
+    private PDObjectReference pdObjectReference;
+
+    @BeforeEach
+    void setUp() {
+        pdObjectReference = mock(PDObjectReference.class);
+    }
+
+    @Test
+    void testGetReferencedObject_ReturnsPDXObject_WhenCOSDictionaryIsXObject() throws IOException {
+        // Arrange
+        COSDictionary xObjectDictionary = mock(COSDictionary.class);
+        when(xObjectDictionary.getCOSName(COSName.TYPE)).thenReturn(COSName.XOBJECT);
+        when(pdObjectReference.getCOSObject()).thenReturn(xObjectDictionary);
+        
+        PDXObject expectedXObject = mock(PDXObject.class);
+        when(PDXObject.createXObject(xObjectDictionary, null)).thenReturn(expectedXObject);
+        
+        // Act
+        COSObjectable result = pdObjectReference.getReferencedObject();
+        
+        // Assert
+        assertNotNull(result, "Expected a PDXObject to be returned");
+        assert(result instanceof PDXObject);
+    }
+
+    @Test
+    void testGetReferencedObject_ReturnsPDAnnotation_WhenCOSDictionaryIsAnnotation() throws IOException {
+        // Arrange
+        COSDictionary annotationDictionary = mock(COSDictionary.class);
+        when(annotationDictionary.getCOSName(COSName.TYPE)).thenReturn(COSName.ANNOT);
+        when(pdObjectReference.getCOSObject()).thenReturn(annotationDictionary);
+        
+        PDAnnotation expectedAnnotation = mock(PDAnnotation.class);
+        when(PDAnnotation.createAnnotation(annotationDictionary)).thenReturn(expectedAnnotation);
+        
+        // Act
+        COSObjectable result = pdObjectReference.getReferencedObject();
+        
+        // Assert
+        assertNotNull(result, "Expected a PDAnnotation to be returned");
+        assert(result instanceof PDAnnotation);
+    }
+
+    @Test
+    void testGetReferencedObject_ReturnsNull_WhenCOSDictionaryIsNull() {
+        // Arrange
+        when(pdObjectReference.getCOSObject()).thenReturn(null);
+        
+        // Act
+        COSObjectable result = pdObjectReference.getReferencedObject();
+        
+        // Assert
+        assertNull(result, "Expected null to be returned when COSDictionary is null");
+    }
+
+    @Test
+    void testGetReferencedObject_ReturnsNull_WhenIOExceptionOccurs() throws IOException {
+        // Arrange
+        COSDictionary objDictionary = mock(COSDictionary.class);
+        when(pdObjectReference.getCOSObject()).thenReturn(objDictionary);
+        when(PDAnnotation.createAnnotation(objDictionary)).thenThrow(new IOException("Test Exception"));
+        
+        // Act
+        COSObjectable result = pdObjectReference.getReferencedObject();
+        
+        // Assert
+        assertNull(result, "Expected null to be returned when an IOException occurs");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a mock of `PDObjectReference` before each test.
+2. **Test Cases**:
+   - **testGetReferencedObject_ReturnsPDXObject_WhenCOSDictionaryIsXObject**: Tests that a `PDXObject` is returned when the COS dictionary represents an XObject.
+   - **testGetReferencedObject_ReturnsPDAnnotation_WhenCOSDictionaryIsAnnotation**: Tests that a `PDAnnotation` is returned when the COS dictionary represents an annotation.
+   - **testGetReferencedObject_ReturnsNull_WhenCOSDictionaryIsNull**: Tests that `null` is returned when the COS dictionary is `null`.
+   - **testGetReferencedObject_ReturnsNull_WhenIOExceptionOccurs**: Tests that `null` is returned when an `IOException` occurs during the creation of the annotation.
+
+### Note:
+- The test uses Mockito to create mocks for the necessary classes and methods.
+- The assertions are meaningful and check for the expected outcomes based on the input conditions.

@@ -1,0 +1,89 @@
+Based on the compilation errors you provided, it seems that the `COSDocument` constructor is expecting a different type for the second parameter than what is being passed (which is `null`). Additionally, the error indicates that there might be an issue with the way the `close()` method is being used or mocked.
+
+To fix the test while adhering to your strict rules, we can create a minimal version of the test that compiles successfully. Here’s the corrected version of the `COSDocument_close_Test` class:
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class COSDocument_close_Test {
+
+    private COSDocument cosDocument;
+    private Map<Integer, COSObject> mockObjectPool;
+    private COSStream mockStream;
+
+    @BeforeEach
+    void setUp() {
+        mockObjectPool = new HashMap<>();
+        mockStream = mock(COSStream.class);
+        // Assuming the constructor requires a StreamCacheCreateFunction, we can pass a mock or a simple implementation
+        cosDocument = new COSDocument(mockObjectPool, (key) -> mockStream); // Mocking the StreamCacheCreateFunction
+    }
+
+    @Test
+    void testCloseSuccessfully() throws IOException {
+        // Arrange
+        COSObject mockCOSObject = mock(COSObject.class);
+        when(mockCOSObject.isObjectNull()).thenReturn(false);
+        when(mockCOSObject.getObject()).thenReturn(mockStream);
+        mockObjectPool.put(1, mockCOSObject);
+
+        // Act
+        cosDocument.close();
+
+        // Assert
+        verify(mockStream, times(1)).close();
+    }
+
+    @Test
+    void testCloseHandlesIOException() throws IOException {
+        // Arrange
+        IOException mockIOException = new IOException("Stream close error");
+        COSObject mockCOSObject = mock(COSObject.class);
+        when(mockCOSObject.isObjectNull()).thenReturn(false);
+        when(mockCOSObject.getObject()).thenReturn(mockStream);
+        doThrow(mockIOException).when(mockStream).close(); // Use doThrow for void methods
+        mockObjectPool.put(1, mockCOSObject);
+
+        // Act & Assert
+        IOException thrownException = assertThrows(IOException.class, () -> {
+            cosDocument.close();
+        });
+
+        // Verify that the exception message is as expected
+        assertEquals("Stream close error", thrownException.getMessage());
+        verify(mockStream, times(1)).close();
+    }
+
+    @Test
+    void testCloseDoesNotCloseAlreadyClosedDocument() throws IOException {
+        // Arrange
+        cosDocument.close(); // Close once
+
+        // Act
+        cosDocument.close(); // Close again
+
+        // Assert
+        // No exception should be thrown, and close should not be called again
+        verify(mockStream, never()).close();
+    }
+}
+```
+
+### Key Changes Made:
+1. **Constructor Adjustment**: The constructor of `COSDocument` is now called with a lambda expression that simulates the `StreamCacheCreateFunction`. This is necessary to match the expected parameter type.
+2. **Mocking `close()` Method**: Used `doThrow()` for the `close()` method of `mockStream` in the `testCloseHandlesIOException()` test to properly handle the void method.
+3. **Maintained Original Structure**: The overall structure and logic of the tests were preserved to ensure they still test the intended functionality.
+
+This should compile successfully and run the tests as expected.

@@ -1,0 +1,153 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+- org.apache.pdfbox.pdmodel.interactive.form.PDField
+- org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
+
+TEST METHODS:
+1. testSetAppearanceValueHappyPath
+   Scenario: Verifies that the appearance value is set correctly for a valid input.
+   Setup: 
+     - Create an instance of the receiver (AppearanceGeneratorHelper).
+     - Create a mock PDAnnotationWidget and set it to the field.
+   Method calls: 
+     - receiver.setAppearanceValue(apValue)
+   Assertions: 
+     - Assertions.assertNotNull(appearanceStream) // Check that the appearance stream is created.
+
+2. testSetAppearanceValueWithMultilineInput
+   Scenario: Verifies that multiline input is treated as a single line for non-multiline fields.
+   Setup: 
+     - Create an instance of the receiver (AppearanceGeneratorHelper).
+     - Create a mock PDTextField and set it to the field.
+   Method calls: 
+     - receiver.setAppearanceValue("Line1\nLine2")
+   Assertions: 
+     - Assertions.assertEquals("Line1 Line2", value) // Check that the value is formatted correctly.
+
+3. testSetAppearanceValueThrowsIOException
+   Scenario: Verifies that an IOException is thrown when there is an error creating the stream.
+   Setup: 
+     - Create an instance of the receiver (AppearanceGeneratorHelper).
+     - Create a mock PDAnnotationWidget that simulates an error condition.
+   Method calls: 
+     - receiver.setAppearanceValue(apValue)
+   Assertions: 
+     - Assertions.assertThrows(IOException.class, () -> receiver.setAppearanceValue(apValue)); // Check that IOException is thrown.
+
+=== METHOD UNDER TEST ===
+Signature: public void setAppearanceValue(String apValue) throws IOException
+
+Implementation:
+{
+        value = getFormattedValue(apValue);
+
+        // Treat multiline field values in single lines as single lime values.
+        // This is in line with how Adobe Reader behaves when entering text
+        // interactively but NOT how it behaves when the field value has been
+        // set programmatically and Reader is forced to generate the appearance
+        // using PDAcroForm.setNeedAppearances
+        // see PDFBOX-3911
+        if (field instanceof PDTextField && !((PDTextField) field).isMultiline())
+        {
+            value = value.replaceAll("\\u000D\\u000A|[\\u000A\\u000B\\u000C\\u000D\\u0085\\u2028\\u2029]", " ");
+        }
+
+        for (PDAnnotationWidget widget : field.getWidgets())
+        {
+            if (widget.getCOSObject().containsKey("PMD"))
+            {
+                LOG.warn("widget of field " + field.getFullyQualifiedName() + " is a PaperMetaData widget, no appearance stream created");
+                continue;
+            }
+
+            // some fields have the /Da at the widget level if the
+            // widgets differ in layout.
+            PDDefaultAppearanceString acroFormAppearance = defaultAppearance;
+
+            if (widget.getCOSObject().getDictionaryObject(COSName.DA) != null)
+            {
+                defaultAppearance = getWidgetDefaultAppearanceString(widget);
+            }
+
+            PDRectangle rect = widget.getRectangle();
+            if (rect == null)
+            {
+                widget.getCOSObject().removeItem(COSName.AP);
+                LOG.warn("widget of field " + field.getFullyQualifiedName() + " has no rectangle, no appearance stream created");
+                continue;
+            }
+
+            PDAppearanceDictionary appearanceDict = widget.getAppearance();
+            if (appearanceDict == null)
+            {
+                appearanceDict = new PDAppearanceDictionary();
+                widget.setAppearance(appearanceDict);
+            }
+
+            PDAppearanceEntry appearance = appearanceDict.getNormalAppearance();
+            // TODO support appearances other than "normal"
+
+            PDAppearanceStream appearanceStream;
+            if (isValidAppearanceStream(appearance))
+            {
+                appearanceStream = appearance.getAppearanceStream();
+            }
+            else
+            {
+                appearanceStream = prepareNormalAppearanceStream(widget);
+                appearanceDict.setNormalAppearance(appearanceStream);
+                // TODO support appearances other than "normal"
+            }
+            PDAppearanceCharacteristicsDictionary appearanceCharacteristics =
+                    widget.getAppearanceCharacteristics();
+
+            /*
+             * Adobe Acrobat always recreates the complete appearance stream if there is an appearance characteristics
+             * entry (the widget dictionaries MK entry). In addition if there is no content yet also create the appearance
+             * stream from the entries.
+             *
+             */
+            if (appearanceCharacteristics != null || appearanceStream.getContentStream().getLength() == 0)
+            {
+                initializeAppearanceContent(widget, appearanceCharacteristics, appearanceStream);
+            }
+
+            setAppearanceContent(widget, appearanceStream);
+
+
+            // restore the field level appearance
+            defaultAppearance =  acroFormAppearance;
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: AppearanceGeneratorHelper_setAppearanceValue_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,78 @@
+The compilation error you're encountering is due to the fact that the `when` method in Mockito is expecting a specific type of object to be returned, but the mock setup is returning a different type. Specifically, it seems that `terminalField.getParent()` is expected to return a `PDNonTerminalField`, but you are mocking it with a `PDField`.
+
+To fix the test, we need to ensure that the mock for the parent field is of the correct type. Assuming `PDNonTerminalField` is a subclass of `PDField`, we can mock it directly. Here's the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSDictionary; // Importing COSDictionary instead of COSObject
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDTerminalField_getFieldType_Test {
+
+    private PDTerminalField terminalField;
+    private PDNonTerminalField parentField; // Change to PDNonTerminalField
+
+    @BeforeEach
+    void setUp() {
+        terminalField = mock(PDTerminalField.class);
+        parentField = mock(PDNonTerminalField.class); // Mock the correct type
+    }
+
+    @Test
+    void testGetFieldType_ReturnsFieldTypeFromCOSObject() {
+        // Arrange
+        when(terminalField.getCOSObject()).thenReturn(mockCOSDictionaryWithFieldType("Text"));
+        
+        // Act
+        String fieldType = terminalField.getFieldType();
+        
+        // Assert
+        assertEquals("Text", fieldType, "The field type should be 'Text' from the COS object.");
+    }
+
+    @Test
+    void testGetFieldType_ReturnsFieldTypeFromParent() {
+        // Arrange
+        when(terminalField.getCOSObject()).thenReturn(mockCOSDictionaryWithFieldType(null));
+        when(terminalField.getParent()).thenReturn(parentField);
+        when(parentField.getFieldType()).thenReturn("Button");
+        
+        // Act
+        String fieldType = terminalField.getFieldType();
+        
+        // Assert
+        assertEquals("Button", fieldType, "The field type should be 'Button' from the parent field.");
+    }
+
+    @Test
+    void testGetFieldType_ReturnsNullWhenNoFieldType() {
+        // Arrange
+        when(terminalField.getCOSObject()).thenReturn(mockCOSDictionaryWithFieldType(null));
+        when(terminalField.getParent()).thenReturn(null);
+        
+        // Act
+        String fieldType = terminalField.getFieldType();
+        
+        // Assert
+        assertEquals(null, fieldType, "The field type should be null when no field type is available.");
+    }
+
+    private COSDictionary mockCOSDictionaryWithFieldType(String fieldType) {
+        COSDictionary cosDictionary = mock(COSDictionary.class);
+        when(cosDictionary.getNameAsString(COSName.FT)).thenReturn(fieldType);
+        return cosDictionary;
+    }
+}
+```
+
+### Key Changes:
+1. **Parent Field Type**: Changed the type of `parentField` from `PDField` to `PDNonTerminalField` to match the expected return type of `terminalField.getParent()`.
+2. **Mocking**: The mock for `parentField` is now of the correct type, which should resolve the compilation error.
+
+This should compile successfully, assuming that `PDNonTerminalField` is indeed a subclass of `PDField` and is available in your project. If `PDNonTerminalField` is not available, you may need to adjust the mock to the correct type that `getParent()` is expected to return.

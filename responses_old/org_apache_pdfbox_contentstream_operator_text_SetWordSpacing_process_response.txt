@@ -1,0 +1,98 @@
+Here is a JUnit 5 test class named `SetWordSpacing_process_Test` that tests the `process` method of the specified class. This test verifies the functional correctness of the method by checking that the word spacing is set correctly when a valid `COSNumber` is provided.
+
+```java
+package org.apache.pdfbox.contentstream.operator.text;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.apache.pdfbox.pdmodel.graphics.state.PDTextState;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class SetWordSpacing_process_Test {
+
+    private SetWordSpacing setWordSpacing;
+    private PDGraphicsState graphicsState;
+    private PDTextState textState;
+
+    @BeforeEach
+    void setUp() {
+        setWordSpacing = new SetWordSpacing();
+        graphicsState = Mockito.mock(PDGraphicsState.class);
+        textState = Mockito.mock(PDTextState.class);
+        Mockito.when(graphicsState.getTextState()).thenReturn(textState);
+        setWordSpacing.setContext(new MockContext(graphicsState));
+    }
+
+    @Test
+    void testProcess_WithValidCOSNumber_SetsWordSpacing() {
+        // Arrange
+        Operator operator = new Operator("Tj");
+        COSNumber wordSpacingValue = new COSNumber(5.0f);
+        List<COSBase> arguments = Collections.singletonList(wordSpacingValue);
+
+        // Act
+        setWordSpacing.process(operator, arguments);
+
+        // Assert
+        Mockito.verify(textState).setWordSpacing(5.0f);
+    }
+
+    @Test
+    void testProcess_WithEmptyArguments_DoesNotSetWordSpacing() {
+        // Arrange
+        Operator operator = new Operator("Tj");
+        List<COSBase> arguments = Collections.emptyList();
+
+        // Act
+        setWordSpacing.process(operator, arguments);
+
+        // Assert
+        Mockito.verify(textState, Mockito.never()).setWordSpacing(Mockito.anyFloat());
+    }
+
+    @Test
+    void testProcess_WithNonCOSNumberArgument_DoesNotSetWordSpacing() {
+        // Arrange
+        Operator operator = new Operator("Tj");
+        COSBase nonNumberArgument = Mockito.mock(COSBase.class); // Mocking a non-COSNumber
+        List<COSBase> arguments = Collections.singletonList(nonNumberArgument);
+
+        // Act
+        setWordSpacing.process(operator, arguments);
+
+        // Assert
+        Mockito.verify(textState, Mockito.never()).setWordSpacing(Mockito.anyFloat());
+    }
+
+    private static class MockContext {
+        private final PDGraphicsState graphicsState;
+
+        public MockContext(PDGraphicsState graphicsState) {
+            this.graphicsState = graphicsState;
+        }
+
+        public PDGraphicsState getGraphicsState() {
+            return graphicsState;
+        }
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `SetWordSpacing` instance and mocks the `PDGraphicsState` and `PDTextState` to simulate the context in which the `process` method operates.
+
+2. **Test Cases**:
+   - **testProcess_WithValidCOSNumber_SetsWordSpacing**: This test verifies that when a valid `COSNumber` is passed, the `setWordSpacing` method is called with the correct value.
+   - **testProcess_WithEmptyArguments_DoesNotSetWordSpacing**: This test checks that if the arguments list is empty, the method does not attempt to set the word spacing.
+   - **testProcess_WithNonCOSNumberArgument_DoesNotSetWordSpacing**: This test ensures that if the argument is not a `COSNumber`, the method does not set the word spacing.
+
+3. **Assertions**: The tests use `Mockito.verify` to assert that the `setWordSpacing` method is called or not called as expected, ensuring functional correctness.

@@ -1,0 +1,107 @@
+Here is a JUnit 5 test class named `XrefTrailerResolver_setStartxref_Test` that tests the `setStartxref` method. The test covers typical usage scenarios, verifies functional correctness, and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdfparser;
+
+import org.apache.pdfbox.pdmodel.common.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDPageTree;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDPageTree;
+import org.apache.pdfbox.pdmodel.common.COSDictionary;
+import org.apache.pdfbox.pdmodel.common.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+class XrefTrailerResolver_setStartxref_Test {
+
+    private XrefTrailerResolver xrefTrailerResolver;
+    private Map<Long, XrefTrailerObj> bytePosToXrefMap;
+
+    @BeforeEach
+    void setUp() {
+        xrefTrailerResolver = new XrefTrailerResolver();
+        bytePosToXrefMap = new HashMap<>();
+        xrefTrailerResolver.bytePosToXrefMap = bytePosToXrefMap;
+    }
+
+    @Test
+    void testSetStartxref_WithValidStartxrefPosition() {
+        // Arrange
+        long startxrefPosition = 100L;
+        XrefTrailerObj xrefTrailerObj = new XrefTrailerObj();
+        xrefTrailerObj.xrefType = "someType";
+        xrefTrailerObj.trailer = new COSDictionary();
+        xrefTrailerObj.trailer.setLong(COSName.PREV, 50L);
+        bytePosToXrefMap.put(startxrefPosition, xrefTrailerObj);
+
+        // Act
+        xrefTrailerResolver.setStartxref(startxrefPosition);
+
+        // Assert
+        assertNotNull(xrefTrailerResolver.resolvedXrefTrailer);
+        assertEquals("someType", xrefTrailerResolver.resolvedXrefTrailer.xrefType);
+        assertEquals(1, xrefTrailerResolver.resolvedXrefTrailer.xrefTable.size());
+    }
+
+    @Test
+    void testSetStartxref_WithMissingStartxrefPosition() {
+        // Arrange
+        long startxrefPosition = 200L; // This position does not exist in the map
+
+        // Act
+        xrefTrailerResolver.setStartxref(startxrefPosition);
+
+        // Assert
+        assertNotNull(xrefTrailerResolver.resolvedXrefTrailer);
+        assertEquals(0, xrefTrailerResolver.resolvedXrefTrailer.xrefTable.size());
+    }
+
+    @Test
+    void testSetStartxref_WithChainOfXrefs() {
+        // Arrange
+        long startxrefPosition = 300L;
+        XrefTrailerObj firstXref = new XrefTrailerObj();
+        firstXref.xrefType = "firstType";
+        firstXref.trailer = new COSDictionary();
+        firstXref.trailer.setLong(COSName.PREV, 200L);
+        bytePosToXrefMap.put(startxrefPosition, firstXref);
+
+        XrefTrailerObj secondXref = new XrefTrailerObj();
+        secondXref.xrefType = "secondType";
+        secondXref.trailer = new COSDictionary();
+        secondXref.trailer.setLong(COSName.PREV, 100L);
+        bytePosToXrefMap.put(200L, secondXref);
+
+        XrefTrailerObj thirdXref = new XrefTrailerObj();
+        thirdXref.xrefType = "thirdType";
+        thirdXref.trailer = null; // No more previous
+        bytePosToXrefMap.put(100L, thirdXref);
+
+        // Act
+        xrefTrailerResolver.setStartxref(startxrefPosition);
+
+        // Assert
+        assertNotNull(xrefTrailerResolver.resolvedXrefTrailer);
+        assertEquals("firstType", xrefTrailerResolver.resolvedXrefTrailer.xrefType);
+        assertEquals(3, xrefTrailerResolver.resolvedXrefTrailer.xrefTable.size());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `XrefTrailerResolver` and the `bytePosToXrefMap` before each test.
+2. **Test Cases**:
+   - **testSetStartxref_WithValidStartxrefPosition**: Tests the method with a valid startxref position and checks that the resolved trailer is correctly set.
+   - **testSetStartxref_WithMissingStartxrefPosition**: Tests the method with a non-existent startxref position and verifies that the resolved trailer is still created but empty.
+   - **testSetStartxref_WithChainOfXrefs**: Tests the method with a valid startxref position that has a chain of previous xrefs, ensuring that the correct xref type is set and the xref table is populated.
+
+### Note:
+Make sure to replace `XrefTrailerResolver`, `XrefTrailerObj`, and other related classes with the actual implementations from your codebase, as they are assumed to be part of the same package.

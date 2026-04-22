@@ -1,0 +1,264 @@
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class PDChoice_setValue_Test {
+
+    // Mock COSDictionary to track calls and items
+    static class MockCOSDictionary extends COSDictionary {
+        private boolean removedV = false;
+        private boolean removedI = false;
+        private COSBase itemV = null;
+
+        @Override
+        public void removeItem(COSName key) {
+            if (COSName.V.equals(key)) {
+                removedV = true;
+            } else if (COSName.I.equals(key)) {
+                removedI = true;
+            }
+            super.removeItem(key);
+        }
+
+        @Override
+        public void setItem(COSName key, COSBase value) {
+            if (COSName.V.equals(key)) {
+                itemV = value;
+            }
+            super.setItem(key, value);
+        }
+
+        public boolean isRemovedV() {
+            return removedV;
+        }
+
+        public boolean isRemovedI() {
+            return removedI;
+        }
+
+        public COSBase getItemV() {
+            return itemV;
+        }
+    }
+
+    // Testable PDChoice subclass to control behavior and track calls
+    static class TestablePDChoice extends PDChoice {
+        private final COSDictionary cosObject;
+        private boolean multiSelect = false;
+        private List<String> options = new ArrayList<>();
+        public boolean updateSelectedOptionsIndexCalled = false;
+        public boolean applyChangeCalled = false;
+        public boolean applyChangeThrowsIOException = false;
+
+        // Dummy AcroForm and Document for super constructor
+        private static final PDAcroForm DUMMY_ACRO_FORM = new PDAcroForm(new org.apache.pdfbox.pdmodel.PDDocument());
+
+        public TestablePDChoice(COSDictionary dictionary) {
+            super(dictionary, DUMMY_ACRO_FORM);
+            this.cosObject = dictionary;
+        }
+
+        @Override
+        public COSDictionary getCOSObject() {
+            return cosObject;
+        }
+
+        @Override
+        public boolean isMultiSelect() {
+            return multiSelect;
+        }
+
+        public void setMultiSelect(boolean multiSelect) {
+            this.multiSelect = multiSelect;
+        }
+
+        @Override
+        public List<String> getOptions() {
+            return options;
+        }
+
+        public void setOptions(List<String> options) {
+            this.options = options;
+        }
+
+        @Override
+        protected void updateSelectedOptionsIndex() throws IOException {
+            updateSelectedOptionsIndexCalled = true;
+        }
+
+        @Override
+        protected void applyChange() throws IOException {
+            applyChangeCalled = true;
+            if (applyChangeThrowsIOException) {
+                throw new IOException("Simulated IOException from applyChange");
+            }
+        }
+
+        public void setApplyChangeThrowsIOException(boolean applyChangeThrowsIOException) {
+            this.applyChangeThrowsIOException = applyChangeThrowsIOException;
+        }
+    }
+
+    @Test
+    void setValueWithNullValuesRemovesItems() throws IOException {
+        // Scenario: Verifies that calling setValue with a null list of values correctly removes the "V" and "I" items and calls applyChange().
+        // Covers branches: Branch 1 (false path)
+        // Setup:
+        // A custom COSDictionary subclass (e.g., MockCOSDictionary) is instantiated to track calls to removeItem and setItem.
+        // A test subclass of PDChoice (e.g., TestablePDChoice) is instantiated, overriding getCOSObject(), updateSelectedOptionsIndex(), and applyChange() to return the mock dictionary and track method calls.
+        TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();
+        PDChoice pdChoice = new TestablePDChoice(mockDictionary);
+        List<String> values = null;
+        // Method calls:
+        pdChoice.setValue(values);
+        // Assertions:
+        assertTrue(mockDictionary.isRemovedV());
+        assertTrue(mockDictionary.isRemovedI());
+        assertTrue(((TestablePDChoice) pdChoice).applyChangeCalled);
+    }
+
+    @Test
+    void setValueWithEmptyValuesRemovesItems() throws IOException {
+        // Scenario: Verifies that calling setValue with an empty list of values correctly removes the "V" and "I" items and calls applyChange().
+        // Covers branches: Branch 1 (false path)
+        // Setup:
+        // A custom COSDictionary subclass (e.g., MockCOSDictionary) is instantiated to track calls to removeItem and setItem.
+        // A test subclass of PDChoice (e.g., TestablePDChoice) is instantiated, overriding getCOSObject(), updateSelectedOptionsIndex(), and applyChange() to return the mock dictionary and track method calls.
+        TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();
+        PDChoice pdChoice = new TestablePDChoice(mockDictionary);
+        List<String> values = Collections.emptyList();
+        // Method calls:
+        pdChoice.setValue(values);
+        // Assertions:
+        assertTrue(mockDictionary.isRemovedV());
+        assertTrue(mockDictionary.isRemovedI());
+        assertTrue(((TestablePDChoice) pdChoice).applyChangeCalled);
+    }
+
+    @Test
+    void setValueThrowsIllegalArgumentExceptionWhenNotMultiSelect() {
+        // Scenario: Verifies that setValue throws an IllegalArgumentException if the field is not multi-select but multiple values are provided.
+        // Covers branches: Branch 1 (true path), Branch 2 (true path)
+        // Setup:
+        // A custom COSDictionary subclass (e.g., MockCOSDictionary) is instantiated.
+        // A test subclass of PDChoice (e.g., TestablePDChoice) is instantiated, overriding getCOSObject(), isMultiSelect(), updateSelectedOptionsIndex(), and applyChange() to return the mock dictionary, simulate isMultiSelect() returning false, and track method calls.
+        TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();
+        TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);
+        testablePdChoice.setMultiSelect(false);
+        List<String> values = Arrays.asList("Option1", "Option2"); // Changed to multiple values to trigger the exception
+        // Method calls:
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> testablePdChoice.setValue(values));
+        // Assertions:
+        assertEquals("The list box does not allow multiple selections.", exception.getMessage());
+        assertFalse(mockDictionary.isRemovedV());
+        assertFalse(mockDictionary.isRemovedI());
+        assertNull(mockDictionary.getItemV());
+        assertFalse(testablePdChoice.updateSelectedOptionsIndexCalled);
+        assertFalse(testablePdChoice.applyChangeCalled);
+    }
+
+    @Test
+    void setValueThrowsIllegalArgumentExceptionWhenValuesNotContainedInOptions() {
+        // Scenario: Verifies that setValue throws an IllegalArgumentException if the field is multi-select but the provided values are not all contained in the available options.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path)
+        // Setup:
+        // A custom COSDictionary subclass (e.g., MockCOSDictionary) is instantiated.
+        // A test subclass of PDChoice (e.g., TestablePDChoice) is instantiated, overriding getCOSObject(), isMultiSelect(), getOptions(), updateSelectedOptionsIndex(), and applyChange() to return the mock dictionary, simulate isMultiSelect() returning true, getOptions() returning a specific list, and track method calls.
+        TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();
+        TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);
+        testablePdChoice.setMultiSelect(true);
+        testablePdChoice.setOptions(Arrays.asList("OptionA", "OptionB"));
+        List<String> values = Arrays.asList("OptionA", "OptionC");
+        // Method calls:
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> testablePdChoice.setValue(values));
+        // Assertions:
+        assertEquals("The values are not contained in the selectable options.", exception.getMessage());
+        assertFalse(mockDictionary.isRemovedV());
+        assertFalse(mockDictionary.isRemovedI());
+        assertNull(mockDictionary.getItemV());
+        assertFalse(testablePdChoice.updateSelectedOptionsIndexCalled);
+        assertFalse(testablePdChoice.applyChangeCalled);
+    }
+
+    @Test
+    void setValueSuccessfullyWithValidMultiSelectValues() throws IOException {
+        // Scenario: Verifies that setValue correctly sets the "V" item, calls updateSelectedOptionsIndex, and applyChange() when valid multi-select values are provided.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (false path)
+        // Setup:
+        // A custom COSDictionary subclass (e.g., MockCOSDictionary) is instantiated to track calls to setItem.
+        // A test subclass of PDChoice (e.g., TestablePDChoice) is instantiated, overriding getCOSObject(), isMultiSelect(), getOptions(), updateSelectedOptionsIndex(), and applyChange() to return the mock dictionary, simulate isMultiSelect() returning true, getOptions() returning a specific list, and track method calls.
+        TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();
+        TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);
+        testablePdChoice.setMultiSelect(true);
+        testablePdChoice.setOptions(Arrays.asList("OptionA", "OptionB", "OptionC"));
+        List<String> values = Arrays.asList("OptionA", "OptionC");
+        // Method calls:
+        testablePdChoice.setValue(values);
+        // Assertions:
+        assertFalse(mockDictionary.isRemovedV());
+        assertFalse(mockDictionary.isRemovedI());
+        assertNotNull(mockDictionary.getItemV());
+        assertTrue(mockDictionary.getItemV() instanceof COSArray);
+        
+        List<String> actualValues = new ArrayList<>();
+        COSArray actualCOSArray = (COSArray) mockDictionary.getItemV();
+        for (COSBase base : actualCOSArray) {
+            if (base instanceof COSString) {
+                actualValues.add(((COSString) base).getString());
+            }
+        }
+        assertEquals(values, actualValues);
+        assertTrue(testablePdChoice.updateSelectedOptionsIndexCalled);
+        assertTrue(testablePdChoice.applyChangeCalled);
+    }
+
+    @Test
+    void setValueThrowsIOExceptionWhenApplyChangeFails() {
+        // Scenario: Verifies that setValue propagates an IOException thrown by applyChange().
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (false path)
+        // Setup:
+        // A custom COSDictionary subclass (e.g., MockCOSDictionary) is instantiated.
+        // A test subclass of PDChoice (e.g., TestablePDChoice) is instantiated, overriding getCOSObject(), isMultiSelect(), getOptions(), updateSelectedOptionsIndex(), and applyChange() to return the mock dictionary, simulate isMultiSelect() returning true, getOptions() returning a specific list, and applyChange() throwing an IOException.
+        TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();
+        TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);
+        testablePdChoice.setMultiSelect(true);
+        testablePdChoice.setOptions(Arrays.asList("OptionA", "OptionB", "OptionC"));
+        testablePdChoice.setApplyChangeThrowsIOException(true);
+        List<String> values = Arrays.asList("OptionA", "OptionC");
+        // Method calls:
+        IOException exception = assertThrows(IOException.class, () -> testablePdChoice.setValue(values));
+        // Assertions:
+        assertEquals("Simulated IOException from applyChange", exception.getMessage());
+        assertFalse(mockDictionary.isRemovedV());
+        assertFalse(mockDictionary.isRemovedI());
+        assertNotNull(mockDictionary.getItemV());
+        assertTrue(mockDictionary.getItemV() instanceof COSArray);
+        
+        List<String> actualValues = new ArrayList<>();
+        COSArray actualCOSArray = (COSArray) mockDictionary.getItemV();
+        for (COSBase base : actualCOSArray) {
+            if (base instanceof COSString) {
+                actualValues.add(((COSString) base).getString());
+            }
+        }
+        assertEquals(values, actualValues);
+        assertTrue(testablePdChoice.updateSelectedOptionsIndexCalled);
+        assertTrue(testablePdChoice.applyChangeCalled);
+    }
+}

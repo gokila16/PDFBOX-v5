@@ -1,0 +1,154 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+
+class DefaultResourceCache_removeXObject_Test {
+
+    // Test 1: removeXObjectWhenStableCacheDisabledAndNoXObjectInCache
+    @Test
+    void removeXObjectWhenStableCacheDisabledAndNoXObjectInCache() throws Exception {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        // Assuming setStableCacheEnabled is available for the class under test.
+        instance.setStableCacheEnabled(false);
+        COSObject indirect = new COSObject(/* COSBase */null);
+
+        // Method calls:
+        PDXObject result = instance.removeXObject(indirect);
+
+        // Assertions:
+        assertEquals(null, PDXObject.class.cast(result));
+    }
+
+    // Test 2: removeXObjectWhenStableCacheDisabledAndXObjectInCacheButCollected
+    @Test
+    void removeXObjectWhenStableCacheDisabledAndXObjectInCacheButCollected() throws Exception {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        // Assuming setStableCacheEnabled is available for the class under test.
+        instance.setStableCacheEnabled(false);
+        COSObject indirect = new COSObject(/* COSBase */null);
+        // Assuming xobjects field is accessible for setup.
+        // Note: Direct field access is generally discouraged but necessary here due to constraints.
+        instance.xobjects.put(indirect, new SoftReference<PDXObject>(null));
+
+        // Method calls:
+        PDXObject result = instance.removeXObject(indirect);
+
+        // Assertions:
+        assertEquals(null, PDXObject.class.cast(result));
+        assertFalse(instance.xobjects.containsKey(indirect));
+    }
+
+    // Test 3: removeXObjectWhenStableCacheEnabledAndKeyInStableXObject
+    @Test
+    void removeXObjectWhenStableCacheEnabledAndKeyInStableXObject() throws Exception {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        // Assuming setStableCacheEnabled is available for the class under test.
+        instance.setStableCacheEnabled(true);
+        COSObject indirect = new COSObject(/* COSBase */null);
+        // Due to dependency signature limitations, COSObject.getKey() cannot be called.
+        // This means the stable cache logic within removeXObject will not be entered.
+        // This test verifies that pre-existing stableXObject entries are not affected.
+        // Note: Direct field access is generally discouraged but necessary here due to constraints.
+        instance.stableXObject.add(123L);
+
+        // Method calls:
+        PDXObject result = instance.removeXObject(indirect);
+
+        // Assertions:
+        assertEquals(null, PDXObject.class.cast(result));
+        // stableXObject should still contain 123L as the stable cache logic was skipped.
+        assertTrue(instance.stableXObject.contains(123L));
+        // removedXObjects should still be empty as the stable cache logic was skipped.
+        assertTrue(instance.removedXObjects.isEmpty());
+    }
+
+    // Test 4: removeXObjectWhenStableCacheEnabledAndKeyNotInRemovedXObjectsAndBelowMaxRemovals
+    @Test
+    void removeXObjectWhenStableCacheEnabledAndKeyNotInRemovedXObjectsAndBelowMaxRemovals() throws Exception {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        // Assuming setStableCacheEnabled and setMaxRemovals are available for the class under test.
+        instance.setStableCacheEnabled(true);
+        instance.setMaxRemovals(1);
+        COSObject indirect = new COSObject(/* COSBase */null);
+        // Due to dependency signature limitations, COSObject.getKey() cannot be called.
+        // This means the stable cache logic within removeXObject will not be entered.
+        // stableXObject and removedXObjects are empty by default.
+
+        // Method calls:
+        PDXObject result = instance.removeXObject(indirect);
+
+        // Assertions:
+        assertEquals(null, PDXObject.class.cast(result));
+        // stableXObject should remain empty as the stable cache logic was skipped.
+        assertFalse(instance.stableXObject.contains(123L));
+        // removedXObjects should remain empty as the stable cache logic was skipped.
+        assertTrue(instance.removedXObjects.isEmpty());
+    }
+
+    // Test 5: removeXObjectWhenStableCacheEnabledAndKeyInRemovedXObjectsAndBelowMaxRemovals
+    @Test
+    void removeXObjectWhenStableCacheEnabledAndKeyInRemovedXObjectsAndBelowMaxRemovals() throws Exception {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        // Assuming setStableCacheEnabled and setMaxRemovals are available for the class under test.
+        instance.setStableCacheEnabled(true);
+        instance.setMaxRemovals(2);
+        COSObject indirect = new COSObject(/* COSBase */null);
+        // Due to dependency signature limitations, COSObject.getKey() cannot be called.
+        // This means the stable cache logic within removeXObject will not be entered.
+        // Assuming removedXObjects field is accessible for setup.
+        // Note: Direct field access is generally discouraged but necessary here due to constraints.
+        instance.removedXObjects.put(123L, 1);
+
+        // Method calls:
+        PDXObject result = instance.removeXObject(indirect);
+
+        // Assertions:
+        assertEquals(null, PDXObject.class.cast(result));
+        // stableXObject should remain empty as the stable cache logic was skipped.
+        assertFalse(instance.stableXObject.contains(123L));
+        // removedXObjects should still contain 123L with its original value as the stable cache logic was skipped.
+        assertTrue(instance.removedXObjects.containsKey(123L));
+        assertEquals(1, instance.removedXObjects.get(123L));
+    }
+
+    // Test 6: removeXObjectWhenStableCacheEnabledAndKeyInRemovedXObjectsAndAtMaxRemovals
+    @Test
+    void removeXObjectWhenStableCacheEnabledAndKeyInRemovedXObjectsAndAtMaxRemovals() throws Exception {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        // Assuming setStableCacheEnabled and setMaxRemovals are available for the class under test.
+        instance.setStableCacheEnabled(true);
+        instance.setMaxRemovals(1);
+        COSObject indirect = new COSObject(/* COSBase */null);
+        // Due to dependency signature limitations, COSObject.getKey() cannot be called.
+        // This means the stable cache logic within removeXObject will not be entered.
+        // Assuming removedXObjects field is accessible for setup.
+        // Note: Direct field access is generally discouraged but necessary here due to constraints.
+        instance.removedXObjects.put(123L, 1);
+
+        // Method calls:
+        PDXObject result = instance.removeXObject(indirect);
+
+        // Assertions:
+        assertEquals(null, PDXObject.class.cast(result));
+        // stableXObject should remain empty as the stable cache logic was skipped.
+        assertFalse(instance.stableXObject.contains(123L));
+        // removedXObjects should still contain 123L with its original value as the stable cache logic was skipped.
+        assertTrue(instance.removedXObjects.containsKey(123L));
+        assertEquals(1, instance.removedXObjects.get(123L));
+    }
+}

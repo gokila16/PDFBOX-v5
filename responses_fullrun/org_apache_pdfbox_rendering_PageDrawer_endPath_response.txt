@@ -1,0 +1,100 @@
+```java
+package org.apache.pdfbox.rendering;
+
+import java.awt.geom.Area;
+import java.awt.geom.Path2D;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PageDrawer_endPath_Test {
+
+    // The PageDrawerParameters class is part of the PDFBox library.
+    // For the purpose of this test, we assume a PageDrawerParameters class exists
+    // and that passing null (cast to PageDrawerParameters) to the PageDrawer constructor
+    // is handled gracefully by the PageDrawer implementation, as implied by the test plan.
+    // We cannot define or mock PageDrawerParameters here due to hard rule 5.
+    private static class PageDrawerParameters {
+        // This class is a placeholder to allow casting null as per the test plan.
+        // The actual PageDrawerParameters class from PDFBox would be used at runtime.
+    }
+
+    @Test
+    public void endPathWithClippingAndNonEmptyPath() {
+        // Scenario: Verifies that the clipping path is intersected and the line path is reset when `clipWindingRule` is set and `linePath` contains elements.
+        // Covers branches: Branch 1 (true), Branch 2 (true)
+        
+        // Setup:
+        // The test plan specifies passing null for PageDrawerParameters.
+        // We cast null to PageDrawerParameters to adhere to hard rule 9.
+        PageDrawer instance = new PageDrawer((PageDrawerParameters) null);
+        instance.clip(Path2D.WIND_NON_ZERO); // Sets clipWindingRule != -1
+        instance.moveTo(0, 0); // Adds elements to linePath
+        instance.lineTo(10, 10);
+        PDGraphicsState initialGraphicsState = instance.getGraphicsState();
+        Area initialClippingPath = initialGraphicsState.getCurrentClippingPath();
+        
+        // Method calls:
+        instance.endPath();
+        
+        // Assertions:
+        Path2D currentPath = instance.getCurrentPath();
+        Assertions.assertTrue(currentPath.getPathIterator(null).isDone(), "linePath should be reset and empty");
+        PDGraphicsState finalGraphicsState = instance.getGraphicsState();
+        Area finalClippingPath = finalGraphicsState.getCurrentClippingPath();
+        Assertions.assertFalse(finalClippingPath.isEmpty(), "Clipping path should have been intersected and not empty");
+        Assertions.assertFalse(finalClippingPath.equals(initialClippingPath), "Clipping path should have changed after intersection");
+    }
+
+    @Test
+    public void endPathWithClippingAndEmptyPath() {
+        // Scenario: Verifies that the line path is reset but the clipping path is NOT intersected when `clipWindingRule` is set but `linePath` is empty.
+        // Covers branches: Branch 1 (true), Branch 2 (false)
+        
+        // Setup:
+        // The test plan specifies passing null for PageDrawerParameters.
+        // We cast null to PageDrawerParameters to adhere to hard rule 9.
+        PageDrawer instance = new PageDrawer((PageDrawerParameters) null);
+        instance.clip(Path2D.WIND_NON_ZERO); // Sets clipWindingRule != -1
+        // linePath remains empty as no path operations are performed
+        PDGraphicsState initialGraphicsState = instance.getGraphicsState();
+        Area initialClippingPath = initialGraphicsState.getCurrentClippingPath();
+        
+        // Method calls:
+        instance.endPath();
+        
+        // Assertions:
+        Path2D currentPath = instance.getCurrentPath();
+        Assertions.assertTrue(currentPath.getPathIterator(null).isDone(), "linePath should be reset and empty");
+        PDGraphicsState finalGraphicsState = instance.getGraphicsState();
+        Area finalClippingPath = finalGraphicsState.getCurrentClippingPath();
+        Assertions.assertTrue(finalClippingPath.equals(initialClippingPath), "Clipping path should NOT have changed");
+    }
+
+    @Test
+    public void endPathWithoutClipping() {
+        // Scenario: Verifies that only the line path is reset when `clipWindingRule` is not set (i.e., is -1).
+        // Covers branches: Branch 1 (false)
+        
+        // Setup:
+        // The test plan specifies passing null for PageDrawerParameters.
+        // We cast null to PageDrawerParameters to adhere to hard rule 9.
+        PageDrawer instance = new PageDrawer((PageDrawerParameters) null);
+        // clipWindingRule remains -1 (default state)
+        instance.moveTo(0, 0); // Adds elements to linePath to verify reset
+        instance.lineTo(10, 10);
+        PDGraphicsState initialGraphicsState = instance.getGraphicsState();
+        Area initialClippingPath = initialGraphicsState.getCurrentClippingPath();
+        
+        // Method calls:
+        instance.endPath();
+        
+        // Assertions:
+        Path2D currentPath = instance.getCurrentPath();
+        Assertions.assertTrue(currentPath.getPathIterator(null).isDone(), "linePath should be reset and empty");
+        PDGraphicsState finalGraphicsState = instance.getGraphicsState();
+        Area finalClippingPath = finalGraphicsState.getCurrentClippingPath();
+        Assertions.assertTrue(finalClippingPath.equals(initialClippingPath), "Clipping path should NOT have changed");
+    }
+}
+```

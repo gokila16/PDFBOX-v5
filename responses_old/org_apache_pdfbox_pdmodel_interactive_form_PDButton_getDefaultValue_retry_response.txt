@@ -1,0 +1,72 @@
+The error you're encountering is due to the fact that the `getInheritableAttribute()` method is expected to return a `COSBase` object, but in your test, you're trying to return a `String` from the `when()` stubbing. This is causing the `WrongTypeOfReturnValue` error.
+
+To fix the test, we need to ensure that the return values for `getInheritableAttribute()` are of the correct type (`COSBase`). Additionally, we should not mock the `getDefaultValue()` method in a way that conflicts with its expected behavior. Instead, we can use a spy to call the real method while still allowing us to control the behavior of `getInheritableAttribute()`.
+
+Here’s the corrected version of your test:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSBase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDButton_getDefaultValue_Test {
+
+    private PDButton pdButton;
+
+    @BeforeEach
+    void setUp() {
+        pdButton = spy(new PDButton()); // Use a spy to call real methods
+    }
+
+    @Test
+    void testGetDefaultValue_WithCOSName() {
+        // Arrange
+        COSName expectedCOSName = COSName.getPDFName("Default Value");
+        when(pdButton.getInheritableAttribute(COSName.DV)).thenReturn(expectedCOSName);
+        
+        // Act
+        String actualDefaultValue = pdButton.getDefaultValue();
+
+        // Assert
+        assertEquals("Default Value", actualDefaultValue, "The default value should match the expected COSName.");
+    }
+
+    @Test
+    void testGetDefaultValue_WithNonCOSName() {
+        // Arrange
+        COSBase nonCOSNameValue = mock(COSBase.class);
+        when(pdButton.getInheritableAttribute(COSName.DV)).thenReturn(nonCOSNameValue);
+        
+        // Act
+        String actualDefaultValue = pdButton.getDefaultValue();
+
+        // Assert
+        assertEquals("", actualDefaultValue, "The default value should be an empty string when the value is not a COSName.");
+    }
+
+    @Test
+    void testGetDefaultValue_WithNullValue() {
+        // Arrange
+        when(pdButton.getInheritableAttribute(COSName.DV)).thenReturn(null);
+        
+        // Act
+        String actualDefaultValue = pdButton.getDefaultValue();
+
+        // Assert
+        assertEquals("", actualDefaultValue, "The default value should be an empty string when the value is null.");
+    }
+}
+```
+
+### Key Changes Made:
+1. **Using a Spy**: Instead of mocking `PDButton`, we create a spy using `spy(new PDButton())`. This allows us to call real methods while still being able to stub specific behaviors.
+2. **Removed Redundant Stubbing**: The `getDefaultValue()` method is now called directly, allowing it to use the behavior defined in the actual class implementation.
+3. **Correct Return Types**: The return values for `getInheritableAttribute()` are now correctly set to return `COSBase` or `null`, as required.
+
+This should resolve the compilation errors and allow your tests to run successfully.

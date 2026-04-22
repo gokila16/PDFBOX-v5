@@ -1,0 +1,69 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PageDrawer_fillPath_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.rendering
+
+// Method Signature:
+public void fillPath(int windingRule) throws IOException
+
+// Method Implementation:
+{
+        PDGraphicsState graphicsState = getGraphicsState();
+        graphics.setComposite(graphicsState.getNonStrokingJavaComposite());
+        setClip();
+        linePath.setWindingRule(windingRule);
+
+        // disable anti-aliasing for rectangular paths, this is a workaround to avoid small stripes
+        // which occur when solid fills are used to simulate piecewise gradients, see PDFBOX-2302
+        // note that we ignore paths with a width/height under 1 as these are fills used as strokes,
+        // see PDFBOX-1658 for an example
+        Rectangle2D bounds = linePath.getBounds2D();
+        boolean noAntiAlias = isRectangular(linePath) && bounds.getWidth() > 1 &&
+                                                         bounds.getHeight() > 1;
+        if (noAntiAlias)
+        {
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                                      RenderingHints.VALUE_ANTIALIAS_OFF);
+        }
+
+        Shape shape;
+        if (graphicsState.getNonStrokingColorSpace() instanceof PDPattern)
+        {
+            // apply clip to path to avoid oversized device bounds in shading contexts (PDFBOX-2901)
+            Area area = new Area(linePath);
+            Shape clip = graphics.getClip();
+            if (clip != null)
+            {
+                area.intersect(new Area(clip));
+            }
+            intersectShadingBBox(graphicsState.getNonStrokingColor(), area);
+            shape = area;
+        }
+        else
+        {
+            shape = linePath;
+        }
+        if (isContentRendered() && !shape.getPathIterator(null).isDone())
+        {
+            // creating Paint is sometimes a costly operation, so avoid if possible
+            graphics.setPaint(getNonStrokingPaint());
+            graphics.fill(shape);
+        }
+
+        linePath.reset();
+
+        if (noAntiAlias)
+        {
+            // JDK 1.7 has a bug where rendering hints are reset by the above call to
+            // the setRenderingHint method, so we re-set all hints, see PDFBOX-2302
+            setRenderingHints();
+        }
+    }
+
+Now generate the JUnit 5 test:

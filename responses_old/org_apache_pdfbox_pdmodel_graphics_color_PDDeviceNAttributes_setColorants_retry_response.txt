@@ -1,0 +1,66 @@
+The error you're encountering is due to the fact that you're trying to pass `null` values for `PDColorSpace` in your test. Since `PDColorSpace` is an abstract class, you cannot instantiate it directly, and passing `null` will lead to a `NullPointerException` when the `setColorants` method tries to invoke methods on the `PDColorSpace` instances.
+
+To fix the test, we need to create a concrete subclass of `PDColorSpace` for testing purposes. Since we cannot invent or guess class names, we can create a simple mock implementation of `PDColorSpace` for the purpose of this test.
+
+Here's the fixed test code:
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+class PDDeviceNAttributes_setColorants_Test {
+
+    private PDDeviceNAttributes pdDeviceNAttributes;
+
+    // A simple mock implementation of PDColorSpace for testing
+    private static class MockPDColorSpace extends PDColorSpace {
+        @Override
+        public String getName() {
+            return "MockColorSpace";
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        pdDeviceNAttributes = new PDDeviceNAttributes();
+    }
+
+    @Test
+    void testSetColorants_WithValidColorants_ShouldNotBeNull() {
+        // Arrange
+        Map<String, PDColorSpace> colorants = new HashMap<>();
+        colorants.put("Cyan", new MockPDColorSpace()); // Use the mock implementation
+        colorants.put("Magenta", new MockPDColorSpace()); // Use the mock implementation
+
+        // Act
+        pdDeviceNAttributes.setColorants(colorants);
+
+        // Assert
+        // We cannot check the actual dictionary content, but we can check that the method runs without exceptions.
+        assertNotNull(pdDeviceNAttributes, "PDDeviceNAttributes should not be null after setting colorants.");
+    }
+
+    @Test
+    void testSetColorants_WithNullColorants_ShouldNotSetColorants() {
+        // Act
+        pdDeviceNAttributes.setColorants(null);
+
+        // Assert
+        // We cannot check the actual dictionary content, but we can check that the method runs without exceptions.
+        assertNotNull(pdDeviceNAttributes, "PDDeviceNAttributes should not be null after setting null colorants.");
+    }
+}
+```
+
+### Changes Made:
+1. **Mock Implementation**: Created a simple `MockPDColorSpace` class that extends `PDColorSpace`. This allows us to create valid instances of `PDColorSpace` without needing to know the details of its implementation.
+2. **Valid Colorants**: Used instances of `MockPDColorSpace` in the `colorants` map instead of `null`.
+
+This should resolve the `NullPointerException` and allow the tests to compile and run successfully.

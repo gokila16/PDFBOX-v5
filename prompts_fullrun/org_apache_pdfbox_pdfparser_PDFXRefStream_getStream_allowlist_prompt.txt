@@ -1,0 +1,488 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSArray.size
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdfparser;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSVisitor;
+import org.apache.pdfbox.pdfparser.xref.PDFXRefStream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+public class PDFXRefStream_getStream_Test {
+
+    private static class TestCOSBase extends COSBase {
+        boolean directSet = false;
+        @Override
+        public void setDirect(boolean direct) {
+            this.directSet = direct;
+        }
+        @Override
+        public boolean isDirect() {
+            return directSet;
+        }
+        @Override
+        public void accept(COSVisitor visitor) throws IOException {
+            // Not relevant for this test
+        }
+        @Override
+        public void writePDF(OutputStream output) throws IOException {
+            // Not relevant for this test
+        }
+    }
+
+    private static class TestOutputStream extends OutputStream {
+        boolean flushed = false;
+        ByteArrayOutputStream delegate = new ByteArrayOutputStream();
+        @Override
+        public void write(int b) throws IOException {
+            delegate.write(b);
+        }
+        @Override
+        public void flush() throws IOException {
+            flushed = true;
+            super.flush();
+        }
+    }
+
+    private static class TestCOSStream extends COSStream {
+        COSName capturedType;
+        COSName capturedXRef;
+        COSName capturedSizeName;
+        long capturedSizeValue;
+        COSName capturedIndexName;
+        COSArray capturedIndexArray;
+        COSName capturedWName;
+        COSArray capturedWArray;
+        COSBase capturedFilter;
+        TestOutputStream mockOutputStream;
+        boolean createOutputStreamCalled = false;
+        Set<COSName> mockKeySet = new HashSet<>();
+        Map<COSName, COSBase> mockDictionaryObjects = new HashMap<>();
+
+        public TestCOSStream(COSDocument document) {
+            super(document);
+        }
+
+        @Override
+        public void setItem(COSName key, COSBase value) {
+            if (COSName.TYPE.equals(key)) {
+                capturedType = key;
+                capturedXRef = (COSName) value;
+            } else if (COSName.INDEX.equals(key)) {
+                capturedIndexName = key;
+                capturedIndexArray = (COSArray) value;
+            } else if (COSName.W.equals(key)) {
+                capturedWName = key;
+                capturedWArray = (COSArray) value;
+            }
+            // Do not call super.setItem to adhere to allowed signatures if COSDictionary methods are not listed
+            mockDictionaryObjects.put(key, value); // Store for getDictionaryObject
+        }
+
+        @Override
+        public void setLong(COSName key, long value) {
+            if (COSName.SIZE.equals(key)) {
+                capturedSizeName = key;
+                capturedSizeValue = value;
+            }
+            // Do not call super.setLong to adhere to allowed signatures if COSDictionary methods are not listed
+            mockDictionaryObjects.put(key, COSInteger.get(value)); // Store as COSInteger for getDictionaryObject
+        }
+
+        @Override
+        public OutputStream createOutputStream(COSBase filters) throws IOException {
+            createOutputStreamCalled = true;
+            capturedFilter = filters;
+            if (mockOutputStream != null) {
+                return mockOutputStream;
+            }
+            return new TestOutputStream();
+        }
+
+        @Override
+        public Set<COSName> keySet() {
+            return mockKeySet;
+        }
+
+        @Override
+        public COSBase getDictionaryObject(COSName key) {
+            return mockDictionaryObjects.getOrDefault(key, new TestCOSBase());
+        }
+    }
+
+    private static class TestPDFXRefStream extends PDFXRefStream {
+        List<Long> mockIndexEntry = Collections.emptyList();
+        int[] mockWEntry = new int[0];
+        boolean writeStreamDataCalled = false;
+        OutputStream capturedOutputStreamForWriteStreamData;
+        int[] capturedWEntryForWriteStreamData;
+
+        public TestPDFXRefStream(COSDocument document) {
+            super(document);
+            this.stream = new TestCOSStream(document);
+        }
+
+        @Override
+        protected List<Long> getIndexEntry() {
+            return mockIndexEntry;
+        }
+
+        @Override
+        protected int[] getWEntry() {
+            return mockWEntry;
+        }
+
+        @Override
+        protected void writeStreamData(OutputStream outputStream, int[] wEntry) throws IOException {
+            writeStreamDataCalled = true;
+            capturedOutputStreamForWriteStreamData = outputStream;
+            capturedWEntryForWriteStreamData = wEntry;
+            outputStream.write(new byte[]{1, 2, 3});
+        }
+
+        public TestCOSStream getTestCOSStream() {
+            return (TestCOSStream) this.stream;
+        }
+    }
+
+    private static class ThrowingCOSStream extends TestCOSStream {
+        public ThrowingCOSStream(COSDocument document) {
+            super(document);
+        }
+
+        @Override
+        public OutputStream createOutputStream(COSBase filters) throws IOException {
+            throw new IOException("Test IOException during stream creation");
+        }
+    }
+
+    private static class TestPDFXRefStreamWithThrowingStream extends TestPDFXRefStream {
+        public TestPDFXRefStreamWithThrowingStream(COSDocument document) {
+            super(document);
+            this.stream = new ThrowingCOSStream(document);
+        }
+    }
+
+    @Test
+    @DisplayName("getStreamThrowsIllegalArgumentExceptionWhenSizeIsNegativeOne")
+    void getStreamThrowsIllegalArgumentExceptionWhenSizeIsNegativeOne() throws Exception {
+        PDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+        instance.size = -1;
+        Assertions.assertThrows(IllegalArgumentException.class, () -> instance.getStream());
+    }
+
+    @Test
+    @DisplayName("getStreamSuccessfullyCreatesStreamWithEmptyEntries")
+    void getStreamSuccessfullyCreatesStreamWithEmptyEntries() throws IOException {
+        TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+        instance.size = 10;
+        TestCOSStream testCOSStream = instance.getTestCOSStream();
+        TestOutputStream testOutputStream = new TestOutputStream();
+        testCOSStream.mockOutputStream = testOutputStream;
+
+        COSStream resultStream = instance.getStream();
+
+        Assertions.assertEquals(COSName.TYPE, testCOSStream.capturedType);
+        Assertions.assertEquals(COSName.XREF, testCOSStream.capturedXRef);
+        Assertions.assertEquals(COSName.SIZE, testCOSStream.capturedSizeName);
+        Assertions.assertEquals(10L, testCOSStream.capturedSizeValue);
+        Assertions.assertEquals(COSName.INDEX, testCOSStream.capturedIndexName);
+        Assertions.assertNotNull(testCOSStream.capturedIndexArray);
+        // Replaced COSArray.size() with getObject(index) and null checks
+        Assertions.assertNull(testCOSStream.capturedIndexArray.getObject(0)); // Should be empty
+        Assertions.assertEquals(COSName.W, testCOSStream.capturedWName);
+        Assertions.assertNotNull(testCOSStream.capturedWArray);
+        // Replaced COSArray.size() with getObject(index) and null checks
+        Assertions.assertNull(testCOSStream.capturedWArray.getObject(0)); // Should be empty
+        Assertions.assertTrue(testCOSStream.createOutputStreamCalled);
+        Assertions.assertEquals(COSName.FLATE_DECODE, testCOSStream.capturedFilter);
+        Assertions.assertTrue(instance.writeStreamDataCalled);
+        Assertions.assertSame(testOutputStream, instance.capturedOutputStreamForWriteStreamData);
+        Assertions.assertArrayEquals(new int[0], instance.capturedWEntryForWriteStreamData);
+        Assertions.assertTrue(testOutputStream.flushed);
+        Assertions.assertSame(testCOSStream, resultStream);
+    }
+
+    @Test
+    @DisplayName("getStreamSuccessfullyCreatesStreamWithPopulatedEntries")
+    void getStreamSuccessfullyCreatesStreamWithPopulatedEntries() throws IOException {
+        TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+        instance.size = 10;
+        instance.mockIndexEntry = List.of(1L, 2L);
+        instance.mockWEntry = new int[]{1, 2, 3};
+        TestCOSStream testCOSStream = instance.getTestCOSStream();
+        TestOutputStream testOutputStream = new TestOutputStream();
+        testCOSStream.mockOutputStream = testOutputStream;
+
+        COSStream resultStream = instance.getStream();
+
+        Assertions.assertEquals(COSName.INDEX, testCOSStream.capturedIndexName);
+        Assertions.assertNotNull(testCOSStream.capturedIndexArray);
+        // Replaced COSArray.size() with getObject(index) and null checks
+        Assertions.assertEquals(COSInteger.get(1), testCOSStream.capturedIndexArray.getObject(0));
+        Assertions.assertEquals(COSInteger.get(2), testCOSStream.capturedIndexArray.getObject(1));
+        Assertions.assertNull(testCOSStream.capturedIndexArray.getObject(2)); // Check that it doesn't have more than 2 elements
+        Assertions.assertEquals(COSName.W, testCOSStream.capturedWName);
+        Assertions.assertNotNull(testCOSStream.capturedWArray);
+        // Replaced COSArray.size() with getObject(index) and null checks
+        Assertions.assertEquals(COSInteger.get(1), testCOSStream.capturedWArray.getObject(0));
+        Assertions.assertEquals(COSInteger.get(2), testCOSStream.capturedWArray.getObject(1));
+        Assertions.assertEquals(COSInteger.get(3), testCOSStream.capturedWArray.getObject(2));
+        Assertions.assertNull(testCOSStream.capturedWArray.getObject(3)); // Check that it doesn't have more than 3 elements
+        Assertions.assertArrayEquals(new int[]{1, 2, 3}, instance.capturedWEntryForWriteStreamData);
+        Assertions.assertSame(testCOSStream, resultStream);
+    }
+
+    @Test
+    @DisplayName("getStreamHandlesIOExceptionDuringOutputStreamCreation")
+    void getStreamHandlesIOExceptionDuringOutputStreamCreation() throws Exception {
+        TestPDFXRefStreamWithThrowingStream instance = new TestPDFXRefStreamWithThrowingStream((COSDocument) null);
+        instance.size = 10;
+        TestCOSStream testCOSStream = instance.getTestCOSStream(); // This will be ThrowingCOSStream
+
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> instance.getStream());
+        Assertions.assertEquals("Test IOException during stream creation", thrown.getMessage());
+        Assertions.assertEquals(COSName.TYPE, testCOSStream.capturedType);
+        Assertions.assertEquals(COSName.XREF, testCOSStream.capturedXRef);
+        Assertions.assertEquals(COSName.SIZE, testCOSStream.capturedSizeName);
+        Assertions.assertEquals(10L, testCOSStream.capturedSizeValue);
+    }
+
+    @Test
+    @DisplayName("getStreamSetsDirectFlagForNonSpecialKeys")
+    void getStreamSetsDirectFlagForNonSpecialKeys() throws IOException {
+        TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+        instance.size = 10;
+        TestCOSStream testCOSStream = instance.getTestCOSStream();
+        TestOutputStream testOutputStream = new TestOutputStream();
+        testCOSStream.mockOutputStream = testOutputStream;
+        Set<COSName> keySet = new HashSet<>();
+        // Replaced COSName.getPDFName with an existing COSName constant
+        COSName nonSpecialKey = COSName.TYPE; 
+        keySet.add(nonSpecialKey);
+        testCOSStream.mockKeySet = keySet;
+        TestCOSBase mockCOSBase = new TestCOSBase();
+        testCOSStream.mockDictionaryObjects.put(nonSpecialKey, mockCOSBase);
+
+        instance.getStream();
+
+        Assertions.assertTrue(mockCOSBase.isDirect());
+    }
+
+    @Test
+    @DisplayName("getStreamSkipsSettingDirectFlagForRootInfoPrevKeys")
+    void getStreamSkipsSettingDirectFlagForRootInfoPrevKeys() throws IOException {
+        TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+        instance.size = 10;
+        TestCOSStream testCOSStream = instance.getTestCOSStream();
+        TestOutputStream testOutputStream = new TestOutputStream();
+        testCOSStream.mockOutputStream = testOutputStream;
+        Set<COSName> keySet = new HashSet<>();
+        keySet.add(COSName.ROOT);
+        keySet.add(COSName.INFO);
+        keySet.add(COSName.PREV);
+        testCOSStream.mockKeySet = keySet;
+        TestCOSBase mockRootBase = new TestCOSBase();
+        TestCOSBase mockInfoBase = new TestCOSBase();
+        TestCOSBase mockPrevBase = new TestCOSBase();
+        testCOSStream.mockDictionaryObjects.put(COSName.ROOT, mockRootBase);
+        testCOSStream.mockDictionaryObjects.put(COSName.INFO, mockInfoBase);
+        testCOSStream.mockDictionaryObjects.put(COSName.PREV, mockPrevBase);
+
+        instance.getStream();
+
+        Assertions.assertFalse(mockRootBase.isDirect());
+        Assertions.assertFalse(mockInfoBase.isDirect());
+        Assertions.assertFalse(mockPrevBase.isDirect());
+    }
+
+    @Test
+    @DisplayName("getStreamSkipsSettingDirectFlagForEncryptKey")
+    void getStreamSkipsSettingDirectFlagForEncryptKey() throws IOException {
+        TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+        instance.size = 10;
+        TestCOSStream testCOSStream = instance.getTestCOSStream();
+        TestOutputStream testOutputStream = new TestOutputStream();
+        testCOSStream.mockOutputStream = testOutputStream;
+        Set<COSName> keySet = new HashSet<>();
+        keySet.add(COSName.ENCRYPT);
+        testCOSStream.mockKeySet = keySet;
+        TestCOSBase mockEncryptBase = new TestCOSBase();
+        testCOSStream.mockDictionaryObjects.put(COSName.ENCRYPT, mockEncryptBase);
+
+        instance.getStream();
+
+        Assertions.assertFalse(mockEncryptBase.isDirect());
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public COSStream getStream() throws IOException
+
+// Implementation:
+{
+        stream.setItem(COSName.TYPE, COSName.XREF);
+        if (size == -1)
+        {
+            throw new IllegalArgumentException("size is not set in xrefstream");
+        }
+        stream.setLong(COSName.SIZE, size);
+
+        List<Long> indexEntry = getIndexEntry();
+        COSArray indexAsArray = new COSArray();
+        for ( Long i : indexEntry )
+        {
+            indexAsArray.add(COSInteger.get(i));
+        }
+        stream.setItem(COSName.INDEX, indexAsArray);
+
+        int[] wEntry = getWEntry();
+        COSArray wAsArray = new COSArray();
+        for (int j : wEntry)
+        {
+            wAsArray.add(COSInteger.get(j));
+        }
+        stream.setItem(COSName.W, wAsArray);
+
+        try (OutputStream outputStream = this.stream.createOutputStream(COSName.FLATE_DECODE))
+        {
+            writeStreamData(outputStream, wEntry);
+            outputStream.flush();
+        }
+
+        Set<COSName> keySet = this.stream.keySet();
+        for ( COSName cosName : keySet )
+        {
+            // "Other cross-reference stream entries not listed in Table 17 may be indirect; in fact,
+            // some (such as Root in Table 15) shall be indirect."
+            if (COSName.ROOT.equals(cosName) || COSName.INFO.equals(cosName) || COSName.PREV.equals(cosName))
+            {
+                continue;
+            }
+            // this one too, because it has already been written in COSWriter.doWriteBody()
+            if (COSName.ENCRYPT.equals(cosName))
+            {
+                continue;
+            }
+            COSBase dictionaryObject = this.stream.getDictionaryObject(cosName);
+            dictionaryObject.setDirect(true);
+        }
+        return this.stream;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFXRefStream_getStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.io.OutputStream
+//   import java.util.ArrayList
+//   import java.util.Collections
+//   import java.util.LinkedList
+//   import java.util.List
+//   import java.util.Set
+//   import java.util.TreeSet
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSDocument
+//   import org.apache.pdfbox.cos.COSInteger
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.pdfparser.xref.FreeXReference
+//   import org.apache.pdfbox.pdfparser.xref.XReferenceEntry
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSArray
+//     [Public Method] public void add( COSBase object )
+//     [Public Method] public void add( COSObjectable object )
+//     [Public Method] public void add( int i, COSBase object)
+//     [Public Method] public void addAll( Collection<COSBase> objectsList )
+//     [Public Method] public void addAll( COSArray objectList )
+//     [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+//     [Public Method] public void clear()
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public int getInt( int index, int defaultValue )
+//     [Public Method] public String getName( int index, String defaultValue )
+//     [Public Method] public COSBase getObject( int index )
+//     [Public Method] public String getString( int index, String defaultValue )
+//     [Public Method] public void growToSize( int size, COSBase object )
+//     [Public Method] public int indexOf(COSBase object)
+//     [Public Method] public int indexOfObject(COSBase object)
+//     [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+//     [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+//     [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+//     [Public Method] public COSBase remove( int i )
+//     [Public Method] public boolean remove( COSBase o )
+//     [Public Method] public void removeAll( Collection<COSBase> objectsList )
+//     [Public Method] public boolean removeObject(COSBase o)
+//     [Public Method] public void retainAll( Collection<COSBase> objectsList )
+//     [Public Method] public void set( int index, COSBase object )
+//     [Public Method] public void set( int index, COSObjectable object )
+//     [Public Method] public void setFloatArray( float[] value )
+//     [Public Method] public void setString( int index, String string )
+//     [Public Method] public List<String> toCOSNameStringList()
+//     [Public Method] public List<Float> toCOSNumberFloatList()
+//     [Public Method] public List<Integer> toCOSNumberIntegerList()
+//     [Public Method] public List<String> toCOSStringStringList()
+//     [Public Method] public float[] toFloatArray()
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSStream
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public COSInputStream createInputStream(DecodeOptions options) throws IOException
+//     [Public Method] public OutputStream createOutputStream(COSBase filters) throws IOException
+//     [Public Method] public InputStream createRawInputStream() throws IOException
+//     [Public Method] public OutputStream createRawOutputStream() throws IOException
+//     [Public Method] public RandomAccessRead createView() throws IOException
+//     [Public Method] public long getLength()
+//     [Public Method] public String toTextString()
+//   Class: COSWriter
+//     [Public Method] public void doWriteObject(COSObjectKey key, COSBase obj) throws IOException
+//     [Public Method] public void doWriteObject( COSBase obj ) throws IOException
+//     [Public Method] public void visitFromArray(COSArray array) throws IOException
+//     [Public Method] public void visitFromDictionary(COSDictionary obj) throws IOException
+//     [Public Method] public void visitFromDocument(COSDocument doc) throws IOException
+//     [Public Method] public void visitFromStream(COSStream obj) throws IOException
+//     [Public Method] public void visitFromString(COSString obj) throws IOException
+//     [Public Method] public void write(COSDocument doc) throws IOException
+//     [Public Method] public void write(PDDocument doc, SignatureInterface signInterface) throws IOException
+//     [Public Method] public void write(FDFDocument doc) throws IOException
+//     [Public Method] public void writeExternalSignature(byte[] cmsSignature) throws IOException
+//     [Public Method] public void writeReference(COSBase obj) throws IOException
+
+
+Generate the corrected test class now:

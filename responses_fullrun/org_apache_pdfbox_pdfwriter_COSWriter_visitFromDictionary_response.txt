@@ -1,0 +1,235 @@
+package org.apache.pdfbox.pdfwriter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSString;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class COSWriter_visitFromDictionary_Test {
+
+    // Helper method to simulate COSWriter's internal writing for simple COSBase types
+    // This is a simplified representation for test output generation, not the actual COSWriter logic.
+    // The actual COSWriter.visitFromDictionary method is what's being tested.
+    private String getExpectedOutput(COSDictionary dictionary) throws IOException {
+        ByteArrayOutputStream tempOutput = new ByteArrayOutputStream();
+        tempOutput.write("<<\n".getBytes(StandardCharsets.US_ASCII));
+        for (Map.Entry<COSName, COSBase> entry : dictionary.entrySet()) {
+            COSName key = entry.getKey();
+            COSBase value = entry.getValue();
+
+            if (value != null) {
+                tempOutput.write(key.toString().getBytes(StandardCharsets.US_ASCII));
+                tempOutput.write(" ".getBytes(StandardCharsets.US_ASCII));
+
+                if (value instanceof COSDictionary) {
+                    tempOutput.write(getExpectedOutput((COSDictionary) value).getBytes(StandardCharsets.US_ASCII));
+                } else if (value instanceof COSObject) {
+                    COSObject obj = (COSObject) value;
+                    // Assuming COSObject writes its reference like "10 0 R"
+                    tempOutput.write(String.format("%d %d R\n", 10, 0).getBytes(StandardCharsets.US_ASCII));
+                } else if (value instanceof COSArray) {
+                    COSArray array = (COSArray) value;
+                    tempOutput.write("[ ".getBytes(StandardCharsets.US_ASCII));
+                    for (COSBase item : array.getObjects()) { // Assuming COSArray has getObjects()
+                        if (item != null) {
+                            tempOutput.write(item.toString().getBytes(StandardCharsets.US_ASCII));
+                            tempOutput.write(" ".getBytes(StandardCharsets.US_ASCII));
+                        }
+                    }
+                    tempOutput.write("]\n".getBytes(StandardCharsets.US_ASCII));
+                } else {
+                    tempOutput.write(value.toString().getBytes(StandardCharsets.US_ASCII));
+                    tempOutput.write("\n".getBytes(StandardCharsets.US_ASCII));
+                }
+            }
+        }
+        tempOutput.write(">>\n".getBytes(StandardCharsets.US_ASCII));
+        return tempOutput.toString(StandardCharsets.US_ASCII);
+    }
+
+
+    @Test
+    void visitEmptyDictionary() throws IOException {
+        // Scenario: Verifies that an empty dictionary is correctly written as `<<\n>>\n`.
+        // Covers branches: Branch 1 (Loop does not execute).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        COSDictionary dictionary = new COSDictionary();
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithNullValue() throws IOException {
+        // Scenario: Verifies that an entry with a null value is skipped and not written.
+        // Covers branches: Branch 1 (Loop executes), Branch 2 (`value` is null).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        COSDictionary dictionary = new COSDictionary();
+        COSName key = COSName.getCOSName("TestKey");
+        dictionary.setItem(key, (COSBase) null);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_XObjectNotSelf_ResourcesNotSelf() throws IOException {
+        // Scenario: Verifies writing a dictionary containing another dictionary, with `incrementalUpdate` false,
+        // and `XOBJECT`/`RESOURCES` items set to direct when not referencing themselves.
+        // Covers branches: Branch 1 (Loop executes), Branch 2 (`value` is not null), Branch 3 (`value` is COSDictionary),
+        // Branch 4 (`incrementalUpdate` is false), Branch 5 (`item` not null AND key not `XOBJECT`),
+        // Branch 6 (`item` not null AND key not `RESOURCES`).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(false); // Assuming this setter exists for test control
+        COSDictionary xObjectDict = new COSDictionary();
+        xObjectDict.setItem(COSName.getCOSName("XObjectContent"), new COSString("XObjectData"));
+        COSDictionary resourcesDict = new COSDictionary();
+        resourcesDict.setItem(COSName.getCOSName("ResourceContent"), new COSString("ResourceData"));
+        COSDictionary innerDict = new COSDictionary();
+        innerDict.setItem(COSName.getCOSName("InnerKey"), new COSString("InnerValue"));
+        innerDict.setItem(COSName.XOBJECT, xObjectDict);
+        innerDict.setItem(COSName.RESOURCES, resourcesDict);
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getCOSName("OuterKey"), innerDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        assertTrue(xObjectDict.isDirect());
+        assertTrue(resourcesDict.isDirect());
+        String expectedOutput = "<<\n/OuterKey <<\n/InnerKey (InnerValue)\n/XObject <<\n/XObjectContent (XObjectData)\n>>\n/Resources <<\n/ResourceContent (ResourceData)\n>>\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_XObjectKeyMatchesEntryKey() throws IOException {
+        // Scenario: Verifies that `XOBJECT` item is NOT set to direct when `entry.getKey()` is `COSName.XOBJECT`,
+        // with `incrementalUpdate` false.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is false),
+        // Branch 5 (`item` not null AND `entry.getKey()` is `COSName.XOBJECT` -> false path of Branch 5).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(false);
+        COSDictionary xObjectValueDict = new COSDictionary();
+        xObjectValueDict.setItem(COSName.getCOSName("XObjectContent"), new COSString("XObjectData"));
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.XOBJECT, xObjectValueDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        assertFalse(xObjectValueDict.isDirect());
+        String expectedOutput = "<<\n/XObject <<\n/XObjectContent (XObjectData)\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_ResourcesKeyMatchesEntryKey() throws IOException {
+        // Scenario: Verifies that `RESOURCES` item is NOT set to direct when `entry.getKey()` is `COSName.RESOURCES`,
+        // with `incrementalUpdate` false.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is false),
+        // Branch 5 (true path, for a different key),
+        // Branch 6 (`item` not null AND `entry.getKey()` is `COSName.RESOURCES` -> false path of Branch 6).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(false);
+        COSDictionary resourcesValueDict = new COSDictionary();
+        resourcesValueDict.setItem(COSName.getCOSName("ResourceContent"), new COSString("ResourceData"));
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.RESOURCES, resourcesValueDict);
+        COSDictionary otherDict = new COSDictionary();
+        otherDict.setItem(COSName.getCOSName("OtherContent"), new COSString("OtherData"));
+        dictionary.setItem(COSName.getCOSName("SomeOtherKey"), otherDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        assertFalse(resourcesValueDict.isDirect());
+        assertTrue(otherDict.isDirect()); // Should be set to direct as it's not XOBJECT or RESOURCES
+        String expectedOutput = "<<\n/Resources <<\n/ResourceContent (ResourceData)\n>>\n/SomeOtherKey <<\n/OtherContent (OtherData)\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_XObjectAndResourcesNull() throws IOException {
+        // Scenario: Verifies that `XOBJECT` and `RESOURCES` items are handled correctly when they are null,
+        // with `incrementalUpdate` false.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is false),
+        // Branch 5 (`item` is null), Branch 6 (`item` is null).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(false);
+        COSDictionary innerDict = new COSDictionary();
+        innerDict.setItem(COSName.getCOSName("InnerKey"), new COSString("InnerValue"));
+        innerDict.setItem(COSName.XOBJECT, (COSBase) null);
+        innerDict.setItem(COSName.RESOURCES, (COSBase) null);
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getCOSName("OuterKey"), innerDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n/OuterKey <<\n/InnerKey (InnerValue)\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_incrementalUpdateTrue() throws IOException {
+        // Scenario: Verifies that `XOBJECT`/`RESOURCES` items are NOT set to direct when `incrementalUpdate` is true.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is true).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(true); // Assuming this setter exists for test control
+        COSDictionary xObjectDict = new COSDictionary();
+        xObjectDict.setItem(COSName.getCOSName("XObjectContent"), new COSString("XObjectData"));
+        COSDictionary innerDict = new COSDictionary();
+        innerDict.setItem(COSName.getCOSName("InnerKey"), new COSString("InnerValue"));
+        innerDict.setItem(COSName.XOBJECT, xObjectDict);
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getCOSName("OuterKey"), innerDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        assertFalse(xObjectDict.isDirect());
+        String expectedOutput = "<<\n/OuterKey <<\n/InnerKey (InnerValue)\n/XObject <<\n/XObjectContent (XObjectData)\n>>\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSObjectValue() throws IOException {
+        // Scenario: Verifies writing a dictionary containing a `COSObject` value.
+        // Covers branches: Branch 1, Branch 2, Branch 3 (`value` is not COSDictionary), Branch 7 (`value` is COSObject).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        COSObject cosObject = new COSObject(10, 0); // Assuming COSObject constructor takes objNum, genNum
+        cosObject.setObject(new COSString("ObjectValue"));
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.getCOSName("ObjectKey"), cosObject);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n/ObjectKey 10 0 R\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+}

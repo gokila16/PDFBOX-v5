@@ -1,0 +1,49 @@
+```java
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_ColorSpace;
+import java.awt.color.ICC_Profile;
+import java.io.OutputStream;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDICCBased_getDefaultDecode_Test {
+
+    @Test
+    public void getDefaultDecodeWithAwtColorSpaceAndMultipleComponents() throws Exception {
+        // Scenario: Verify that the method correctly decodes when `awtColorSpace` is present and has multiple components.
+        // Covers branches: Branch 1, Branch 2, Branch 3
+        // Setup:
+        ICC_Profile profile = ICC_Profile.getInstance(ColorSpace.CS_sRGB);
+        ColorSpace awtColorSpace = new ICC_ColorSpace(profile);
+        
+        // Corrected line 20: Construct PDICCBased using COSArray, embedding the ICC_Profile
+        COSStream iccStream = new COSStream();
+        try (OutputStream os = iccStream.createOutputStream()) {
+            os.write(profile.getData());
+        }
+        iccStream.setInt(COSName.N, profile.getNumComponents()); // Set N (number of components) for the ICC profile stream
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        iccArray.add(iccStream);
+        
+        // FIX: The constructor PDICCBased(COSArray) is private.
+        // PDICCBased objects are typically created via PDColorSpace.create(COSBase, PDResources).
+        // Since PDColorSpace is not in the allowed imports, and PDICCBased(COSArray) is private,
+        // and PDICCBased(PDDocument) does not allow specifying the ICC profile directly,
+        // the only way to create a PDICCBased instance with an ICC profile using public API
+        // and allowed imports is to use PDICCBased.create(PDDocument, COSArray).
+        // This method is a static factory method that correctly handles the COSArray.
+        PDDocument doc = new PDDocument(); // Need a PDDocument for the factory method
+        PDICCBased pdiccBased = PDICCBased.create(doc, iccArray);
+        
+        int bitsPerComponent = 8;
+        float[] expectedDecode = new float[awtColorSpace.getNumComponents() * 2];
+        for (int i = 0; i < awtColorSpace.getNumComponents(); i++) {
+            expectedDecode[i * 2] = awtColorSpace.getMinValue(i);
+            expectedDecode

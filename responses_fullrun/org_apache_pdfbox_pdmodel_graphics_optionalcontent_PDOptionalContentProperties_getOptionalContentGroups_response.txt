@@ -1,0 +1,140 @@
+package org.apache.pdfbox.pdmodel.graphics.optionalcontent;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+public class PDOptionalContentProperties_getOptionalContentGroups_Test {
+
+    @Test
+    public void testEmptyOptionalContentGroups() {
+        // Setup:
+        COSArray emptyCosArray = new COSArray();
+        // Assuming getOCGs() and toDictionary() are protected or package-private and can be overridden for testing.
+        // If they were private, this method would be untestable in isolation under the given constraints.
+        PDOptionalContentProperties instance = new PDOptionalContentProperties() {
+            @Override
+            protected COSArray getOCGs() {
+                return emptyCosArray;
+            }
+            @Override
+            protected COSDictionary toDictionary(COSBase base) {
+                // This method should not be called if getOCGs() returns an empty array.
+                // Returning null or throwing an exception here would be acceptable for a real test.
+                return null;
+            }
+        };
+        // Method calls:
+        Collection<PDOptionalContentGroup> result = instance.getOptionalContentGroups();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        Assertions.assertEquals(0, result.size());
+    }
+
+    @Test
+    public void testSingleValidOptionalContentGroup() {
+        // Setup:
+        COSDictionary mockDictionary = new COSDictionary();
+        COSArray singleCosArray = new COSArray();
+        singleCosArray.add(mockDictionary); // COSDictionary is a concrete subclass of COSBase
+        PDOptionalContentProperties instance = new PDOptionalContentProperties() {
+            @Override
+            protected COSArray getOCGs() {
+                return singleCosArray;
+            }
+            @Override
+            protected COSDictionary toDictionary(COSBase base) {
+                return mockDictionary;
+            }
+        };
+        // Method calls:
+        Collection<PDOptionalContentGroup> result = instance.getOptionalContentGroups();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size());
+    }
+
+    @Test
+    public void testMultipleValidOptionalContentGroups() {
+        // Setup:
+        COSDictionary mockDictionary1 = new COSDictionary();
+        COSDictionary mockDictionary2 = new COSDictionary();
+        COSArray multipleCosArray = new COSArray();
+        multipleCosArray.add(mockDictionary1);
+        multipleCosArray.add(mockDictionary2);
+        PDOptionalContentProperties instance = new PDOptionalContentProperties() {
+            @Override
+            protected COSArray getOCGs() {
+                return multipleCosArray;
+            }
+            @Override
+            protected COSDictionary toDictionary(COSBase base) {
+                if (base == mockDictionary1) return mockDictionary1;
+                if (base == mockDictionary2) return mockDictionary2;
+                return null; // Should not be reached with this setup
+            }
+        };
+        // Method calls:
+        Collection<PDOptionalContentGroup> result = instance.getOptionalContentGroups();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size());
+    }
+
+    @Test
+    public void testOptionalContentGroupWithNullDictionaryConversion() {
+        // Setup:
+        COSBase mockBase = new COSDictionary(); // Using COSDictionary as a concrete COSBase
+        COSArray singleCosArray = new COSArray();
+        singleCosArray.add(mockBase);
+        PDOptionalContentProperties instance = new PDOptionalContentProperties() {
+            @Override
+            protected COSArray getOCGs() {
+                return singleCosArray;
+            }
+            @Override
+            protected COSDictionary toDictionary(COSBase base) {
+                return null; // Simulate conversion failure
+            }
+        };
+        // Method calls:
+        Collection<PDOptionalContentGroup> result = instance.getOptionalContentGroups();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        Assertions.assertEquals(0, result.size());
+    }
+
+    @Test
+    public void testMixedOptionalContentGroups() {
+        // Setup:
+        COSDictionary validDictionary = new COSDictionary();
+        COSBase invalidBase = new COSDictionary(); // Another COSBase that will convert to null
+        COSArray mixedCosArray = new COSArray();
+        mixedCosArray.add(validDictionary);
+        mixedCosArray.add(invalidBase);
+        PDOptionalContentProperties instance = new PDOptionalContentProperties() {
+            @Override
+            protected COSArray getOCGs() {
+                return mixedCosArray;
+            }
+            @Override
+            protected COSDictionary toDictionary(COSBase base) {
+                if (base == validDictionary) {
+                    return validDictionary;
+                }
+                return null; // For invalidBase
+            }
+        };
+        // Method calls:
+        Collection<PDOptionalContentGroup> result = instance.getOptionalContentGroups();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size());
+    }
+}

@@ -1,0 +1,63 @@
+To fix the compilation errors in your test, we need to ensure that all exceptions are properly handled. Specifically, the `FileNotFoundException` and `IOException` must be caught or declared to be thrown. In the case of the `testSignatureImage_WithInvalidPath_ShouldThrowIOException` method, we need to handle the `FileInputStream` properly to avoid unreported exceptions.
+
+Here’s the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.digitalsignature.visible;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+
+public class PDVisibleSignDesigner_signatureImage_Test {
+
+    @Test
+    public void testSignatureImage_WithValidPath_ShouldSetImage() {
+        // Arrange
+        String validImagePath = "src/test/resources/test-signature-image.png"; // Ensure this file exists for the test
+        File imageFile = new File(validImagePath);
+        
+        // Use try-with-resources to ensure the FileInputStream is closed properly
+        try (FileInputStream imageInputStream = new FileInputStream(imageFile)) {
+            PDVisibleSignDesigner visibleSignDesigner = new PDVisibleSignDesigner(validImagePath, imageInputStream, 0); // Adjust parameters as needed
+
+            // Act
+            PDVisibleSignDesigner result = visibleSignDesigner.signatureImage(validImagePath);
+
+            // Assert
+            assertNotNull(result, "The result should not be null");
+            // Additional assertions can be added here to verify the state of the object
+            // For example, if there is a method to get the image or check if it was set correctly
+            // assertEquals(expectedImage, result.getImage());
+        } catch (IOException e) {
+            fail("IOException should not have been thrown: " + e.getMessage());
+        }
+    }
+
+    @Test
+    public void testSignatureImage_WithInvalidPath_ShouldThrowIOException() {
+        // Arrange
+        String invalidImagePath = "invalid/path/to/image.png";
+        PDVisibleSignDesigner visibleSignDesigner = null;
+        try {
+            visibleSignDesigner = new PDVisibleSignDesigner("dummyPath", new FileInputStream(new File("dummyPath")), 0); // Adjust parameters as needed
+        } catch (IOException e) {
+            fail("IOException should not have been thrown during setup: " + e.getMessage());
+        }
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> {
+            visibleSignDesigner.signatureImage(invalidImagePath);
+        }, "Expected signatureImage to throw IOException for invalid path");
+    }
+}
+```
+
+### Changes Made:
+1. **Exception Handling**: The `IOException` in the `testSignatureImage_WithValidPath_ShouldSetImage` method is now caught, and a failure message is provided if it occurs.
+2. **Initialization of `PDVisibleSignDesigner`**: The initialization of `PDVisibleSignDesigner` in the `testSignatureImage_WithInvalidPath_ShouldThrowIOException` method is wrapped in a try-catch block to handle potential `IOException` during setup.
+3. **File Input Stream**: The `FileInputStream` is created in a try-with-resources block to ensure it is closed properly.
+
+This should resolve the compilation errors and ensure that the tests run correctly. Make sure that the file `src/test/resources/test-signature-image.png` exists for the valid path test to pass.

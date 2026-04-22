@@ -1,0 +1,99 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSObject
+- org.apache.pdfbox.cos.COSObjectKey
+- java.util.HashMap
+- java.util.Map
+- org.junit.jupiter.api.Assertions.*
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathPutTest
+   Scenario: Verifies that a valid key and object are added to the object pool correctly.
+   Setup: 
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key = new COSObjectKey(0L, 0);
+     COSBase object = new COSArray();
+   Method calls: 
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions: 
+     assertNotNull(actualKey);
+     assertEquals(key, actualKey);
+
+2. nullObjectTest
+   Scenario: Verifies that passing a null object returns null without adding to the pool.
+   Setup: 
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key = new COSObjectKey(0L, 0);
+     COSBase object = null; // TODO: No construction provided for null object
+   Method calls: 
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions: 
+     assertNull(actualKey);
+
+3. existingObjectTest
+   Scenario: Verifies that adding an object that already exists in the pool with the same key returns null.
+   Setup: 
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key = new COSObjectKey(0L, 0);
+     COSBase object = new COSArray();
+     instance.put(key, object); // Add the object first
+   Method calls: 
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions: 
+     assertNull(actualKey);
+
+=== METHOD UNDER TEST ===
+Signature: public COSObjectKey put(COSObjectKey key, COSBase object)
+
+Implementation:
+{
+        // to avoid to mixup indirect COSInteger objects holding the same value we have to check
+        // if the given key is the same than the key which is stored for the "same" base object wihtin the object pool
+        // the same is always true for COSFloat, COSBoolean and COSName and under certain circumstances for the remainig
+        // types as well
+        if (object == null || (contains(object) && getKey(object).equals(key)))
+        {
+            return null;
+        }
+        COSObjectKey actualKey = key;
+        if (actualKey == null || contains(actualKey))
+        {
+            highestXRefObjectNumber++;
+            actualKey = new COSObjectKey(highestXRefObjectNumber, 0);
+            object.setKey(actualKey);
+        }
+        else
+        {
+            highestXRefObjectNumber = Math.max(key.getNumber(), highestXRefObjectNumber);
+        }
+        keyPool.put(actualKey, object);
+        objectPool.put(object, actualKey);
+        return actualKey;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: COSObjectPool_put_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfwriter.compress
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

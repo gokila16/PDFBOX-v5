@@ -1,0 +1,126 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName
+
+TEST METHODS:
+1. testGetSpaceWidth_HappyPath
+   Scenario: Verifies the correct width of the space character when the font width is already set.
+   Setup: 
+     - COSDictionary dict = new COSDictionary();
+     - dict.setItem(COSName.TO_UNICODE, new COSArray()); // Assuming a valid mapping is set
+     - float expectedWidth = 250f; // Example expected width
+   Method calls: 
+     - float spaceWidth = font.getSpaceWidth();
+   Assertions: 
+     - Assertions.assertEquals(expectedWidth, spaceWidth);
+
+2. testGetSpaceWidth_EncodingFallback
+   Scenario: Verifies the width of the space character when the encoding fallback is used.
+   Setup: 
+     - COSDictionary dict = new COSDictionary();
+     - dict.setItem(COSName.TO_UNICODE, null); // No mapping provided
+   Method calls: 
+     - float spaceWidth = font.getSpaceWidth();
+   Assertions: 
+     - Assertions.assertTrue(spaceWidth > 0, "Space width should be greater than 0");
+
+3. testGetSpaceWidth_ExceptionHandling
+   Scenario: Verifies that the method returns a default value when an exception occurs.
+   Setup: 
+     - COSDictionary dict = new COSDictionary();
+     - dict.setItem(COSName.TO_UNICODE, null); // No mapping provided
+   Method calls: 
+     - float spaceWidth = font.getSpaceWidth();
+   Assertions: 
+     - Assertions.assertEquals(250f, spaceWidth, "Default space width should be 250f on exception");
+
+=== METHOD UNDER TEST ===
+Signature: public float getSpaceWidth()
+
+Implementation:
+{
+        if (Float.compare(fontWidthOfSpace, -1f) == 0)
+        {
+            try
+            {
+                if (toUnicodeCMap != null && dict.containsKey(COSName.TO_UNICODE))
+                {
+                    int spaceMapping = toUnicodeCMap.getSpaceMapping();
+                    if (spaceMapping > -1)
+                    {
+                        fontWidthOfSpace = getWidth(spaceMapping);
+                    }
+                }
+                else
+                {
+                    try
+                    {
+                        // PDFBOX-5920: try with encoding, which gets the correct code
+                        fontWidthOfSpace = getStringWidth(" ");
+                    }
+                    catch (IllegalArgumentException | UnsupportedOperationException ex)
+                    {
+                        // Happens if space is not available in the font
+                        // or if encoding isn't implemented
+                        LOG.debug(ex.getMessage(), ex);
+                    }
+                    if (fontWidthOfSpace <= 0)
+                    {
+                        fontWidthOfSpace = getWidth(32);
+                    }
+                }
+
+                // try to get it from the font itself
+                if (fontWidthOfSpace <= 0)
+                {
+                    fontWidthOfSpace = getWidthFromFont(32);
+                    // use the average font width as fall back
+                    if (fontWidthOfSpace <= 0)
+                    {
+                        fontWidthOfSpace = getAverageFontWidth();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                LOG.error("Can't determine the width of the space character for font " +
+                        getName() + ", assuming 250", e);
+                fontWidthOfSpace = 250f;
+            }
+            if (LOG.isDebugEnabled())
+            {
+                LOG.debug("Space width for font " + getName() + " is " + fontWidthOfSpace);
+            }
+        }
+        return fontWidthOfSpace;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFont_getSpaceWidth_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,318 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[183,41] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[186,57] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[186,27] unreported exception java.io.IOException; must be caught or declared to be thrown
+  exception thrown from implicit call to close() on resource variable 'os'
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[187,21] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[191,40] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure: Compilation failure: 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[183,41] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[186,57] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[186,27] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR]   exception thrown from implicit call to close() on resource variable 'os'
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[187,21] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfparser/PDFObjectStreamParser_parseAllObjects_Test.java:[191,40] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.pdfparser;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Map.Entry;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.RandomAccessRead;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PDFObjectStreamParser_parseAllObjects_Test {
+
+    @Test
+    public void parseAllObjects_happyPath_multipleDistinctObjects() throws IOException, URISyntaxException {
+        // Setup:
+        // COSDictionary dictionary = new COSDictionary(); // Removed: not used correctly
+        COSDocument document = new COSDocument(); // Fixed: Use no-arg constructor for COSDocument
+        byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_simple.bin").toURI()));
+        // RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data); // Removed: no longer directly used
+        COSStream stream = new COSStream(); // Fixed: Create an empty COSStream
+        try (OutputStream os = stream.createOutputStream()) { // Fixed: Write data to the stream
+            os.write(data);
+        }
+        // Set /N and /First for the object stream, as required by PDFObjectStreamParser
+        stream.setInt(COSName.N, 2); // Assuming 2 objects based on assertions
+        stream.setInt(COSName.FIRST, 0); // Assuming first object starts at offset 0
+        PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+
+        // Method calls:
+        Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size()); // Assuming two objects in simple.bin
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0))); // Assuming object number 1, generation 0
+        Assertions.assertTrue(result.get(new COSObjectKey(1, 0)) instanceof COSInteger);
+        Assertions.assertEquals(10, ((COSInteger) result.get(new COSObjectKey(1, 0))).intValue());
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(2, 0))); // Assuming object number 2, generation 0
+        Assertions.assertTrue(result.get(new COSObjectKey(2, 0)) instanceof COSInteger);
+        Assertions.assertEquals(20, ((COSInteger) result.get(new COSObjectKey(2, 0))).intValue());
+    }
+
+    @Test
+    public void parseAllObjects_emptyObjectStream() throws IOException, URISyntaxException {
+        // Setup:
+        // COSDictionary dictionary = new COSDictionary(); // Removed
+        COSDocument document = new COSDocument(); // Fixed
+        byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_empty.bin").toURI()));
+        // RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data); // Removed
+        COSStream stream = new COSStream(); // Fixed
+        try (OutputStream os = stream.createOutputStream()) {
+            os.write(data);
+        }
+        stream.setInt(COSName.N, 0); // Empty stream, 0 objects
+        stream.setInt(COSName.FIRST, 0); // First object offset (irrelevant if N=0)
+        PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+
+        // Method calls:
+        Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    public void parseAllObjects_indexNeeded_skipsMismatchedIndex() throws IOException, URISyntaxException {
+        // Setup:
+        // COSDictionary dictionary = new COSDictionary(); // Removed
+        COSDocument document = new COSDocument(); // Fixed
+        byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_indexed_mismatch.bin").toURI()));
+        // RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data); // Removed
+        COSStream stream = new COSStream(); // Fixed
+        try (OutputStream os = stream.createOutputStream()) {
+            os.write(data);
+        }
+        stream.setInt(COSName.N, 2); // Assuming 2 objects declared, one skipped
+        stream.setInt(COSName.FIRST, 0); // Assuming first object starts at offset 0
+        PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+
+        // Method calls:
+        Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size()); // Assuming one object is valid, one is skipped
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0))); // Assuming object 1 is valid
+        Assertions.assertFalse(result.containsKey(new COSObjectKey(2, 0))); // Assuming object 2 was skipped
+    }
+
+    @Test
+    public void parseAllObjects_indexNeeded_parsesMatchingIndex() throws IOException, URISyntaxException {
+        // Setup:
+        // COSDictionary dictionary = new COSDictionary(); // Removed
+        COSDocument document = new COSDocument(); // Fixed
+        byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_indexed_match.bin").toURI()));
+        // RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data); // Removed
+        COSStream stream = new COSStream(); // Fixed
+        try (OutputStream os = stream.createOutputStream()) {
+            os.write(data);
+        }
+        stream.setInt(COSName.N, 2); // Assuming 2 objects
+        stream.setInt(COSName.FIRST, 0); // Assuming first object starts at offset 0
+        PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+
+        // Method calls:
+        Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size()); // Assuming two objects, both parsed
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0)));
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(2, 0)));
+    }
+
+    @Test
+    public void parseAllObjects_skipsToCorrectObjectOffset() throws IOException, URISyntaxException {
+        // Setup:
+        // COSDictionary dictionary = new COSDictionary(); // Removed
+        COSDocument document = new COSDocument(); // Fixed
+        byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_with_gaps.bin").toURI()));
+        // RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data); // Removed
+        COSStream stream = new COSStream(); // Fixed
+        try (OutputStream os = stream.createOutputStream()) {
+            os.write(data);
+        }
+        stream.setInt(COSName.N, 2); // Assuming 2 objects
+        stream.setInt(COSName.FIRST, 0); // Assuming first object starts at offset 0
+        PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+
+        // Method calls:
+        Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size()); // Assuming two objects, correctly parsed after skips
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0)));
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(2, 0)));
+    }
+
+    @Test
+    public void parseAllObjects_handlesNullParsedObject() throws IOException, URISyntaxException {
+        // Setup:
+        // COSDictionary dictionary = new COSDictionary(); // Removed
+        COSDocument document = new COSDocument(); // Fixed
+        byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_null_object.bin").toURI()));
+        // RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data); // Removed
+        COSStream stream = new COSStream(); // Fixed
+        try (OutputStream os = stream.createOutputStream()) {
+            os.write(data);
+        }
+        stream.setInt(COSName.N, 2); // Assuming 2 objects, one null
+        stream.setInt(COSName.FIRST, 0); // Assuming first object starts at offset 0
+        PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+
+        // Method calls:
+        Map<COSObjectKey, COSBase> result = parser.parseAllObjects();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size()); // Assuming one object is null, one is valid
+        Assertions.assertTrue(result.containsKey(new COSObjectKey(1, 0))); // Assuming object 1 is valid
+        Assertions.assertFalse(result.containsKey(new COSObjectKey(2, 0))); // Assuming object 2 was null
+    }
+
+    @Test
+    public void parseAllObjects_throwsIOException_onCorruptStream() throws URISyntaxException {
+        // Setup:
+        // COSDictionary dictionary = new COSDictionary(); // Removed
+        COSDocument document = new COSDocument(); // Fixed
+        byte[] data = Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("object_stream_corrupt.bin").toURI()));
+        // RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(data); // Removed
+        COSStream stream = new COSStream(); // Fixed
+        try (OutputStream os = stream.createOutputStream()) {
+            os.write(data);
+        }
+        stream.setInt(COSName.N, 1); // Assuming at least one object was intended
+        stream.setInt(COSName.FIRST, 0); // Assuming first object starts at offset 0
+        PDFObjectStreamParser parser = new PDFObjectStreamParser(stream, document);
+
+        // Method calls:
+        Assertions.assertThrows(IOException.class, () -> parser.parseAllObjects());
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public Map<COSObjectKey, COSBase> parseAllObjects() throws IOException
+
+// Implementation:
+{
+        Map<COSObjectKey, COSBase> allObjects = new HashMap<>();
+        try
+        {
+            Map<Integer, Long> objectNumbers = privateReadObjectOffsets();
+            // count the number of object numbers eliminating double entries
+            long numberOfObjNumbers = objectNumbers.values().stream().distinct().count();
+            // the usage of the index should be restricted to cases where more than one
+            // object use the same object number.
+            // there are malformed pdfs in the wild which would lead to false results if
+            // pdfbox always relies on the index if available. In most cases the object number
+            // is sufficient to choose the correct object
+            boolean indexNeeded = objectNumbers.size() > numberOfObjNumbers;
+            long currentPosition = source.getPosition();
+            if (firstObject > 0 && currentPosition < firstObject)
+            {
+                source.skip(firstObject - (int) currentPosition);
+            }
+            int index = 0;
+            for (Entry<Integer, Long> entry : objectNumbers.entrySet())
+            {
+                COSObjectKey objectKey = getObjectKey(entry.getValue(), 0);
+                // skip object if the index doesn't match
+                if (indexNeeded && objectKey.getStreamIndex() > -1
+                        && objectKey.getStreamIndex() != index)
+                {
+                    index++;
+                    continue;
+                }
+                int finalPosition = firstObject + entry.getKey();
+                currentPosition = source.getPosition();
+                if (finalPosition > 0 && currentPosition < finalPosition)
+                {
+                    // jump to the offset of the object to be parsed
+                    source.skip(finalPosition - (int) currentPosition);
+                }
+                COSBase streamObject = parseDirObject();
+                if (streamObject != null)
+                {
+                    streamObject.setDirect(false);
+                }
+                allObjects.put(objectKey, streamObject);
+                index++;
+            }
+        }
+        finally
+        {
+            source.close();
+            document = null;
+        }
+        return allObjects;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFObjectStreamParser_parseAllObjects_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.util.HashMap
+//   import java.util.Map
+//   import java.util.Map.Entry
+//   import java.util.TreeMap
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDocument
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSObjectKey
+//   import org.apache.pdfbox.cos.COSStream
+
+
+Generate the corrected test class now:

@@ -1,0 +1,90 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.util.HashMap
+- org.apache.pdfbox.cos.COSObjectKey
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.lang.Exception
+
+TEST METHODS:
+1. setXRef_happyPath
+   Scenario: Verifies that a valid COSObjectKey and offset are added to the xrefTable.
+   Setup: 
+     XrefTrailerResolver instance = new XrefTrailerResolver();
+     COSObjectKey objKey = new COSObjectKey(0L, 0);
+     long offset = 100L;
+   Method calls: 
+     instance.setXRef(objKey, offset)
+   Assertions: 
+     Assertions.assertTrue(instance.curXrefTrailerObj.xrefTable.containsKey(objKey));
+     Assertions.assertEquals(offset, instance.curXrefTrailerObj.xrefTable.get(objKey));
+
+2. setXRef_entryAlreadyExists
+   Scenario: Verifies that an existing entry in the xrefTable is not overwritten.
+   Setup: 
+     XrefTrailerResolver instance = new XrefTrailerResolver();
+     COSObjectKey objKey = new COSObjectKey(0L, 0);
+     long offset1 = 100L;
+     long offset2 = 200L;
+     instance.setXRef(objKey, offset1); // First entry
+   Method calls: 
+     instance.setXRef(objKey, offset2); // Attempt to overwrite
+   Assertions: 
+     Assertions.assertEquals(offset1, instance.curXrefTrailerObj.xrefTable.get(objKey));
+
+3. setXRef_nullTrailer
+   Scenario: Verifies that a warning is logged and no entry is added when curXrefTrailerObj is null.
+   Setup: 
+     XrefTrailerResolver instance = new XrefTrailerResolver();
+     COSObjectKey objKey = new COSObjectKey(0L, 0);
+     long offset = 100L;
+   Method calls: 
+     instance.setXRef(objKey, offset);
+   Assertions: 
+     Assertions.assertFalse(instance.curXrefTrailerObj.xrefTable.containsKey(objKey));
+
+=== METHOD UNDER TEST ===
+Signature: public void setXRef( COSObjectKey objKey, long offset )
+
+Implementation:
+{
+        if ( curXrefTrailerObj == null )
+        {
+            // should not happen...
+            LOG.warn( "Cannot add XRef entry for '" + objKey.getNumber() + "' because XRef start was not signalled." );
+            return;
+        }
+        // PDFBOX-3506 check before adding to the map, to avoid entries from the table being
+        // overwritten by obsolete entries in hybrid files (/XRefStm entry)
+        if (!curXrefTrailerObj.xrefTable.containsKey(objKey) )
+        {
+            curXrefTrailerObj.xrefTable.put(objKey, offset);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: XrefTrailerResolver_setXRef_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

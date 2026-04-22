@@ -1,0 +1,82 @@
+Here is a JUnit 5 test class named `COSStream_createOutputStream_Test` that tests the `createOutputStream` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class COSStream_createOutputStream_Test {
+
+    private COSStream cosStream;
+
+    @BeforeEach
+    void setUp() {
+        cosStream = new COSStream();
+    }
+
+    @Test
+    void testCreateOutputStreamWithFilters() throws IOException {
+        // Given
+        COSBase filters = new COSArray(); // Assuming COSArray is a valid filter
+        // When
+        OutputStream outputStream = cosStream.createOutputStream(filters);
+        
+        // Then
+        assertNotNull(outputStream, "OutputStream should not be null");
+        assertTrue(outputStream instanceof FilterOutputStream, "OutputStream should be an instance of FilterOutputStream");
+        
+        // Write some data to the stream
+        String testData = "Hello, PDF!";
+        outputStream.write(testData.getBytes());
+        outputStream.close();
+        
+        // Verify that the length is set correctly
+        assertEquals(testData.length(), cosStream.getInt(COSName.LENGTH), "Length should match the number of bytes written");
+    }
+
+    @Test
+    void testCreateOutputStreamWithoutFilters() throws IOException {
+        // When
+        OutputStream outputStream = cosStream.createOutputStream(null);
+        
+        // Then
+        assertNotNull(outputStream, "OutputStream should not be null");
+        assertTrue(outputStream instanceof FilterOutputStream, "OutputStream should be an instance of FilterOutputStream");
+        
+        // Write some data to the stream
+        String testData = "Hello, PDF without filters!";
+        outputStream.write(testData.getBytes());
+        outputStream.close();
+        
+        // Verify that the length is set correctly
+        assertEquals(testData.length(), cosStream.getInt(COSName.LENGTH), "Length should match the number of bytes written");
+    }
+
+    @Test
+    void testCreateOutputStreamThrowsExceptionWhenAlreadyWriting() {
+        // Given
+        cosStream.createOutputStream(null); // Create the first stream
+        
+        // When & Then
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            cosStream.createOutputStream(null); // Attempt to create a second stream
+        });
+        assertEquals("Cannot have more than one open stream writer.", exception.getMessage());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a `COSStream` instance before each test.
+2. **Test Cases**:
+   - `testCreateOutputStreamWithFilters`: Tests the creation of an `OutputStream` with filters, writes data to it, and verifies that the length is set correctly.
+   - `testCreateOutputStreamWithoutFilters`: Tests the creation of an `OutputStream` without filters, writes data, and checks the length.
+   - `testCreateOutputStreamThrowsExceptionWhenAlreadyWriting`: Tests that an `IllegalStateException` is thrown when trying to create a second `OutputStream` while one is already open.
+3. **Assertions**: Each test includes meaningful assertions to verify the expected behavior of the `createOutputStream` method.

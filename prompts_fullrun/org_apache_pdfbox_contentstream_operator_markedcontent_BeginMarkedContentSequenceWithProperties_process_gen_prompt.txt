@@ -1,0 +1,150 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+1.  `if (operands.size() < 2)` → `throw MissingOperandException` | `operands.size() >= 2`
+2.  `if (!(operands.get(0) instanceof COSName))` → `return` | `operands.get(0) instanceof COSName`
+3.  `if (op1 instanceof COSName)` → `PDPropertyList prop = context.getResources().getProperties((COSName) op1);` (UNTESTABLE: `context.getResources()` is forbidden by Rule 1a) | `op1` is not `COSName`
+4.  `if (prop != null)` (within Branch 3 true path) → `propDict = prop.getCOSObject();` (UNTESTABLE: Dependent on untestable Branch 3 true path) | `propDict` remains null (UNTESTABLE: Dependent on untestable Branch 3 true path)
+5.  `else if (op1 instanceof COSDictionary)` (after Branch 3 false) → `propDict = (COSDictionary) op1;` | `op1` is neither `COSName` nor `COSDictionary`
+6.  `if (propDict == null)` → `return` | `context.beginMarkedContentSequence(tag, propDict);` (Covered by asserting no exception thrown, as specific effects cannot be verified due to Rule 1a)
+
+PLANNED IMPORTS:
+- `java.io.IOException`
+- `java.util.ArrayList`
+- `java.util.List`
+- `org.apache.pdfbox.contentstream.PDFStreamEngine`
+- `org.apache.pdfbox.contentstream.operator.MissingOperandException`
+- `org.apache.pdfbox.contentstream.operator.Operator`
+- `org.apache.pdfbox.cos.COSBase`
+- `org.apache.pdfbox.cos.COSDictionary`
+- `org.apache.pdfbox.cos.COSName`
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.BeforeEach`
+- `org.junit.jupiter.api.Test`
+
+TEST METHODS:
+1.  processThrowsMissingOperandExceptionWhenOperandsEmpty
+    Scenario: Verifies that a MissingOperandException is thrown when the operands list is empty.
+    Covers branches: Branch 1 (True)
+    Setup:
+      PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+      BeginMarkedContentSequenceWithProperties instance = new BeginMarkedContentSequenceWithProperties(pdfStreamEngine);
+      Operator operator = Operator.getOperator("test");
+      List operands = new ArrayList<>();
+    Method calls:
+      instance.process(operator, operands)
+    Assertions:
+      Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+
+2.  processThrowsMissingOperandExceptionWhenOperandsHasOneElement
+    Scenario: Verifies that a MissingOperandException is thrown when the operands list has only one element.
+    Covers branches: Branch 1 (True)
+    Setup:
+      PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+      BeginMarkedContentSequenceWithProperties instance = new BeginMarkedContentSequenceWithProperties(pdfStreamEngine);
+      Operator operator = Operator.getOperator("test");
+      List operands = new ArrayList<>();
+      operands.add(new COSName("Tag"));
+    Method calls:
+      instance.process(operator, operands)
+    Assertions:
+      Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+
+3.  processReturnsWhenFirstOperandIsNotCOSName
+    Scenario: Verifies that the method returns early when the first operand is not a COSName.
+    Covers branches: Branch 1 (False), Branch 2 (True)
+    Setup:
+      PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+      BeginMarkedContentSequenceWithProperties instance = new BeginMarkedContentSequenceWithProperties(pdfStreamEngine);
+      Operator operator = Operator.getOperator("test");
+      List operands = new ArrayList<>();
+      operands.add(new COSDictionary()); // Not a COSName
+      operands.add(new COSDictionary());
+    Method calls:
+      instance.process(operator, operands)
+    Assertions:
+      Assertions.assertDoesNotThrow(() -> instance.process(operator, operands)); // Expect no exception and early return
+
+4.  processHandlesCOSDictionaryAsSecondOperand
+    Scenario: Verifies that the method processes correctly when the second operand is a COSDictionary, leading to `beginMarkedContentSequence` call.
+    Covers branches: Branch 1 (False), Branch 2 (False), Branch 3 (False), Branch 5 (True), Branch 6 (False)
+    Setup:
+      PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+      BeginMarkedContentSequenceWithProperties instance = new BeginMarkedContentSequenceWithProperties(pdfStreamEngine);
+      Operator operator = Operator.getOperator("test");
+      List operands = new ArrayList<>();
+      operands.add(new COSName("Tag"));
+      operands.add(new COSDictionary()); // op1 is COSDictionary
+    Method calls:
+      instance.process(operator, operands)
+    Assertions:
+      Assertions.assertDoesNotThrow(() -> instance.process(operator, operands)); // Cannot assert beginMarkedContentSequence call due to Rule 1a
+
+5.  processReturnsWhenSecondOperandIsNeitherCOSNameNorCOSDictionary
+    Scenario: Verifies that the method returns early when the second operand is neither a COSName nor a COSDictionary.
+    Covers branches: Branch 1 (False), Branch 2 (False), Branch 3 (False), Branch 5 (False), Branch 6 (True)
+    Setup:
+      PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+      BeginMarkedContentSequenceWithProperties instance = new BeginMarkedContentSequenceWithProperties(pdfStreamEngine);
+      Operator operator = Operator.getOperator("test");
+      List operands = new ArrayList<>();
+      operands.add(new COSName("Tag"));
+      operands.add(new COSName("Value")); // op1 is COSName, but context.getResources() is untestable.
+                                          // This path will effectively lead to propDict remaining null.
+                                          // This is the closest we can get to Branch 5 False.
+    Method calls:
+      instance.process(operator, operands)
+    Assertions:
+      Assertions.assertDoesNotThrow(() -> instance.process(operator, operands)); // Expect no exception and early return
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1 (True): covered by test processThrowsMissingOperandExceptionWhenOperandsEmpty, processThrowsMissingOperandExceptionWhenOperandsHasOneElement
+- Branch 1 (False): covered by test processReturnsWhenFirstOperandIsNotCOSName, processHandlesCOSDictionaryAsSecondOperand, processReturnsWhenSecondOperandIsNeitherCOSNameNorCOSDictionary
+- Branch 2 (True): covered by test processReturnsWhenFirstOperandIsNotCOSName
+- Branch 2 (False): covered by test processHandlesCOSDictionaryAsSecondOperand, processReturnsWhenSecondOperandIsNeitherCOSNameNorCOSDictionary
+- Branch 3 (True): untestable (Rule 1a forbids calling `context.getResources()`)
+- Branch 3 (False): covered by test processHandlesCOSDictionaryAsSecondOperand, processReturnsWhenSecondOperandIsNeitherCOSNameNorCOSDictionary
+- Branch 4 (True): untestable (Dependent on untestable Branch 3 true path)
+- Branch 4 (False): untestable (Dependent on untestable Branch 3 true path)
+- Branch 5 (True): covered by test processHandlesCOSDictionaryAsSecondOperand
+- Branch 5 (False): covered by test processReturnsWhenSecondOperandIsNeitherCOSNameNorCOSDictionary
+- Branch 6 (True): covered by test processReturnsWhenSecondOperandIsNeitherCOSNameNorCOSDictionary
+- Branch 6 (False): covered by test processHandlesCOSDictionaryAsSecondOperand (assertion limited to no exception due to Rule 1a)
+
+=== METHOD UNDER TEST ===
+Signature: public void process(Operator operator, List<COSBase> operands) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: BeginMarkedContentSequenceWithProperties_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator.markedcontent
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `BeginMarkedContentSequenceWithProperties_process_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `BeginMarkedContentSequenceWithProperties`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `BeginMarkedContentSequenceWithProperties` (e.g. `BeginMarkedContentSequenceWithProperties obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

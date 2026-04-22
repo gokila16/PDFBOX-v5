@@ -1,0 +1,85 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.util.ArrayDeque;
+import java.util.Iterator;
+import java.util.Queue;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.COSObjectable;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PDPageTree_insertBefore_Test {
+
+    @Test
+    public void insertBeforeHappyPath() {
+        PDPage newPage = new PDPage(); // TODO: Initialize with appropriate parameters
+        PDPage nextPage = new PDPage(); // TODO: Initialize with appropriate parameters
+        COSDictionary parentDict = new COSDictionary(); // Simulate a parent dictionary
+        COSArray kids = new COSArray(); // Create a kids array
+        parentDict.setItem(COSName.KIDS, kids); // Set the kids in the parent dictionary
+        nextPage.setCOSObject(parentDict); // Set the parent for nextPage
+        newPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+        kids.add(nextPage.getCOSObject());
+        insertBefore(newPage, nextPage);
+        Assertions.assertEquals(2, kids.size(), "The kids array should contain two pages after insertion.");
+    }
+
+    @Test
+    public void insertBeforeOrphanPage() {
+        PDPage newPage = new PDPage(); // TODO: Initialize with appropriate parameters
+        PDPage nextPage = new PDPage(); // TODO: Initialize with appropriate parameters
+        COSDictionary parentDict = new COSDictionary(); // Simulate a parent dictionary
+        COSArray kids = new COSArray(); // Create a kids array
+        parentDict.setItem(COSName.KIDS, kids); // Set the kids in the parent dictionary
+        nextPage.setCOSObject(parentDict); // Set the parent for nextPage
+        kids.add(nextPage.getCOSObject()); // Add nextPage to kids
+        Assertions.assertThrows(IllegalArgumentException.class, () -> insertBefore(newPage, nextPage), "Expected IllegalArgumentException for orphan page insertion.");
+    }
+
+    @Test
+    public void insertBeforeNullPage() {
+        PDPage nextPage = new PDPage(); // TODO: Initialize with appropriate parameters
+        COSDictionary parentDict = new COSDictionary(); // Simulate a parent dictionary
+        COSArray kids = new COSArray(); // Create a kids array
+        parentDict.setItem(COSName.KIDS, kids); // Set the kids in the parent dictionary
+        nextPage.setCOSObject(parentDict); // Set the parent for nextPage
+        kids.add(nextPage.getCOSObject()); // Add nextPage to kids
+        Assertions.assertThrows(NullPointerException.class, () -> insertBefore(null, nextPage), "Expected NullPointerException for null newPage.");
+    }
+
+    public void insertBefore(PDPage newPage, PDPage nextPage) {
+        COSDictionary nextPageDict = nextPage.getCOSObject();
+        COSDictionary parentDict = nextPageDict.getCOSDictionary(COSName.PARENT, COSName.P);
+        COSArray kids = parentDict.getCOSArray(COSName.KIDS);
+        boolean found = false;
+        for (int i = 0; i < kids.size(); ++i) {
+            COSDictionary pageDict = (COSDictionary) kids.getObject(i);
+            if (pageDict == nextPage.getCOSObject()) {
+                kids.add(i, newPage.getCOSObject());
+                newPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            throw new IllegalArgumentException("attempted to insert before orphan page");
+        }
+        increaseParents(parentDict);
+    }
+
+    private void increaseParents(COSDictionary parentDict) {
+        // Implementation of increaseParents method
+    }
+}

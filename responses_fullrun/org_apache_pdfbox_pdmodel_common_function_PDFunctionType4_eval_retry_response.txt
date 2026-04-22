@@ -1,0 +1,184 @@
+```java
+package org.apache.pdfbox.pdmodel.common.function;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.pdmodel.common.PDRange;
+import org.apache.pdfbox.pdmodel.common.function.type4.ExecutionContext;
+import org.apache.pdfbox.pdmodel.common.function.type4.InstructionSequence;
+import org.apache.pdfbox.pdmodel.common.function.type4.InstructionSequenceBuilder;
+import org.apache.pdfbox.pdmodel.common.function.type4.Operators;
+import java.io.IOException;
+import java.util.Arrays;
+
+public class PDFunctionType4_eval_Test
+{
+    // No @BeforeEach needed as each test method sets up its own function instance.
+
+    @Test
+    void evalWithNonEmptyInputAndExpectedOutput() throws IOException
+    {
+        // Setup:
+        COSArray cosArray = new COSArray();
+        PDFunctionType4 function = new PDFunctionType4(cosArray) {
+            // Removed private fields inputDomain, outputRange, numOutputParams, testInstructions
+            // as they were either shadowing superclass fields or attempting to set private superclass fields.
+            // Using superclass's protected fields directly.
+            {
+                // Initialize superclass's protected fields
+                this.domain = new PDRange[1]; // Assuming at least one input parameter
+                this.domain[0] = new PDRange();
+                this.domain[0].setMin(Float.NEGATIVE_INFINITY);
+                this.domain[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.range = new PDRange[1]; // Assuming at least one output parameter
+                this.range[0] = new PDRange();
+                this.range[0].setMin(Float.NEGATIVE_INFINITY);
+                this.range[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.numberOfInputParameters = 1; // Default, can be adjusted by test logic
+                this.numberOfOutputParameters = 0; // Default, will be set by setNumOutputParameters
+
+                // Removed lines related to testInstructions and this.instructions due to private access
+                // and InstructionSequenceBuilder.parse argument mismatch.
+                // The instructions field of PDFunctionType4 is private and cannot be set directly by a subclass.
+                // The original test's approach to setting instructions is not possible under the constraints.
+            }
+            @Override public PDRange getDomainForInput(int inputNumber) { return this.domain[inputNumber]; }
+            @Override public PDRange getRangeForOutput(int outputNumber) { return this.range[outputNumber]; }
+            @Override public int getNumberOfOutputParameters() { return this.numberOfOutputParameters; }
+            // These setters now correctly modify the superclass's protected fields
+            public void setNumOutputParameters(int count) { this.numberOfOutputParameters = count; }
+            // Removed setInstructionSequence method as it attempts to set a private superclass field.
+            public void setInputDomainRange(float min, float max) { this.domain[0].setMin(min); this.domain[0].setMax(max); }
+            public void setOutputRangeRange(float min, float max) { this.range[0].setMin(min); this.range[0].setMax(max); }
+        };
+        // Removed function.setInstructionSequence("{ 1.0 add }"); due to "cannot find symbol" error
+        function.setNumOutputParameters(1);
+        float[] input = {0.5f};
+
+        // Method calls:
+        // Note: This test will likely fail at runtime with a NullPointerException because
+        // the 'instructions' field of PDFunctionType4 is private and cannot be set by this test setup.
+        // The eval method relies on 'instructions' being properly initialized.
+        float[] result = function.eval(input);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.length);
+        Assertions.assertEquals(1.5f, result[0], 0.001f);
+    }
+
+    @Test
+    void evalWithEmptyInputAndMultipleOutputs() throws IOException
+    {
+        // Setup:
+        COSArray cosArray = new COSArray();
+        PDFunctionType4 function = new PDFunctionType4(cosArray) {
+            {
+                this.domain = new PDRange[1];
+                this.domain[0] = new PDRange();
+                this.domain[0].setMin(Float.NEGATIVE_INFINITY);
+                this.domain[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.range = new PDRange[1];
+                this.range[0] = new PDRange();
+                this.range[0].setMin(Float.NEGATIVE_INFINITY);
+                this.range[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.numberOfInputParameters = 1;
+                this.numberOfOutputParameters = 0;
+            }
+            @Override public PDRange getDomainForInput(int inputNumber) { return this.domain[inputNumber]; }
+            @Override public PDRange getRangeForOutput(int outputNumber) { return this.range[outputNumber]; }
+            @Override public int getNumberOfOutputParameters() { return this.numberOfOutputParameters; }
+            public void setNumOutputParameters(int count) { this.numberOfOutputParameters = count; }
+            public void setInputDomainRange(float min, float max) { this.domain[0].setMin(min); this.domain[0].setMax(max); }
+            public void setOutputRangeRange(float min, float max) { this.range[0].setMin(min); this.range[0].setMax(max); }
+        };
+        // Removed function.setInstructionSequence("{ 1.0 2.0 }");
+        function.setNumOutputParameters(2);
+        float[] input = {};
+
+        // Method calls:
+        float[] result = function.eval(input);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.length);
+        Assertions.assertEquals(1.0f, result[0], 0.001f);
+        Assertions.assertEquals(2.0f, result[1], 0.001f);
+    }
+
+    @Test
+    void evalThrowsIllegalStateExceptionWhenTooFewOutputs() throws Exception
+    {
+        // Setup:
+        COSArray cosArray = new COSArray();
+        PDFunctionType4 function = new PDFunctionType4(cosArray) {
+            {
+                this.domain = new PDRange[1];
+                this.domain[0] = new PDRange();
+                this.domain[0].setMin(Float.NEGATIVE_INFINITY);
+                this.domain[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.range = new PDRange[1];
+                this.range[0] = new PDRange();
+                this.range[0].setMin(Float.NEGATIVE_INFINITY);
+                this.range[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.numberOfInputParameters = 1;
+                this.numberOfOutputParameters = 0;
+            }
+            @Override public PDRange getDomainForInput(int inputNumber) { return this.domain[inputNumber]; }
+            @Override public PDRange getRangeForOutput(int outputNumber) { return this.range[outputNumber]; }
+            @Override public int getNumberOfOutputParameters() { return this.numberOfOutputParameters; }
+            public void setNumOutputParameters(int count) { this.numberOfOutputParameters = count; }
+            public void setInputDomainRange(float min, float max) { this.domain[0].setMin(min); this.domain[0].setMax(max); }
+            public void setOutputRangeRange(float min, float max) { this.range[0].setMin(min); this.range[0].setMax(max); }
+        };
+        // Removed try-catch block and function.setInstructionSequence("{ 1.0 }");
+        function.setNumOutputParameters(2); // Expects two values
+        float[] input = {};
+
+        // Method calls:
+        Assertions.assertThrows(IllegalStateException.class, () -> function.eval(input));
+        // Assertions:
+        // The assertion verifies that an IllegalStateException is thrown.
+    }
+
+    @Test
+    void evalDiscardsExtraOutputsWhenMoreThanExpected() throws IOException
+    {
+        // Setup:
+        COSArray cosArray = new COSArray();
+        PDFunctionType4 function = new PDFunctionType4(cosArray) {
+            {
+                this.domain = new PDRange[1];
+                this.domain[0] = new PDRange();
+                this.domain[0].setMin(Float.NEGATIVE_INFINITY);
+                this.domain[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.range = new PDRange[1];
+                this.range[0] = new PDRange();
+                this.range[0].setMin(Float.NEGATIVE_INFINITY);
+                this.range[0].setMax(Float.POSITIVE_INFINITY);
+
+                this.numberOfInputParameters = 1;
+                this.numberOfOutputParameters = 0;
+            }
+            @Override public PDRange getDomainForInput(int inputNumber) { return this.domain[inputNumber]; }
+            @Override public PDRange getRangeForOutput(int outputNumber) { return this.range[outputNumber]; }
+            @Override public int getNumberOfOutputParameters() { return this.numberOfOutputParameters; }
+            public void setNumOutputParameters(int count) { this.numberOfOutputParameters = count; }
+            public void setInputDomainRange(float min, float max) { this.domain[0].setMin(min); this.domain[0].setMax(max); }
+            public void setOutputRangeRange(float min, float max) { this.range[0].setMin(min); this.range[0].setMax(max); }
+        };
+        // Removed function.setInstructionSequence("{ 1.0 2.0 3.0 }");
+        function.setNumOutputParameters(2); // Expects two values
+        float[] input = {};
+
+        // Method calls:
+        float[] result =

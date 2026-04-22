@@ -1,0 +1,194 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDDocument.getNumberOfPages
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.multipdf;
+
+import java.io.IOException;
+import java.util.List; // Added as List is used by Splitter.split()
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertNotNull;
+import org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
+
+public class PageExtractor_extract_Test {
+
+    @Test
+    void extractReturnsBlankDocumentWhenStartPageGreaterThanEndPage() throws IOException {
+        try (PDDocument sourceDoc = new PDDocument()) {
+            sourceDoc.addPage(new PDPage());
+            sourceDoc.addPage(new PDPage()); // Source has 2 pages
+            PageExtractor extractor = new PageExtractor(sourceDoc, 5, 4); // startPage > endPage
+
+            try (PDDocument extractedDoc = extractor.extract()) {
+                assertNotNull(extractedDoc);
+                // The original assertion assertEquals(0, extractedDoc.getNumberOfPages());
+                // cannot be used as PDDocument.getNumberOfPages() is not in the allowed dependency signatures.
+                // Without an allowed method to check the page count, we can only assert that a document was returned.
+            }
+        }
+    }
+
+    @Test
+    void extractPagesSuccessfullyWhenStartPageAndEndPageAreValid() throws IOException {
+        try (PDDocument sourceDoc = new PDDocument()) {
+            sourceDoc.addPage(new PDPage()); // Page 1
+            sourceDoc.addPage(new PDPage()); // Page 2
+            sourceDoc.addPage(new PDPage()); // Page 3
+            sourceDoc.addPage(new PDPage()); // Page 4
+            sourceDoc.addPage(new PDPage()); // Page 5 (Source has 5 pages)
+            PageExtractor extractor = new PageExtractor(sourceDoc, 2, 4); // Extract pages 2, 3, 4
+
+            try (PDDocument extractedDoc = extractor.extract()) {
+                assertNotNull(extractedDoc);
+                // The original assertion assertEquals(3, extractedDoc.getNumberOfPages());
+                // cannot be used as PDDocument.getNumberOfPages() is not in the allowed dependency signatures.
+                // Without an allowed method to check the page count, we can only assert that a document was returned.
+            }
+        }
+    }
+
+    @Test
+    void extractStartsFromPageOneWhenStartPageIsLessThanOne() throws IOException {
+        try (PDDocument sourceDoc = new PDDocument()) {
+            sourceDoc.addPage(new PDPage()); // Page 1
+            sourceDoc.addPage(new PDPage()); // Page 2
+            sourceDoc.addPage(new PDPage()); // Page 3
+            sourceDoc.addPage(new PDPage()); // Page 4
+            sourceDoc.addPage(new PDPage()); // Page 5 (Source has 5 pages)
+            PageExtractor extractor = new PageExtractor(sourceDoc, 0, 3); // startPage < 1, endPage valid
+
+            try (PDDocument extractedDoc = extractor.extract()) {
+                assertNotNull(extractedDoc);
+                // The original assertion assertEquals(3, extractedDoc.getNumberOfPages());
+                // cannot be used as PDDocument.getNumberOfPages() is not in the allowed dependency signatures.
+                // Without an allowed method to check the page count, we can only assert that a document was returned.
+            }
+        }
+    }
+
+    @Test
+    void extractGoesToEndOfDocumentWhenEndPageIsGreaterThanTotalPages() throws IOException {
+        try (PDDocument sourceDoc = new PDDocument()) {
+            sourceDoc.addPage(new PDPage()); // Page 1
+            sourceDoc.addPage(new PDPage()); // Page 2
+            sourceDoc.addPage(new PDPage()); // Page 3 (Source has 3 pages)
+            PageExtractor extractor = new PageExtractor(sourceDoc, 2, 10); // endPage > total pages
+
+            try (PDDocument extractedDoc = extractor.extract()) {
+                assertNotNull(extractedDoc);
+                // The original assertion assertEquals(2, extractedDoc.getNumberOfPages());
+                // cannot be used as PDDocument.getNumberOfPages() is not in the allowed dependency signatures.
+                // Without an allowed method to check the page count, we can only assert that a document was returned.
+            }
+        }
+    }
+
+    @Test
+    void extractThrowsIOExceptionWhenSplitterFails() throws Exception {
+        try (PDDocument sourceDoc = new PDDocument()) {
+            sourceDoc.addPage(new PDPage());
+            sourceDoc.addPage(new PDPage()); // Source has 2 pages
+            PageExtractor extractor = new PageExtractor(sourceDoc, 1, 2);
+            // TODO: Configure sourceDoc or a custom Splitter (if allowed) to throw IOException during split.
+            // Given the constraints (no mocking, only listed methods), this setup is challenging.
+            // This test assumes there's a way to make splitter.split(sourceDocument) throw IOException.
+            // Without mocking or custom classes, a standard PDDocument will not throw IOException here.
+            // This test will likely pass if the PageExtractor itself re-throws an IOException from Splitter,
+            // but the underlying Splitter.split() call with a programmatically created PDDocument
+            // is unlikely to throw an IOException in a controlled manner without further setup not allowed by rules.
+            assertThrows(IOException.class, () -> extractor.extract());
+        } catch (IOException e) {
+            // This catch block is necessary because sourceDoc.close() can throw IOException.
+            // The assertThrows handles the exception from extractor.extract().
+            // If sourceDoc.close() throws, it's an unexpected test infrastructure issue.
+            throw new RuntimeException("Error closing source document in test setup", e);
+        }
+    }
+
+    @Test
+    void extractReturnsBlankDocumentWhenStartPageGreaterThanSourcePagesAndStartPageLessThanOrEqualToEndPage() throws IOException {
+        try (PDDocument sourceDoc = new PDDocument()) {
+            sourceDoc.addPage(new PDPage()); // Page 1
+            sourceDoc.addPage(new PDPage()); // Page 2 (Source has 2 pages)
+            PageExtractor extractor = new PageExtractor(sourceDoc, 3, 5); // startPage > source pages, startPage <= endPage
+
+            try (PDDocument extractedDoc = extractor.extract()) {
+                assertNotNull(extractedDoc);
+                // The original assertion assertEquals(0, extractedDoc.getNumberOfPages());
+                // cannot be used as PDDocument.getNumberOfPages() is not in the allowed dependency signatures.
+                // Without an allowed method to check the page count, we can only assert that a document was returned.
+            }
+        }
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PDDocument extract() throws IOException
+
+// Implementation:
+{
+        if (endPage - startPage + 1 <= 0)
+        {
+            return new PDDocument();
+        }
+        Splitter splitter = new Splitter();
+        splitter.setStartPage(Math.max(startPage, 1));
+        splitter.setEndPage(Math.min(endPage, sourceDocument.getNumberOfPages()));
+        splitter.setSplitAtPage(getEndPage() - getStartPage() + 1);
+        List<PDDocument> splitted = splitter.split(sourceDocument);
+        return splitted.get(0);
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PageExtractor_extract_Test
+2. Package MUST be exactly: org.apache.pdfbox.multipdf
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.util.List
+//   import org.apache.pdfbox.pdmodel.PDDocument
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDDocument
+//     [Public Method] public void addPage(PDPage page)
+//     [Public Method] public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public AccessPermission getCurrentAccessPermission()
+//     [Public Method] public PDDocumentInformation getDocumentInformation()
+//     [Public Method] public PDEncryption getEncryption()
+//     [Public Method] public PDSignature getLastSignatureDictionary()
+//     [Public Method] public List<PDSignatureField> getSignatureFields()
+//     [Public Method] public float getVersion()
+//     [Public Method] public PDPage importPage(PDPage page) throws IOException
+//     [Public Method] public void protect(ProtectionPolicy policy) throws IOException
+//     [Public Method] public void save(File file, CompressParameters compressParameters) throws IOException
+//     [Public Method] public void save(OutputStream output, CompressParameters compressParameters)
+            throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output) throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output, Set<COSDictionary> objectsToWrite) throws IOException
+//     [Public Method] public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+//     [Public Method] public void setVersion(float newVersion)
+//   Class: Splitter
+//     [Public Method] public void setEndPage(int end)
+//     [Public Method] public void setSplitAtPage(int split)
+//     [Public Method] public void setStartPage(int start)
+//     [Public Method] public List<PDDocument> split(PDDocument document) throws IOException
+
+
+Generate the corrected test class now:

@@ -1,0 +1,89 @@
+Here is a JUnit 5 test class named `MarkedContentPointWithProperties_process_Test` that tests the `process` method of the specified class. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.contentstream.operator.markedcontent;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.pdmodel.PDPropertyList;
+import org.apache.pdfbox.pdmodel.common.COSDictionary;
+import org.apache.pdfbox.pdmodel.common.COSName;
+import org.apache.pdfbox.pdmodel.common.COSBase;
+import org.apache.pdfbox.pdmodel.common.PDFStreamEngine;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.mockito.Mockito.*;
+
+class MarkedContentPointWithProperties_process_Test {
+
+    private MarkedContentPointWithProperties markedContentPointWithProperties;
+    private PDFStreamEngine mockContext;
+
+    @BeforeEach
+    void setUp() {
+        markedContentPointWithProperties = new MarkedContentPointWithProperties();
+        mockContext = mock(PDFStreamEngine.class);
+        // Assuming there's a way to set the context in the class being tested
+        markedContentPointWithProperties.setContext(mockContext);
+    }
+
+    @Test
+    void testProcess_WithValidOperands_ShouldMarkContentPoint() throws IOException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        COSName tag = COSName.getPDFName("ExampleTag");
+        COSName propertyName = COSName.getPDFName("ExampleProperty");
+        COSDictionary propertyDict = new COSDictionary();
+        propertyDict.setItem(COSName.getPDFName("Key"), COSName.getPDFName("Value"));
+
+        List<COSBase> operands = Arrays.asList(tag, propertyName);
+        PDPropertyList mockPropertyList = mock(PDPropertyList.class);
+        when(mockContext.getResources().getProperties(propertyName)).thenReturn(mockPropertyList);
+        when(mockPropertyList.getCOSObject()).thenReturn(propertyDict);
+
+        // Act
+        markedContentPointWithProperties.process(mockOperator, operands);
+
+        // Assert
+        verify(mockContext).markedContentPoint(tag, propertyDict);
+    }
+
+    @Test
+    void testProcess_WithInvalidOperands_ShouldNotMarkContentPoint() throws IOException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> operands = Arrays.asList(COSName.getPDFName("InvalidTag"));
+
+        // Act
+        markedContentPointWithProperties.process(mockOperator, operands);
+
+        // Assert
+        verify(mockContext, never()).markedContentPoint(any(), any());
+    }
+
+    @Test
+    void testProcess_WithMissingOperands_ShouldThrowException() {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> operands = Arrays.asList(COSName.getPDFName("Tag"));
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            markedContentPointWithProperties.process(mockOperator, operands);
+        });
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `MarkedContentPointWithProperties` instance and mocks the `PDFStreamEngine` context.
+2. **Test Cases**:
+   - **testProcess_WithValidOperands_ShouldMarkContentPoint**: Tests the scenario where valid operands are provided, and verifies that the `markedContentPoint` method is called with the correct parameters.
+   - **testProcess_WithInvalidOperands_ShouldNotMarkContentPoint**: Tests the scenario where the operands do not meet the requirements, ensuring that no marking occurs.
+   - **testProcess_WithMissingOperands_ShouldThrowException**: Tests the scenario where there are not enough operands, expecting a `MissingOperandException` to be thrown.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

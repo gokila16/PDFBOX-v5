@@ -1,0 +1,203 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDAnnotationInk.setRectangle
+  - PDAnnotationInk.setColor
+  - PDAnnotationInk.getColor
+  - PDRectangle.getLowerLeftX
+  - PDRectangle.getUpperRightX
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationInk;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDInkAppearanceHandler_generateNormalAppearance_Test {
+
+    @Test
+    public void generateNormalAppearance_happyPath() throws IOException {
+        PDAnnotationInk ink = new PDAnnotationInk();
+        PDColor color = new PDColor(new float[]{0, 0, 0}); // Black color
+        ink.setInkList(new float[][]{{10, 10}, {20, 20}, {30, 30}});
+        PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+        ink.setRectangle(rect);
+        PDInkAppearanceHandler instance = new PDInkAppearanceHandler(ink);
+        
+        instance.generateNormalAppearance();
+        
+        Assertions.assertNotNull(rect); // Ensure rectangle is updated
+    }
+
+    @Test
+    public void generateNormalAppearance_noColor() throws Exception {
+        PDAnnotationInk ink = new PDAnnotationInk();
+        ink.setColor(null); // No color
+        PDInkAppearanceHandler instance = new PDInkAppearanceHandler(ink);
+        
+        Assertions.assertThrows(NullPointerException.class, () -> ink.getColor().getComponents()); // Ensure it throws NPE when accessing components
+    }
+
+    @Test
+    public void generateNormalAppearance_emptyInkList() throws IOException {
+        PDAnnotationInk ink = new PDAnnotationInk();
+        PDColor color = new PDColor(new float[]{0, 0, 0}); // Black color
+        ink.setColor(color);
+        ink.setInkList(new float[][]{}); // Empty ink list
+        PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+        ink.setRectangle(rect);
+        PDInkAppearanceHandler instance = new PDInkAppearanceHandler(ink);
+        
+        instance.generateNormalAppearance();
+        
+        Assertions.assertEquals(0, rect.getLowerLeftX()); // Ensure rectangle remains unchanged
+        Assertions.assertEquals(100, rect.getUpperRightX()); // Ensure rectangle remains unchanged
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void generateNormalAppearance()
+
+// Implementation:
+{
+        PDAnnotationInk ink = (PDAnnotationInk) getAnnotation();
+        PDColor color = ink.getColor();
+        if (color == null || color.getComponents().length == 0)
+        {
+            return;
+        }
+        // PDF spec does not mention /Border for ink annotations, but it is used if /BS is not available
+        AnnotationBorder ab = AnnotationBorder.getAnnotationBorder(ink, ink.getBorderStyle());
+        if (Float.compare(ab.width, 0) == 0)
+        {
+            return;
+        }
+
+        // Adjust rectangle even if not empty
+        // file from PDF.js issue 13447
+        //TODO in a class structure this should be overridable
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = Float.MIN_VALUE;
+        float maxY = Float.MIN_VALUE;
+        for (float[] pathArray : ink.getInkList())
+        {
+            int nPoints = pathArray.length / 2;
+            for (int i = 0; i < nPoints; ++i)
+            {
+                float x = pathArray[i * 2];
+                float y = pathArray[i * 2 + 1];
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+        PDRectangle rect = ink.getRectangle();
+        if (rect == null)
+        {
+            return;
+        }
+        rect.setLowerLeftX(Math.min(minX - ab.width * 2, rect.getLowerLeftX()));
+        rect.setLowerLeftY(Math.min(minY - ab.width * 2, rect.getLowerLeftY()));
+        rect.setUpperRightX(Math.max(maxX + ab.width * 2, rect.getUpperRightX()));
+        rect.setUpperRightY(Math.max(maxY + ab.width * 2, rect.getUpperRightY()));
+        ink.setRectangle(rect);
+
+        try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream())
+        {
+            setOpacity(cs, ink.getConstantOpacity());
+
+            cs.setStrokingColor(color);
+            if (ab.dashArray != null)
+            {
+                cs.setLineDashPattern(ab.dashArray, 0);
+            }
+            cs.setLineWidth(ab.width);
+
+            for (float[] pathArray : ink.getInkList())
+            {
+                int nPoints = pathArray.length / 2;
+
+                // "When drawn, the points shall be connected by straight lines or curves
+                // in an implementation-dependent way" - we do lines.
+                for (int i = 0; i < nPoints; ++i)
+                {
+                    float x = pathArray[i * 2];
+                    float y = pathArray[i * 2 + 1];
+
+                    if (i == 0)
+                    {
+                        cs.moveTo(x, y);
+                    }
+                    else
+                    {
+                        cs.lineTo(x, y);
+                    }
+                }
+                cs.stroke();
+            }
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDInkAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationInk
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDAnnotationInk
+//     [Public Method] public void constructAppearances(PDDocument document)
+//     [Public Method] public float[][] getInkList()
+//     [Public Method] public void setInkList(float[][] inkList)
+//   Class: PDAppearanceContentStream
+//     [Public Method] public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException
+//     [Public Method] public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs,
+                                               COSArray border) throws IOException
+//     [Public Method] public void setLineWidthOnDemand(float lineWidth) throws IOException
+//     [Public Method] public void setNonStrokingColor(float[] components) throws IOException
+//     [Public Method] public boolean setNonStrokingColorOnDemand(PDColor color) throws IOException
+//     [Public Method] public void setStrokingColor(float[] components) throws IOException
+//     [Public Method] public boolean setStrokingColorOnDemand(PDColor color) throws IOException
+//   Class: PDColor
+//     [Public Method] public float[] getComponents()
+//     [Public Method] public COSArray toCOSArray()
+//     [Public Method] public int toRGB() throws IOException
+//   Class: PDRectangle
+//     [Public Method] public boolean contains( float x, float y )
+//     [Public Method] public PDRectangle createRetranslatedRectangle()
+//     [Public Method] public GeneralPath toGeneralPath()
+//     [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

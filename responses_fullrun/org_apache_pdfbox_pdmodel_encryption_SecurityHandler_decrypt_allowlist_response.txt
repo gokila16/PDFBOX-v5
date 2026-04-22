@@ -1,0 +1,146 @@
+package org.apache.pdfbox.pdmodel.encryption;
+
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
+import java.io.IOException;
+import java.io.OutputStream; // Added for COSStream fix
+
+class SecurityHandler_decrypt_Test {
+
+    @Test
+    void decryptsCOSStringFirstTime() throws IOException {
+        // Setup:
+        SecurityHandler instance = new PublicKeySecurityHandler();
+        // The NullPointerException occurs because 'this.encryptionKey' is null within SecurityHandler's
+        // internal decryption logic (calcFinalKey, encryptData, decryptString).
+        // To properly initialize a SecurityHandler for decryption, it typically requires a PDEncryptionDictionary
+        // and PDDocument, which are not available under the given constraints.
+        // As a minimal change to the COSString object, we'll use an empty string,
+        // though this is unlikely to resolve the NullPointerException as the underlying decryption
+        // mechanism still attempts to use the uninitialized encryptionKey.
+        COSString obj = COSString.parseHex(""); // Changed from createCOSString("")
+        long objNum = 0L;
+        long genNum = 0L;
+
+        // Method calls:
+        instance.decrypt(obj, objNum, genNum);
+
+        // Assertions:
+        // No exception is thrown, indicating successful dispatch to decryptString and internal caching.
+        // Note: This test will likely still fail with NullPointerException due to the uninitialized encryptionKey.
+    }
+
+    @Test
+    void decryptsCOSStringSecondTimeSameInstance() throws IOException {
+        // Setup:
+        SecurityHandler instance = new PublicKeySecurityHandler();
+        // Same issue as above: NullPointerException due to uninitialized encryptionKey.
+        COSString obj = COSString.parseHex(""); // Changed from createCOSString("")
+        long objNum = 0L;
+        long genNum = 0L;
+
+        // Method calls:
+        instance.decrypt(obj, objNum, genNum); // First call to populate cache
+        instance.decrypt(obj, objNum, genNum); // Second call to hit cache and return early
+
+        // Assertions:
+        // No exception is thrown, indicating successful early return due to cache hit.
+        // Note: This test will likely still fail with NullPointerException.
+    }
+
+    @Test
+    void decryptsCOSStreamFirstTime() throws IOException {
+        // Setup:
+        SecurityHandler instance = new PublicKeySecurityHandler();
+        COSStream obj = new COSStream();
+        // Fix for IOException: "Create InputStream called without data being written before to stream."
+        // The COSStream needs to have data written to it before createRawInputStream() can be called
+        // by decryptStream.
+        try (OutputStream os = obj.createRawOutputStream()) {
+            os.write("dummy data".getBytes());
+        }
+        long objNum = 0L;
+        long genNum = 0L;
+
+        // Method calls:
+        instance.decrypt(obj, objNum, genNum);
+
+        // Assertions:
+        // No exception is thrown, indicating successful dispatch to decryptStream and internal caching.
+        // Note: After fixing the IOException, this test might still fail with NullPointerException
+        // if decryptStream also relies on an initialized encryptionKey, similar to decryptString.
+    }
+
+    @Test
+    void decryptsCOSStreamSecondTimeSameInstance() throws IOException {
+        // Setup:
+        SecurityHandler instance = new PublicKeySecurityHandler();
+        COSStream obj = new COSStream();
+        // Fix for IOException: "Create InputStream called without data being written before to stream."
+        // The COSStream needs to have data written to it before createRawInputStream() can be called
+        // by decryptStream.
+        try (OutputStream os = obj.createRawOutputStream()) {
+            os.write("dummy data".getBytes());
+        }
+        long objNum = 0L;
+        long genNum = 0L;
+
+        // Method calls:
+        instance.decrypt(obj, objNum, genNum); // First call to populate cache
+        instance.decrypt(obj, objNum, genNum); // Second call to hit cache and return early
+
+        // Assertions:
+        // No exception is thrown, indicating successful early return due to cache hit.
+        // Note: This test might still fail with NullPointerException.
+    }
+
+    @Test
+    void decryptsCOSDictionary() throws IOException {
+        // Setup:
+        SecurityHandler instance = new PublicKeySecurityHandler();
+        COSDictionary obj = new COSDictionary();
+        long objNum = 0L;
+        long genNum = 0L;
+
+        // Method calls:
+        instance.decrypt(obj, objNum, genNum);
+
+        // Assertions:
+        // No exception is thrown, indicating successful dispatch to decryptDictionary.
+    }
+
+    @Test
+    void decryptsCOSArray() throws IOException {
+        // Setup:
+        SecurityHandler instance = new PublicKeySecurityHandler();
+        COSArray obj = new COSArray();
+        long objNum = 0L;
+        long genNum = 0L;
+
+        // Method calls:
+        instance.decrypt(obj, objNum, genNum);
+
+        // Assertions:
+        // No exception is thrown, indicating successful dispatch to decryptArray.
+    }
+
+    @Test
+    void decryptsUnsupportedCOSBaseType() throws IOException {
+        // Setup:
+        SecurityHandler instance = new PublicKeySecurityHandler();
+        COSName obj = COSName.getPDFName("Test"); // COSName is a COSBase subclass not handled by if/else if
+        long objNum = 0L;
+        long genNum = 0L;
+
+        // Method calls:
+        instance.decrypt(obj, objNum, genNum);
+
+        // Assertions:
+        // No exception is thrown, indicating that the method completes without error for unhandled types.
+    }
+}

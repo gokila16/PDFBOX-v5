@@ -1,0 +1,46 @@
+package org.apache.pdfbox.text;
+
+import java.io.IOException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions.*;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.util.Matrix;
+import org.apache.pdfbox.text.PDFTextStripper;
+
+public class LegacyPDFStreamEngine_processPage_Test {
+
+    @Test
+    void processPage_cropBoxLowerLeftIsZero_setsTranslateMatrixToNull() throws IOException {
+        PDFTextStripper stripper = new PDFTextStripper();
+        PDPage page = new PDPage();
+        PDRectangle cropBox = new PDRectangle(0, 0, 612, 792);
+        page.setCropBox(cropBox);
+        page.setRotation(0);
+
+        stripper.processPage(page);
+
+        assertEquals(0, stripper.pageRotation);
+        assertSame(cropBox, stripper.pageSize);
+        assertNull(stripper.translateMatrix);
+    }
+
+    @Test
+    void processPage_cropBoxLowerLeftIsNotZero_setsTranslateMatrixToTranslation() throws IOException {
+        PDFTextStripper stripper = new PDFTextStripper();
+        PDPage page = new PDPage();
+        float lowerLeftX = 10.0f;
+        float lowerLeftY = 20.0f;
+        PDRectangle cropBox = new PDRectangle(lowerLeftX, lowerLeftY, 602, 772);
+        page.setCropBox(cropBox);
+        page.setRotation(90);
+
+        stripper.processPage(page);
+
+        assertEquals(90, stripper.pageRotation);
+        assertSame(cropBox, stripper.pageSize);
+        assertNotNull(stripper.translateMatrix);
+        assertEquals(-lowerLeftX, stripper.translateMatrix.getValues()[2][0], 0.001f);
+        assertEquals(-lowerLeftY, stripper.translateMatrix.getValues()[2][1], 0.001f);
+    }
+}

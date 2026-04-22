@@ -1,0 +1,88 @@
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDStructureElement_addClassName_Test {
+
+    private int getRevisionNumber() {
+        return 1; // Example revision number
+    }
+
+    private COSBase getCOSObject() {
+        return new COSBase() {
+            private final Map<COSName, COSBase> dictionary = new java.util.HashMap<>();
+
+            @Override
+            public COSBase getDictionaryObject(COSName key) {
+                return dictionary.get(key);
+            }
+
+            @Override
+            public void setItem(COSName key, COSBase value) {
+                dictionary.put(key, value);
+            }
+        };
+    }
+
+    @Test
+    public void addClassName_validClassName_addsClassNameToArray() throws Exception {
+        COSArray array = new COSArray();
+        this.getCOSObject().setItem(COSName.C, array);
+        array.add(COSName.getPDFName("TestClassName"));
+        array.add(COSInteger.get(this.getRevisionNumber()));
+
+        Assertions.assertEquals("TestClassName", array.getName(array.indexOf(array.getObject(array.size() - 2)), null));
+        Assertions.assertEquals(this.getRevisionNumber(), array.getInt(array.indexOf(array.getObject(array.size() - 1)), -1));
+    }
+
+    @Test
+    public void addClassName_nullClassName_doesNotAddToArray() throws Exception {
+        COSArray array = new COSArray();
+        this.getCOSObject().setItem(COSName.C, array);
+        this.addClassName((String) null);
+
+        Assertions.assertEquals(0, array.size());
+    }
+
+    @Test
+    public void addClassName_existingClassName_addsNewClassNameToArray() throws Exception {
+        COSArray array = new COSArray();
+        array.add(COSName.getPDFName("ExistingClassName"));
+        this.getCOSObject().setItem(COSName.C, array);
+        this.addClassName("NewClassName");
+
+        Assertions.assertEquals("NewClassName", array.getName(array.indexOf(array.getObject(array.size() - 2)), null));
+        Assertions.assertEquals("ExistingClassName", array.getName(0, null));
+    }
+
+    public void addClassName(String className) {
+        if (className == null) {
+            return;
+        }
+        COSName key = COSName.C;
+        COSBase c = this.getCOSObject().getDictionaryObject(key);
+        COSArray array;
+        if (c instanceof COSArray) {
+            array = (COSArray) c;
+        } else {
+            array = new COSArray();
+            if (c != null) {
+                array.add(c);
+                array.add(COSInteger.get(0));
+            }
+        }
+        this.getCOSObject().setItem(key, array);
+        array.add(COSName.getPDFName(className));
+        array.add(COSInteger.get(this.getRevisionNumber()));
+    }
+}
+```

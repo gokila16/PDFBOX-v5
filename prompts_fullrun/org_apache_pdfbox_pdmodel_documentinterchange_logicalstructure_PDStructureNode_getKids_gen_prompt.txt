@@ -1,0 +1,219 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (k instanceof COSArray)` → `k` is a `COSArray` | `k` is not a `COSArray`
+Branch 2: `for (COSBase kid : (COSArray) k)` → Loop executes (array not empty) | Loop does not execute (array empty)
+Branch 3: `if (kidObject != null)` (inside `for` loop) → `kidObject` is not `null` | `kidObject` is `null`
+Branch 4: `if (kidObject != null)` (inside `else` block) → `kidObject` is not `null` | `kidObject` is `null`
+
+PLANNED IMPORTS:
+- import java.util.ArrayList
+- import java.util.HashMap
+- import java.util.List
+- import java.util.Map
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. getKids_cosArrayWithMultipleValidKids_returnsListOfObjects
+   Scenario: Verifies that when the 'K' entry is a COSArray containing multiple COSBase objects, and `createObject` successfully converts all of them to non-null objects, the method returns a list of these converted objects.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     Define a static nested class `TestablePDStructureElement` extending `PDStructureElement`. This class will override `getCOSObject()` to return a controlled `COSDictionary` and `createObject(COSBase)` to return predefined objects based on the input `COSBase`.
+     ```java
+     static class TestablePDStructureElement extends PDStructureElement {
+         private COSDictionary mockDictionary;
+         private Map<COSBase, Object> createObjectReturns = new HashMap<>();
+
+         public TestablePDStructureElement(String type, COSDictionary dictionary) {
+             super(type, dictionary);
+             this.mockDictionary = dictionary;
+         }
+
+         @Override
+         public COSDictionary getCOSObject() {
+             return mockDictionary;
+         }
+
+         @Override
+         protected Object createObject(COSBase cosBase) {
+             return createObjectReturns.get(cosBase);
+         }
+
+         public void setCreateObjectReturn(COSBase cosBase, Object object) {
+             createObjectReturns.put(cosBase, object);
+         }
+     }
+     ```
+     COSDictionary dictionary = new COSDictionary();
+     COSArray cosArray = new COSArray();
+     COSInteger kid1COS = new COSInteger(1);
+     COSInteger kid2COS = new COSInteger(2);
+     cosArray.add(kid1COS);
+     cosArray.add(kid2COS);
+     COSDictionary.put(dictionary, COSName.K, cosArray);
+     PDStructureNode instance = new TestablePDStructureElement("Div", dictionary);
+     TestablePDStructureElement testableInstance = (TestablePDStructureElement) instance;
+     Object kid1Object = new Object();
+     Object kid2Object = new Object();
+     testableInstance.setCreateObjectReturn(kid1COS, kid1Object);
+     testableInstance.setCreateObjectReturn(kid2COS, kid2Object);
+     List<Object> expectedKids = new ArrayList<>();
+     expectedKids.add(kid1Object);
+     expectedKids.add(kid2Object);
+   Method calls:
+     List<Object> actualKids = instance.getKids();
+   Assertions:
+     Assertions.assertNotNull(actualKids);
+     Assertions.assertEquals(2, actualKids.size());
+     Assertions.assertTrue(actualKids.contains(kid1Object));
+     Assertions.assertTrue(actualKids.contains(kid2Object));
+     Assertions.assertEquals(expectedKids, actualKids);
+
+2. getKids_emptyCosArray_returnsEmptyList
+   Scenario: Verifies that when the 'K' entry is an empty COSArray, the method returns an empty list.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSArray cosArray = new COSArray();
+     COSDictionary.put(dictionary, COSName.K, cosArray);
+     PDStructureNode instance = new TestablePDStructureElement("Div", dictionary);
+   Method calls:
+     List<Object> actualKids = instance.getKids();
+   Assertions:
+     Assertions.assertNotNull(actualKids);
+     Assertions.assertTrue(actualKids.isEmpty());
+
+3. getKids_cosArrayWithSomeNullKids_returnsListOfNonNullObjects
+   Scenario: Verifies that when the 'K' entry is a COSArray, and `createObject` returns null for some elements, only the non-null converted objects are included in the returned list.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSArray cosArray = new COSArray();
+     COSInteger kid1COS = new COSInteger(1);
+     COSInteger kid2COS = new COSInteger(2);
+     COSInteger kid3COS = new COSInteger(3);
+     cosArray.add(kid1COS);
+     cosArray.add(kid2COS);
+     cosArray.add(kid3COS);
+     COSDictionary.put(dictionary, COSName.K, cosArray);
+     PDStructureNode instance = new TestablePDStructureElement("Div", dictionary);
+     TestablePDStructureElement testableInstance = (TestablePDStructureElement) instance;
+     Object kid1Object = new Object();
+     // kid2COS will map to null
+     Object kid3Object = new Object();
+     testableInstance.setCreateObjectReturn(kid1COS, kid1Object);
+     testableInstance.setCreateObjectReturn(kid2COS, (Object) null); // Explicitly set to null
+     testableInstance.setCreateObjectReturn(kid3COS, kid3Object);
+     List<Object> expectedKids = new ArrayList<>();
+     expectedKids.add(kid1Object);
+     expectedKids.add(kid3Object);
+   Method calls:
+     List<Object> actualKids = instance.getKids();
+   Assertions:
+     Assertions.assertNotNull(actualKids);
+     Assertions.assertEquals(2, actualKids.size());
+     Assertions.assertTrue(actualKids.contains(kid1Object));
+     Assertions.assertFalse(actualKids.contains(null));
+     Assertions.assertTrue(actualKids.contains(kid3Object));
+     Assertions.assertEquals(expectedKids, actualKids);
+
+4. getKids_singleCosBaseKid_returnsListOfOneObject
+   Scenario: Verifies that when the 'K' entry is a single COSBase object (not an array), and `createObject` successfully converts it to a non-null object, the method returns a list containing that single object.
+   Covers branches: Branch 1, Branch 4
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSInteger kidCOS = new COSInteger(10);
+     COSDictionary.put(dictionary, COSName.K, kidCOS);
+     PDStructureNode instance = new TestablePDStructureElement("Div", dictionary);
+     TestablePDStructureElement testableInstance = (TestablePDStructureElement) instance;
+     Object kidObject = new Object();
+     testableInstance.setCreateObjectReturn(kidCOS, kidObject);
+     List<Object> expectedKids = new ArrayList<>();
+     expectedKids.add(kidObject);
+   Method calls:
+     List<Object> actualKids = instance.getKids();
+   Assertions:
+     Assertions.assertNotNull(actualKids);
+     Assertions.assertEquals(1, actualKids.size());
+     Assertions.assertEquals(kidObject, actualKids.get(0));
+     Assertions.assertEquals(expectedKids, actualKids);
+
+5. getKids_singleCosBaseKidReturnsNull_returnsEmptyList
+   Scenario: Verifies that when the 'K' entry is a single COSBase object, but `createObject` returns null for it, the method returns an empty list.
+   Covers branches: Branch 1, Branch 4
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSInteger kidCOS = new COSInteger(20);
+     COSDictionary.put(dictionary, COSName.K, kidCOS);
+     PDStructureNode instance = new TestablePDStructureElement("Div", dictionary);
+     TestablePDStructureElement testableInstance = (TestablePDStructureElement) instance;
+     testableInstance.setCreateObjectReturn(kidCOS, (Object) null); // Explicitly set to null
+   Method calls:
+     List<Object> actualKids = instance.getKids();
+   Assertions:
+     Assertions.assertNotNull(actualKids);
+     Assertions.assertTrue(actualKids.isEmpty());
+
+6. getKids_kEntryIsNull_returnsEmptyList
+   Scenario: Verifies that when the 'K' entry in the dictionary is null, the method returns an empty list.
+   Covers branches: Branch 1, Branch 4
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSDictionary.put(dictionary, COSName.K, (COSBase) null); // K entry is null
+     PDStructureNode instance = new TestablePDStructureElement("Div", dictionary);
+     // createObject(null) will implicitly return null if not explicitly mapped, covering Branch 4
+   Method calls:
+     List<Object> actualKids = instance.getKids();
+   Assertions:
+     Assertions.assertNotNull(actualKids);
+     Assertions.assertTrue(actualKids.isEmpty());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getKids_cosArrayWithMultipleValidKids_returnsListOfObjects, getKids_emptyCosArray_returnsEmptyList, getKids_cosArrayWithSomeNullKids_returnsListOfNonNullObjects, getKids_singleCosBaseKid_returnsListOfOneObject, getKids_singleCosBaseKidReturnsNull_returnsEmptyList, getKids_kEntryIsNull_returnsEmptyList
+- Branch 2: covered by test getKids_cosArrayWithMultipleValidKids_returnsListOfObjects, getKids_emptyCosArray_returnsEmptyList, getKids_cosArrayWithSomeNullKids_returnsListOfNonNullObjects
+- Branch 3: covered by test getKids_cosArrayWithMultipleValidKids_returnsListOfObjects, getKids_cosArrayWithSomeNullKids_returnsListOfNonNullObjects
+- Branch 4: covered by test getKids_singleCosBaseKid_returnsListOfOneObject, getKids_singleCosBaseKidReturnsNull_returnsEmptyList, getKids_kEntryIsNull_returnsEmptyList
+
+=== METHOD UNDER TEST ===
+Signature: public List<Object> getKids()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDStructureNode_getKids_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDStructureNode_getKids_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDStructureNode`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDStructureNode` (e.g. `PDStructureNode obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

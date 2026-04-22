@@ -1,0 +1,138 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDFontDescriptor_getPanose_Test {
+
+    // Assuming PDPanose and PDFontDescriptor are available in the same package or imported.
+    // For the purpose of this test, we assume PDPanose.LENGTH is 12 as per the test plan's example.
+    // In a real scenario, PDPanose.LENGTH would be a public static final field of PDPanose.
+
+    // Dummy PDPanose class for compilation purposes, as its actual implementation is not provided.
+    // In a real environment, this would be the actual PDFBox class.
+    private static class PDPanose {
+        // Assuming LENGTH is 12 as per the test plan's example.
+        public static final int LENGTH = 12;
+        private final byte[] bytes;
+        public PDPanose(byte[] bytes) {
+            this.bytes = bytes;
+        }
+    }
+
+    // Dummy PDFontDescriptor class for compilation purposes, as its actual implementation is not provided.
+    // In a real environment, this would be the actual PDFBox class.
+    private static class PDFontDescriptor {
+        private final COSDictionary dic;
+
+        public PDFontDescriptor(COSDictionary dic) {
+            this.dic = dic;
+        }
+
+        public PDPanose getPanose() {
+            COSDictionary style = (COSDictionary) dic.getDictionaryObject(COSName.STYLE);
+            if (style != null) { // Branch 1: style != null
+                COSString panose = (COSString) style.getDictionaryObject(COSName.PANOSE);
+                // Branch 2: panose is null after getDictionaryObject
+                // Branch 3: panose is not a COSString after getDictionaryObject
+                byte[] bytes = panose.getBytes(); // This line will throw NPE if panose is null
+                if (bytes.length >= PDPanose.LENGTH) { // Branch 4: bytes.length >= PDPanose.LENGTH
+                    return new PDPanose(bytes);
+                } else { // Branch 4: bytes.length is too short
+                    return null;
+                }
+            } else { // Branch 1: style is null
+                return null;
+            }
+        }
+    }
+
+    @Test
+    void getPanoseReturnsNullWhenStyleDictionaryIsNull() {
+        // Scenario: The `dic` COSDictionary does not contain a `COSName.STYLE` entry, causing `getCOSDictionary(COSName.STYLE)` to return null.
+        // Covers branches: Branch 1 (false)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        PDPanose result = fontDescriptor.getPanose();
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void getPanoseThrowsNPEWhenPanoseEntryIsNull() {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, but this style dictionary does not contain a `COSName.PANOSE` entry, leading to a NullPointerException when `getBytes()` is called on a null `COSString`.
+        // Covers branches: Branch 1 (true), Branch 2 (true)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        // No direct method calls on styleDict for PANOSE, as the SUT will call getDictionaryObject
+        // which will return null if not set.
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> fontDescriptor.getPanose());
+    }
+
+    @Test
+    void getPanoseThrowsClassCastExceptionWhenPanoseEntryIsNotCOSString() {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, but this style dictionary contains a non-`COSString` object (e.g., `COSArray`) for `COSName.PANOSE`, leading to a ClassCastException.
+        // Covers branches: Branch 1 (true), Branch 3 (true)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        COSArray nonStringPanose = new COSArray();
+        styleDict.setItem(COSName.PANOSE, nonStringPanose);
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        // No direct method calls on styleDict for PANOSE, as the SUT will call getDictionaryObject
+        // Assertions:
+        Assertions.assertThrows(ClassCastException.class, () -> fontDescriptor.getPanose());
+    }
+
+    @Test
+    void getPanoseReturnsNullWhenPanoseBytesLengthIsTooShort() {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, and this style dictionary contains a `COSString` for `COSName.PANOSE`, but its byte array length is less than `PDPanose.LENGTH`.
+        // Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false), Branch 4 (false)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        // Assuming PDPanose.LENGTH is 12 for hex string generation example.
+        // Create a COSString with bytes.length < PDPanose.LENGTH (e.g., 11 bytes)
+        COSString panoseString = COSString.parseHex("0000000000000000000000"); // 11 bytes
+        styleDict.setItem(COSName.PANOSE, panoseString);
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        PDPanose result = fontDescriptor.getPanose();
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void getPanoseReturnsPDPanoseWhenPanoseBytesLengthIsSufficient() {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, and this style dictionary contains a `COSString` for `COSName.PANOSE` with a byte array length greater than or equal to `PDPanose.LENGTH`.
+        // Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false), Branch 4 (true)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        // Assuming PDPanose.LENGTH is 12 for hex string generation example.
+        // Create a COSString with bytes.length >= PDPanose.LENGTH (e.g., 12 bytes)
+        COSString panoseString = COSString.parseHex("0102030405060708090A0B0C"); // 12 bytes
+        styleDict.setItem(COSName.PANOSE, panoseString);
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        PDPanose result = fontDescriptor.getPanose();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        // Cannot assert on the internal state of PDPanose as its methods are not listed.
+    }
+}

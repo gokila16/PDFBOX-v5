@@ -1,0 +1,145 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Color
+- java.awt.Graphics2D
+- java.awt.image.BufferedImage
+- java.io.IOException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. renderImage_happyPath
+   Scenario: Verifies that a valid page is rendered correctly as an image.
+   Setup: PDFRenderer instance = new PDFRenderer(/* PDDocument */null); int pageIndex = 0; float scale = 1.0f; ImageType imageType = ImageType.values()[0]; RenderDestination destination = RenderDestination.values()[0];
+   Method calls: BufferedImage image = instance.renderImage(pageIndex, scale, imageType, destination);
+   Assertions: Assertions.assertNotNull(image);
+
+2. renderImage_maxSizeExceeded
+   Scenario: Verifies that an IOException is thrown when the maximum image size is exceeded.
+   Setup: PDFRenderer instance = new PDFRenderer(/* PDDocument */null); int pageIndex = 0; float scale = 10000.0f; ImageType imageType = ImageType.values()[0]; RenderDestination destination = RenderDestination.values()[0];
+   Method calls: Assertions.assertThrows(IOException.class, () -> instance.renderImage(pageIndex, scale, imageType, destination));
+   Assertions: Assertions.assertThrows(IOException.class, () -> instance.renderImage(pageIndex, scale, imageType, destination));
+
+3. renderImage_invalidPageIndex
+   Scenario: Verifies that a NullPointerException is thrown when a null PDDocument is passed.
+   Setup: PDFRenderer instance = new PDFRenderer(/* PDDocument */null); int pageIndex = -1; float scale = 1.0f; ImageType imageType = ImageType.values()[0]; RenderDestination destination = RenderDestination.values()[0];
+   Method calls: Assertions.assertThrows(NullPointerException.class, () -> instance.renderImage(pageIndex, scale, imageType, destination));
+   Assertions: Assertions.assertThrows(NullPointerException.class, () -> instance.renderImage(pageIndex, scale, imageType, destination));
+
+=== METHOD UNDER TEST ===
+Signature: public BufferedImage renderImage(int pageIndex, float scale, ImageType imageType, RenderDestination destination)
+            throws IOException
+
+Implementation:
+{
+        PDPage page = pageTree.get(pageIndex);
+
+        PDRectangle cropBox = page.getCropBox();
+        float widthPt = cropBox.getWidth();
+        float heightPt = cropBox.getHeight();
+
+        // PDFBOX-4306 avoid single blank pixel line on the right or on the bottom
+        int widthPx = (int) Math.max(Math.floor(widthPt * scale), 1);
+        int heightPx = (int) Math.max(Math.floor(heightPt * scale), 1);
+
+        // PDFBOX-4518 the maximum size (w*h) of a buffered image is limited to Integer.MAX_VALUE
+        if ((long) widthPx * (long) heightPx > Integer.MAX_VALUE)
+        {
+            throw new IOException("Maximum size of image exceeded (w * h * scale ^ 2) = "//
+                    + widthPt + " * " + heightPt + " * " + scale + " ^ 2 > " + Integer.MAX_VALUE);
+        }
+
+        int rotationAngle = page.getRotation();
+
+        int bimType;
+        if (imageType != ImageType.ARGB && hasBlendMode(page))
+        {
+            // PDFBOX-4095: if the PDF has blending on the top level, draw on transparent background
+            // Inspired from PDF.js: if a PDF page uses any blend modes other than Normal,
+            // PDF.js renders everything on a fully transparent RGBA canvas.
+            // Finally when the page has been rendered, PDF.js draws the RGBA canvas on a white canvas.
+            bimType = BufferedImage.TYPE_INT_ARGB;
+        }
+        else
+        {
+            bimType = imageType.toBufferedImageType();
+        }
+
+        // swap width and height
+        BufferedImage image;
+        if (rotationAngle == 90 || rotationAngle == 270)
+        {
+            image = new BufferedImage(heightPx, widthPx, bimType);
+        }
+        else
+        {
+            image = new BufferedImage(widthPx, heightPx, bimType);
+        }
+
+        pageImage = image;
+
+        // use a transparent background if the image type supports alpha
+        Graphics2D g = image.createGraphics();
+        if (image.getType() == BufferedImage.TYPE_INT_ARGB)
+        {
+            g.setBackground(new Color(0, 0, 0, 0));
+        }
+        else
+        {
+            g.setBackground(Color.WHITE);
+        }
+        g.clearRect(0, 0, image.getWidth(), image.getHeight());
+
+        transform(g, page.getRotation(), cropBox, scale, scale);
+
+        // the end-user may provide a custom PageDrawer
+        RenderingHints actualRenderingHints =
+                renderingHints == null ? createDefaultRenderingHints(g) : renderingHints;
+        PageDrawerParameters parameters =
+                new PageDrawerParameters(this, page, subsamplingAllowed, destination,
+                        actualRenderingHints, imageDownscalingOptimizationThreshold);
+        PageDrawer drawer = createPageDrawer(parameters);
+        drawer.drawPage(g, cropBox);
+
+        g.dispose();
+
+        if (image.getType() != imageType.toBufferedImageType())
+        {
+            // PDFBOX-4095: draw temporary transparent image on white background
+            BufferedImage newImage =
+                    new BufferedImage(image.getWidth(), image.getHeight(), imageType.toBufferedImageType());
+            Graphics2D dstGraphics = newImage.createGraphics();
+            dstGraphics.setBackground(Color.WHITE);
+            dstGraphics.clearRect(0, 0, image.getWidth(), image.getHeight());
+            dstGraphics.drawImage(image, 0, 0, null);
+            dstGraphics.dispose();
+            image = newImage;
+        }
+
+        return image;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFRenderer_renderImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.rendering
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

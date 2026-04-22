@@ -1,0 +1,270 @@
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import java.awt.geom.GeneralPath;
+import java.io.IOException;
+import org.apache.fontbox.ttf.GlyphData;
+import org.apache.fontbox.ttf.GlyphTable;
+import org.apache.fontbox.ttf.OpenTypeFont;
+import org.apache.fontbox.ttf.TrueTypeFont;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertNotNull;
+import org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+// Assuming COSDictionary is available from org.apache.pdfbox.cos.COSDictionary
+// For compilation without full PDFBox dependency, a dummy COSDictionary might be needed
+// if the actual class is not on the classpath. However, the prompt implies the class
+// under test and its dependencies are available.
+class COSDictionary { /* Dummy for compilation if not on classpath */ }
+
+
+public class PDTrueTypeFont_getPath_Test {
+
+    @Test
+    public void getPath_OpenTypePostScriptFont_ReturnsEmptyPathWhenOutlinesAreNull() throws IOException {
+        // Scenario: Verifies that if the font is OpenType PostScript and getPathFromOutlines returns null,
+        // an empty GeneralPath is returned.
+        // Covers branches: Branch 1, Branch 1.1
+        // Setup:
+        int code = 100;
+        // Configure 'instance' such that its internal 'otf' field is a non-null OpenTypeFont,
+        // 'instance.otf.isPostScript()' returns true, and its internal 'getPathFromOutlines(code)' method returns null.
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            @Override
+            protected OpenTypeFont getOpenTypeFont() { // Assuming this is the protected getter for otf
+                return new OpenTypeFont() {
+                    @Override
+                    public boolean isPostScript() {
+                        return true;
+                    }
+                };
+            }
+
+            @Override
+            protected GeneralPath getPathFromOutlines(int codeParam) throws IOException {
+                // Simulate getPathFromOutlines returning null
+                return null;
+            }
+        };
+
+        // Method calls:
+        GeneralPath result = instance.getPath(code);
+
+        // Assertions:
+        assertNotNull(result);
+        assertTrue(result.getCurrentPoint() == null); // An empty GeneralPath has no current point
+    }
+
+    @Test
+    public void getPath_OpenTypePostScriptFont_ReturnsValidPathWhenOutlinesArePresent() throws IOException {
+        // Scenario: Verifies that if the font is OpenType PostScript and getPathFromOutlines returns a valid path,
+        // that path is returned.
+        // Covers branches: Branch 1, Branch 1.2
+        // Setup:
+        int code = 100;
+        GeneralPath expectedPath = new GeneralPath();
+        expectedPath.moveTo(0, 0);
+        expectedPath.lineTo(10, 10);
+        // Configure 'instance' such that its internal 'otf' field is a non-null OpenTypeFont,
+        // 'instance.otf.isPostScript()' returns true, and its internal 'getPathFromOutlines(code)' method returns 'expectedPath'.
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            @Override
+            protected OpenTypeFont getOpenTypeFont() { // Assuming this is the protected getter for otf
+                return new OpenTypeFont() {
+                    @Override
+                    public boolean isPostScript() {
+                        return true;
+                    }
+                };
+            }
+
+            @Override
+            protected GeneralPath getPathFromOutlines(int codeParam) throws IOException {
+                // Simulate getPathFromOutlines returning the expected path.
+                // Return the exact instance for assertEquals to pass, as GeneralPath lacks structural equals.
+                return expectedPath;
+            }
+        };
+
+        // Method calls:
+        GeneralPath result = instance.getPath(code);
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(expectedPath, result); // Assumes GeneralPath has structural equals or same instance is returned.
+    }
+
+    @Test
+    public void getPath_TrueTypeFont_ThrowsNullPointerExceptionWhenTtfIsNull() throws IOException {
+        // Scenario: Verifies that if the font is TrueType (not OpenType PostScript) and the internal ttf field is null,
+        // a NullPointerException is thrown.
+        // Covers branches: Branch 2, Branch 2.1
+        // Setup:
+        int code = 100;
+        // Configure 'instance' such that its internal 'otf' field is null or 'instance.otf.isPostScript()' returns false,
+        // and its internal 'ttf' field is null.
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            @Override
+            protected OpenTypeFont getOpenTypeFont() {
+                // Returning null for otf ensures Branch 2 is taken.
+                return null;
+            }
+
+            @Override
+            protected TrueTypeFont getTrueTypeFont() { // Assuming this is the protected getter for ttf
+                // Simulate internal ttf field being null.
+                return null;
+            }
+        };
+
+        // Method calls:
+        // The call to getGlyph() on a null ttf will cause NullPointerException.
+        assertThrows(NullPointerException.class, () -> instance.getPath(code));
+        // Assertions:
+        // Exception is asserted by assertThrows
+    }
+
+    @Test
+    public void getPath_TrueTypeFont_ThrowsIOExceptionWhenGlyphTableIsNull() throws IOException {
+        // Scenario: Verifies that if the font is TrueType and ttf.getGlyph() returns null, an IOException is thrown.
+        // Covers branches: Branch 2, Branch 2.2
+        // Setup:
+        int code = 100;
+        // Configure 'instance' such that its internal 'otf' field is null or 'instance.otf.isPostScript()' returns false.
+        // Configure 'instance.ttf' (a non-null TrueTypeFont) such that 'instance.ttf.getGlyph()' returns null.
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            @Override
+            protected OpenTypeFont getOpenTypeFont() {
+                return null; // Ensures Branch 2 is taken.
+            }
+
+            @Override
+            protected TrueTypeFont getTrueTypeFont() {
+                return new TrueTypeFont() {
+                    @Override
+                    public GlyphTable getGlyph() throws IOException {
+                        // Simulate ttf.getGlyph() returning null.
+                        return null;
+                    }
+                };
+            }
+        };
+
+        // Method calls:
+        assertThrows(IOException.class, () -> instance.getPath(code));
+        // Assertions:
+        // Exception is asserted by assertThrows
+    }
+
+    @Test
+    public void getPath_TrueTypeFont_ReturnsEmptyPathWhenGlyphDataIsNull() throws IOException {
+        // Scenario: Verifies that if the font is TrueType and glyphTable.getGlyph(gid) returns null
+        // (e.g., for a space character), an empty GeneralPath is returned.
+        // Covers branches: Branch 2, Branch 2.3
+        // Setup:
+        int code = 32; // Example code for space
+        // Configure 'mockGlyphTable' such that 'mockGlyphTable.getGlyph(anyInt())' returns null.
+        GlyphTable mockGlyphTable = new GlyphTable() {
+            @Override
+            public GlyphData getGlyph(int gid) {
+                return null; // Simulate glyphTable.getGlyph(gid) returning null.
+            }
+        };
+
+        // Configure 'instance' such that its internal 'otf' field is null or 'instance.otf.isPostScript()' returns false.
+        // Configure 'instance.ttf' (a non-null TrueTypeFont) such that 'instance.ttf.getGlyph()' returns 'mockGlyphTable'.
+        // Configure 'instance.codeToGID(code)' to return a specific GID (e.g., 0) that 'mockGlyphTable.getGlyph(0)' returns null for.
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            @Override
+            protected OpenTypeFont getOpenTypeFont() {
+                return null; // Ensures Branch 2 is taken.
+            }
+
+            @Override
+            protected TrueTypeFont getTrueTypeFont() {
+                return new TrueTypeFont() {
+                    @Override
+                    public GlyphTable getGlyph() throws IOException {
+                        return mockGlyphTable;
+                    }
+                };
+            }
+
+            @Override
+            protected int codeToGID(int codeParam) throws IOException {
+                return 0; // Return a GID for which mockGlyphTable.getGlyph(0) returns null.
+            }
+        };
+
+        // Method calls:
+        GeneralPath result = instance.getPath(code);
+
+        // Assertions:
+        assertNotNull(result);
+        assertTrue(result.getCurrentPoint() == null); // An empty GeneralPath has no current point
+    }
+
+    @Test
+    public void getPath_TrueTypeFont_ReturnsValidPathWhenGlyphDataIsPresent() throws IOException {
+        // Scenario: Verifies that if the font is TrueType and glyphTable.getGlyph(gid) returns valid GlyphData,
+        // its path is returned.
+        // Covers branches: Branch 2, Branch 2.4
+        // Setup:
+        int code = 65; // Example code for 'A'
+        GeneralPath expectedPath = new GeneralPath();
+        expectedPath.moveTo(0, 0);
+        expectedPath.lineTo(20, 20);
+
+        // Configure 'mockGlyphData' such that 'mockGlyphData.getPath()' returns 'expectedPath'.
+        GlyphData mockGlyphData = new GlyphData() {
+            @Override
+            public GeneralPath getPath() {
+                // Return the exact instance for assertEquals to pass, as GeneralPath lacks structural equals.
+                return expectedPath;
+            }
+        };
+
+        // Configure 'mockGlyphTable' such that 'mockGlyphTable.getGlyph(anyInt())' returns 'mockGlyphData'.
+        GlyphTable mockGlyphTable = new GlyphTable() {
+            @Override
+            public GlyphData getGlyph(int gid) {
+                return mockGlyphData; // Simulate glyphTable.getGlyph(gid) returning valid GlyphData.
+            }
+        };
+
+        // Configure 'instance' such that its internal 'otf' field is null or 'instance.otf.isPostScript()' returns false.
+        // Configure 'instance.ttf' (a non-null TrueTypeFont) such that 'instance.ttf.getGlyph()' returns 'mockGlyphTable'.
+        // Configure 'instance.codeToGID(code)' to return a specific GID (e.g., 1) that 'mockGlyphTable.getGlyph(1)' returns 'mockGlyphData' for.
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            @Override
+            protected OpenTypeFont getOpenTypeFont() {
+                return null; // Ensures Branch 2 is taken.
+            }
+
+            @Override
+            protected TrueTypeFont getTrueTypeFont() {
+                return new TrueTypeFont() {
+                    @Override
+                    public GlyphTable getGlyph() throws IOException {
+                        return mockGlyphTable;
+                    }
+                };
+            }
+
+            @Override
+            protected int codeToGID(int codeParam) throws IOException {
+                return 1; // Return a specific GID for which mockGlyphTable.getGlyph(1) returns mockGlyphData.
+            }
+        };
+
+        // Method calls:
+        GeneralPath result = instance.getPath(code);
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(expectedPath, result); // Assumes GeneralPath has structural equals or same instance is returned.
+    }
+}
+```

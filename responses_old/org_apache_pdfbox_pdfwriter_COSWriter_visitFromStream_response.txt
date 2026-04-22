@@ -1,0 +1,92 @@
+Here is a JUnit 5 test class named `COSWriter_visitFromStream_Test` that tests the `visitFromStream` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdfwriter;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdfwriter.COSWriter;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler;
+import org.apache.pdfbox.util.IOUtils;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+class COSWriter_visitFromStream_Test {
+
+    private COSWriter cosWriter;
+    private PDDocument pdDocument;
+    private ByteArrayOutputStream outputStream;
+    private COSStream mockCOSStream;
+
+    @BeforeEach
+    void setUp() {
+        pdDocument = mock(PDDocument.class);
+        outputStream = new ByteArrayOutputStream();
+        cosWriter = new COSWriter(pdDocument, outputStream);
+        mockCOSStream = mock(COSStream.class);
+    }
+
+    @Test
+    void testVisitFromStream_withData() throws IOException {
+        // Arrange
+        byte[] streamData = "Hello, PDF!".getBytes();
+        when(mockCOSStream.hasData()).thenReturn(true);
+        when(mockCOSStream.createRawInputStream()).thenReturn(IOUtils.toInputStream(new String(streamData)));
+
+        // Act
+        cosWriter.visitFromStream(mockCOSStream);
+
+        // Assert
+        byte[] expectedOutput = "stream\r\nHello, PDF!\r\nendstream\n".getBytes();
+        assertArrayEquals(expectedOutput, outputStream.toByteArray());
+    }
+
+    @Test
+    void testVisitFromStream_withoutData() throws IOException {
+        // Arrange
+        when(mockCOSStream.hasData()).thenReturn(false);
+
+        // Act
+        cosWriter.visitFromStream(mockCOSStream);
+
+        // Assert
+        byte[] expectedOutput = "stream\r\nendstream\n".getBytes();
+        assertArrayEquals(expectedOutput, outputStream.toByteArray());
+    }
+
+    @Test
+    void testVisitFromStream_withEncryption() throws IOException {
+        // Arrange
+        when(mockCOSStream.hasData()).thenReturn(true);
+        when(mockCOSStream.createRawInputStream()).thenReturn(IOUtils.toInputStream("Encrypted Data"));
+        StandardSecurityHandler securityHandler = mock(StandardSecurityHandler.class);
+        when(pdDocument.getEncryption().getSecurityHandler()).thenReturn(securityHandler);
+
+        // Act
+        cosWriter.visitFromStream(mockCOSStream);
+
+        // Assert
+        // Verify that the encryption method was called
+        verify(securityHandler).encryptStream(mockCOSStream, anyInt(), anyInt());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the necessary objects before each test. It mocks the `PDDocument` and `COSStream` classes to control their behavior during the tests.
+
+2. **Test Cases**:
+   - **testVisitFromStream_withData**: Tests the method when the `COSStream` has data. It verifies that the output matches the expected byte array, which includes the stream data.
+   - **testVisitFromStream_withoutData**: Tests the method when the `COSStream` does not have data. It checks that the output is as expected without any stream data.
+   - **testVisitFromStream_withEncryption**: Tests the method's behavior when encryption is involved. It verifies that the encryption method is called on the security handler.
+
+3. **Assertions**: The tests use `assertArrayEquals` to compare the actual output with the expected output, ensuring that the method behaves correctly under different scenarios.
+
+This test class is standalone and can be compiled and run using a JUnit 5 compatible environment.

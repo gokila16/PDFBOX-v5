@@ -1,0 +1,92 @@
+Here is a JUnit 5 test class named `PDResources_getProperties_Test` that tests the `getProperties` method. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDResources_getProperties_Test {
+
+    private PDResources pdResources;
+    private PDPropertyList propertyList;
+    private COSName propertyName;
+    private COSObject mockIndirect;
+    private Cache mockCache;
+
+    @BeforeEach
+    void setUp() {
+        pdResources = new PDResources();
+        propertyName = COSName.getPDFName("TestProperty");
+        mockIndirect = mock(COSObject.class);
+        mockCache = mock(Cache.class);
+        pdResources.setCache(mockCache); // Assuming there's a method to set the cache
+    }
+
+    @Test
+    void testGetProperties_ReturnsPropertyList_WhenPropertyExists() {
+        // Arrange
+        COSDictionary mockDictionary = mock(COSDictionary.class);
+        when(pdResources.get(COSName.PROPERTIES, propertyName)).thenReturn(mockDictionary);
+        when(mockCache.getProperties(mockIndirect)).thenReturn(propertyList);
+        when(pdResources.getIndirect(COSName.PROPERTIES, propertyName)).thenReturn(mockIndirect);
+        propertyList = new PDPropertyList(mockDictionary);
+
+        // Act
+        PDPropertyList result = pdResources.getProperties(propertyName);
+
+        // Assert
+        assertEquals(propertyList, result, "The returned property list should match the expected property list.");
+    }
+
+    @Test
+    void testGetProperties_ReturnsNull_WhenPropertyDoesNotExist() {
+        // Arrange
+        when(pdResources.get(COSName.PROPERTIES, propertyName)).thenReturn(null);
+        when(pdResources.getIndirect(COSName.PROPERTIES, propertyName)).thenReturn(mockIndirect);
+        when(mockCache.getProperties(mockIndirect)).thenReturn(null);
+
+        // Act
+        PDPropertyList result = pdResources.getProperties(propertyName);
+
+        // Assert
+        assertNull(result, "The returned property list should be null when no property exists.");
+    }
+
+    @Test
+    void testGetProperties_CachesPropertyList_WhenPropertyExists() {
+        // Arrange
+        COSDictionary mockDictionary = mock(COSDictionary.class);
+        when(pdResources.get(COSName.PROPERTIES, propertyName)).thenReturn(mockDictionary);
+        when(pdResources.getIndirect(COSName.PROPERTIES, propertyName)).thenReturn(mockIndirect);
+        propertyList = new PDPropertyList(mockDictionary);
+        when(mockCache.getProperties(mockIndirect)).thenReturn(null); // Not in cache initially
+
+        // Act
+        PDPropertyList result = pdResources.getProperties(propertyName);
+
+        // Assert
+        verify(mockCache).put(mockIndirect, propertyList);
+        assertEquals(propertyList, result, "The returned property list should match the expected property list.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDResources` instance and mocks necessary dependencies.
+2. **Test Cases**:
+   - **testGetProperties_ReturnsPropertyList_WhenPropertyExists**: Tests that the method returns the correct `PDPropertyList` when it exists.
+   - **testGetProperties_ReturnsNull_WhenPropertyDoesNotExist**: Tests that the method returns `null` when the property does not exist.
+   - **testGetProperties_CachesPropertyList_WhenPropertyExists**: Tests that the method caches the `PDPropertyList` when it is retrieved for the first time.
+
+### Note:
+- The `Cache` class and its methods are assumed to be part of the context. You may need to adjust the mock behavior based on the actual implementation of the `PDResources` class and its dependencies.
+- The `get` and `getIndirect` methods are also assumed to be part of the `PDResources` class and are mocked accordingly.

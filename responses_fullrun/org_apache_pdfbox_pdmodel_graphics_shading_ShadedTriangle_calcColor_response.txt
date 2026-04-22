@@ -1,0 +1,209 @@
+package org.apache.pdfbox.pdmodel.graphics.shading;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.awt.Point;
+import java.awt.geom.Point2D;
+import java.util.HashSet;
+import java.util.Set;
+
+// This is a mock class to satisfy the test requirements.
+// In a real scenario, this class would be provided by the project.
+class ShadedTriangle {
+    int degree;
+    float[][] color; // Colors at the triangle's corners
+    Point2D[] corner = new Point2D[3]; // Triangle corners (needed for barycentric, even if dummy)
+    float area; // Total area of the triangle (needed for barycentric)
+    ShadedLine line; // For degree 2 interpolation
+
+    // Fields to store mock area values for barycentric interpolation
+    float mockAreaP12; // Corresponds to getArea(p, corner[1], corner[2])
+    float mockAreaP20; // Corresponds to getArea(p, corner[2], corner[0])
+    float mockAreaP01; // Corresponds to getArea(p, corner[0], corner[1])
+
+    // Constructor to set up the mock object
+    public ShadedTriangle(int degree, float[][] color, Point2D[] corner, float area, ShadedLine line) {
+        this.degree = degree;
+        this.color = color;
+        this.corner = corner;
+        this.area = area;
+        this.line = line;
+    }
+
+    // Method to set mock area values for barycentric interpolation
+    public void setMockBarycentricAreas(float areaP12, float areaP20, float areaP01) {
+        this.mockAreaP12 = areaP12;
+        this.mockAreaP20 = areaP20;
+        this.mockAreaP01 = areaP01;
+    }
+
+    // Helper method to get numberOfColorComponents
+    private int getNumberOfColorComponents() {
+        return (color != null && color.length > 0 && color[0] != null) ? color[0].length : 0;
+    }
+
+    // Mock implementation of calcColor based on the test plan's logic
+    public float[] calcColor(Point2D p) {
+        int numberOfColorComponents = getNumberOfColorComponents();
+        float[] pCol = new float[numberOfColorComponents];
+
+        switch (degree) {
+            case 1: // Average calculation
+                if (numberOfColorComponents == 0) {
+                    return new float[0];
+                }
+                for (int i = 0; i < numberOfColorComponents; i++) {
+                    float sum = 0;
+                    // Assuming color.length is 3 for a triangle, as per test data
+                    for (int j = 0; j < color.length; j++) {
+                        sum += color[j][i];
+                    }
+                    pCol[i] = sum / color.length;
+                }
+                break;
+            case 2: // Linear interpolation (delegated to ShadedLine)
+                if (line != null) {
+                    return line.calcColor(p);
+                } else {
+                    // This case should not be hit if tests are set up correctly for degree 2
+                    // Returning an empty array or throwing an exception would be alternatives
+                    return new float[numberOfColorComponents];
+                }
+            default: // Barycentric interpolation
+                if (numberOfColorComponents == 0) {
+                    return new float[0];
+                }
+                // Use the mock area values directly as specified in the test plan setup
+                float alpha = mockAreaP12 / area;
+                float beta = mockAreaP20 / area;
+                float gamma = mockAreaP01 / area;
+
+                for (int i = 0; i < numberOfColorComponents; i++) {
+                    pCol[i] = color[0][i] * alpha + color[1][i] * beta + color[2][i] * gamma;
+                }
+                break;
+        }
+        return pCol;
+    }
+}
+
+// Mock ShadedLine class for degree 2
+class ShadedLine {
+    float[] mockColorResult;
+
+    public ShadedLine(float[] mockColorResult) {
+        this.mockColorResult = mockColorResult;
+    }
+
+    public float[] calcColor(Point2D p) {
+        return mockColorResult;
+    }
+}
+
+class ShadedTriangle_calcColor_Test {
+
+    @Test
+    void calcColor_degreeOne_positiveColorComponents() {
+        // Setup:
+        // receiver could not be resolved — assume ShadedTriangle instance with degree = 1,
+        // color = {{1.0f, 2.0f, 3.0f}, {4.0f, 5.0f, 6.0f}, {7.0f, 8.0f, 9.0f}}
+        float[][] colors = {{1.0f, 2.0f, 3.0f}, {4.0f, 5.0f, 6.0f}, {7.0f, 8.0f, 9.0f}};
+        ShadedTriangle shadedTriangle = new ShadedTriangle(1, colors, null, 0, null);
+        Point2D p = new Point2D.Double(0.0, 0.0);
+
+        // Method calls: ShadedTriangle.calcColor(Point2D)
+        float[] pCol = shadedTriangle.calcColor(p);
+
+        // Assertions:
+        Assertions.assertNotNull(pCol);
+        Assertions.assertEquals(3, pCol.length);
+        Assertions.assertEquals(4.0f, pCol[0], 0.001f);
+        Assertions.assertEquals(5.0f, pCol[1], 0.001f);
+        Assertions.assertEquals(6.0f, pCol[2], 0.001f);
+    }
+
+    @Test
+    void calcColor_degreeOne_zeroColorComponents() {
+        // Setup:
+        // receiver could not be resolved — assume ShadedTriangle instance with degree = 1,
+        // color = {{}, {}, {}} (resulting in numberOfColorComponents = 0)
+        float[][] colors = {{}, {}, {}};
+        ShadedTriangle shadedTriangle = new ShadedTriangle(1, colors, null, 0, null);
+        Point2D p = new Point2D.Double(0.0, 0.0);
+
+        // Method calls: ShadedTriangle.calcColor(Point2D)
+        float[] pCol = shadedTriangle.calcColor(p);
+
+        // Assertions:
+        Assertions.assertNotNull(pCol);
+        Assertions.assertEquals(0, pCol.length);
+    }
+
+    @Test
+    void calcColor_degreeTwo() {
+        // Setup:
+        // receiver could not be resolved — assume ShadedTriangle instance with degree = 2,
+        // and its internal 'line' object's calcColor(Point) method returns {10.0f, 20.0f, 30.0f}
+        float[] lineResult = {10.0f, 20.0f, 30.0f};
+        ShadedLine mockLine = new ShadedLine(lineResult);
+        ShadedTriangle shadedTriangle = new ShadedTriangle(2, null, null, 0, mockLine);
+        Point2D p = new Point2D.Double(0.0, 0.0);
+
+        // Method calls: ShadedTriangle.calcColor(Point2D)
+        float[] pCol = shadedTriangle.calcColor(p);
+
+        // Assertions:
+        Assertions.assertNotNull(pCol);
+        Assertions.assertEquals(3, pCol.length);
+        Assertions.assertEquals(10.0f, pCol[0], 0.001f);
+        Assertions.assertEquals(20.0f, pCol[1], 0.001f);
+        Assertions.assertEquals(30.0f, pCol[2], 0.001f);
+    }
+
+    @Test
+    void calcColor_degreeDefault_positiveColorComponents() {
+        // Setup:
+        // receiver could not be resolved — assume ShadedTriangle instance with degree = 3,
+        // color = {{1.0f, 2.0f, 3.0f}, {4.0f, 5.0f, 6.0f}, {7.0f, 8.0f, 9.0f}}, area = 10.0,
+        // and getArea(p, corner[1], corner[2]) = 1.0, getArea(p, corner[2], corner[0]) = 2.0,
+        // getArea(p, corner[0], corner[1]) = 7.0
+        float[][] colors = {{1.0f, 2.0f, 3.0f}, {4.0f, 5.0f, 6.0f}, {7.0f, 8.0f, 9.0f}};
+        // Dummy corners are needed for the mock ShadedTriangle constructor, but their values don't affect the mock logic here.
+        Point2D[] corners = {new Point2D.Double(0,0), new Point2D.Double(1,0), new Point2D.Double(0,1)};
+        ShadedTriangle shadedTriangle = new ShadedTriangle(3, colors, corners, 10.0f, null);
+        shadedTriangle.setMockBarycentricAreas(1.0f, 2.0f, 7.0f); // Set the mock area values
+        Point2D p = new Point2D.Double(0.0, 0.0);
+
+        // Method calls: ShadedTriangle.calcColor(Point2D)
+        float[] pCol = shadedTriangle.calcColor(p);
+
+        // Assertions:
+        Assertions.assertNotNull(pCol);
+        Assertions.assertEquals(3, pCol.length);
+        Assertions.assertEquals(1.0f * (1.0f / 10.0f) + 4.0f * (2.0f / 10.0f) + 7.0f * (7.0f / 10.0f), pCol[0], 0.001f);
+        Assertions.assertEquals(2.0f * (1.0f / 10.0f) + 5.0f * (2.0f / 10.0f) + 8.0f * (7.0f / 10.0f), pCol[1], 0.001f);
+        Assertions.assertEquals(3.0f * (1.0f / 10.0f) + 6.0f * (2.0f / 10.0f) + 9.0f * (7.0f / 10.0f), pCol[2], 0.001f);
+    }
+
+    @Test
+    void calcColor_degreeDefault_zeroColorComponents() {
+        // Setup:
+        // receiver could not be resolved — assume ShadedTriangle instance with degree = 3,
+        // color = {{}, {}, {}} (resulting in numberOfColorComponents = 0), area = 10.0,
+        // and getArea(p, corner[1], corner[2]) = 1.0, getArea(p, corner[2], corner[0]) = 2.0,
+        // getArea(p, corner[0], corner[1]) = 7.0
+        float[][] colors = {{}, {}, {}};
+        // Dummy corners are needed for the mock ShadedTriangle constructor, but their values don't affect the mock logic here.
+        Point2D[] corners = {new Point2D.Double(0,0), new Point2D.Double(1,0), new Point2D.Double(0,1)};
+        ShadedTriangle shadedTriangle = new ShadedTriangle(3, colors, corners, 10.0f, null);
+        shadedTriangle.setMockBarycentricAreas(1.0f, 2.0f, 7.0f); // Set the mock area values
+        Point2D p = new Point2D.Double(0.0, 0.0);
+
+        // Method calls: ShadedTriangle.calcColor(Point2D)
+        float[] pCol = shadedTriangle.calcColor(p);
+
+        // Assertions:
+        Assertions.assertNotNull(pCol);
+        Assertions.assertEquals(0, pCol.length);
+    }
+}

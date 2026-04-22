@@ -1,0 +1,102 @@
+Here is a JUnit 5 test class named `SetMatrix_process_Test` that tests the `process` method as specified:
+
+```java
+package org.apache.pdfbox.contentstream.operator.state;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.pdmodel.common.PDMatrix;
+import org.apache.pdfbox.pdmodel.common.PDNumber;
+import org.apache.pdfbox.pdmodel.common.PDStreamEngine;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+class SetMatrix_process_Test {
+
+    private SetMatrix setMatrixOperator;
+    private PDFStreamEngine mockContext;
+
+    @BeforeEach
+    void setUp() {
+        setMatrixOperator = new SetMatrix();
+        mockContext = mock(PDFStreamEngine.class);
+        setMatrixOperator.setContext(mockContext);
+    }
+
+    @Test
+    void testProcess_ValidArguments_SetsTextMatrix() throws MissingOperandException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> arguments = Arrays.asList(
+                new COSNumber(1.0f),
+                new COSNumber(0.0f),
+                new COSNumber(0.0f),
+                new COSNumber(1.0f),
+                new COSNumber(100.0f),
+                new COSNumber(200.0f)
+        );
+
+        // Act
+        setMatrixOperator.process(mockOperator, arguments);
+
+        // Assert
+        Matrix expectedMatrix = new Matrix(1.0f, 0.0f, 0.0f, 1.0f, 100.0f, 200.0f);
+        verify(mockContext).setTextMatrix(expectedMatrix);
+        verify(mockContext).setTextLineMatrix(expectedMatrix.clone());
+    }
+
+    @Test
+    void testProcess_InsufficientArguments_ThrowsMissingOperandException() {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> insufficientArguments = Arrays.asList(
+                new COSNumber(1.0f),
+                new COSNumber(0.0f)
+        );
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            setMatrixOperator.process(mockOperator, insufficientArguments);
+        });
+    }
+
+    @Test
+    void testProcess_InvalidArgumentTypes_DoesNotSetMatrix() throws MissingOperandException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> invalidArguments = Arrays.asList(
+                new COSString("invalid"),
+                new COSString("invalid"),
+                new COSString("invalid"),
+                new COSString("invalid"),
+                new COSString("invalid"),
+                new COSString("invalid")
+        );
+
+        // Act
+        setMatrixOperator.process(mockOperator, invalidArguments);
+
+        // Assert
+        verify(mockContext, never()).setTextMatrix(any());
+        verify(mockContext, never()).setTextLineMatrix(any());
+    }
+}
+```
+
+### Explanation:
+1. **Test Class Name**: The class is named `SetMatrix_process_Test` as required.
+2. **Package**: The package is set to `org.apache.pdfbox.contentstream.operator.state`.
+3. **Setup Method**: A `setUp` method initializes the `SetMatrix` operator and a mocked `PDFStreamEngine` context before each test.
+4. **Test Cases**:
+   - **Valid Arguments**: Tests that the `process` method correctly sets the text matrix when valid arguments are provided.
+   - **Insufficient Arguments**: Tests that the method throws a `MissingOperandException` when fewer than 6 arguments are provided.
+   - **Invalid Argument Types**: Tests that the method does not set the matrix when the arguments are not of the expected type (`COSNumber`).
+
+### Note:
+- The `COSNumber`, `COSBase`, `Matrix`, and `PDFStreamEngine` classes are assumed to be part of the PDFBox library or similar, and the necessary imports should be adjusted based on the actual library structure.
+- The `setContext` method is assumed to be a method in the `SetMatrix` class to set the context for the operator. Adjust this as necessary based on the actual implementation.

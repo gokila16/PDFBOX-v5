@@ -1,0 +1,217 @@
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent;
+
+public class PDStructureElement_removeClassName_Test
+{
+    // No @BeforeEach needed as each test sets up its own dictionary and PDMarkedContent
+
+    @Test
+    public void removeClassName_nullInput()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSName testName = COSName.getPDFName("Test");
+        dictionary.setItem(COSName.C, testName);
+
+        // Method calls:
+        markedContent.removeClassName((String) null);
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertSame(testName, result);
+    }
+
+    @Test
+    public void removeClassName_cIsNull_noChange()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void removeClassName_cIsCOSName_nameRemoved()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSName testName = COSName.getPDFName("Test");
+        dictionary.setItem(COSName.C, testName);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void removeClassName_cIsCOSName_differentName_noChange()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSName otherName = COSName.getPDFName("Other");
+        dictionary.setItem(COSName.C, otherName);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertSame(otherName, result);
+    }
+
+    @Test
+    public void removeClassName_cIsCOSObjectWrappingCOSName_nameRemoved()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSName testName = COSName.getPDFName("Test");
+        COSObject cosObject = new COSObject(testName);
+        dictionary.setItem(COSName.C, cosObject);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void removeClassName_cIsCOSInteger_noChange()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSInteger integer = COSInteger.get(123);
+        dictionary.setItem(COSName.C, integer);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertSame(integer, result);
+    }
+
+    @Test
+    public void removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize1()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSArray array = new COSArray();
+        COSName name1 = COSName.getPDFName("Test");
+        COSName name2 = COSName.getPDFName("Other");
+        array.add(name1);
+        array.add(name2);
+        dictionary.setItem(COSName.C, array);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertSame(array, result);
+        COSArray resultArray = (COSArray) result;
+        Assertions.assertEquals(1, resultArray.size());
+        Assertions.assertSame(name2, resultArray.getObject(0));
+    }
+
+    @Test
+    public void removeClassName_fromCOSArray_elementNotPresent()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSArray array = new COSArray();
+        COSName name1 = COSName.getPDFName("Other");
+        COSName name2 = COSName.getPDFName("Another");
+        array.add(name1);
+        array.add(name2);
+        dictionary.setItem(COSName.C, array);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertSame(array, result);
+        COSArray resultArray = (COSArray) result;
+        Assertions.assertEquals(2, resultArray.size());
+        Assertions.assertSame(name1, resultArray.getObject(0));
+        Assertions.assertSame(name2, resultArray.getObject(1));
+    }
+
+    @Test
+    public void removeClassName_fromCOSArray_elementRemoved_arrayBecomesSize2ButNotZero()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSArray array = new COSArray();
+        COSName name1 = COSName.getPDFName("First");
+        COSName name2 = COSName.getPDFName("Test");
+        COSName name3 = COSName.getPDFName("Third");
+        array.add(name1);
+        array.add(name2);
+        array.add(name3);
+        dictionary.setItem(COSName.C, array);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertSame(array, result);
+        COSArray resultArray = (COSArray) result;
+        Assertions.assertEquals(2, resultArray.size());
+        Assertions.assertSame(name1, resultArray.getObject(0));
+        Assertions.assertSame(name3, resultArray.getObject(1));
+    }
+
+    @Test
+    public void removeClassName_fromCOSArray_elementRemovedAndArrayReplaced()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDMarkedContent markedContent = new PDMarkedContent(COSName.P, dictionary);
+        COSArray array = new COSArray();
+        COSName name1 = COSName.getPDFName("First");
+        COSName name2 = COSName.getPDFName("Test");
+        COSInteger zero = COSInteger.get(0);
+        array.add(name1);
+        array.add(name2);
+        array.add(zero);
+        dictionary.setItem(COSName.C, array);
+
+        // Method calls:
+        markedContent.removeClassName("Test");
+
+        // Assertions:
+        COSBase result = dictionary.getDictionaryObject(COSName.C);
+        Assertions.assertSame(name1, result); // Array should be replaced by its first element
+    }
+}

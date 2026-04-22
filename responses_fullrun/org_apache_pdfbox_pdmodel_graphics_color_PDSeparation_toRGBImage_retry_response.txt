@@ -1,0 +1,279 @@
+```java
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import java.awt.Point;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
+import java.awt.image.Raster;
+import java.awt.image.WritableRaster;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase; // Added for getCOSObject() return type clarity
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.common.function.PDFunction;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDSeparation_toRGBImage_Test
+{
+    // Helper method to create a dummy PDSeparation for testing purposes.
+    // This class extends the actual PDSeparation and constructs it with a COSArray
+    // that represents the desired color space definition.
+    private static class PDSeparation extends org.apache.pdfbox.pdmodel.graphics.color.PDSeparation
+    {
+        // Constructor matching the test plan's setup
+        public PDSeparation(COSName colorantName, PDColorSpace alternateColorSpace, PDFunction tintTransform) throws IOException
+        {
+            // The superclass PDSeparation constructor expects a COSArray representing the color space definition.
+            // We construct this array here.
+            super(createDummyCOSArray(colorantName, alternateColorSpace, tintTransform));
+        }
+
+        // Dummy method to simulate the COSArray construction for PDSeparation
+        private static COSArray createDummyCOSArray(COSName colorantName, PDColorSpace alternateColorSpace, PDFunction tintTransform)
+        {
+            COSArray array = new COSArray();
+            array.add(COSName.SEPARATION);
+            array.add(colorantName);
+            // The alternateColorSpace and tintTransform need to be added as their underlying COSBase objects
+            COSBase alternateColorSpaceCOSObject = alternateColorSpace.getCOSObject();
+            COSBase tintTransformCOSObject = tintTransform.getCOSObject();
+            array.add(alternateColorSpaceCOSObject);
+            array.add(tintTransformCOSObject);
+            return array;
+        }
+        // No overrides for getAlternateColorSpace(), getTintTransform(), getNumberOfComponents(), getColorantName()
+        // are needed here. The superclass implementation will correctly read these properties from the COSArray
+        // provided in the constructor. This resolves the "cannot override" and "return type not compatible" errors.
+    }
+
+    // Helper class for PDFunction, implementing the abstract methods required.
+    private static class PDFunction extends org.apache.pdfbox.pdmodel.common.function.PDFunction
+    {
+        public PDFunction()
+        {
+            // Dummy COSArray for constructor, as PDFunction requires one.
+            // The actual content of the array is not relevant for these tests.
+            super(new COSArray());
+        }
+
+        // Override to provide a dummy tint transform for testing.
+        // This method is called by PDSeparation's toRGBImage.
+        @Override
+        public float[] eval(float[] input) throws IOException
+        {
+            // For a separation color space, the input is typically a single float (the tint value).
+            // The output is usually 3 floats for RGB.
+            // We'll just return a simple mapping for testing purposes.
+            if (input.length == 1)
+            {
+                float tint = input[0];
+                // Simple mapping: tint -> (tint, tint, tint) for grayscale effect
+                return new float[]{tint, tint, tint};
+            }
+            return new float[0]; // Should not happen for separation
+        }
+
+        // Fix for: org.apache.pdfbox.pdmodel.graphics.color.PDSeparation_toRGBImage_Test.PDFunction is not abstract and does not override abstract method getFunctionType()
+        @Override
+        public int getFunctionType()
+        {
+            return 0; // Function type 0 is for sampled functions, a common type for tint transforms.
+        }
+    }
+
+    @Test
+    void toRGBImage_alternateColorSpaceIsPDLab() throws IOException
+    {
+        // Setup:
+        // Fix for: cannot inherit from final org.apache.pdfbox.pdmodel.graphics.color.PDLab
+        // Use the actual PDLab class directly. Its constructor requires a COSArray.
+        org.apache.pdfbox.pdmodel.graphics.color.PDLab pdLab = new org.apache.pdfbox.pdmodel.graphics.color.PDLab(new COSArray());
+        COSName cosName = COSName.getPDFName("Separation");
+        PDFunction pdfFunction = new PDFunction();
+        PDSeparation instance = new PDSeparation(cosName, pdLab, pdfFunction);
+        WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 10, 10, 1, new Point(0, 0));
+
+        // Method calls:
+        BufferedImage bufferedImage = instance.toRGBImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(bufferedImage);
+    }
+
+    @Test
+    void toRGBImage_iccBasedAlternateColorSpaceIsPDLab() throws IOException
+    {
+        // Setup:
+        // Fix for: cannot inherit from final org.apache.pdfbox.pdmodel.graphics.color.PDLab
+        org.apache.pdfbox.pdmodel.graphics.color.PDLab innerPdLab = new org.apache.pdfbox.pdmodel.graphics.color.PDLab(new COSArray());
+        COSArray iccArray = new COSArray();
+        PDResources resources = new PDResources();
+        // Fix for: cannot inherit from final org.apache.pdfbox.pdmodel.graphics.color.PDICCBased
+        // Fix for: no suitable constructor found for PDICCBased(...)
+        // Use the static create method as per ALLOWED DEPENDENCY SIGNATURES.
+        org.apache.pdfbox.pdmodel.graphics.color.PDICCBased pdIccBased = org.apache.pdfbox.pdmodel.graphics.color.PDICCBased.create(iccArray, resources);
+        
+        // Fix for: cannot find symbol method of(org.apache.pdfbox.pdmodel.graphics.color.PDSeparation_toRGBImage_Test.PDLab)
+        // Ensure List.of() contains the correct PDColorSpace type.
+        List<PDColorSpace> alternateColorSpaces = List.of(innerPdLab);
+        pdIccBased.setAlternateColorSpaces(alternateColorSpaces);
+        
+        COSName cosName = COSName.getPDFName("Separation");
+        PDFunction pdfFunction = new PDFunction();
+        PDSeparation instance = new PDSeparation(cosName, pdIccBased, pdfFunction);
+        WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 10, 10, 1, new Point(0, 0));
+
+        // Method calls:
+        BufferedImage bufferedImage = instance.toRGBImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(bufferedImage);
+    }
+
+    @Test
+    void toRGBImage_iccBasedAlternateColorSpaceIsNotPDLab_uniquePixels() throws IOException
+    {
+        // Setup:
+        // Create a non-PDLab alternate for PDICCBased
+        COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+        PDResources resourcesForDeviceRGB = new PDResources();
+        PDColorSpace nonLabAlt = PDColorSpace.create(deviceRGBName, resourcesForDeviceRGB, false);
+        COSArray iccArray = new COSArray();
+        PDResources resourcesForICC = new PDResources();
+        // Fix for: cannot inherit from final org.apache.pdfbox.pdmodel.graphics.color.PDICCBased
+        org.apache.pdfbox.pdmodel.graphics.color.PDICCBased pdIccBased = org.apache.pdfbox.pdmodel.graphics.color.PDICCBased.create(iccArray, resourcesForICC);
+        
+        // Fix for: cannot find symbol method of(org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace)
+        List<PDColorSpace> alternateColorSpaces = List.of(nonLabAlt);
+        pdIccBased.setAlternateColorSpaces(alternateColorSpaces);
+        
+        COSName cosName = COSName.getPDFName("Separation");
+        PDFunction pdfFunction = new PDFunction();
+        PDSeparation instance = new PDSeparation(cosName, pdIccBased, pdfFunction);
+        WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+        raster.setPixel(0, 0, new int[]{10});
+        raster.setPixel(0, 1, new int[]{20});
+        raster.setPixel(1, 0, new int[]{30});
+        raster.setPixel(1, 1, new int[]{40});
+
+        // Method calls:
+        BufferedImage bufferedImage = instance.toRGBImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(bufferedImage);
+        Assertions.assertEquals(2, bufferedImage.getWidth());
+        Assertions.assertEquals(2, bufferedImage.getHeight());
+    }
+
+    @Test
+    void toRGBImage_iccBasedAlternateColorSpaceIsNotPDLab_duplicatePixels() throws IOException
+    {
+        // Setup:
+        // Create a non-PDLab alternate for PDICCBased
+        COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+        PDResources resourcesForDeviceRGB = new PDResources();
+        PDColorSpace nonLabAlt = PDColorSpace.create(deviceRGBName, resourcesForDeviceRGB, false);
+        COSArray iccArray = new COSArray();
+        PDResources resourcesForICC = new PDResources();
+        // Fix for: cannot inherit from final org.apache.pdfbox.pdmodel.graphics.color.PDICCBased
+        org.apache.pdfbox.pdmodel.graphics.color.PDICCBased pdIccBased = org.apache.pdfbox.pdmodel.graphics.color.PDICCBased.create(iccArray, resourcesForICC);
+        
+        // Fix for: cannot find symbol method of(org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace)
+        List<PDColorSpace> alternateColorSpaces = List.of(nonLabAlt);
+        pdIccBased.setAlternateColorSpaces(alternateColorSpaces);
+        
+        COSName cosName = COSName.getPDFName("Separation");
+        PDFunction pdfFunction = new PDFunction();
+        PDSeparation instance = new PDSeparation(cosName, pdIccBased, pdfFunction);
+        WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+        raster.setPixel(0, 0, new int[]{10});
+        raster.setPixel(0, 1, new int[]{20});
+        raster.setPixel(1, 0, new int[]{10}); // Duplicate
+        raster.setPixel(1, 1, new int[]{20}); // Duplicate
+
+        // Method calls:
+        BufferedImage bufferedImage = instance.toRGBImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(bufferedImage);
+        Assertions.assertEquals(2, bufferedImage.getWidth());
+        Assertions.assertEquals(2, bufferedImage.getHeight());
+    }
+
+    @Test
+    void toRGBImage_genericAlternateColorSpace_uniquePixels() throws IOException
+    {
+        // Setup:
+        COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+        PDResources resources = new PDResources();
+        PDColorSpace deviceRGB = PDColorSpace.create(deviceRGBName, resources, false);
+        COSName cosName = COSName.getPDFName("Separation");
+        PDFunction pdfFunction = new PDFunction();
+        PDSeparation instance = new PDSeparation(cosName, deviceRGB, pdfFunction);
+        WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+        raster.setPixel(0, 0, new int[]{10});
+        raster.setPixel(0, 1, new int[]{20});
+        raster.setPixel(1, 0, new int[]{30});
+        raster.setPixel(1, 1, new int[]{40});
+
+        // Method calls:
+        BufferedImage bufferedImage = instance.toRGBImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(bufferedImage);
+        Assertions.assertEquals(2, bufferedImage.getWidth());
+        Assertions.assertEquals(2, bufferedImage.getHeight());
+    }
+
+    @Test
+    void toRGBImage_genericAlternateColorSpace_duplicatePixels() throws IOException
+    {
+        // Setup:
+        COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+        PDResources resources = new PDResources();
+        PDColorSpace deviceRGB = PDColorSpace.create(deviceRGBName, resources, false);
+        COSName cosName = COSName.getPDFName("Separation");
+        PDFunction pdfFunction = new PDFunction();
+        PDSeparation instance = new PDSeparation(cosName, deviceRGB, pdfFunction);
+        WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+        raster.setPixel(0, 0, new int[]{10});
+        raster.setPixel(0, 1, new int[]{20});
+        raster.setPixel(1, 0, new int[]{10}); // Duplicate
+        raster.setPixel(1, 1, new int[]{20}); // Duplicate
+
+        // Method calls:
+        BufferedImage bufferedImage = instance.toRGBImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(bufferedImage);
+        Assertions.assertEquals(2, bufferedImage.getWidth());
+        Assertions.assertEquals(2, bufferedImage.getHeight());
+    }
+
+    @Test
+    void toRGBImage_zeroWidthAndHeightRaster() throws IOException
+    {
+        // Setup:
+        COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+        PDResources resources = new PDResources();
+        PDColorSpace deviceRGB = PDColorSpace.create(deviceRGBName, resources, false);
+        COSName cosName = COSName.getPDFName("Separation");
+        PDFunction pdfFunction = new PDFunction();
+        PDSeparation instance = new PDSeparation(cosName, deviceRGB, pdfFunction);
+        WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 0, 0, 1, new Point(0, 0));
+
+        // Method calls:
+        BufferedImage bufferedImage = instance.toRGBImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(bufferedImage);
+        Assertions.assertEquals(0, bufferedImage.getWidth());
+        Assertions.assertEquals(0, bufferedImage.getHeight());
+    }
+}
+```

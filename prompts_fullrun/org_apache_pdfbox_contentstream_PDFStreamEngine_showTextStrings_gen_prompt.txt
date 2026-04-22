@@ -1,0 +1,286 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (font != null)` → `isVertical = font.isVertical()` | `isVertical` remains `false`
+Branch 2: `for (COSBase obj : array)` → loop executes for each element | loop does not execute (empty array)
+Branch 3: `if (obj instanceof COSNumber)` → `COSNumber` processing | `obj` is not `COSNumber`
+Branch 4: `if (isVertical)` (inside `COSNumber` processing) → vertical adjustment | horizontal adjustment
+Branch 5: `else if(obj instanceof COSString)` → `COSString` processing | `obj` is not `COSString`
+Branch 6: `else if (obj instanceof COSArray)` → `LOG.error` for nested array | `obj` is not `COSArray`
+Branch 7: `else` (unknown type) → `LOG.error` for unknown type
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSNumber
+- import org.apache.pdfbox.cos.COSString
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.apache.pdfbox.pdmodel.font.PDFont
+- import org.apache.pdfbox.pdmodel.font.PDType1Font
+- import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName
+- import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState
+- import org.apache.pdfbox.pdmodel.graphics.state.PDTextState
+- import org.junit.jupiter.api.Assertions.assertArrayEquals
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. showTextStringsWithEmptyArray
+   Scenario: Verifies that the method handles an empty input array gracefully without processing any elements.
+   Covers branches: Branch 2 (not taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // Lists to capture calls to applyTextAdjustment and showText:
+     List<Float> capturedTx = new ArrayList<>();
+     List<Float> capturedTy = new ArrayList<>();
+     List<byte[]> capturedShowTextStrings = new ArrayList<>();
+     // When instance.applyTextAdjustment(tx, ty) is called, capturedTx.add(tx) and capturedTy.add(ty).
+     // When instance.showText(string) is called, capturedShowTextStrings.add(string).
+     COSArray array = new COSArray();
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertEquals(0, capturedTx.size())
+     assertEquals(0, capturedTy.size())
+     assertEquals(0, capturedShowTextStrings.size())
+
+2. showTextStringsWithSingleCOSStringAndNullFont
+   Scenario: Verifies correct processing of a COSString when no font is set, leading to `isVertical` being false.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // Lists to capture calls to applyTextAdjustment and showText:
+     List<Float> capturedTx = new ArrayList<>();
+     List<Float> capturedTy = new ArrayList<>();
+     List<byte[]> capturedShowTextStrings = new ArrayList<>();
+     // When instance.applyTextAdjustment(tx, ty) is called, capturedTx.add(tx) and capturedTy.add(ty).
+     // When instance.showText(string) is called, capturedShowTextStrings.add(string).
+     // When instance.getGraphicsState().getTextState().getFont() is called, it returns null.
+     COSArray array = new COSArray();
+     COSString cosString = new COSString("Hello".getBytes());
+     array.add(cosString);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertEquals(0, capturedTx.size())
+     assertEquals(0, capturedTy.size())
+     assertEquals(1, capturedShowTextStrings.size())
+     assertArrayEquals("Hello".getBytes(), capturedShowTextStrings.get(0))
+
+3. showTextStringsWithSingleCOSNumberAndNullFont
+   Scenario: Verifies correct horizontal text adjustment for a COSNumber when no font is set.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // Lists to capture calls to applyTextAdjustment and showText:
+     List<Float> capturedTx = new ArrayList<>();
+     List<Float> capturedTy = new ArrayList<>();
+     List<byte[]> capturedShowTextStrings = new ArrayList<>();
+     // When instance.applyTextAdjustment(tx, ty) is called, capturedTx.add(tx) and capturedTy.add(ty).
+     // When instance.showText(string) is called, capturedShowTextStrings.add(string).
+     // When instance.getGraphicsState().getTextState().getFont() is called, it returns null.
+     // When instance.getGraphicsState().getTextState().getFontSize() is called, it returns 10.0f.
+     // When instance.getGraphicsState().getTextState().getHorizontalScaling() is called, it returns 100.0f.
+     COSArray array = new COSArray();
+     COSNumber cosNumber = COSNumber.get("-500");
+     array.add(cosNumber);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertEquals(1, capturedTx.size())
+     assertEquals(1, capturedTy.size())
+     assertEquals(5.0f, capturedTx.get(0), 0.001f)
+     assertEquals(0.0f, capturedTy.get(0), 0.001f)
+     assertEquals(0, capturedShowTextStrings.size())
+
+4. showTextStringsWithSingleCOSNumberAndVerticalFont
+   Scenario: Verifies correct vertical text adjustment for a COSNumber when the font is vertical.
+   Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // Lists to capture calls to applyTextAdjustment and showText:
+     List<Float> capturedTx = new ArrayList<>();
+     List<Float> capturedTy = new ArrayList<>();
+     List<byte[]> capturedShowTextStrings = new ArrayList<>();
+     // When instance.applyTextAdjustment(tx, ty) is called, capturedTx.add(tx) and capturedTy.add(ty).
+     // When instance.showText(string) is called, capturedShowTextStrings.add(string).
+     PDFont mockFont = new PDType1Font(FontName.HELVETICA);
+     // When instance.getGraphicsState().getTextState().getFont() is called, it returns mockFont.
+     // When mockFont.isVertical() is called, it returns true.
+     // When instance.getGraphicsState().getTextState().getFontSize() is called, it returns 12.0f.
+     // When instance.getGraphicsState().getTextState().getHorizontalScaling() is called, it returns 100.0f.
+     COSArray array = new COSArray();
+     COSNumber cosNumber = COSNumber.get("1000");
+     array.add(cosNumber);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertEquals(1, capturedTx.size())
+     assertEquals(1, capturedTy.size())
+     assertEquals(0.0f, capturedTx.get(0), 0.001f)
+     assertEquals(-12.0f, capturedTy.get(0), 0.001f)
+     assertEquals(0, capturedShowTextStrings.size())
+
+5. showTextStringsWithMixedElementsAndHorizontalFont
+   Scenario: Verifies correct sequential processing of mixed COSString and COSNumber elements with horizontal adjustment.
+   Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken), Branch 5 (taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // Lists to capture calls to applyTextAdjustment and showText:
+     List<Float> capturedTx = new ArrayList<>();
+     List<Float> capturedTy = new ArrayList<>();
+     List<byte[]> capturedShowTextStrings = new ArrayList<>();
+     // When instance.applyTextAdjustment(tx, ty) is called, capturedTx.add(tx) and capturedTy.add(ty).
+     // When instance.showText(string) is called, capturedShowTextStrings.add(string).
+     PDFont mockFont = new PDType1Font(FontName.HELVETICA);
+     // When instance.getGraphicsState().getTextState().getFont() is called, it returns mockFont.
+     // When mockFont.isVertical() is called, it returns false.
+     // When instance.getGraphicsState().getTextState().getFontSize() is called, it returns 10.0f.
+     // When instance.getGraphicsState().getTextState().getHorizontalScaling() is called, it returns 50.0f.
+     COSArray array = new COSArray();
+     COSString cosString1 = new COSString("First".getBytes());
+     COSNumber cosNumber = COSNumber.get("-200");
+     COSString cosString2 = new COSString("Second".getBytes());
+     array.add(cosString1);
+     array.add(cosNumber);
+     array.add(cosString2);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertEquals(1, capturedTx.size())
+     assertEquals(1, capturedTy.size())
+     assertEquals(1.0f, capturedTx.get(0), 0.001f)
+     assertEquals(0.0f, capturedTy.get(0), 0.001f)
+     assertEquals(2, capturedShowTextStrings.size())
+     assertArrayEquals("First".getBytes(), capturedShowTextStrings.get(0))
+     assertArrayEquals("Second".getBytes(), capturedShowTextStrings.get(1))
+
+6. showTextStringsWithNestedCOSArray
+   Scenario: Verifies that a nested COSArray triggers an error log and no text operations.
+   Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (not taken), Branch 6 (taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // Lists to capture calls to applyTextAdjustment and showText:
+     List<Float> capturedTx = new ArrayList<>();
+     List<Float> capturedTy = new ArrayList<>();
+     List<byte[]> capturedShowTextStrings = new ArrayList<>();
+     // When instance.applyTextAdjustment(tx, ty) is called, capturedTx.add(tx) and capturedTy.add(ty).
+     // When instance.showText(string) is called, capturedShowTextStrings.add(string).
+     COSArray array = new COSArray();
+     COSArray nestedArray = new COSArray();
+     array.add(nestedArray);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertEquals(0, capturedTx.size())
+     assertEquals(0, capturedTy.size())
+     assertEquals(0, capturedShowTextStrings.size())
+     // Assertion for LOG.error() is conceptual due to mocking constraints.
+     // Expect LOG.error("Nested arrays are not allowed...") to be called.
+
+7. showTextStringsWithUnknownType
+   Scenario: Verifies that an unknown COSBase type (e.g., COSDictionary) triggers an error log and no text operations.
+   Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // Lists to capture calls to applyTextAdjustment and showText:
+     List<Float> capturedTx = new ArrayList<>();
+     List<Float> capturedTy = new ArrayList<>();
+     List<byte[]> capturedShowTextStrings = new ArrayList<>();
+     // When instance.applyTextAdjustment(tx, ty) is called, capturedTx.add(tx) and capturedTy.add(ty).
+     // When instance.showText(string) is called, capturedShowTextStrings.add(string).
+     COSArray array = new COSArray();
+     COSDictionary cosDictionary = new COSDictionary();
+     array.add(cosDictionary);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertEquals(0, capturedTx.size())
+     assertEquals(0, capturedTy.size())
+     assertEquals(0, capturedShowTextStrings.size())
+     // Assertion for LOG.error() is conceptual due to mocking constraints.
+     // Expect LOG.error("Unknown type ...") to be called.
+
+8. showTextStringsThrowsIOExceptionFromShowText
+   Scenario: Verifies that an IOException thrown by the internal `showText` method is propagated.
+   Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // When instance.showText(byte[] string) is called, it throws new IOException("Test exception").
+     COSArray array = new COSArray();
+     COSString cosString = new COSString("Error".getBytes());
+     array.add(cosString);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertThrows(IOException.class, () -> instance.showTextStrings(array))
+
+9. showTextStringsThrowsIOExceptionFromApplyTextAdjustment
+   Scenario: Verifies that an IOException thrown by the internal `applyTextAdjustment` method is propagated.
+   Covers branches: Branch 2 (taken), Branch 3 (taken), Branch 4 (not taken)
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     // Conceptual setup for PDFTextStripper's protected methods and internal state:
+     // When instance.getGraphicsState().getTextState().getFont() is called, it returns null.
+     // When instance.getGraphicsState().getTextState().getFontSize() is called, it returns 10.0f.
+     // When instance.getGraphicsState().getTextState().getHorizontalScaling() is called, it returns 100.0f.
+     // When instance.applyTextAdjustment(float tx, float ty) is called, it throws new IOException("Adjustment error").
+     COSArray array = new COSArray();
+     COSNumber cosNumber = COSNumber.get("-500");
+     array.add(cosNumber);
+   Method calls: instance.showTextStrings(array)
+   Assertions:
+     assertThrows(IOException.class, () -> instance.showTextStrings(array))
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test showTextStringsWithSingleCOSStringAndNullFont, showTextStringsWithSingleCOSNumberAndNullFont, showTextStringsWithSingleCOSNumberAndVerticalFont, showTextStringsWithMixedElementsAndHorizontalFont
+- Branch 2: covered by test showTextStringsWithEmptyArray, showTextStringsWithSingleCOSStringAndNullFont, showTextStringsWithSingleCOSNumberAndNullFont, showTextStringsWithSingleCOSNumberAndVerticalFont, showTextStringsWithMixedElementsAndHorizontalFont, showTextStringsWithNestedCOSArray, showTextStringsWithUnknownType, showTextStringsThrowsIOExceptionFromShowText, showTextStringsThrowsIOExceptionFromApplyTextAdjustment
+- Branch 3: covered by test showTextStringsWithSingleCOSStringAndNullFont, showTextStringsWithSingleCOSNumberAndNullFont, showTextStringsWithSingleCOSNumberAndVerticalFont, showTextStringsWithMixedElementsAndHorizontalFont, showTextStringsWithNestedCOSArray, showTextStringsWithUnknownType, showTextStringsThrowsIOExceptionFromShowText, showTextStringsThrowsIOExceptionFromApplyTextAdjustment
+- Branch 4: covered by test showTextStringsWithSingleCOSNumberAndNullFont, showTextStringsWithSingleCOSNumberAndVerticalFont, showTextStringsWithMixedElementsAndHorizontalFont, showTextStringsThrowsIOExceptionFromApplyTextAdjustment
+- Branch 5: covered by test showTextStringsWithSingleCOSStringAndNullFont, showTextStringsWithMixedElementsAndHorizontalFont, showTextStringsWithNestedCOSArray, showTextStringsWithUnknownType, showTextStringsThrowsIOExceptionFromShowText
+- Branch 6: covered by test showTextStringsWithNestedCOSArray, showTextStringsWithUnknownType
+- Branch 7: covered by test showTextStringsWithUnknownType
+
+=== METHOD UNDER TEST ===
+Signature: public void showTextStrings(COSArray array) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFStreamEngine_showTextStrings_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFStreamEngine_showTextStrings_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFStreamEngine`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFStreamEngine` (e.g. `PDFStreamEngine obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

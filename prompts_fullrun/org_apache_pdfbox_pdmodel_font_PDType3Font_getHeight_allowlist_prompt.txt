@@ -1,0 +1,298 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDRectangle.getHeight
+  - PDFontDescriptor.getDescent
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+// Additional imports required to configure PDFBox objects without Mockito,
+// as implied by the test plan's assumptions about controlling descriptor/bbox values.
+// These are not explicitly listed in "PLANNED IMPORTS" but are necessary
+// to implement the scenarios using actual PDFBox classes and their internal
+// configuration mechanisms (COSDictionary).
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+
+public class PDType3Font_getHeight_Test {
+
+    /**
+     * Helper method to create a PDType3Font instance with a configured PDFontDescriptor.
+     * This allows setting up the internal state of the font descriptor for testing.
+     *
+     * @param descDict The COSDictionary to use for the PDFontDescriptor. If null,
+     *                 the font descriptor will not be set in the font's dictionary.
+     * @return A PDType3Font instance configured with the provided descriptor dictionary.
+     */
+    private PDType3Font createFontWithDescriptor(COSDictionary descDict) {
+        COSDictionary fontDict = new COSDictionary();
+        if (descDict != null) {
+            PDFontDescriptor mockDesc = new PDFontDescriptor(descDict);
+            fontDict.setItem(COSName.FONT_DESCRIPTOR, mockDesc);
+        }
+        return new PDType3Font(fontDict);
+    }
+
+    @Test
+    void getHeightReturnsZeroWhenFontDescriptorIsNull() throws IOException {
+        // Scenario: Verifies that getHeight returns 0 when getFontDescriptor() returns null.
+        // Covers branches: Branch 1 (false path)
+        // Setup: PDType3Font instance = new PDType3Font(/* COSDictionary */null);
+        // Assumption: With a null COSDictionary, getFontDescriptor() internally returns null.
+        PDType3Font instance = new PDType3Font((COSDictionary) null);
+        int code = 0;
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(0f, result);
+        Assertions.assertEquals(0f, result);
+    }
+
+    @Test
+    void getHeightReturnsHalfBboxHeightWhenBboxIsNotNullAndNonZero() throws IOException {
+        // Scenario: Verifies that getHeight returns half of the bounding box height when a non-null PDRectangle with a non-zero height is available.
+        // Covers branches: Branch 1 (true path), Branch 2 (true path), Branch 3 (false path)
+        // Setup: // Assumption: PDFontDescriptor and PDRectangle can be instantiated for testing purposes.
+        // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+        // Assumption: PDFontDescriptor can be configured to return a specific PDRectangle.
+        // Note: PDRectangle.getHeight() is used in the implementation but not listed in DEPENDENCY SIGNATURES.
+        //       This test assumes PDRectangle.getHeight() can be controlled or simulated to return a specific value.
+        // PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+        int code = 0;
+        // org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+        // PDRectangle mockBbox = new PDRectangle(); // TODO: How to construct PDRectangle?
+
+        COSDictionary bboxDict = new COSDictionary();
+        bboxDict.setFloat(COSName.LOWER_LEFT_X, 0);
+        bboxDict.setFloat(COSName.LOWER_LEFT_Y, 0);
+        bboxDict.setFloat(COSName.UPPER_RIGHT_X, 100);
+        bboxDict.setFloat(COSName.UPPER_RIGHT_Y, 200); // This configuration results in a height of 200f
+
+        PDRectangle mockBbox = new PDRectangle(bboxDict);
+
+        COSDictionary descDict = new COSDictionary();
+        descDict.setItem(COSName.FONT_BBOX, mockBbox); // Set the PDRectangle as the FONT_BBOX
+
+        // Assume mockBbox.getHeight() would return 200f
+        // Assume mockDesc.getFontBoundingBox() would return mockBbox
+        // Assume instance.getFontDescriptor() would return mockDesc
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(100f, result); // Expected: 200f / 2
+        Assertions.assertEquals(100f, result);
+    }
+
+    @Test
+    void getHeightReturnsCapHeightWhenBboxIsNullAndCapHeightIsNonZero() throws IOException {
+        // Scenario: Verifies that getHeight returns the cap height when the bounding box is null and cap height is non-zero.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (false path)
+        // Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+        // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+        // Note: This test assumes desc.getCapHeight() can be controlled or simulated to return a specific value.
+        // PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+        int code = 0;
+        // org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+
+        COSDictionary descDict = new COSDictionary();
+        // Assume mockDesc.getFontBoundingBox() would return null (by not setting COSName.FONT_BBOX)
+        descDict.setFloat(COSName.CAP_HEIGHT, 150f);
+
+        // Assume mockDesc.getCapHeight() would return 150f
+        // Assume instance.getFontDescriptor() would return mockDesc
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(150f, result);
+        Assertions.assertEquals(150f, result);
+    }
+
+    @Test
+    void getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroPositive() throws IOException {
+        // Scenario: Verifies that getHeight returns the x-height (potentially adjusted by descent) when bbox and cap height are zero, and x-height is non-zero positive.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (true path - condition only)
+        // Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+        // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+        // Note: desc.getAscent() and desc.getDescent() are used in the implementation but not listed in DEPENDENCY SIGNATURES.
+        //       This test assumes desc.getXHeight() can be controlled or simulated to return a specific value.
+        // PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+        int code = 0;
+        // org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+
+        COSDictionary descDict = new COSDictionary();
+        // Assume mockDesc.getFontBoundingBox() would return null
+        descDict.setFloat(COSName.CAP_HEIGHT, 0f);
+        descDict.setFloat(COSName.ASCENT, 0f); // Set to 0f to ensure we proceed to the XHeight block
+        descDict.setFloat(COSName.XHEIGHT, 120f);
+        descDict.setFloat(COSName.DESCENT, 30f); // This value will be subtracted as retval > 0
+
+        // Assume mockDesc.getXHeight() would return 120f
+        // Assume mockDesc.getDescent() would return 30f (for retval -= desc.getDescent())
+        // Assume instance.getFontDescriptor() would return mockDesc
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(90f, result); // Expected: 120f - 30f
+        Assertions.assertEquals(90f, result);
+    }
+
+    @Test
+    void getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroNonPositive() throws IOException {
+        // Scenario: Verifies that getHeight returns the x-height when bbox and cap height are zero, and x-height is non-zero non-positive.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (false path)
+        // Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+        // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+        // Note: desc.getAscent() is used in the implementation but not listed in DEPENDENCY SIGNATURES.
+        //       This test assumes desc.getXHeight() can be controlled or simulated to return a specific value.
+        // PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+        int code = 0;
+        // org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+
+        COSDictionary descDict = new COSDictionary();
+        // Assume mockDesc.getFontBoundingBox() would return null
+        descDict.setFloat(COSName.CAP_HEIGHT, 0f);
+        descDict.setFloat(COSName.ASCENT, 0f); // Set to 0f to ensure we proceed to the XHeight block
+        descDict.setFloat(COSName.XHEIGHT, -50f);
+        // desc.getDescent() will not be subtracted because retval (-50f) is not > 0 (Branch 6 false path)
+
+        // Assume mockDesc.getXHeight() would return -50f
+        // Assume instance.getFontDescriptor() would return mockDesc
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(-50f, result);
+        Assertions.assertEquals(-50f, result);
+    }
+
+    @Test
+    void getHeightReturnsZeroWhenAllDescriptorValuesAreZero() throws IOException {
+        // Scenario: Verifies that getHeight returns 0 when bounding box, cap height, ascent, and x-height are all zero.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (false path)
+        // Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+        // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+        // Note: desc.getAscent() is used in the implementation but not listed in DEPENDENCY SIGNATURES.
+        //       This test assumes desc.getXHeight() can be controlled or simulated to return a specific value.
+        // PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+        int code = 0;
+        // org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+
+        COSDictionary descDict = new COSDictionary();
+        // Assume mockDesc.getFontBoundingBox() would return null
+        descDict.setFloat(COSName.CAP_HEIGHT, 0f);
+        descDict.setFloat(COSName.ASCENT, 0f); // Set to 0f to ensure we proceed to the XHeight block
+        descDict.setFloat(COSName.XHEIGHT, 0f);
+        // desc.getDescent() will not be subtracted because retval (0f) is not > 0 (Branch 6 false path)
+
+        // Assume instance.getFontDescriptor() would return mockDesc
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(0f, result);
+        Assertions.assertEquals(0f, result);
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public float getHeight(int code) throws IOException
+
+// Implementation:
+{
+        PDFontDescriptor desc = getFontDescriptor();
+        if (desc != null)
+        {
+            // the following values are all more or less accurate at least all are average
+            // values. Maybe we'll find another way to get those value for every single glyph
+            // in the future if needed
+            PDRectangle bbox = desc.getFontBoundingBox();
+            float retval = 0;
+            if (bbox != null)
+            {
+                retval = bbox.getHeight() / 2;
+            }
+            if (Float.compare(retval, 0) == 0)
+            {
+                retval = desc.getCapHeight();
+            }
+            if (Float.compare(retval, 0) == 0)
+            {
+                retval = desc.getAscent();
+            }
+            if (Float.compare(retval, 0) == 0)
+            {
+                retval = desc.getXHeight();
+                if (retval > 0)
+                {
+                    retval -= desc.getDescent();
+                }
+            }
+            return retval;
+        }
+        return 0;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDType3Font_getHeight_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.geom.GeneralPath
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.List
+//   import java.util.Objects
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.fontbox.FontBoxFont
+//   import org.apache.fontbox.util.BoundingBox
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.ResourceCache
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.font.encoding.DictionaryEncoding
+//   import org.apache.pdfbox.pdmodel.font.encoding.Encoding
+//   import org.apache.pdfbox.pdmodel.font.encoding.GlyphList
+//   import org.apache.pdfbox.util.Matrix
+//   import org.apache.pdfbox.util.Vector
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDFontDescriptor
+//     [Public Method] public float getCapHeight()
+//     [Public Method] public PDRectangle getFontBoundingBox()
+//     [Public Method] public PDPanose getPanose()
+//     [Public Method] public float getXHeight()
+//     [Public Method] public void setCharacterSet( String charSet )
+//     [Public Method] public void setFontBoundingBox( PDRectangle rect )
+//     [Public Method] public void setFontFamily( String fontFamily )
+//     [Public Method] public void setFontName( String fontName )
+//     [Public Method] public void setFontStretch( String fontStretch )
+//   Class: PDRectangle
+//     [Public Method] public boolean contains( float x, float y )
+//     [Public Method] public PDRectangle createRetranslatedRectangle()
+//     [Public Method] public GeneralPath toGeneralPath()
+//     [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

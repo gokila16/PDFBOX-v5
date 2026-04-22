@@ -1,0 +1,67 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PDSeparation_toRGBImage_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.graphics.color
+
+// Method Signature:
+public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+
+// Method Implementation:
+{
+        if (alternateColorSpace instanceof PDLab)
+        {
+            // PDFBOX-3622 - regular converter fails for Lab colorspaces
+            return toRGBImage2(raster);
+        }
+        else if (alternateColorSpace instanceof PDICCBased)
+        {
+            // PDFBOX-5778 - same problem if Lab-based ICC colorspace
+            PDColorSpace iccAlternateColorSpace =
+                    ((PDICCBased) alternateColorSpace).getAlternateColorSpace();
+            if (iccAlternateColorSpace instanceof PDLab)
+            {
+                return toRGBImage2(raster);
+            }
+        }
+
+        int numAltComponents = alternateColorSpace.getNumberOfComponents();
+
+        // use the tint transform to convert the sample into
+        // the alternate color space (this is usually 1:many)
+        WritableRaster altRaster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE,
+                raster.getWidth(), raster.getHeight(), numAltComponents, new Point(0, 0));
+
+        int width = raster.getWidth();
+        int height = raster.getHeight();
+        float[] samples = new float[1];
+
+        Map<Integer, int[]> calculatedValues = new HashMap<>();
+        Integer hash;
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                raster.getPixel(x, y, samples);
+                hash = Float.floatToIntBits(samples[0]);
+                int[] alt = calculatedValues.get(hash);
+                if (alt == null)
+                {
+                    alt = new int[numAltComponents];
+                    tintTransform(samples, alt);
+                    calculatedValues.put(hash, alt);
+                }
+                altRaster.setPixel(x, y, alt);
+            }
+        }
+
+        // convert the alternate color space to RGB
+        return alternateColorSpace.toRGBImage(altRaster);
+    }
+
+Now generate the JUnit 5 test:

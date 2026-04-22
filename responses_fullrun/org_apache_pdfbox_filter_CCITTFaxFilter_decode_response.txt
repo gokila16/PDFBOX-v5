@@ -1,0 +1,74 @@
+package org.apache.pdfbox.filter;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PushbackInputStream;
+import java.io.ByteArrayOutputStream;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class CCITTFaxFilter_decode_Test
+{
+    @Test
+    void decodeWithRowsAndHeightBothPositive() throws IOException
+    {
+        CCITTFaxFilter instance = new CCITTFaxFilter();
+        InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        parameters.setInt(COSName.HEIGHT, 100);
+        parameters.setInt(COSName.ROWS, 50);
+        parameters.setInt(COSName.COLUMNS, 10);
+        parameters.setInt(COSName.K, -1); // Triggers Group 4 (Branch 9)
+        parameters.setBoolean(COSName.BLACK_IS_1, false); // Triggers bitmap inversion (Branch 10 true)
+        int index = 0;
+
+        instance.decode(encoded, decoded, parameters, index);
+
+        Assertions.assertNotNull(decoded.toByteArray());
+        Assertions.assertTrue(decoded.toByteArray().length > 0);
+    }
+
+    @Test
+    void decodeWithRowsZeroHeightPositiveKZeroBlackIsOneTrue() throws IOException
+    {
+        CCITTFaxFilter instance = new CCITTFaxFilter();
+        InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        parameters.setInt(COSName.HEIGHT, 100);
+        parameters.setInt(COSName.ROWS, 0);
+        parameters.setInt(COSName.COLUMNS, 10);
+        parameters.setInt(COSName.K, 0); // Triggers Group 3 1D (Branch 3 true)
+        parameters.setBoolean(COSName.BLACK_IS_1, true); // Skips bitmap inversion (Branch 10 false)
+        int index = 0;
+
+        instance.decode(encoded, decoded, parameters, index);
+
+        Assertions.assertNotNull(decoded.toByteArray());
+        Assertions.assertTrue(decoded.toByteArray().length > 0);
+    }
+
+    @Test
+    void decodeWithRowsPositiveHeightZeroKGreaterThanZero() throws IOException
+    {
+        CCITTFaxFilter instance = new CCITTFaxFilter();
+        InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        parameters.setInt(COSName.HEIGHT, 0);
+        parameters.setInt(COSName.ROWS, 50);
+        parameters.setInt(COSName.COLUMNS, 10);
+        parameters.setInt(COSName.K, 1); // Triggers Group 3 2D (Branch 8 true)
+        parameters.setBoolean(COSName.BLACK_IS_1, false); // Triggers bitmap inversion (Branch 10 true)
+        int index = 0;
+
+        instance.decode(encoded, decoded, parameters, index);
+
+        Assertions.assertNotNull(decoded.toByteArray());
+        Assertions.assertTrue(decoded.toByteArray().length > 0);
+    }
+}

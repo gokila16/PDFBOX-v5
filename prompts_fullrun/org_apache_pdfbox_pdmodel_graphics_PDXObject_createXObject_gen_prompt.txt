@@ -1,0 +1,195 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (base == null)` → `return null` | continue
+Branch 2: `if (!(base instanceof COSStream))` → `throw new IOException(...)` | continue
+Branch 3: `COSName.IMAGE.getName().equals(subtype)` → `return new PDImageXObject(...)` | continue
+Branch 4: `else if (COSName.FORM.getName().equals(subtype))` → enter FORM block | continue
+Branch 5: `resources != null` (ternary for `cache`) → `cache = resources.getResourceCache()` | `cache = null`
+Branch 6: `group != null && COSName.TRANSPARENCY.equals(group.getCOSName(COSName.S))` → `return new PDTransparencyGroup(...)` | `return new PDFormXObject(...)`
+Branch 7: `else if (COSName.PS.getName().equals(subtype))` → `return new PDPostScriptXObject(...)` | continue
+Branch 8: `else` (unknown subtype) → `throw new IOException(...)`
+
+PLANNED IMPORTS:
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSStream
+- org.apache.pdfbox.pdmodel.PDResources
+- org.apache.pdfbox.pdmodel.ResourceCache
+- org.apache.pdfbox.pdmodel.common.PDStream
+- org.apache.pdfbox.pdmodel.graphics.PDXObject
+- org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
+- org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+- org.apache.pdfbox.pdmodel.graphics.PDPostScriptXObject
+- java.io.IOException
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions
+
+TEST METHODS:
+1. createXObjectWithNullBase
+   Scenario: Verifies that passing a null COSBase returns null.
+   Covers branches: Branch 1
+   Setup:
+     COSBase base = null;
+     PDResources resources = new PDResources();
+   Method calls:
+     PDXObject result = PDXObject.createXObject(base, resources);
+   Assertions:
+     Assertions.assertNull(result);
+
+2. createXObjectWithNonStreamBase
+   Scenario: Verifies that passing a non-COSStream COSBase (e.g., COSArray) throws an IOException.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     COSBase base = new COSArray();
+     PDResources resources = new PDResources();
+   Method calls:
+     IOException thrown = Assertions.assertThrows(IOException.class, () -> PDXObject.createXObject(base, resources));
+   Assertions:
+     Assertions.assertEquals("Unexpected object type: org.apache.pdfbox.cos.COSArray", thrown.getMessage());
+
+3. createXObjectWithImageSubtype
+   Scenario: Verifies that a COSStream with Subtype /Image creates a PDImageXObject.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     COSStream stream = new COSStream();
+     stream.setItem(COSName.SUBTYPE, COSName.IMAGE);
+     PDResources resources = new PDResources();
+   Method calls:
+     PDXObject result = PDXObject.createXObject(stream, resources);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result instanceof PDImageXObject);
+
+4. createXObjectWithFormSubtypeAndNullResources
+   Scenario: Verifies that a COSStream with Subtype /Form and null resources creates a PDFormXObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+   Setup:
+     COSStream stream = new COSStream();
+     stream.setItem(COSName.SUBTYPE, COSName.FORM);
+     PDResources resources = null;
+   Method calls:
+     PDXObject result = PDXObject.createXObject(stream, resources);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result instanceof PDFormXObject);
+
+5. createXObjectWithFormSubtypeAndNoGroup
+   Scenario: Verifies that a COSStream with Subtype /Form and no Group dictionary creates a PDFormXObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+   Setup:
+     COSStream stream = new COSStream();
+     stream.setItem(COSName.SUBTYPE, COSName.FORM);
+     PDResources resources = new PDResources();
+   Method calls:
+     PDXObject result = PDXObject.createXObject(stream, resources);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result instanceof PDFormXObject);
+
+6. createXObjectWithFormSubtypeAndNonTransparencyGroup
+   Scenario: Verifies that a COSStream with Subtype /Form and a Group dictionary whose 'S' entry is not /Transparency creates a PDFormXObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+   Setup:
+     COSStream stream = new COSStream();
+     stream.setItem(COSName.SUBTYPE, COSName.FORM);
+     COSDictionary groupDict = new COSDictionary();
+     groupDict.setItem(COSName.S, COSName.IMAGE);
+     stream.setItem(COSName.GROUP, groupDict);
+     PDResources resources = new PDResources();
+   Method calls:
+     PDXObject result = PDXObject.createXObject(stream, resources);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result instanceof PDFormXObject);
+
+7. createXObjectWithFormSubtypeAndTransparencyGroup
+   Scenario: Verifies that a COSStream with Subtype /Form and a Group dictionary whose 'S' entry is /Transparency creates a PDTransparencyGroup.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+   Setup:
+     COSStream stream = new COSStream();
+     stream.setItem(COSName.SUBTYPE, COSName.FORM);
+     COSDictionary groupDict = new COSDictionary();
+     groupDict.setItem(COSName.S, COSName.TRANSPARENCY);
+     stream.setItem(COSName.GROUP, groupDict);
+     PDResources resources = new PDResources();
+   Method calls:
+     PDXObject result = PDXObject.createXObject(stream, resources);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result instanceof PDTransparencyGroup);
+
+8. createXObjectWithPSSubtype
+   Scenario: Verifies that a COSStream with Subtype /PS creates a PDPostScriptXObject.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 7
+   Setup:
+     COSStream stream = new COSStream();
+     stream.setItem(COSName.SUBTYPE, COSName.PS);
+     PDResources resources = new PDResources();
+   Method calls:
+     PDXObject result = PDXObject.createXObject(stream, resources);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result instanceof PDPostScriptXObject);
+
+9. createXObjectWithUnknownSubtype
+   Scenario: Verifies that a COSStream with an unknown Subtype throws an IOException.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 7, Branch 8
+   Setup:
+     COSStream stream = new COSStream();
+     stream.setItem(COSName.SUBTYPE, COSName.GROUP);
+     PDResources resources = new PDResources();
+   Method calls:
+     IOException thrown = Assertions.assertThrows(IOException.class, () -> PDXObject.createXObject(stream, resources));
+   Assertions:
+     Assertions.assertEquals("Invalid XObject Subtype: /Group", thrown.getMessage());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test createXObjectWithNullBase, createXObjectWithNonStreamBase, createXObjectWithImageSubtype, createXObjectWithFormSubtypeAndNullResources, createXObjectWithFormSubtypeAndNoGroup, createXObjectWithFormSubtypeAndNonTransparencyGroup, createXObjectWithFormSubtypeAndTransparencyGroup, createXObjectWithPSSubtype, createXObjectWithUnknownSubtype
+- Branch 2: covered by test createXObjectWithNonStreamBase, createXObjectWithImageSubtype, createXObjectWithFormSubtypeAndNullResources, createXObjectWithFormSubtypeAndNoGroup, createXObjectWithFormSubtypeAndNonTransparencyGroup, createXObjectWithFormSubtypeAndTransparencyGroup, createXObjectWithPSSubtype, createXObjectWithUnknownSubtype
+- Branch 3: covered by test createXObjectWithImageSubtype, createXObjectWithFormSubtypeAndNullResources, createXObjectWithFormSubtypeAndNoGroup, createXObjectWithFormSubtypeAndNonTransparencyGroup, createXObjectWithFormSubtypeAndTransparencyGroup, createXObjectWithPSSubtype, createXObjectWithUnknownSubtype
+- Branch 4: covered by test createXObjectWithFormSubtypeAndNullResources, createXObjectWithFormSubtypeAndNoGroup, createXObjectWithFormSubtypeAndNonTransparencyGroup, createXObjectWithFormSubtypeAndTransparencyGroup, createXObjectWithPSSubtype, createXObjectWithUnknownSubtype
+- Branch 5: covered by test createXObjectWithFormSubtypeAndNullResources, createXObjectWithFormSubtypeAndNoGroup, createXObjectWithFormSubtypeAndNonTransparencyGroup, createXObjectWithFormSubtypeAndTransparencyGroup
+- Branch 6: covered by test createXObjectWithFormSubtypeAndNullResources, createXObjectWithFormSubtypeAndNoGroup, createXObjectWithFormSubtypeAndNonTransparencyGroup, createXObjectWithFormSubtypeAndTransparencyGroup
+- Branch 7: covered by test createXObjectWithPSSubtype, createXObjectWithUnknownSubtype
+- Branch 8: covered by test createXObjectWithUnknownSubtype
+
+=== METHOD UNDER TEST ===
+Signature: public static PDXObject createXObject(COSBase base, PDResources resources) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDXObject_createXObject_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDXObject_createXObject_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDXObject`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDXObject` (e.g. `PDXObject obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

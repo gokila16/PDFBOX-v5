@@ -1,0 +1,93 @@
+The error you're encountering indicates that the `TestSecurityHandler` class does not implement the abstract method `prepareForDecryption` from the `SecurityHandler` class. To resolve this, you need to provide an implementation for that method in your test subclass. Since the focus is on ensuring the test compiles and runs, we can provide a simple implementation that does nothing.
+
+Here's the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.pdmodel.encryption;
+
+import org.apache.pdfbox.cos.COSStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.mockito.Mockito.*;
+
+class SecurityHandler_encryptStream_Test {
+
+    private SecurityHandler securityHandler;
+    private COSStream mockStream;
+
+    // Concrete subclass of SecurityHandler for testing
+    private static class TestSecurityHandler extends SecurityHandler {
+        @Override
+        public void encryptStream(COSStream stream, long objNum, int genNum) throws IOException {
+            // Simple mock implementation for testing
+            if (stream.hasData()) {
+                try (InputStream inputStream = stream.createRawInputStream();
+                     ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[1024];
+                    int bytesRead;
+                    while ((bytesRead = inputStream.read(buffer)) != -1) {
+                        outputStream.write(buffer, 0, bytesRead);
+                    }
+                    // Here we would normally encrypt the data, but for this test, we just write it back
+                    stream.createRawOutputStream().write(outputStream.toByteArray());
+                }
+            }
+        }
+
+        @Override
+        public void prepareForDecryption(PDEncryption encryption, COSArray key, DecryptionMaterial material) {
+            // No-op implementation for testing
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        securityHandler = new TestSecurityHandler();
+        mockStream = mock(COSStream.class);
+    }
+
+    @Test
+    void testEncryptStream_withEmptyStream_doesNotEncrypt() throws IOException {
+        // Arrange
+        when(mockStream.hasData()).thenReturn(false);
+
+        // Act
+        securityHandler.encryptStream(mockStream, 1, 0);
+
+        // Assert
+        verify(mockStream, never()).createRawOutputStream();
+    }
+
+    @Test
+    void testEncryptStream_withNonEmptyStream_encryptsData() throws IOException {
+        // Arrange
+        byte[] originalData = "Hello, World!".getBytes();
+        when(mockStream.hasData()).thenReturn(true);
+        when(mockStream.createRawInputStream()).thenReturn(new ByteArrayInputStream(originalData));
+        
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        when(mockStream.createRawOutputStream()).thenReturn(outputStream);
+
+        // Act
+        securityHandler.encryptStream(mockStream, 1, 0);
+
+        // Assert
+        byte[] encryptedData = outputStream.toByteArray();
+        assertArrayEquals(originalData, encryptedData, "The encrypted data should match the original data.");
+    }
+}
+```
+
+### Changes Made:
+1. **Implemented `prepareForDecryption` Method**: Added a no-op implementation of the `prepareForDecryption` method in the `TestSecurityHandler` class to satisfy the abstract method requirement.
+2. **Kept the Original Structure**: The rest of the test structure remains unchanged, ensuring that it still tests the `encryptStream` method as intended.
+
+This should resolve the compilation error and allow your test to run successfully.

@@ -1,0 +1,165 @@
+package org.apache.pdfbox.pdmodel.encryption;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.Key;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
+import java.security.PrivateKey;
+import java.security.Security;
+import java.security.UnrecoverableKeyException;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+import java.util.Collections;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+// Helper classes for testing purposes, as mocking is not allowed.
+// These are minimal implementations to control the behavior needed for branch testing.
+
+class TestPDEncryption extends PDEncryption {
+    private COSArray recipients;
+    private COSDictionary defaultCryptFilterDictionary;
+    private int length; // Key length
+
+    public TestPDEncryption() {
+        super(new COSDictionary());
+    }
+
+    public void setRecipients(COSArray recipients) {
+        this.recipients = recipients;
+    }
+
+    @Override
+    public COSArray getRecipients() {
+        return recipients;
+    }
+
+    public void setDefaultCryptFilterDictionary(COSDictionary defaultCryptFilterDictionary) {
+        this.defaultCryptFilterDictionary = defaultCryptFilterDictionary;
+    }
+
+    @Override
+    public COSDictionary getDefaultCryptFilterDictionary() {
+        return defaultCryptFilterDictionary;
+    }
+
+    public void setLength(int length) {
+        this.length = length;
+    }
+
+    @Override
+    public int getLength() {
+        return length;
+    }
+
+    // Override internal methods that might be called and cause NPEs if not handled
+    @Override
+    public COSDictionary getCOSDictionary() {
+        return new COSDictionary(); // Return a dummy dictionary to avoid NPEs
+    }
+}
+
+class TestPublicKeyDecryptionMaterial extends PublicKeyDecryptionMaterial {
+    private KeyStore keyStore;
+    private PrivateKey privateKey;
+    private X509Certificate certificate;
+    private String password;
+
+    public TestPublicKeyDecryptionMaterial(KeyStore keyStore, PrivateKey privateKey, X509Certificate certificate, String password) {
+        super(keyStore, privateKey, certificate, password); // Call super constructor
+        this.keyStore = keyStore;
+        this.privateKey = privateKey;
+        this.certificate = certificate;
+        this.password = password;
+    }
+
+    // Override getters to return our controlled values
+    @Override
+    public KeyStore getKeyStore() {
+        return keyStore;
+    }
+
+    @Override
+    public PrivateKey getPrivateKey() {
+        return privateKey;
+    }
+
+    @Override
+    public X509Certificate getCertificate() {
+        return certificate;
+    }
+
+    @Override
+    public String getPassword() {
+        return password;
+    }
+}
+
+// A dummy DecryptionMaterial that is NOT PublicKeyDecryptionMaterial
+class NonPublicKeyDecryptionMaterial implements DecryptionMaterial {
+    // No methods to implement for this test case, just needs to exist.
+}
+
+// Dummy Certificate and PrivateKey for testing purposes
+class DummyX509Certificate extends X509Certificate {
+    @Override
+    public void checkValidity() { /* do nothing */ }
+    @Override
+    public void checkValidity(java.util.Date date) { /* do nothing */ }
+    @Override
+    public int getVersion() { return 1; }
+    @Override
+    public java.math.BigInteger getSerialNumber() { return java.math.BigInteger.ONE; }
+    @Override
+    public java.security.Principal getIssuerDN() { return () -> "CN=Dummy Issuer"; }
+    @Override
+    public java.security.Principal getSubjectDN() { return () -> "CN=Dummy Subject"; }
+    @Override
+    public java.util.Date getNotBefore() { return new java.util.Date(0); }
+    @Override
+    public java.util.Date getNotAfter() { return new java.util.Date(Long.MAX_VALUE); }
+    @Override
+    public byte[] getTBSCertificate() throws CertificateEncodingException { return new byte[0]; }
+    @Override
+    public byte[] getSignature() { return new byte[0]; }
+    @Override
+    public String getSigAlgName() { return "SHA1withRSA"; }
+    @Override
+    public String getSigAlgOID() { return "1.2.840.113549.1.1.5"; }
+    @Override
+    public byte[] getSigAlgParams() { return new byte[0]; }
+    @Override
+    public boolean[] getIssuerUniqueID() { return null; }
+    @Override
+    public boolean[] getSubjectUniqueID() { return null; }
+    @Override
+    public boolean[] getKeyUsage() { return null; }
+    @Override
+    public int getBasicConstraints() { return -1; }
+    @Override
+    public byte[] getEncoded() throws CertificateEncodingException { return new byte[0]; }
+    @Override
+    public java.security.PublicKey getPublicKey() { return new java.security.PublicKey() {
+        @Override public String getAlgorithm() { return "RSA"; }
+        @Override public String getFormat() { return "X.509"; }
+        @Override public byte[] getEncoded() { return new byte[0]; }
+    }; }
+    @Override
+    public String toString() { return "DummyX509Certificate"; }
+    @Override
+    public boolean hasUnsupportedCriticalExtension() { return false;

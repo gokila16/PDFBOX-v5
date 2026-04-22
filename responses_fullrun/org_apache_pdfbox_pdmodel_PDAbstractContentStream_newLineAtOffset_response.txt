@@ -1,0 +1,64 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.util.Matrix;
+
+public class PDAbstractContentStream_newLineAtOffset_Test {
+
+    @Test
+    public void newLineAtOffset_success_inTextMode() throws IOException {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDPage _page_instance = new PDPage();
+        _doc_instance.addPage(_page_instance);
+        PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+        instance.beginText();
+        Matrix initialTextLineMatrix = ((PDPageContentStream) instance).getTextLineMatrix();
+        float initialTx = initialTextLineMatrix.getTranslateX();
+        float initialTy = initialTextLineMatrix.getTranslateY();
+        float tx = 10.5f;
+        float ty = 20.0f;
+
+        // Method calls:
+        instance.newLineAtOffset(tx, ty);
+
+        // Assertions:
+        Matrix currentTextLineMatrix = ((PDPageContentStream) instance).getTextLineMatrix();
+        Assertions.assertEquals(initialTx + tx, currentTextLineMatrix.getTranslateX(), 0.001f);
+        Assertions.assertEquals(initialTy + ty, currentTextLineMatrix.getTranslateY(), 0.001f);
+        Matrix currentTextMatrix = ((PDPageContentStream) instance).getTextMatrix();
+        Assertions.assertEquals(currentTextLineMatrix.getTranslateX(), currentTextMatrix.getTranslateX(), 0.001f);
+        Assertions.assertEquals(currentTextLineMatrix.getTranslateY(), currentTextMatrix.getTranslateY(), 0.001f);
+        
+        // Clean up resources
+        instance.endText();
+        instance.close();
+        _doc_instance.close();
+    }
+
+    @Test
+    public void newLineAtOffset_throwsIllegalStateException_notInTextMode() throws IOException {
+        // Setup:
+        PDDocument _doc_instance = new PDDocument();
+        PDPage _page_instance = new PDPage();
+        _doc_instance.addPage(_page_instance);
+        PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+        float tx = 0.0f;
+        float ty = 0.0f;
+
+        // Method calls:
+        IllegalStateException thrown = Assertions.assertThrows(IllegalStateException.class, () -> instance.newLineAtOffset(tx, ty));
+
+        // Assertions:
+        Assertions.assertEquals("Error: must call beginText() before newLineAtOffset()", thrown.getMessage());
+
+        // Clean up resources
+        instance.close();
+        _doc_instance.close();
+    }
+}

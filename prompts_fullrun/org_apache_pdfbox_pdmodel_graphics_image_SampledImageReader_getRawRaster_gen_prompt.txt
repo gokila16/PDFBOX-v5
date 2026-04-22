@@ -1,0 +1,150 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (pdImage.isEmpty())` → `throw new IOException("Image stream is empty")` (Branch 2) | continue execution
+Branch 2: `throw new IOException("Image stream is empty")`
+Branch 3: `if (width <= 0 || height <= 0)` → `throw new IOException("image width and height must be positive")` (Branch 4) | continue execution
+Branch 4: `throw new IOException("image width and height must be positive")`
+Branch 5: `try` block execution → successful return (Branch 8) | `catch` block (Branch 9)
+Branch 6: `if (bitsPerComponent > 8)` → `dataBufferType = DataBuffer.TYPE_USHORT` (Branch 7) | `dataBufferType` remains `DataBuffer.TYPE_BYTE`
+Branch 7: `dataBufferType = DataBuffer.TYPE_USHORT`
+Branch 8: `return raster`
+Branch 9: `catch (NegativeArraySizeException | IllegalArgumentException ex)` block is entered
+Branch 10: `throw new IOException(ex)`
+
+PLANNED IMPORTS:
+- import java.awt.Point
+- import java.awt.image.DataBuffer
+- import java.awt.image.Raster
+- import java.awt.image.WritableRaster
+- import java.io.IOException
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertNotNull
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import org.junit.jupiter.api.Assertions.assertTrue
+
+TEST METHODS:
+1. pdImageIsEmptyThrowsIOException
+   Scenario: Verifies that an IOException is thrown when the PDImage stream is empty.
+   Covers branches: Branch 1 (true), Branch 2
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns true.
+   Method calls: SampledImageReader.getRawRaster(pdImage)
+   Assertions: assertThrows(IOException.class, () -> SampledImageReader.getRawRaster(pdImage)) with message "Image stream is empty"
+
+2. pdImageWidthZeroThrowsIOException
+   Scenario: Verifies that an IOException is thrown when the PDImage has a width of zero.
+   Covers branches: Branch 1 (false), Branch 3 (true), Branch 4
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns 0, pdImage.getHeight() returns 100. PDColorSpace.getNumberOfComponents() returns 1, pdImage.getBitsPerComponent() returns 8.
+   Method calls: SampledImageReader.getRawRaster(pdImage)
+   Assertions: assertThrows(IOException.class, () -> SampledImageReader.getRawRaster(pdImage)) with message "image width and height must be positive"
+
+3. pdImageHeightZeroThrowsIOException
+   Scenario: Verifies that an IOException is thrown when the PDImage has a height of zero.
+   Covers branches: Branch 1 (false), Branch 3 (true), Branch 4
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns 100, pdImage.getHeight() returns 0. PDColorSpace.getNumberOfComponents() returns 1, pdImage.getBitsPerComponent() returns 8.
+   Method calls: SampledImageReader.getRawRaster(pdImage)
+   Assertions: assertThrows(IOException.class, () -> SampledImageReader.getRawRaster(pdImage)) with message "image width and height must be positive"
+
+4. pdImageWidthNegativeThrowsIOException
+   Scenario: Verifies that an IOException is thrown when the PDImage has a negative width.
+   Covers branches: Branch 1 (false), Branch 3 (true), Branch 4
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns -1, pdImage.getHeight() returns 100. PDColorSpace.getNumberOfComponents() returns 1, pdImage.getBitsPerComponent() returns 8.
+   Method calls: SampledImageReader.getRawRaster(pdImage)
+   Assertions: assertThrows(IOException.class, () -> SampledImageReader.getRawRaster(pdImage)) with message "image width and height must be positive"
+
+5. pdImageHeightNegativeThrowsIOException
+   Scenario: Verifies that an IOException is thrown when the PDImage has a negative height.
+   Covers branches: Branch 1 (false), Branch 3 (true), Branch 4
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns 100, pdImage.getHeight() returns -1. PDColorSpace.getNumberOfComponents() returns 1, pdImage.getBitsPerComponent() returns 8.
+   Method calls: SampledImageReader.getRawRaster(pdImage)
+   Assertions: assertThrows(IOException.class, () -> SampledImageReader.getRawRaster(pdImage)) with message "image width and height must be positive"
+
+6. getRawRasterReturnsByteRaster
+   Scenario: Verifies that a WritableRaster with DataBuffer.TYPE_BYTE is returned for images with bitsPerComponent <= 8.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 5 (success), Branch 6 (false), Branch 8
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns 10, pdImage.getHeight() returns 10, pdImage.getBitsPerComponent() returns 8. PDColorSpace.getNumberOfComponents() returns 3.
+   Method calls: WritableRaster raster = SampledImageReader.getRawRaster(pdImage)
+   Assertions:
+     assertNotNull(raster)
+     assertEquals(DataBuffer.TYPE_BYTE, raster.getDataBuffer().getDataType())
+     assertEquals(10, raster.getWidth())
+     assertEquals(10, raster.getHeight())
+     assertEquals(3, raster.getNumBands())
+
+7. getRawRasterReturnsUShortRaster
+   Scenario: Verifies that a WritableRaster with DataBuffer.TYPE_USHORT is returned for images with bitsPerComponent > 8.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 5 (success), Branch 6 (true), Branch 7, Branch 8
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns 10, pdImage.getHeight() returns 10, pdImage.getBitsPerComponent() returns 16. PDColorSpace.getNumberOfComponents() returns 1.
+   Method calls: WritableRaster raster = SampledImageReader.getRawRaster(pdImage)
+   Assertions:
+     assertNotNull(raster)
+     assertEquals(DataBuffer.TYPE_USHORT, raster.getDataBuffer().getDataType())
+     assertEquals(10, raster.getWidth())
+     assertEquals(10, raster.getHeight())
+     assertEquals(1, raster.getNumBands())
+
+8. rasterCreationFailsWithNegativeArraySizeException
+   Scenario: Verifies that an IOException wrapping a NegativeArraySizeException is thrown if Raster.createInterleavedRaster fails due to array size issues.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 5 (failure), Branch 9, Branch 10
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns 10, pdImage.getHeight() returns 10, pdImage.getBitsPerComponent() returns 8. PDColorSpace.getNumberOfComponents() returns a value that would cause Raster.createInterleavedRaster to throw NegativeArraySizeException (e.g., a very large number leading to integer overflow in array size calculation).
+   Method calls: IOException ex = assertThrows(IOException.class, () -> SampledImageReader.getRawRaster(pdImage))
+   Assertions: assertTrue(ex.getCause() instanceof NegativeArraySizeException)
+
+9. rasterCreationFailsWithIllegalArgumentException
+   Scenario: Verifies that an IOException wrapping an IllegalArgumentException is thrown if Raster.createInterleavedRaster fails due to invalid arguments.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 5 (failure), Branch 9, Branch 10
+   Setup: TODO: Construct PDImage instance where pdImage.isEmpty() returns false, pdImage.getWidth() returns 10, pdImage.getHeight() returns 10, pdImage.getBitsPerComponent() returns 8. PDColorSpace.getNumberOfComponents() returns a value that would cause Raster.createInterleavedRaster to throw IllegalArgumentException (e.g., 0 or negative, if not caught by earlier checks, or an invalid combination of parameters).
+   Method calls: IOException ex = assertThrows(IOException.class, () -> SampledImageReader.getRawRaster(pdImage))
+   Assertions: assertTrue(ex.getCause() instanceof IllegalArgumentException)
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test pdImageIsEmptyThrowsIOException, pdImageWidthZeroThrowsIOException, pdImageHeightZeroThrowsIOException, pdImageWidthNegativeThrowsIOException, pdImageHeightNegativeThrowsIOException, getRawRasterReturnsByteRaster, getRawRasterReturnsUShortRaster, rasterCreationFailsWithNegativeArraySizeException, rasterCreationFailsWithIllegalArgumentException
+- Branch 2: covered by test pdImageIsEmptyThrowsIOException
+- Branch 3: covered by test pdImageWidthZeroThrowsIOException, pdImageHeightZeroThrowsIOException, pdImageWidthNegativeThrowsIOException, pdImageHeightNegativeThrowsIOException, getRawRasterReturnsByteRaster, getRawRasterReturnsUShortRaster, rasterCreationFailsWithNegativeArraySizeException, rasterCreationFailsWithIllegalArgumentException
+- Branch 4: covered by test pdImageWidthZeroThrowsIOException, pdImageHeightZeroThrowsIOException, pdImageWidthNegativeThrowsIOException, pdImageHeightNegativeThrowsIOException
+- Branch 5: covered by test getRawRasterReturnsByteRaster, getRawRasterReturnsUShortRaster, rasterCreationFailsWithNegativeArraySizeException, rasterCreationFailsWithIllegalArgumentException
+- Branch 6: covered by test getRawRasterReturnsByteRaster, getRawRasterReturnsUShortRaster
+- Branch 7: covered by test getRawRasterReturnsUShortRaster
+- Branch 8: covered by test getRawRasterReturnsByteRaster, getRawRasterReturnsUShortRaster
+- Branch 9: covered by test rasterCreationFailsWithNegativeArraySizeException, rasterCreationFailsWithIllegalArgumentException
+- Branch 10: covered by test rasterCreationFailsWithNegativeArraySizeException, rasterCreationFailsWithIllegalArgumentException
+
+=== METHOD UNDER TEST ===
+Signature: public static WritableRaster getRawRaster(PDImage pdImage) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: SampledImageReader_getRawRaster_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `SampledImageReader_getRawRaster_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `SampledImageReader`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `SampledImageReader` (e.g. `SampledImageReader obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

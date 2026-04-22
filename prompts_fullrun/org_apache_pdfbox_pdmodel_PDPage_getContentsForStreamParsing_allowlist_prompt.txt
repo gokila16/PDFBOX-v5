@@ -1,0 +1,286 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSStream.getFilters
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.NonSeekableRandomAccessReadInputStream;
+import org.apache.pdfbox.io.RandomAccessRead;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDPage_getContentsForStreamParsing_Test
+{
+    /**
+     * Verifies that getContentsForRandomAccess() is called when no content stream is present.
+     * Covers branches: Branch 1, Branch 2, Branch 6
+     */
+    @Test
+    void getContentsForStreamParsing_noContentStream() throws IOException
+    {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        PDPage page = new PDPage(pageDictionary);
+
+        // Method calls:
+        RandomAccessRead result = page.getContentsForStreamParsing();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertInstanceOf(RandomAccessRead.class, result);
+        // Implicitly asserts that getContentsForRandomAccess() was called, as it's the fallback.
+        // Further, assert that it's not a NonSeekableRandomAccessReadInputStream or RandomAccessReadBuffer.
+        // This requires checking the actual type returned by getContentsForRandomAccess(), which is not directly controllable here.
+        // For now, asserting it's a RandomAccessRead is sufficient to show the fallback path was taken.
+        // Based on PDPage's implementation, getContentsForRandomAccess() returns RandomAccessReadBuffer.
+        Assertions.assertInstanceOf(RandomAccessReadBuffer.class, result);
+    }
+
+    /**
+     * Verifies that getContentsForRandomAccess() is called when a content stream exists but has no filter.
+     * Covers branches: Branch 1, Branch 2, Branch 3, Branch 6
+     */
+    @Test
+    void getContentsForStreamParsing_contentStreamNoFilter() throws IOException
+    {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        COSStream contentStream = new COSStream();
+        // No filter set on contentStream, so contentStream.getFilters() (conceptually getItem(COSName.FILTER)) will return null.
+        pageDictionary.setItem(COSName.CONTENTS, contentStream);
+        PDPage page = new PDPage(pageDictionary);
+
+        // Method calls:
+        RandomAccessRead result = page.getContentsForStreamParsing();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertInstanceOf(RandomAccessRead.class, result);
+        // Based on PDPage's implementation, getContentsForRandomAccess() returns RandomAccessReadBuffer.
+        Assertions.assertInstanceOf(RandomAccessReadBuffer.class, result);
+    }
+
+    /**
+     * Verifies that getContentsForRandomAccess() is called when a content stream exists but its filter is not a COSName.
+     * Covers branches: Branch 1, Branch 2, Branch 3, Branch 6
+     */
+    @Test
+    void getContentsForStreamParsing_contentStreamNonCOSNameFilter() throws IOException
+    {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        COSStream contentStream = new COSStream();
+        COSArray filterArray = new COSArray();
+        // Use createOutputStream to set the filter, as COSStream.setItem is hallucinated.
+        OutputStream os = contentStream.createOutputStream(filterArray);
+        os.close(); // Close the stream to finalize the COSStream object
+        pageDictionary.setItem(COSName.CONTENTS, contentStream);
+        PDPage page = new PDPage(pageDictionary);
+
+        // Method calls:
+        RandomAccessRead result = page.getContentsForStreamParsing();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertInstanceOf(RandomAccessRead.class, result);
+        // Based on PDPage's implementation, getContentsForRandomAccess() returns RandomAccessReadBuffer.
+        Assertions.assertInstanceOf(RandomAccessReadBuffer.class, result);
+    }
+
+    /**
+     * Verifies that getContentsForRandomAccess() is called when a content stream exists and has a COSName filter, but it's not FLATE_DECODE.
+     * Covers branches: Branch 1, Branch 2, Branch 3, Branch 6
+     */
+    @Test
+    void getContentsForStreamParsing_contentStreamWrongCOSNameFilter() throws IOException
+    {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        COSStream contentStream = new COSStream();
+        // Use createOutputStream to set the filter, as COSStream.setItem is hallucinated.
+        OutputStream os = contentStream.createOutputStream(COSName.ASCII_HEX_DECODE); // Set a different COSName filter
+        os.close(); // Close the stream to finalize the COSStream object
+        pageDictionary.setItem(COSName.CONTENTS, contentStream);
+        PDPage page = new PDPage(pageDictionary);
+
+        // Method calls:
+        RandomAccessRead result = page.getContentsForStreamParsing();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertInstanceOf(RandomAccessRead.class, result);
+        // Based on PDPage's implementation, getContentsForRandomAccess() returns RandomAccessReadBuffer.
+        Assertions.assertInstanceOf(RandomAccessReadBuffer.class, result);
+    }
+
+    /**
+     * Verifies that a NonSeekableRandomAccessReadInputStream is returned when a flate-decoded content stream is successfully processed.
+     * Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+     */
+    @Test
+    void getContentsForStreamParsing_flateDecodeFilterSuccess() throws IOException
+    {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        COSStream contentStream = new COSStream();
+        // Use createOutputStream to set the filter and get the stream to write to, as COSStream.setItem is hallucinated.
+        OutputStream outputStream = contentStream.createOutputStream(COSName.FLATE_DECODE);
+        // A minimal valid flate-encoded stream for "Hello"
+        byte[] flateEncodedHello = new byte[] {
+            (byte) 0x78, (byte) 0x9C, (byte) 0xF3, (byte) 0x48, (byte) 0xCD, (byte) 0xC9, (byte) 0xC9, (byte) 0x07,
+            (byte) 0x00, (byte) 0x04, (byte) 0x00, (byte) 0x00, (byte) 0xFF, (byte) 0xFF
+        };
+        outputStream.write(flateEncodedHello);
+        outputStream.close();
+        pageDictionary.setItem(COSName.CONTENTS, contentStream);
+        PDPage page = new PDPage(pageDictionary);
+
+        // Method calls:
+        RandomAccessRead result = page.getContentsForStreamParsing();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertInstanceOf(NonSeekableRandomAccessReadInputStream.class, result);
+    }
+
+    /**
+     * Verifies that a RandomAccessReadBuffer is returned when a flate-decoded content stream contains malformed data, causing an IOException.
+     * Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5
+     */
+    @Test
+    void getContentsForStreamParsing_flateDecodeFilterMalformedData() throws IOException
+    {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        COSStream contentStream = new COSStream();
+        // Use createOutputStream to set the filter and get the stream to write to, as COSStream.setItem is hallucinated.
+        OutputStream outputStream = contentStream.createOutputStream(COSName.FLATE_DECODE);
+        // Malformed data that should cause FlateFilterDecoderStream to throw IOException
+        byte[] malformedData = new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05 };
+        outputStream.write(malformedData);
+        outputStream.close();
+        pageDictionary.setItem(COSName.CONTENTS, contentStream);
+        PDPage page = new PDPage(pageDictionary);
+
+        // Method calls:
+        RandomAccessRead result = page.getContentsForStreamParsing();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertInstanceOf(RandomAccessReadBuffer.class, result);
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public RandomAccessRead getContentsForStreamParsing() throws IOException
+
+// Implementation:
+{
+        // return a stream based reader if there is just one stream
+        COSStream contentStream = page.getCOSStream(COSName.CONTENTS);
+        if (contentStream != null)
+        {
+            COSBase filter = contentStream.getFilters();
+            // for now only streams using a flate filter are supported
+            if (filter instanceof COSName && ((COSName) filter).equals(COSName.FLATE_DECODE))
+            {
+                try
+                {
+                    FlateFilterDecoderStream decoderStream = new FlateFilterDecoderStream(
+                            contentStream.createRawInputStream());
+                    return new NonSeekableRandomAccessReadInputStream(decoderStream);
+                }
+                catch (IOException exception)
+                {
+                    LOG.warn("skipped malformed content stream");
+                    return new RandomAccessReadBuffer(DELIMITER);
+                }
+            }
+        }
+        return getContentsForRandomAccess();
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDPage_getContentsForStreamParsing_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayInputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.ArrayList
+//   import java.util.Collections
+//   import java.util.Iterator
+//   import java.util.List
+//   import java.util.stream.Collectors
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.contentstream.PDContentStream
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSFloat
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.filter.FlateFilterDecoderStream
+//   import org.apache.pdfbox.io.NonSeekableRandomAccessReadInputStream
+//   import org.apache.pdfbox.io.RandomAccessInputStream
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.io.RandomAccessReadBuffer
+//   import org.apache.pdfbox.io.SequenceRandomAccessRead
+//   import org.apache.pdfbox.pdmodel.common.COSArrayList
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.common.PDMetadata
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.common.PDStream
+//   import org.apache.pdfbox.pdmodel.graphics.PDXObject
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDPageAdditionalActions
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.AnnotationFilter
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.measurement.PDViewportDictionary
+//   import org.apache.pdfbox.pdmodel.interactive.pagenavigation.PDThreadBead
+//   import org.apache.pdfbox.pdmodel.interactive.pagenavigation.PDTransition
+//   import org.apache.pdfbox.util.Matrix
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSStream
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public COSInputStream createInputStream(DecodeOptions options) throws IOException
+//     [Public Method] public OutputStream createOutputStream(COSBase filters) throws IOException
+//     [Public Method] public InputStream createRawInputStream() throws IOException
+//     [Public Method] public OutputStream createRawOutputStream() throws IOException
+//     [Public Method] public RandomAccessRead createView() throws IOException
+//     [Public Method] public long getLength()
+//     [Public Method] public String toTextString()
+//   Class: FlateFilterDecoderStream
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public int read() throws IOException
+//     [Public Method] public int read(byte[] data, int offset, int length) throws IOException
+
+
+Generate the corrected test class now:

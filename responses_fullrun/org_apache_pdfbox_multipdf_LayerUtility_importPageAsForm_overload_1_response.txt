@@ -1,0 +1,272 @@
+```java
+package org.apache.pdfbox.multipdf;
+
+import java.awt.geom.AffineTransform;
+import java.io.IOException;
+import java.io.InputStream;
+import org.apache.fontbox.util.BoundingBox;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.util.Matrix;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+// PageCloner is in the same package (org.apache.pdfbox.multipdf), so no explicit import is needed.
+
+public class LayerUtility_importPageAsForm_Test {
+
+    // The plan does not specify a @BeforeEach method, so setup is done within each test.
+
+    @Test
+    @DisplayName("importPageAsForm_withCropBoxAndZeroRotation_appliesCorrectTransformAndBBox")
+    void importPageAsForm_withCropBoxAndZeroRotation_appliesCorrectTransformAndBBox() throws IOException {
+        PDDocument sourceDoc = null;
+        PDDocument targetDoc = null;
+        try {
+            sourceDoc = new PDDocument();
+            targetDoc = new PDDocument();
+            PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+            PDPage page = new PDPage(mediaBox);
+            PDRectangle cropBox = new PDRectangle(50, 50, 500, 700);
+            PDPage.setCropBox(page, cropBox); // As specified in the plan
+            PDPage.setRotation(page, 0); // As specified in the plan
+
+            // PageCloner is assumed to be in the same package and constructed with targetDoc.
+            PageCloner cloner = new PageCloner(targetDoc);
+            LayerUtility layerUtility = new LayerUtility(targetDoc, cloner);
+
+            PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+
+            Assertions.assertNotNull(resultForm);
+            PDRectangle formBBox = PDFormXObject.getBBox(resultForm); // As specified in the plan
+            Assertions.assertEquals(cropBox.getLowerLeftX(), formBBox.getLowerLeftX());
+            Assertions.assertEquals(cropBox.getLowerLeftY(), formBBox.getLowerLeftY());
+            Assertions.assertEquals(cropBox.getUpperRightX(), formBBox.getUpperRightX());
+            Assertions.assertEquals(cropBox.getUpperRightY(), formBBox.getUpperRightY());
+            Matrix formMatrix = PDFormXObject.getMatrix(resultForm); // As specified in the plan
+            // Corrected: Matrix.createAffineTransform(formMatrix) is not a static method.
+            // The Matrix instance method createAffineTransform() is the correct way.
+            AffineTransform at = formMatrix.createAffineTransform(); 
+            // Corrected: AffineTransform.isIdentity(at) is not a static method.
+            // The AffineTransform instance method isIdentity() is the correct way.
+            Assertions.assertFalse(at.isIdentity()); 
+
+            PDResources formResources = PDFormXObject.getResources(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formResources);
+            PDStream formStream = PDFormXObject.getStream(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formStream);
+        } finally {
+            if (sourceDoc != null) {
+                sourceDoc.close();
+            }
+            if (targetDoc != null) {
+                targetDoc.close();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("importPageAsForm_withoutCropBoxAndZeroRotation_appliesIdentityTransformAndMediaBox")
+    void importPageAsForm_withoutCropBoxAndZeroRotation_appliesIdentityTransformAndMediaBox() throws IOException {
+        PDDocument sourceDoc = null;
+        PDDocument targetDoc = null;
+        try {
+            sourceDoc = new PDDocument();
+            targetDoc = new PDDocument();
+            PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+            PDPage page = new PDPage(mediaBox);
+            PDPage.setCropBox(page, (PDRectangle) null); // Explicitly set cropBox to null, as specified
+            PDPage.setRotation(page, 0); // As specified in the plan
+
+            PageCloner cloner = new PageCloner(targetDoc);
+            LayerUtility layerUtility = new LayerUtility(targetDoc, cloner);
+
+            PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+
+            Assertions.assertNotNull(resultForm);
+            PDRectangle formBBox = PDFormXObject.getBBox(resultForm); // As specified in the plan
+            Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+            Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+            Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+            Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+            Matrix formMatrix = PDFormXObject.getMatrix(resultForm); // As specified in the plan
+            // Corrected: Matrix.createAffineTransform(formMatrix) is not a static method.
+            AffineTransform at = formMatrix.createAffineTransform();
+            // Corrected: AffineTransform.isIdentity(at) is not a static method.
+            Assertions.assertTrue(at.isIdentity());
+
+            PDResources formResources = PDFormXObject.getResources(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formResources);
+            PDStream formStream = PDFormXObject.getStream(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formStream);
+        } finally {
+            if (sourceDoc != null) {
+                sourceDoc.close();
+            }
+            if (targetDoc != null) {
+                targetDoc.close();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("importPageAsForm_with90DegreeRotation_appliesCorrectTransformAndMediaBox")
+    void importPageAsForm_with90DegreeRotation_appliesCorrectTransformAndMediaBox() throws IOException {
+        PDDocument sourceDoc = null;
+        PDDocument targetDoc = null;
+        try {
+            sourceDoc = new PDDocument();
+            targetDoc = new PDDocument();
+            PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+            PDPage page = new PDPage(mediaBox);
+            PDPage.setCropBox(page, (PDRectangle) null); // As specified in the plan
+            PDPage.setRotation(page, 90); // As specified in the plan
+
+            PageCloner cloner = new PageCloner(targetDoc);
+            LayerUtility layerUtility = new LayerUtility(targetDoc, cloner);
+
+            PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+
+            Assertions.assertNotNull(resultForm);
+            PDRectangle formBBox = PDFormXObject.getBBox(resultForm); // As specified in the plan
+            Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+            Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+            Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+            Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+            Matrix formMatrix = PDFormXObject.getMatrix(resultForm); // As specified in the plan
+            // Corrected: Matrix.createAffineTransform(formMatrix) is not a static method.
+            AffineTransform at = formMatrix.createAffineTransform();
+            Assertions.assertFalse(at.isIdentity());
+
+            double[] matrixValues = new double[6];
+            // Corrected: AffineTransform.getMatrix(at, matrixValues) is not a static method.
+            at.getMatrix(matrixValues); 
+            Assertions.assertEquals(0.0, matrixValues[0], 0.001); // cos(-90)
+            Assertions.assertEquals(-1.0, matrixValues[1], 0.001); // sin(-90)
+            Assertions.assertEquals(1.0, matrixValues[2], 0.001); // -sin(-90)
+            Assertions.assertEquals(0.0, matrixValues[3], 0.001); // cos(-90)
+
+            PDResources formResources = PDFormXObject.getResources(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formResources);
+            PDStream formStream = PDFormXObject.getStream(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formStream);
+        } finally {
+            if (sourceDoc != null) {
+                sourceDoc.close();
+            }
+            if (targetDoc != null) {
+                targetDoc.close();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("importPageAsForm_with180DegreeRotation_appliesCorrectTransformAndMediaBox")
+    void importPageAsForm_with180DegreeRotation_appliesCorrectTransformAndMediaBox() throws IOException {
+        PDDocument sourceDoc = null;
+        PDDocument targetDoc = null;
+        try {
+            sourceDoc = new PDDocument();
+            targetDoc = new PDDocument();
+            PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+            PDPage page = new PDPage(mediaBox);
+            PDPage.setCropBox(page, (PDRectangle) null); // As specified in the plan
+            PDPage.setRotation(page, 180); // As specified in the plan
+
+            PageCloner cloner = new PageCloner(targetDoc);
+            LayerUtility layerUtility = new LayerUtility(targetDoc, cloner);
+
+            PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+
+            Assertions.assertNotNull(resultForm);
+            PDRectangle formBBox = PDFormXObject.getBBox(resultForm); // As specified in the plan
+            Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+            Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+            Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+            Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+            Matrix formMatrix = PDFormXObject.getMatrix(resultForm); // As specified in the plan
+            // Corrected: Matrix.createAffineTransform(formMatrix) is not a static method.
+            AffineTransform at = formMatrix.createAffineTransform();
+            Assertions.assertFalse(at.isIdentity());
+
+            double[] matrixValues = new double[6];
+            // Corrected: AffineTransform.getMatrix(at, matrixValues) is not a static method.
+            at.getMatrix(matrixValues); 
+            Assertions.assertEquals(-1.0, matrixValues[0], 0.001); // cos(-180)
+            Assertions.assertEquals(0.0, matrixValues[1], 0.001); // sin(-180)
+            Assertions.assertEquals(0.0, matrixValues[2], 0.001); // -sin(-180)
+            Assertions.assertEquals(-1.0, matrixValues[3], 0.001); // cos(-180)
+
+            PDResources formResources = PDFormXObject.getResources(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formResources);
+            PDStream formStream = PDFormXObject.getStream(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formStream);
+        } finally {
+            if (sourceDoc != null) {
+                sourceDoc.close();
+            }
+            if (targetDoc != null) {
+                targetDoc.close();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("importPageAsForm_with270DegreeRotation_appliesCorrectTransformAndMediaBox")
+    void importPageAsForm_with270DegreeRotation_appliesCorrectTransformAndMediaBox() throws IOException {
+        PDDocument sourceDoc = null;
+        PDDocument targetDoc = null;
+        try {
+            sourceDoc = new PDDocument();
+            targetDoc = new PDDocument();
+            PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+            PDPage page = new PDPage(mediaBox);
+            PDPage.setCropBox(page, (PDRectangle) null); // As specified in the plan
+            PDPage.setRotation(page, 270); // As specified in the plan
+
+            PageCloner cloner = new PageCloner(targetDoc);
+            LayerUtility layerUtility = new LayerUtility(targetDoc, cloner);
+
+            PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+
+            Assertions.assertNotNull(resultForm);
+            PDRectangle formBBox = PDFormXObject.getBBox(resultForm); // As specified in the plan
+            Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+            Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+            Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+            Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+            Matrix formMatrix = PDFormXObject.getMatrix(resultForm); // As specified in the plan
+            // Corrected: Matrix.createAffineTransform(formMatrix) is not a static method.
+            AffineTransform at = formMatrix.createAffineTransform();
+            Assertions.assertFalse(at.isIdentity());
+
+            double[] matrixValues = new double[6];
+            // Corrected: AffineTransform.getMatrix(at, matrixValues) is not a static method.
+            at.getMatrix(matrixValues); 
+            Assertions.assertEquals(0.0, matrixValues[0], 0.001); // cos(-270)
+            Assertions.assertEquals(1.0, matrixValues[1], 0.001); // sin(-270)
+            Assertions.assertEquals(-1.0, matrixValues[2], 0.001); // -sin(-270)
+            Assertions.assertEquals(0.0, matrixValues[3], 0.001); // cos(-270)
+
+            PDResources formResources = PDFormXObject.getResources(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formResources);
+            PDStream formStream = PDFormXObject.getStream(resultForm); // As specified in the plan
+            Assertions.assertNotNull(formStream);
+        } finally {
+            if (sourceDoc != null) {
+                sourceDoc.close();
+            }
+            if (targetDoc != null) {
+                targetDoc.close();
+            }
+        }
+    }
+}
+```

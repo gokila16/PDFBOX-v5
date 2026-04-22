@@ -1,0 +1,94 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.io.RandomAccessInputStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+
+public class PDPage_getContents_Test {
+
+    @Test
+    void getContentsReturnsRandomAccessInputStreamForPageWithContent() throws IOException {
+        PDDocument document = null;
+        try {
+            // Setup:
+            document = new PDDocument();
+            String expectedContentString = "BT /F1 12 Tf 100 700 Td (Hello World) Tj ET";
+            InputStream contentInputStream = new ByteArrayInputStream(expectedContentString.getBytes(StandardCharsets.UTF_8));
+            PDStream pdStream = new PDStream(document, contentInputStream);
+            PDPage page = new PDPage();
+            page.setContents(pdStream);
+
+            // Method calls:
+            InputStream resultStream = page.getContents();
+            byte[] actualBytes = resultStream.readAllBytes();
+            String actualContent = new String(actualBytes, StandardCharsets.UTF_8);
+
+            // Assertions:
+            Assertions.assertNotNull(resultStream);
+            Assertions.assertInstanceOf(RandomAccessInputStream.class, resultStream);
+            Assertions.assertEquals(expectedContentString, actualContent);
+        } finally {
+            if (document != null) {
+                document.close();
+            }
+        }
+    }
+
+    @Test
+    void getContentsReturnsEmptyByteArrayInputStreamForPageWithoutContent() throws IOException {
+        PDDocument document = null;
+        try {
+            // Setup:
+            document = new PDDocument();
+            PDPage page = new PDPage();
+
+            // Method calls:
+            InputStream resultStream = page.getContents();
+            byte[] actualBytes = resultStream.readAllBytes();
+
+            // Assertions:
+            Assertions.assertNotNull(resultStream);
+            Assertions.assertInstanceOf(ByteArrayInputStream.class, resultStream);
+            Assertions.assertEquals(0, actualBytes.length);
+        } finally {
+            if (document != null) {
+                document.close();
+            }
+        }
+    }
+
+    @Test
+    void getContentsThrowsIOExceptionForCorruptedContentStream() {
+        PDDocument document = null;
+        try {
+            // Setup:
+            document = new PDDocument();
+            String dummyContent = "This content should not be read";
+            InputStream contentInputStream = new ByteArrayInputStream(dummyContent.getBytes(StandardCharsets.UTF_8));
+            COSName badFilter = COSName.getPDFName("NonExistentFilter");
+            PDStream pdStream = new PDStream(document, contentInputStream, badFilter);
+            PDPage page = new PDPage();
+            page.setContents(pdStream);
+
+            // Assertions:
+            Assertions.assertThrows(IOException.class, () -> page.getContents());
+        } finally {
+            if (document != null) {
+                try {
+                    document.close();
+                } catch (IOException e) {
+                    // Ignore, as the test is specifically about an IOException from getContents()
+                    // and closing a potentially corrupted document might also throw.
+                }
+            }
+        }
+    }
+}

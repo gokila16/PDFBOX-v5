@@ -1,0 +1,145 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.geom.AffineTransform
+- java.io.File
+- java.io.IOException
+- java.io.InputStream
+- java.net.URISyntaxException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.pdmodel.interactive.form.PDVisibleSignDesigner
+
+TEST METHODS:
+1. buildPDF_happyPath
+   Scenario: Verifies that a valid PDF is created and returned as an InputStream when valid properties are provided.
+   Setup: 
+   - PDFTemplateCreator instance = new PDFTemplateCreator(/* PDFTemplateBuilder */null);
+   - PDVisibleSignDesigner properties = new PDVisibleSignDesigner(/* InputStream */new File(getClass().getClassLoader().getResource("input/FC60_Times.pdf").toURI()).getInputStream());
+   Method calls: InputStream result = instance.buildPDF(properties);
+   Assertions: Assertions.assertNotNull(result);
+
+2. buildPDF_nullProperties
+   Scenario: Verifies that a NullPointerException is thrown when null properties are passed.
+   Setup: 
+   - PDFTemplateCreator instance = new PDFTemplateCreator(/* PDFTemplateBuilder */null);
+   Method calls: 
+   - assertThrows(NullPointerException.class, () -> instance.buildPDF(null));
+   Assertions: None (handled by assertThrows).
+
+3. buildPDF_emptyInputStream
+   Scenario: Verifies that an IOException is thrown when an empty InputStream is provided in properties.
+   Setup: 
+   - PDFTemplateCreator instance = new PDFTemplateCreator(/* PDFTemplateBuilder */null);
+   - PDVisibleSignDesigner properties = new PDVisibleSignDesigner(/* InputStream */new ByteArrayInputStream(new byte[0]));
+   Method calls: 
+   - assertThrows(IOException.class, () -> instance.buildPDF(properties));
+   Assertions: None (handled by assertThrows).
+
+=== METHOD UNDER TEST ===
+Signature: public InputStream buildPDF(PDVisibleSignDesigner properties) throws IOException
+
+Implementation:
+{
+        LOG.info("pdf building has been started");
+        PDFTemplateStructure pdfStructure = pdfBuilder.getStructure();
+
+        // we create array of [Text, ImageB, ImageC, ImageI]
+        pdfBuilder.createProcSetArray();
+
+        //create page
+        pdfBuilder.createPage(properties);
+        PDPage page = pdfStructure.getPage();
+
+        //create template
+        pdfBuilder.createTemplate(page);
+
+        try (PDDocument template = pdfStructure.getTemplate())
+        {
+            //create /AcroForm
+            pdfBuilder.createAcroForm(template);
+            PDAcroForm acroForm = pdfStructure.getAcroForm();
+            // AcroForm contains signature fields
+            pdfBuilder.createSignatureField(acroForm);
+            PDSignatureField pdSignatureField = pdfStructure.getSignatureField();
+            // create signature
+            //TODO
+            // The line below has no effect with the CreateVisibleSignature example.
+            // The signature field is needed as a "holder" for the /AP tree,
+            // but the /P and /V PDSignatureField entries are ignored by PDDocument.addSignature
+            pdfBuilder.createSignature(pdSignatureField, page, "");
+            // that is /AcroForm/DR entry
+            pdfBuilder.createAcroFormDictionary(acroForm, pdSignatureField);
+            // create AffineTransform
+            pdfBuilder.createAffineTransform(properties.getTransform());
+            AffineTransform transform = pdfStructure.getAffineTransform();
+            // rectangle, formatter, image. /AcroForm/DR/XObject contains that form
+            pdfBuilder.createSignatureRectangle(pdSignatureField, properties);
+            pdfBuilder.createFormatterRectangle(properties.getFormatterRectangleParameters());
+            PDRectangle bbox = pdfStructure.getFormatterRectangle();
+            pdfBuilder.createSignatureImage(template, properties.getImage());
+            // create form stream, form and  resource.
+            pdfBuilder.createHolderFormStream(template);
+            PDStream holderFormStream = pdfStructure.getHolderFormStream();
+            pdfBuilder.createHolderFormResources();
+            PDResources holderFormResources = pdfStructure.getHolderFormResources();
+            pdfBuilder.createHolderForm(holderFormResources, holderFormStream, bbox);
+            // that is /AP entry the appearance dictionary.
+            pdfBuilder.createAppearanceDictionary(pdfStructure.getHolderForm(), pdSignatureField);
+            // inner form stream, form and resource (holder form contains inner form)
+            pdfBuilder.createInnerFormStream(template);
+            pdfBuilder.createInnerFormResource();
+            PDResources innerFormResource = pdfStructure.getInnerFormResources();
+            pdfBuilder.createInnerForm(innerFormResource, pdfStructure.getInnerFormStream(), bbox);
+            PDFormXObject innerForm = pdfStructure.getInnerForm();
+            // inner form must be in the holder form as we wrote
+            pdfBuilder.insertInnerFormToHolderResources(innerForm, holderFormResources);
+            //  Image form is in this structure: /AcroForm/DR/FRM/Resources/XObject/n2
+            pdfBuilder.createImageFormStream(template);
+            PDStream imageFormStream = pdfStructure.getImageFormStream();
+            pdfBuilder.createImageFormResources();
+            PDResources imageFormResources = pdfStructure.getImageFormResources();
+            pdfBuilder.createImageForm(imageFormResources, innerFormResource, imageFormStream, bbox,
+                    transform, pdfStructure.getImage());
+            pdfBuilder.createBackgroundLayerForm(innerFormResource, bbox);
+            // now inject procSetArray
+            pdfBuilder.injectProcSetArray(innerForm, page, innerFormResource, imageFormResources,
+                    holderFormResources, pdfStructure.getProcSet());
+            COSName imageFormName = pdfStructure.getImageFormName();
+            COSName imageName = pdfStructure.getImageName();
+            COSName innerFormName = pdfStructure.getInnerFormName();
+            // now create Streams of AP
+            pdfBuilder.injectAppearanceStreams(holderFormStream, imageFormStream, imageFormStream,
+                    imageFormName, imageName, innerFormName, properties);
+            pdfBuilder.createVisualSignature(template);
+            pdfBuilder.createWidgetDictionary(pdSignatureField, holderFormResources);
+            InputStream in = getVisualSignatureAsStream(pdfStructure.getVisualSignature());
+            LOG.info("stream returning started, size= " + in.available());
+            // return result of the stream
+            return in;
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFTemplateCreator_buildPDF_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.digitalsignature.visible
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

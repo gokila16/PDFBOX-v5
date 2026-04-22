@@ -1,0 +1,191 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import java.io.IOException;
+import org.apache.fontbox.ttf.GlyphData;
+import org.apache.fontbox.ttf.GlyphTable;
+import org.apache.fontbox.ttf.TrueTypeFont;
+import org.apache.fontbox.util.BoundingBox;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.pdmodel.font.PDTrueTypeFont;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
+
+public class PDTrueTypeFont_getHeight_Test {
+
+    @Test
+    public void getHeight_glyphExists_returnsCorrectHeight() throws IOException {
+        // Setup:
+        // PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null);
+        // int code = 65; // Example code for which a glyph is expected to exist.
+        // Assume that for this 'code', the internal codeToGID method returns a GID,
+        // and ttf.getGlyph().getGlyph(GID) returns a non-null GlyphData object.
+        // Further assume that GlyphData.getBoundingBox().getHeight() for this glyph returns 100.0f.
+
+        final int code = 65;
+        final int gidForCode = 1;
+        final float expectedHeight = 100.0f;
+
+        // Custom BoundingBox to return the expected height
+        BoundingBox customBoundingBox = new BoundingBox() {
+            @Override
+            public float getHeight() {
+                return expectedHeight;
+            }
+        };
+
+        // Custom GlyphData to return the custom BoundingBox
+        GlyphData customGlyphData = new GlyphData() {
+            @Override
+            public BoundingBox getBoundingBox() throws IOException {
+                return customBoundingBox;
+            }
+        };
+
+        // Custom GlyphTable to return the custom GlyphData for a specific GID
+        GlyphTable customGlyphTable = new GlyphTable() {
+            @Override
+            public GlyphData getGlyph(int gid) throws IOException {
+                if (gid == gidForCode) {
+                    return customGlyphData;
+                }
+                return null; // For other GIDs, return null
+            }
+        };
+
+        // Custom TrueTypeFont to return the custom GlyphTable
+        TrueTypeFont customTrueTypeFont = new TrueTypeFont() {
+            @Override
+            public GlyphTable getGlyph() throws IOException {
+                return customGlyphTable;
+            }
+        };
+
+        // Custom PDTrueTypeFont to override codeToGID and inject the custom TrueTypeFont
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            // Initializer block to set the protected 'ttf' field
+            {
+                this.ttf = customTrueTypeFont;
+            }
+
+            @Override
+            protected int codeToGID(int inputCode) throws IOException {
+                if (inputCode == code) {
+                    return gidForCode;
+                }
+                return 0; // Default GID for other codes
+            }
+        };
+
+        // Method calls:
+        float result = instance.getHeight(code);
+
+        // Assertions:
+        assertEquals(expectedHeight, result, 0.001f);
+    }
+
+    @Test
+    public void getHeight_glyphDoesNotExist_returnsZero() throws IOException {
+        // Setup:
+        // PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null);
+        // int code = 0; // Example code for which no glyph is expected to exist (e.g., invalid or unmapped code).
+        // Assume that for this 'code', the internal codeToGID method returns a GID,
+        // and ttf.getGlyph().getGlyph(GID) returns null.
+
+        final int code = 0;
+        final int gidForCode = 2; // A GID that will lead to null glyph data
+
+        // Custom GlyphTable that returns null for a specific GID
+        GlyphTable customGlyphTable = new GlyphTable() {
+            @Override
+            public GlyphData getGlyph(int gid) throws IOException {
+                if (gid == gidForCode) {
+                    return null; // Simulate glyph not existing
+                }
+                return null; // For other GIDs, also return null
+            }
+        };
+
+        // Custom TrueTypeFont to return the custom GlyphTable
+        TrueTypeFont customTrueTypeFont = new TrueTypeFont() {
+            @Override
+            public GlyphTable getGlyph() throws IOException {
+                return customGlyphTable;
+            }
+        };
+
+        // Custom PDTrueTypeFont to override codeToGID and inject the custom TrueTypeFont
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            // Initializer block to set the protected 'ttf' field
+            {
+                this.ttf = customTrueTypeFont;
+            }
+
+            @Override
+            protected int codeToGID(int inputCode) throws IOException {
+                if (inputCode == code) {
+                    return gidForCode;
+                }
+                return 0; // Default GID for other codes
+            }
+        };
+
+        // Method calls:
+        float result = instance.getHeight(code);
+
+        // Assertions:
+        assertEquals(0.0f, result, 0.001f);
+    }
+
+    @Test
+    public void getHeight_glyphRetrievalThrowsIOException_throwsIOException() {
+        // Scenario: Verifies that if an IOException occurs during glyph retrieval, it is propagated.
+        // Covers branches: Implicit exceptional path from `ttf.getGlyph().getGlyph(gid)`
+        // Setup:
+        // PDTrueTypeFont instance = new PDTrueTypeFont(/* COSDictionary */null);
+        // int code = 99999; // Example code that is configured to cause an IOException during glyph retrieval.
+        // Assume that for this 'code', the internal codeToGID method returns a GID,
+        // and ttf.getGlyph().getGlyph(GID) is configured to throw an IOException.
+
+        final int code = 99999;
+        final int gidForCode = 3; // A GID that will cause an IOException
+
+        // Custom GlyphTable that throws IOException for a specific GID
+        GlyphTable customGlyphTable = new GlyphTable() {
+            @Override
+            public GlyphData getGlyph(int gid) throws IOException {
+                if (gid == gidForCode) {
+                    throw new IOException("Simulated IOException during glyph retrieval");
+                }
+                return null; // For other GIDs, return null
+            }
+        };
+
+        // Custom TrueTypeFont to return the custom GlyphTable
+        TrueTypeFont customTrueTypeFont = new TrueTypeFont() {
+            @Override
+            public GlyphTable getGlyph() throws IOException {
+                return customGlyphTable;
+            }
+        };
+
+        // Custom PDTrueTypeFont to override codeToGID and inject the custom TrueTypeFont
+        PDTrueTypeFont instance = new PDTrueTypeFont(null) {
+            // Initializer block to set the protected 'ttf' field
+            {
+                this.ttf = customTrueTypeFont;
+            }
+
+            @Override
+            protected int codeToGID(int inputCode) throws IOException {
+                if (inputCode == code) {
+                    return gidForCode;
+                }
+                return 0; // Default GID for other codes
+            }
+        };
+
+        // Method calls and Assertions:
+        assertThrows(IOException.class, () -> instance.getHeight(code));
+    }
+}

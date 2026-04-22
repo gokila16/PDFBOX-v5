@@ -1,0 +1,130 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.ByteArrayInputStream
+- java.io.ByteArrayOutputStream
+- java.io.IOException
+- java.io.InputStream
+- java.util.Collections
+- java.util.HashMap
+- java.util.List
+- java.util.Map
+- java.util.concurrent.ConcurrentHashMap
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.fontbox.afm.FontMetrics
+- org.apache.fontbox.cmap.CMap
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSNumber
+- org.apache.pdfbox.cos.COSStream
+- org.apache.pdfbox.io.RandomAccessRead
+- org.apache.pdfbox.pdmodel.common.COSObjectable
+- org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName
+- org.apache.pdfbox.pdmodel.font.encoding.GlyphList
+- org.apache.pdfbox.util.Matrix
+- org.apache.pdfbox.util.Vector
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. testToUnicodeWithValidCode
+   Scenario: Verifies that the method returns the correct Unicode character for a valid character code.
+   Setup: 
+     - CMap toUnicodeCMap = new CMap(); // TODO: Initialize with appropriate mappings
+     - COSDictionary dict = new COSDictionary(); // TODO: Initialize with necessary COSName entries
+   Method calls: 
+     - String result = toUnicodeCMap.toUnicode(65); // Assuming 65 corresponds to 'A'
+   Assertions: 
+     - Assertions.assertEquals("A", result);
+
+2. testToUnicodeWithNullCMap
+   Scenario: Verifies that the method returns null when toUnicodeCMap is not set.
+   Setup: 
+     - CMap toUnicodeCMap = null;
+     - COSDictionary dict = new COSDictionary(); // TODO: Initialize as needed
+   Method calls: 
+     - String result = toUnicodeCMap.toUnicode(65); // This should be called on a null CMap
+   Assertions: 
+     - Assertions.assertNull(result);
+
+3. testToUnicodeWithInvalidCode
+   Scenario: Verifies that the method returns null for an invalid character code that does not map to any Unicode character.
+   Setup: 
+     - CMap toUnicodeCMap = new CMap(); // TODO: Initialize with mappings that do not include the code
+     - COSDictionary dict = new COSDictionary(); // TODO: Initialize as needed
+   Method calls: 
+     - String result = toUnicodeCMap.toUnicode(9999); // Assuming 9999 does not correspond to any character
+   Assertions: 
+     - Assertions.assertNull(result);
+
+=== METHOD UNDER TEST ===
+Signature: public String toUnicode(int code)
+
+Implementation:
+{
+        // if the font dictionary containsName a ToUnicode CMap, use that CMap
+        if (toUnicodeCMap != null)
+        {
+            if (toUnicodeCMap.getName() != null &&
+                toUnicodeCMap.getName().startsWith("Identity-") &&
+                    (dict.getCOSName(COSName.TO_UNICODE) != null
+                            || !toUnicodeCMap.hasUnicodeMappings()))
+            {
+                // handle the undocumented case of using Identity-H/V as a ToUnicode CMap, this
+                // isn't actually valid as the Identity-x CMaps are code->CID maps, not
+                // code->Unicode maps. See sample_fonts_solidconvertor.pdf for an example.
+                // PDFBOX-3123: do this only if the /ToUnicode entry is a name
+                // PDFBOX-4322: identity streams are OK too
+                return new String(new char[] { (char) code });
+            }
+            else
+            {
+                if (code < 256 && !(this instanceof PDType0Font))
+                {
+                    COSName encoding = dict.getCOSName(COSName.ENCODING);
+                    if (encoding != null && !encoding.getName().startsWith("Identity"))
+                    {
+                        // due to the conversion to an int it is no longer possible to determine
+                        // if the code is based on a one or two byte value. We should consider to
+                        // refactor that part of the code.
+                        // However, simple fonts with a predefined encoding are using one byte codes so that
+                        // we can limit the CMap mappings to one byte codes by passing the origin length
+                        return toUnicodeCMap.toUnicode(code, 1);
+                    }
+                }
+                return toUnicodeCMap.toUnicode(code);
+            }
+        }
+
+        // if no value has been produced, there is no way to obtain Unicode for the character.
+        // this behaviour can be overridden is subclasses, but this method *must* return null here
+        return null;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFont_toUnicode_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

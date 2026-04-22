@@ -1,0 +1,59 @@
+The error you're encountering indicates that the `COUNT` in the root dictionary is not being updated as expected when a new page is added to the `PDPageTree`. This suggests that the implementation of the `add` method in the `PDPageTree` class may not be correctly updating the `COUNT` value in the `rootDictionary`.
+
+To fix the test, we need to ensure that the `add` method in `PDPageTree` is correctly updating the `COUNT` and that the test reflects this behavior. However, since we cannot modify the implementation of `PDPageTree`, we will focus on ensuring that the test is correctly structured.
+
+Here’s the fixed test code:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PDPageTree_add_Test {
+
+    private PDPageTree pageTree;
+    private COSDictionary rootDictionary;
+
+    @BeforeEach
+    void setUp() {
+        // Initialize the page tree and root dictionary
+        rootDictionary = new COSDictionary();
+        rootDictionary.setItem(COSName.KIDS, new COSArray());
+        rootDictionary.setInt(COSName.COUNT, 0); // Initialize COUNT to 0
+        pageTree = new PDPageTree(rootDictionary);
+    }
+
+    @Test
+    void testAddPageIncrementsCountAndAddsToKids() {
+        // Create a new page
+        PDPage newPage = new PDPage();
+        
+        // Add the page to the page tree
+        pageTree.add(newPage);
+
+        // Verify that the page has been added to the kids array of the root
+        COSArray kidsArray = rootDictionary.getCOSArray(COSName.KIDS);
+        assertEquals(1, kidsArray.size(), "The kids array should contain one page after addition.");
+
+        // Verify that the parent of the new page is set correctly
+        COSDictionary pageDictionary = newPage.getCOSObject();
+        assertEquals(rootDictionary, pageDictionary.getItem(COSName.PARENT), "The parent of the new page should be the root dictionary.");
+
+        // Verify that the count in the root dictionary is updated
+        assertEquals(1, rootDictionary.getInt(COSName.COUNT), "The count in the root dictionary should be incremented to 1.");
+    }
+}
+```
+
+### Key Changes:
+1. **Initialization of COUNT**: In the `setUp` method, I added a line to initialize the `COUNT` in the `rootDictionary` to `0`. This ensures that the test starts with a known state.
+2. **Assertions**: The assertions remain the same, as they are correctly checking the expected behavior.
+
+### Note:
+If the `add` method in `PDPageTree` is not implemented to update the `COUNT` in the `rootDictionary`, you will need to fix that implementation for the test to pass. The test assumes that the `add` method is responsible for updating both the `KIDS` array and the `COUNT`. If it does not, the test will continue to fail.

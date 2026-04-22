@@ -1,0 +1,87 @@
+Here is a JUnit 5 test class for the `getTrueTypeFont` method as specified:
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class FontMapperImpl_getTrueTypeFont_Test {
+
+    private FontMapperImpl fontMapper;
+    private PDFontDescriptor mockFontDescriptor;
+
+    @BeforeEach
+    void setUp() {
+        fontMapper = new FontMapperImpl();
+        mockFontDescriptor = mock(PDFontDescriptor.class);
+    }
+
+    @Test
+    void testGetTrueTypeFont_WithExistingFont() {
+        // Arrange
+        String baseFont = "Arial";
+        TrueTypeFont expectedFont = mock(TrueTypeFont.class);
+        when(fontMapper.findFont(FontFormat.TTF, baseFont)).thenReturn(expectedFont);
+
+        // Act
+        FontMapping<TrueTypeFont> result = fontMapper.getTrueTypeFont(baseFont, mockFontDescriptor);
+
+        // Assert
+        assertEquals(expectedFont, result.getFont());
+        assertEquals(false, result.isFallback());
+    }
+
+    @Test
+    void testGetTrueTypeFont_WithFallbackFont() {
+        // Arrange
+        String baseFont = "NonExistentFont";
+        String fallbackFontName = "Arial"; // Assuming this is the fallback font
+        TrueTypeFont fallbackFont = mock(TrueTypeFont.class);
+        
+        when(fontMapper.findFont(FontFormat.TTF, baseFont)).thenReturn(null);
+        when(fontMapper.getFallbackFontName(mockFontDescriptor)).thenReturn(fallbackFontName);
+        when(fontMapper.findFont(FontFormat.TTF, fallbackFontName)).thenReturn(fallbackFont);
+
+        // Act
+        FontMapping<TrueTypeFont> result = fontMapper.getTrueTypeFont(baseFont, mockFontDescriptor);
+
+        // Assert
+        assertEquals(fallbackFont, result.getFont());
+        assertEquals(true, result.isFallback());
+    }
+
+    @Test
+    void testGetTrueTypeFont_WithLastResortFont() {
+        // Arrange
+        String baseFont = "AnotherNonExistentFont";
+        String fallbackFontName = "SomeFallbackFont";
+        TrueTypeFont lastResortFont = mock(TrueTypeFont.class);
+        
+        when(fontMapper.findFont(FontFormat.TTF, baseFont)).thenReturn(null);
+        when(fontMapper.getFallbackFontName(mockFontDescriptor)).thenReturn(fallbackFontName);
+        when(fontMapper.findFont(FontFormat.TTF, fallbackFontName)).thenReturn(null);
+        fontMapper.setLastResortFont(lastResortFont); // Assuming there's a method to set the last resort font
+
+        // Act
+        FontMapping<TrueTypeFont> result = fontMapper.getTrueTypeFont(baseFont, mockFontDescriptor);
+
+        // Assert
+        assertEquals(lastResortFont, result.getFont());
+        assertEquals(true, result.isFallback());
+    }
+}
+```
+
+### Explanation:
+1. **Test Class Name**: The class is named `FontMapperImpl_getTrueTypeFont_Test` as required.
+2. **Package**: The package is set to `org.apache.pdfbox.pdmodel.font`.
+3. **Setup Method**: A `setUp` method initializes the `FontMapperImpl` instance and a mock `PDFontDescriptor` before each test.
+4. **Test Cases**:
+   - **testGetTrueTypeFont_WithExistingFont**: Tests the scenario where the requested font exists.
+   - **testGetTrueTypeFont_WithFallbackFont**: Tests the scenario where the requested font does not exist, but a fallback font is available.
+   - **testGetTrueTypeFont_WithLastResortFont**: Tests the scenario where neither the requested font nor the fallback font exists, so a last resort font is returned.
+5. **Assertions**: Each test includes meaningful assertions to verify the correctness of the returned `FontMapping` object.

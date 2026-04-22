@@ -1,0 +1,116 @@
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSString;
+
+public class COSArray_removeObject_Test
+{
+    @Test
+    void removeObjectDirectlyPresent()
+    {
+        // Scenario: Verifies that the method correctly removes an object when it is directly present in the array.
+        // Covers branches: Branch 1, Branch 2 (false path), Branch 7 (false path)
+        // Setup:
+        COSArray array = new COSArray();
+        COSString objToRemove = new COSString("test");
+        array.add(objToRemove);
+        COSString otherObj = new COSString("other");
+        array.add(otherObj);
+        // Method calls:
+        boolean result = array.removeObject(objToRemove);
+        // Assertions:
+        assertTrue(result);
+        assertFalse(array.contains(objToRemove));
+        assertTrue(array.contains(otherObj));
+        assertEquals(1, array.size());
+    }
+
+    @Test
+    void removeObjectNotPresentInEmptyArray()
+    {
+        // Scenario: Verifies that the method returns false and does not modify the array when the object is not present and the array is empty.
+        // Covers branches: Branch 1 (false path), Branch 2 (true path), Branch 3 (false path), Branch 7 (true path)
+        // Setup:
+        COSArray array = new COSArray();
+        COSString objToRemove = new COSString("test");
+        // Method calls:
+        boolean result = array.removeObject(objToRemove);
+        // Assertions:
+        assertFalse(result);
+        assertEquals(0, array.size());
+    }
+
+    @Test
+    void removeObjectNotPresentWithNonCOSObjectEntries()
+    {
+        // Scenario: Verifies that the method returns false when the object is not present and the array contains only non-COSObject entries.
+        // Covers branches: Branch 1 (false path), Branch 2 (true path), Branch 3 (true path), Branch 4 (false path), Branch 7 (true path)
+        // Setup:
+        COSArray array = new COSArray();
+        COSString obj1 = new COSString("one");
+        COSInteger obj2 = COSInteger.get(2);
+        array.add(obj1);
+        array.add(obj2);
+        COSString objToRemove = new COSString("three");
+        // Method calls:
+        boolean result = array.removeObject(objToRemove);
+        // Assertions:
+        assertFalse(result);
+        assertEquals(2, array.size());
+        assertTrue(array.contains(obj1));
+        assertTrue(array.contains(obj2));
+    }
+
+    @Test
+    void removeWrappedObjectSuccessfully()
+    {
+        // Scenario: Verifies that the method correctly removes an object when it is wrapped inside a COSObject within the array.
+        // Covers branches: Branch 1 (false path), Branch 2 (true path), Branch 3 (true path), Branch 4 (true path), Branch 5 (true path), Branch 6 (true path)
+        // Setup:
+        COSArray array = new COSArray();
+        COSString innerObj = new COSString("wrapped");
+        COSObject cosObj = new COSObject(innerObj);
+        array.add(cosObj);
+        COSString otherObj = new COSString("other");
+        array.add(otherObj);
+        // Method calls:
+        boolean result = array.removeObject(innerObj);
+        // Assertions:
+        assertTrue(result);
+        assertFalse(array.contains(cosObj));
+        assertTrue(array.contains(otherObj));
+        assertEquals(1, array.size());
+    }
+
+    @Test
+    void removeObjectNotPresentInArrayWithWrappedObjects()
+    {
+        // Scenario: Verifies that the method returns false when the object is not present, even if the array contains COSObject wrappers that do not match the target.
+        // Covers branches: Branch 1 (false path), Branch 2 (true path), Branch 3 (true path), Branch 4 (true path), Branch 5 (false path), Branch 7 (true path)
+        // Setup:
+        COSArray array = new COSArray();
+        COSString innerObj1 = new COSString("wrapped1");
+        COSObject cosObj1 = new COSObject(innerObj1);
+        array.add(cosObj1);
+        COSString innerObj2 = new COSString("wrapped2");
+        COSObject cosObj2 = new COSObject(innerObj2);
+        array.add(cosObj2);
+        COSString objToRemove = new COSString("not_present");
+        // Method calls:
+        boolean result = array.removeObject(objToRemove);
+        // Assertions:
+        assertFalse(result);
+        assertEquals(2, array.size());
+        assertTrue(array.contains(cosObj1));
+        assertTrue(array.contains(cosObj2));
+    }
+}

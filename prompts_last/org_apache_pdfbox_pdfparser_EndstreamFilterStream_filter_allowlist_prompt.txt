@@ -1,0 +1,108 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDFStreamParser.filter
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdfparser;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+public class EndstreamFilterStream_filter_Test {
+
+    private final PDFStreamParser out = new PDFStreamParser(); // Assuming this is the class containing the filter method
+
+    @Test
+    public void nullInputTest() throws Exception {
+        Assertions.assertThrows(NullPointerException.class, () -> out.filter(null, 0, 5));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void filter(byte[] b, int off, int len)
+
+// Implementation:
+{
+        if (pos == 0 && len > 10)
+        {
+            // PDFBOX-2120 Don't filter if ASCII, i.e. keep a final CR LF or LF
+            mustFilter = false;
+            for (int i = 0; i < 10; ++i)
+            {
+                // Heuristic approach, taken from PDFStreamParser, PDFBOX-1164
+                if ((b[i] < 0x09) || ((b[i] > 0x0a) && (b[i] < 0x20) && (b[i] != 0x0d)))
+                {
+                    // control character or > 0x7f -> we have binary data
+                    mustFilter = true;
+                    break;
+                }
+            }
+        }
+        if (mustFilter)
+        {
+            // first write what we kept last time
+            if (hasCR)
+            {
+                // previous buffer ended with CR
+                hasCR = false;
+                if (!hasLF && len == 1 && b[off] == '\n')
+                {
+                    // actual buffer contains only LF so it will be the last one
+                    // => we're done
+                    // reset hasCR done too to avoid CR getting written in the flush
+                    return;
+                }
+                length++;
+            }
+            if (hasLF)
+            {
+                length++;
+                hasLF = false;
+            }
+            // don't write CR, LF, or CR LF if at the end of the buffer
+            if (len > 0)
+            {
+                if (b[off + len - 1] == '\r')
+                {
+                    hasCR = true;
+                    --len;
+                }
+                else if (b[off + len - 1] == '\n')
+                {
+                    hasLF = true;
+                    --len;
+                    if (len > 0 && b[off + len - 1] == '\r')
+                    {
+                        hasCR = true;
+                        --len;
+                    }
+                }
+            }
+        }
+        length += len;
+        pos += len;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: EndstreamFilterStream_filter_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDFStreamParser
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public List<Object> parse() throws IOException
+//     [Public Method] public Object parseNextToken() throws IOException
+
+
+Generate the corrected test class now:

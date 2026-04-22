@@ -1,0 +1,153 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: arguments.isEmpty() → throw MissingOperandException | continue processing
+Branch 2: !(base0 instanceof COSName) → return | continue processing
+Branch 3: context.getResources().isImageXObject(name) → return | continue processing
+Branch 4: xobject instanceof PDFormXObject → process form XObject | skip form processing
+Branch 5: context.getLevel() > 50 → log error and return | continue processing
+Branch 6: xobject instanceof PDTransparencyGroup → show transparency group | show form
+Branch 7: finally block after form processing → decrease level | no finally block execution
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.List
+- import org.apache.commons.logging.Log
+- import org.apache.commons.logging.LogFactory
+- import org.apache.pdfbox.contentstream.PDFStreamEngine
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.graphics.PDXObject
+- import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions
+
+TEST METHODS:
+1. testMissingOperandExceptionThrown
+   Scenario: Verifies that a MissingOperandException is thrown when arguments are empty.
+   Covers branches: Branch 1
+   Setup: DrawObject instance = new DrawObject(/* PDFStreamEngine */null); List arguments = new ArrayList<>();
+   Method calls: instance.process(Operator.getOperator("test"), arguments)
+   Assertions: Assertions.assertThrows(MissingOperandException.class, () -> instance.process(Operator.getOperator("test"), arguments))
+
+2. testReturnWhenBaseNotCOSName
+   Scenario: Verifies that the method returns early when the first argument is not a COSName.
+   Covers branches: Branch 2
+   Setup: DrawObject instance = new DrawObject(/* PDFStreamEngine */null); List arguments = new ArrayList<>(); arguments.add(new COSBase() {});
+   Method calls: instance.process(Operator.getOperator("test"), arguments)
+   Assertions: Assertions.assertDoesNotThrow(() -> instance.process(Operator.getOperator("test"), arguments))
+
+3. testReturnWhenImageXObject
+   Scenario: Verifies that the method returns early when the resource is an ImageXObject.
+   Covers branches: Branch 3
+   Setup: TODO: Setup PDFStreamEngine with resources that return true for isImageXObject
+   Method calls: instance.process(Operator.getOperator("test"), arguments)
+   Assertions: Assertions.assertDoesNotThrow(() -> instance.process(Operator.getOperator("test"), arguments))
+
+4. testProcessFormXObject
+   Scenario: Verifies that the method processes a PDFormXObject.
+   Covers branches: Branch 4, Branch 5, Branch 6, Branch 7
+   Setup: TODO: Setup PDFStreamEngine with resources that return a PDFormXObject
+   Method calls: instance.process(Operator.getOperator("test"), arguments)
+   Assertions: Assertions.assertDoesNotThrow(() -> instance.process(Operator.getOperator("test"), arguments))
+
+5. testLogErrorOnDeepRecursion
+   Scenario: Verifies that an error is logged when recursion level exceeds 50.
+   Covers branches: Branch 5
+   Setup: TODO: Setup PDFStreamEngine with level > 50
+   Method calls: instance.process(Operator.getOperator("test"), arguments)
+   Assertions: Assertions.assertDoesNotThrow(() -> instance.process(Operator.getOperator("test"), arguments))
+
+6. testShowTransparencyGroup
+   Scenario: Verifies that a transparency group is shown when xobject is a PDTransparencyGroup.
+   Covers branches: Branch 6
+   Setup: TODO: Setup PDFStreamEngine with a PDTransparencyGroup
+   Method calls: instance.process(Operator.getOperator("test"), arguments)
+   Assertions: Assertions.assertDoesNotThrow(() -> instance.process(Operator.getOperator("test"), arguments))
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testMissingOperandExceptionThrown
+- Branch 2: covered by test testReturnWhenBaseNotCOSName
+- Branch 3: covered by test testReturnWhenImageXObject
+- Branch 4: covered by test testProcessFormXObject
+- Branch 5: covered by test testLogErrorOnDeepRecursion
+- Branch 6: covered by test testShowTransparencyGroup
+- Branch 7: covered by test testProcessFormXObject
+
+=== METHOD UNDER TEST ===
+Signature: public void process(Operator operator, List<COSBase> arguments) throws IOException
+
+Implementation:
+{
+        if (arguments.isEmpty())
+        {
+            throw new MissingOperandException(operator, arguments);
+        }
+        COSBase base0 = arguments.get(0);
+        if (!(base0 instanceof COSName))
+        {
+            return;
+        }
+        COSName name = (COSName) base0;
+
+        PDFStreamEngine context = getContext();
+        if (context.getResources().isImageXObject(name))
+        {
+            // we're done here, don't decode images when doing text extraction
+            return;
+        }
+
+        PDXObject xobject = context.getResources().getXObject(name);
+
+        if (xobject instanceof PDFormXObject)
+        {
+            try
+            {
+                context.increaseLevel();
+                if (context.getLevel() > 50)
+                {
+                    LOG.error("recursion is too deep, skipping form XObject");
+                    return;
+                }
+                if (xobject instanceof PDTransparencyGroup)
+                {
+                    context.showTransparencyGroup((PDTransparencyGroup) xobject);
+                }
+                else
+                {
+                    context.showForm((PDFormXObject) xobject);
+                }
+            }
+            finally
+            {
+                context.decreaseLevel();
+            }
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: DrawObject_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required — use the appropriate wrapper class as indicated by the method signature.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+16. The plan contains a BRANCH COVERAGE SUMMARY listing every branch in the method. You MUST implement one test method for every branch listed there. Do not skip or merge branches unless the plan explicitly says they are covered by the same test.
+17. If AVAILABLE TEST RESOURCE FILES is present above, every test method that exercises a file-input code path MUST load a file from that list using getClass().getClassLoader().getResource("FILENAME").toURI(). Never use a filename that does not appear in that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

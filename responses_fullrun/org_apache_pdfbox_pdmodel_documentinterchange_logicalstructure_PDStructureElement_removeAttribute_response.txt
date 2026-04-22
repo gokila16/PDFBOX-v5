@@ -1,0 +1,196 @@
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.PDAttributeObject;
+import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.PDStructureElement;
+
+public class PDStructureElement_removeAttribute_Test {
+
+    @Test
+    public void removeAttribute_arraySizeTwoIntZero() {
+        // Scenario: Removes an attribute from a COSArray of size 2 where the second element is COSInteger(0),
+        // resulting in the dictionary entry being replaced by the first element.
+        // Covers branches: Branch 1 (taken), Branch 2 (taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary firstElementDict = new COSDictionary();
+        COSInteger zeroInteger = COSInteger.get(0);
+        COSArray cosArray = new COSArray();
+        cosArray.add(firstElementDict);
+        cosArray.add(zeroInteger);
+        dictionary.setItem(COSName.A, cosArray);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(firstElementDict);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertSame(firstElementDict, dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_arraySizeGreaterThanTwo() {
+        // Scenario: Removes an attribute from a COSArray with more than two elements, ensuring the array remains in the dictionary.
+        // Covers branches: Branch 1 (taken), Branch 2 (not taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary elementToRemoveDict = new COSDictionary();
+        COSArray cosArray = new COSArray();
+        cosArray.add(new COSDictionary());
+        cosArray.add(elementToRemoveDict);
+        cosArray.add(new COSDictionary());
+        dictionary.setItem(COSName.A, cosArray);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(elementToRemoveDict);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertSame(cosArray, dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertEquals(2, cosArray.size());
+        Assertions.assertFalse(cosArray.remove(elementToRemoveDict)); // Should already be removed
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_arraySizeTwoIntNotZero() {
+        // Scenario: Removes an attribute from a COSArray of size 2 where the second element is not COSInteger(0),
+        // ensuring the array remains in the dictionary.
+        // Covers branches: Branch 1 (taken), Branch 2 (not taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary elementToRemoveDict = new COSDictionary();
+        COSArray cosArray = new COSArray();
+        cosArray.add(elementToRemoveDict);
+        cosArray.add(COSInteger.get(1));
+        dictionary.setItem(COSName.A, cosArray);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(elementToRemoveDict);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertSame(cosArray, dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertEquals(1, cosArray.size());
+        Assertions.assertFalse(cosArray.remove(elementToRemoveDict)); // Should already be removed
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_attributeNotInArray() {
+        // Scenario: Attempts to remove an attribute not present in a COSArray, ensuring the array remains unchanged.
+        // Covers branches: Branch 1 (taken), Branch 2 (not taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary existingElementDict = new COSDictionary();
+        COSDictionary nonExistentElementDict = new COSDictionary();
+        COSArray cosArray = new COSArray();
+        cosArray.add(existingElementDict);
+        cosArray.add(COSInteger.get(0));
+        dictionary.setItem(COSName.A, cosArray);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(nonExistentElementDict);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertSame(cosArray, dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertEquals(2, cosArray.size());
+        Assertions.assertTrue(cosArray.remove(existingElementDict)); // Should still be present and removable
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_indirectObjectMatches() {
+        // Scenario: Removes an attribute when the dictionary entry is an indirect COSObject wrapping a COSDictionary that matches the attribute's COSObject.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary directObjectDict = new COSDictionary();
+        COSObject cosObject = new COSObject(directObjectDict);
+        dictionary.setItem(COSName.A, cosObject);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(directObjectDict);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertNull(dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_indirectObjectDoesNotMatch() {
+        // Scenario: Attempts to remove an attribute when the dictionary entry is an indirect COSObject,
+        // but the wrapped COSDictionary does not match the attribute's COSObject.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (not taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary directObjectInDict = new COSDictionary();
+        COSDictionary directObjectInAttr = new COSDictionary();
+        COSObject cosObject = new COSObject(directObjectInDict);
+        dictionary.setItem(COSName.A, cosObject);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(directObjectInAttr);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertSame(cosObject, dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_directObjectMatches() {
+        // Scenario: Removes an attribute when the dictionary entry is a direct COSDictionary that matches the attribute's COSObject.
+        // Covers branches: Branch 1 (not taken), Branch 3 (not taken), Branch 4 (taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary directObjectDict = new COSDictionary();
+        dictionary.setItem(COSName.A, directObjectDict);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(directObjectDict);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertNull(dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_directObjectDoesNotMatch() {
+        // Scenario: Attempts to remove an attribute when the dictionary entry is a direct COSDictionary,
+        // but it does not match the attribute's COSObject.
+        // Covers branches: Branch 1 (not taken), Branch 3 (not taken), Branch 4 (not taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSDictionary directObjectInDict = new COSDictionary();
+        COSDictionary directObjectInAttr = new COSDictionary();
+        dictionary.setItem(COSName.A, directObjectInDict);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(directObjectInAttr);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertSame(directObjectInDict, dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+
+    @Test
+    public void removeAttribute_dictionaryEntryIsNull() {
+        // Scenario: Calls removeAttribute when the dictionary entry for COSName.A is null or not present.
+        // Covers branches: Branch 1 (not taken), Branch 3 (not taken), Branch 4 (not taken)
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        COSDictionary attrDict = new COSDictionary();
+        PDAttributeObject attributeObject = PDAttributeObject.create(attrDict);
+        // Method calls:
+        structureElement.removeAttribute(attributeObject);
+        // Assertions:
+        Assertions.assertNull(dictionary.getDictionaryObject(COSName.A));
+        Assertions.assertNull(attributeObject.getStructureElement());
+    }
+}

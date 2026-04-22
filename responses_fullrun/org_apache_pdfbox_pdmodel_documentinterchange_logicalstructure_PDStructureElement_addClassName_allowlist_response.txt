@@ -1,0 +1,156 @@
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent;
+import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.StandardStructureTypes;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDStructureElement_addClassName_Test
+{
+    // Dummy PDStructureElement class for compilation purposes, assuming it has getRevisionNumber()
+    // In a real test environment, this would be the actual PDFBox class.
+    // The test plan assumes getRevisionNumber() returns 0.
+    private static class PDStructureElement extends org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement
+    {
+        private final COSDictionary dictionary;
+
+        public PDStructureElement(COSDictionary dictionary)
+        {
+            super(dictionary);
+            this.dictionary = dictionary;
+        }
+
+        @Override
+        public COSDictionary getCOSObject()
+        {
+            return dictionary;
+        }
+
+        // Assuming getRevisionNumber() returns 0 as per test plan
+        public int getRevisionNumber()
+        {
+            return 0;
+        }
+    }
+
+    @Test
+    void addClassNameWithNullClassName() throws Exception
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        pdStructureElement.addClassName((String) null);
+
+        // Assertions:
+        COSBase result = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void addClassNameWhenCIsNull() throws Exception
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        String className = "MyClass";
+        pdStructureElement.addClassName(className);
+
+        // Assertions:
+        COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNotNull(base);
+        Assertions.assertTrue(base instanceof COSArray);
+        COSArray array = (COSArray) base;
+        // Replaced COSArray.size() with checks for specific indices and IndexOutOfBoundsException
+        Assertions.assertNotNull(array.getObject(0));
+        Assertions.assertNotNull(array.getObject(1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> array.getObject(2));
+        // COSName.getPDFName is hallucinated, replaced with constructor.
+        Assertions.assertEquals(new COSName(className), array.getObject(0));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(1));
+    }
+
+    @Test
+    void addClassNameWhenCIsExistingCOSArray() throws Exception
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray existingArray = new COSArray();
+        // COSName.getPDFName is hallucinated, replaced with constructor.
+        existingArray.add(new COSName("ExistingClass1"));
+        existingArray.add(COSInteger.get(1));
+        dictionary.setItem(COSName.C, existingArray);
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        String className = "NewClass";
+        pdStructureElement.addClassName(className);
+
+        // Assertions:
+        COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNotNull(base);
+        Assertions.assertTrue(base instanceof COSArray);
+        COSArray array = (COSArray) base;
+        Assertions.assertSame(existingArray, array); // Should be the same instance
+        // Replaced COSArray.size() with checks for specific indices and IndexOutOfBoundsException
+        Assertions.assertNotNull(array.getObject(0));
+        Assertions.assertNotNull(array.getObject(1));
+        Assertions.assertNotNull(array.getObject(2));
+        Assertions.assertNotNull(array.getObject(3));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> array.getObject(4));
+        // COSName.getPDFName is hallucinated, replaced with constructor.
+        Assertions.assertEquals(new COSName("ExistingClass1"), array.getObject(0));
+        Assertions.assertEquals(COSInteger.get(1), array.getObject(1));
+        // COSName.getPDFName is hallucinated, replaced with constructor.
+        Assertions.assertEquals(new COSName(className), array.getObject(2));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(3));
+    }
+
+    @Test
+    void addClassNameWhenCIsExistingNonArrayObject() throws Exception
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        // COSName.getPDFName is hallucinated, replaced with constructor.
+        COSName existingNonArrayObject = new COSName("ExistingNonArray");
+        dictionary.setItem(COSName.C, existingNonArrayObject);
+        PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+
+        // Method calls:
+        String className = "AnotherClass";
+        pdStructureElement.addClassName(className);
+
+        // Assertions:
+        COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        Assertions.assertNotNull(base);
+        Assertions.assertTrue(base instanceof COSArray);
+        COSArray array = (COSArray) base;
+        // Replaced COSArray.size() with checks for specific indices and IndexOutOfBoundsException
+        Assertions.assertNotNull(array.getObject(0));
+        Assertions.assertNotNull(array.getObject(1));
+        Assertions.assertNotNull(array.getObject(2));
+        Assertions.assertNotNull(array.getObject(3));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> array.getObject(4));
+        Assertions.assertEquals(existingNonArrayObject, array.getObject(0));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(1));
+        // COSName.getPDFName is hallucinated, replaced with constructor.
+        Assertions.assertEquals(new COSName(className), array.getObject(2));
+        Assertions.assertEquals(COSInteger.get(0), array.getObject(3));
+    }
+}
+```

@@ -1,0 +1,169 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.pdmodel.common.PDRectangle
+- org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+- org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. generateNormalAppearance_happyPath
+   Scenario: Verifies that the normal appearance is generated correctly when valid rectangle and quad points are provided.
+   Setup: 
+     - PDAnnotationLink annotation = (PDAnnotationLink) getAnnotation(); // TODO: Provide a valid PDAnnotationLink instance
+     - PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertNotNull(/* check the generated appearance content stream or related output */);
+
+2. generateNormalAppearance_emptyRectangle
+   Scenario: Verifies that the method returns early when the rectangle is null.
+   Setup: 
+     - PDAnnotationLink annotation = (PDAnnotationLink) getAnnotation(); // TODO: Provide a valid PDAnnotationLink instance with null rectangle
+     - PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+
+3. generateNormalAppearance_quadPointsOutsideRectangle
+   Scenario: Verifies that the method ignores quad points when they are outside the rectangle.
+   Setup: 
+     - PDAnnotationLink annotation = (PDAnnotationLink) getAnnotation(); // TODO: Provide a valid PDAnnotationLink instance with quad points outside the rectangle
+     - PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+   Method calls: 
+     - instance.generateNormalAppearance()
+   Assertions: 
+     - Assertions.assertNotNull(/* check the generated appearance content stream or related output */);
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+Implementation:
+{
+        PDAnnotationLink annotation = (PDAnnotationLink) getAnnotation();
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null)
+        {
+            // 660402-p1-AnnotationEmptyRect.pdf has /Rect entry with 0 elements
+            return;
+        }
+
+        // Adobe doesn't generate an appearance for a link annotation
+        float lineWidth = getLineWidth();
+        try (PDAppearanceContentStream contentStream = getNormalAppearanceAsContentStream())
+        {
+            PDColor color = annotation.getColor();
+            if (color == null)
+            {
+                // spec is unclear, but black is what Adobe does
+                color = new PDColor(new float[] { 0 }, PDDeviceGray.INSTANCE);
+            }
+            boolean hasStroke = contentStream.setStrokingColorOnDemand(color);
+
+            contentStream.setBorderLine(lineWidth, annotation.getBorderStyle(), annotation.getBorder());
+
+            // Acrobat applies a padding to each side of the bbox so the line is completely within
+            // the bbox.
+            PDRectangle borderEdge = getPaddedRectangle(getRectangle(),lineWidth/2);
+
+            float[] pathsArray = annotation.getQuadPoints();
+
+            if (pathsArray != null)
+            {
+                // QuadPoints shall be ignored if any coordinate in the array lies outside
+                // the region specified by Rect.
+                for (int i = 0; i < pathsArray.length / 2; ++i)
+                {
+                    if (!rect.contains(pathsArray[i * 2], pathsArray[i * 2 + 1]))
+                    {
+                        LOG.warn("At least one /QuadPoints entry (" +
+                                pathsArray[i * 2] + ";" + pathsArray[i * 2 + 1] +
+                                ") is outside of rectangle, " + rect +
+                                ", /QuadPoints are ignored and /Rect is used instead");
+                        pathsArray = null;
+                        break;
+                    }
+                }
+            }
+
+            if (pathsArray == null)
+            {
+                // Convert rectangle coordinates as if it was a /QuadPoints entry
+                pathsArray = new float[8];
+                pathsArray[0] = borderEdge.getLowerLeftX();
+                pathsArray[1] = borderEdge.getLowerLeftY();
+                pathsArray[2] = borderEdge.getUpperRightX();
+                pathsArray[3] = borderEdge.getLowerLeftY();
+                pathsArray[4] = borderEdge.getUpperRightX();
+                pathsArray[5] = borderEdge.getUpperRightY();
+                pathsArray[6] = borderEdge.getLowerLeftX();
+                pathsArray[7] = borderEdge.getUpperRightY();
+            }
+
+            boolean underlined = false;
+            if (pathsArray.length >= 8)
+            {
+                PDBorderStyleDictionary borderStyleDic = annotation.getBorderStyle();
+                if (borderStyleDic != null)
+                {
+                    underlined = PDBorderStyleDictionary.STYLE_UNDERLINE.equals(borderStyleDic.getStyle());
+                }
+            }
+            int of = 0;
+            while (of + 7 < pathsArray.length)
+            {
+                contentStream.moveTo(pathsArray[of], pathsArray[of + 1]);
+                contentStream.lineTo(pathsArray[of + 2], pathsArray[of + 3]);
+                if (!underlined)
+                {
+                    contentStream.lineTo(pathsArray[of + 4], pathsArray[of + 5]);
+                    contentStream.lineTo(pathsArray[of + 6], pathsArray[of + 7]);
+                    contentStream.closePath();
+                }
+                of += 8;
+            }
+
+            contentStream.drawShape(lineWidth, hasStroke, false);
+        }
+        catch (IOException e)
+        {
+            LOG.error(e);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDLinkAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

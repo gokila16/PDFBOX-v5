@@ -1,0 +1,292 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/font/PDType3Font_getHeight_Test.java:[31,16] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/font/PDType3Font_getHeight_Test.java:[31,16] unreported exception java.io.IOException; must be caught or declared to be thrown
+[ERROR] 
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+
+public class PDType3Font_getHeight_Test {
+
+    /**
+     * Helper method to create a PDType3Font instance with a configured font descriptor dictionary.
+     * This allows setting up the internal state of the font descriptor for testing
+     * without directly instantiating PDFontDescriptor in the test code.
+     *
+     * @param descDict The COSDictionary to use for the PDFontDescriptor. If null,
+     *                 the font descriptor will not be set in the font's dictionary.
+     * @return A PDType3Font instance configured with the provided descriptor dictionary.
+     */
+    private PDType3Font createFontWithDescriptor(COSDictionary descDict) {
+        COSDictionary fontDict = new COSDictionary();
+        if (descDict != null) {
+            // Instead of creating a PDFontDescriptor object directly,
+            // we place its COSDictionary into the font's dictionary.
+            // PDType3Font.getFontDescriptor() will then create the PDFontDescriptor
+            // internally from this dictionary.
+            // FIX: COSName.FONT_DESCRIPTOR is not a public static field. Use COSName.getPDFName("FontDescriptor").
+            fontDict.setItem(COSName.getPDFName("FontDescriptor"), descDict);
+        }
+        return new PDType3Font(fontDict);
+    }
+
+    @Test
+    void getHeightReturnsZeroWhenFontDescriptorIsNull() throws IOException {
+        // Scenario: Verifies that getHeight returns 0 when getFontDescriptor() returns null.
+        // Covers branches: Branch 1 (false path)
+        // Setup: PDType3Font instance = new PDType3Font(/* COSDictionary */null);
+        // Assumption: With a null COSDictionary, getFontDescriptor() internally returns null.
+        PDType3Font instance = new PDType3Font((COSDictionary) null);
+        int code = 0;
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(0f, result);
+        Assertions.assertEquals(0f, result);
+    }
+
+    @Test
+    void getHeightReturnsHalfBboxHeightWhenBboxIsNotNullAndNonZero() throws IOException {
+        // Scenario: Verifies that getHeight returns half of the bounding box height when a non-null PDRectangle with a non-zero height is available.
+        // Covers branches: Branch 1 (true path), Branch 2 (true path), Branch 3 (false path)
+        // Setup: PDRectangle and its backing COSDictionary are configured to represent a specific height.
+        int code = 0;
+
+        // FIX: The previous code attempted to create a PDRectangle from a COSDictionary,
+        // which is not supported by PDRectangle constructors.
+        // Instead, create PDRectangle directly using its float coordinates constructor.
+        // This also removes the need for COSName.LOWER_LEFT_X, etc.
+        PDRectangle mockBbox = new PDRectangle(0, 0, 100, 200); // This configuration results in an effective height of 200f
+
+        COSDictionary descDict = new COSDictionary();
+        // FIX: COSName.FONT_BBOX is not a public static field. Use COSName.getPDFName("FontBBox").
+        descDict.setItem(COSName.getPDFName("FontBBox"), mockBbox); // Set the PDRectangle as the FONT_BBOX
+
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(100f, result); // Expected: 200f / 2
+        Assertions.assertEquals(100f, result);
+    }
+
+    @Test
+    void getHeightReturnsCapHeightWhenBboxIsNullAndCapHeightIsNonZero() throws IOException {
+        // Scenario: Verifies that getHeight returns the cap height when the bounding box is null and cap height is non-zero.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (false path)
+        // Setup: PDFontDescriptor's backing COSDictionary is configured with a specific CapHeight.
+        int code = 0;
+
+        COSDictionary descDict = new COSDictionary();
+        // FONT_BBOX is not set, so getFontBoundingBox() will return null.
+        // FIX: COSName.CAP_HEIGHT is not a public static field. Use COSName.getPDFName("CapHeight").
+        descDict.setFloat(COSName.getPDFName("CapHeight"), 150f);
+
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(150f, result);
+        Assertions.assertEquals(150f, result);
+    }
+
+    @Test
+    void getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroPositive() throws IOException {
+        // Scenario: Verifies that getHeight returns the x-height (potentially adjusted by descent) when bbox and cap height are zero, and x-height is non-zero positive.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (true path - condition only)
+        // Setup: PDFontDescriptor's backing COSDictionary is configured with zero CapHeight and Ascent, and specific XHeight and Descent.
+        int code = 0;
+
+        COSDictionary descDict = new COSDictionary();
+        // FONT_BBOX is not set, so getFontBoundingBox() will return null.
+        // FIX: COSName.CAP_HEIGHT is not a public static field. Use COSName.getPDFName("CapHeight").
+        descDict.setFloat(COSName.getPDFName("CapHeight"), 0f);
+        // FIX: COSName.ASCENT is not a public static field. Use COSName.getPDFName("Ascent").
+        descDict.setFloat(COSName.getPDFName("Ascent"), 0f); // Set to 0f to ensure we proceed to the XHeight block
+        // FIX: COSName.XHEIGHT is not a public static field. Use COSName.getPDFName("XHeight").
+        descDict.setFloat(COSName.getPDFName("XHeight"), 120f);
+        // FIX: COSName.DESCENT is not a public static field. Use COSName.getPDFName("Descent").
+        descDict.setFloat(COSName.getPDFName("Descent"), 30f); // This value will be subtracted as retval > 0
+
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(90f, result); // Expected: 120f - 30f
+        Assertions.assertEquals(90f, result);
+    }
+
+    @Test
+    void getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroNonPositive() throws IOException {
+        // Scenario: Verifies that getHeight returns the x-height when bbox and cap height are zero, and x-height is non-zero non-positive.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (false path)
+        // Setup: PDFontDescriptor's backing COSDictionary is configured with zero CapHeight and Ascent, and a non-positive XHeight.
+        int code = 0;
+
+        COSDictionary descDict = new COSDictionary();
+        // FONT_BBOX is not set, so getFontBoundingBox() will return null.
+        // FIX: COSName.CAP_HEIGHT is not a public static field. Use COSName.getPDFName("CapHeight").
+        descDict.setFloat(COSName.getPDFName("CapHeight"), 0f);
+        // FIX: COSName.ASCENT is not a public static field. Use COSName.getPDFName("Ascent").
+        descDict.setFloat(COSName.getPDFName("Ascent"), 0f); // Set to 0f to ensure we proceed to the XHeight block
+        // FIX: COSName.XHEIGHT is not a public static field. Use COSName.getPDFName("XHeight").
+        descDict.setFloat(COSName.getPDFName("XHeight"), -50f);
+        // DESCENT will not be subtracted because retval (-50f) is not > 0 (Branch 6 false path)
+
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(-50f, result);
+        Assertions.assertEquals(-50f, result);
+    }
+
+    @Test
+    void getHeightReturnsZeroWhenAllDescriptorValuesAreZero() throws IOException {
+        // Scenario: Verifies that getHeight returns 0 when bounding box, cap height, ascent, and x-height are all zero.
+        // Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (false path)
+        // Setup: PDFontDescriptor's backing COSDictionary is configured with all relevant values set to zero.
+        int code = 0;
+
+        COSDictionary descDict = new COSDictionary();
+        // FONT_BBOX is not set, so getFontBoundingBox() will return null.
+        // FIX: COSName.CAP_HEIGHT is not a public static field. Use COSName.getPDFName("CapHeight").
+        descDict.setFloat(COSName.getPDFName("CapHeight"), 0f);
+        // FIX: COSName.ASCENT is not a public static field. Use COSName.getPDFName("Ascent").
+        descDict.setFloat(COSName.getPDFName("Ascent"), 0f); // Set to 0f to ensure we proceed to the XHeight block
+        // FIX: COSName.XHEIGHT is not a public static field. Use COSName.getPDFName("XHeight").
+        descDict.setFloat(COSName.getPDFName("XHeight"), 0f);
+        // DESCENT will not be subtracted because retval (0f) is not > 0 (Branch 6 false path)
+
+        PDType3Font instance = createFontWithDescriptor(descDict);
+
+        // Method calls: float result = instance.getHeight(code);
+        float result = instance.getHeight(code);
+        // Assertions: Assertions.assertEquals(0f, result);
+        Assertions.assertEquals(0f, result);
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public float getHeight(int code) throws IOException
+
+// Implementation:
+{
+        PDFontDescriptor desc = getFontDescriptor();
+        if (desc != null)
+        {
+            // the following values are all more or less accurate at least all are average
+            // values. Maybe we'll find another way to get those value for every single glyph
+            // in the future if needed
+            PDRectangle bbox = desc.getFontBoundingBox();
+            float retval = 0;
+            if (bbox != null)
+            {
+                retval = bbox.getHeight() / 2;
+            }
+            if (Float.compare(retval, 0) == 0)
+            {
+                retval = desc.getCapHeight();
+            }
+            if (Float.compare(retval, 0) == 0)
+            {
+                retval = desc.getAscent();
+            }
+            if (Float.compare(retval, 0) == 0)
+            {
+                retval = desc.getXHeight();
+                if (retval > 0)
+                {
+                    retval -= desc.getDescent();
+                }
+            }
+            return retval;
+        }
+        return 0;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDType3Font_getHeight_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.geom.GeneralPath
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.List
+//   import java.util.Objects
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.fontbox.FontBoxFont
+//   import org.apache.fontbox.util.BoundingBox
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.ResourceCache
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.font.encoding.DictionaryEncoding
+//   import org.apache.pdfbox.pdmodel.font.encoding.Encoding
+//   import org.apache.pdfbox.pdmodel.font.encoding.GlyphList
+//   import org.apache.pdfbox.util.Matrix
+//   import org.apache.pdfbox.util.Vector
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: PDFontDescriptor
+    [Public Method] public float getCapHeight()
+    [Public Method] public PDRectangle getFontBoundingBox()
+    [Public Method] public PDPanose getPanose()
+    [Public Method] public float getXHeight()
+    [Public Method] public void setCharacterSet( String charSet )
+    [Public Method] public void setFontBoundingBox( PDRectangle rect )
+    [Public Method] public void setFontFamily( String fontFamily )
+    [Public Method] public void setFontName( String fontName )
+    [Public Method] public void setFontStretch( String fontStretch )
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

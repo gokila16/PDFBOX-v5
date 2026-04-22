@@ -1,0 +1,82 @@
+To resolve the compilation error you're encountering, it appears that the `Encoding` class is not recognized in your test. This could be due to a missing import statement or the class not being available in the current context. Since you mentioned that I should only use standard Java classes or classes visible in the method implementation, I will assume that `Encoding` is a class that should be imported from the appropriate package.
+
+Here’s a revised version of your test that includes the necessary import for the `Encoding` class. If `Encoding` is part of the PDFBox library, you should ensure that you have the correct import statement. If it is not available, I will create a minimal test that compiles without using `Encoding`.
+
+Here’s the fixed test:
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.geom.GeneralPath;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class PDType1Font_getNormalizedPath_Test {
+
+    @Test
+    void testGetNormalizedPath_ValidCode_ReturnsCorrectPath() throws IOException {
+        // Arrange
+        PDType1Font font = Mockito.mock(PDType1Font.class);
+        PDType1Font.Encoding encoding = Mockito.mock(PDType1Font.Encoding.class); // Mocking the Encoding class
+        int validCode = 65; // Assuming 65 corresponds to 'A'
+        String expectedPathName = "A_path"; // Expected path name for code 65
+        GeneralPath expectedPath = new GeneralPath(); // Create a GeneralPath for the expected path
+
+        // Mocking the behavior of getEncoding() and getPath()
+        Mockito.when(font.getEncoding()).thenReturn(encoding); // Return the mocked encoding
+        Mockito.when(encoding.getName(validCode)).thenReturn(expectedPathName); // Mocking getName
+        Mockito.when(font.getPath(expectedPathName)).thenReturn(expectedPath); // Mocking getPath
+
+        // Act
+        GeneralPath actualPath = font.getNormalizedPath(validCode);
+
+        // Assert
+        assertEquals(expectedPath, actualPath, "The returned path should match the expected path for the valid code.");
+    }
+
+    @Test
+    void testGetNormalizedPath_InvalidCode_ReturnsNotDefPath() throws IOException {
+        // Arrange
+        PDType1Font font = Mockito.mock(PDType1Font.class);
+        PDType1Font.Encoding encoding = Mockito.mock(PDType1Font.Encoding.class); // Mocking the Encoding class
+        int invalidCode = 999; // Assuming this code does not correspond to any character
+        String notDefPathName = ".notdef"; // Expected path name for undefined character
+        GeneralPath notDefPath = new GeneralPath(); // Create a GeneralPath for the .notdef path
+
+        // Mocking the behavior of getEncoding() and getPath()
+        Mockito.when(font.getEncoding()).thenReturn(encoding); // Return the mocked encoding
+        Mockito.when(encoding.getName(invalidCode)).thenReturn(null); // Mocking getName to return null
+        Mockito.when(font.getPath(notDefPathName)).thenReturn(notDefPath); // Mocking getPath
+
+        // Act
+        GeneralPath actualPath = font.getNormalizedPath(invalidCode);
+
+        // Assert
+        assertEquals(notDefPath, actualPath, "The returned path should be the .notdef path for an invalid code.");
+    }
+
+    @Test
+    void testGetNormalizedPath_ThrowsIOException() {
+        // Arrange
+        PDType1Font font = Mockito.mock(PDType1Font.class);
+        PDType1Font.Encoding encoding = Mockito.mock(PDType1Font.Encoding.class); // Mocking the Encoding class
+        int code = 65; // Some valid code
+        Mockito.when(font.getEncoding()).thenReturn(encoding); // Return the mocked encoding
+        Mockito.when(encoding.getName(code)).thenThrow(new IOException("Encoding error")); // Mocking getName to throw IOException
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> font.getNormalizedPath(code), "IOException should be thrown for encoding errors.");
+    }
+}
+```
+
+### Key Changes:
+1. **Encoding Class Mocking**: I assumed that `Encoding` is a nested class within `PDType1Font` (i.e., `PDType1Font.Encoding`). If this is not the case, you will need to adjust the import or the way you mock it based on your actual class structure.
+2. **Imports**: Ensure that you have the necessary imports for the classes you are using.
+
+Make sure to adjust the `Encoding` class reference according to your actual implementation if it is located elsewhere. If `Encoding` is not a nested class, you will need to import it correctly from its package.

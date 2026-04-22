@@ -1,0 +1,209 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `functionsArray == null` → `functionsArray` initialized | `functionsArray` already initialized
+Branch 2: `ar.size() > 0` (loop for `functionsArray` initialization) → loop body executes | loop body does not execute
+Branch 3: `functionsArray.length == 1` → single function path | stitching function path
+Branch 4: `boundsValues == null` (inside stitching path) → `boundsValues` initialized | `boundsValues` already initialized
+Branch 5: `x >= partitionValues[i] && (...)` (inside stitching loop) → partition found | partition not found (continue loop)
+Branch 6: `x < partitionValues[i+1]` (part of Branch 5 condition) → `x` is strictly less than next partition value | `x` is equal to next partition value (and it's the last partition)
+Branch 7: `function == null` → `IOException` thrown | function successfully determined
+
+PLANNED IMPORTS:
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.pdmodel.common.PDRange
+- import java.io.IOException
+- import org.junit.jupiter.api.*
+
+TEST METHODS:
+1. testEvalWithEmptyFunctionsArrayThrowsIOException
+   Scenario: Verifies that an IOException is thrown when `getFunctions()` returns an empty COSArray, leading to no function being found.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 7
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance such that:
+     // - instance.getDomainForInput(0) returns new PDRange(0f, 1f)
+     // - instance.getFunctions() returns an empty COSArray
+   Method calls:
+     float[] input = new float[]{0.5f};
+     instance.eval(input);
+   Assertions:
+     assertThrows(IOException.class, () -> instance.eval(input));
+
+2. testEvalWithSingleFunctionFirstCall
+   Scenario: Verifies correct evaluation when there is a single child function, and `functionsArray` is initialized for the first time.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 7
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance such that:
+     // - instance.getDomainForInput(0) returns new PDRange(0f, 1f)
+     // - instance.getFunctions() returns a COSArray of size 1, containing a COSBase object.
+     // - PDFunction.create(COSBase) returns a mock/stub PDFunction instance.
+     // - The mock/stub PDFunction's eval(float[]) method returns new float[]{0.75f} for input new float[]{0.5f}.
+     // - instance.getEncodeForParameter(0) returns new PDRange(0f, 1f).
+     // - instance.clipToRange(float, float, float) and instance.clipToRange(float[]) behave as identity for values within range.
+     // - instance.interpolate(...) behaves as identity for values within range.
+   Method calls:
+     float[] input = new float[]{0.5f};
+     float[] result = instance.eval(input);
+   Assertions:
+     assertEquals(1, result.length);
+     assertEquals(0.75f, result[0], 0.001f);
+
+3. testEvalWithSingleFunctionSubsequentCall
+   Scenario: Verifies that `functionsArray` is not re-initialized on subsequent calls when a single function is present.
+   Covers branches: Branch 1
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance as in testEvalWithSingleFunctionFirstCall.
+     // Perform an initial call to eval to ensure functionsArray is initialized.
+     float[] initialInput = new float[]{0.5f};
+     instance.eval(initialInput);
+   Method calls:
+     float[] input = new float[]{0.25f};
+     float[] result = instance.eval(input);
+   Assertions:
+     assertEquals(1, result.length);
+     // Assuming the configured PDFunction returns 0.25f for input 0.25f after interpolation
+     assertEquals(0.25f, result[0], 0.001f);
+
+4. testEvalWithStitchingFunctionFirstPartition
+   Scenario: Verifies correct evaluation when multiple child functions are present and the input falls into the first partition, initializing `functionsArray` and `boundsValues`.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6, Branch 7
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance such that:
+     // - instance.getDomainForInput(0) returns new PDRange(0f, 10f).
+     // - instance.getFunctions() returns a COSArray of size 3, containing COSBase objects for 3 child functions.
+     // - PDFunction.create(COSBase) returns mock/stub PDFunction instances (func0, func1, func2).
+     // - func0.eval(float[]) returns new float[]{10f} for input new float[]{1f}.
+     // - instance.getBounds() returns a COSArray that converts to float[]{3f, 7f} via toFloatArray().
+     // - instance.getEncodeForParameter(0) returns new PDRange(0f, 1f).
+     // - instance.clipToRange(float, float, float) and instance.clipToRange(float[]) behave as identity.
+     // - instance.interpolate(1f, 0f, 3f, 0f, 1f) returns 0.333f (for input 1f in range [0,3] mapped to [0,1]).
+   Method calls:
+     float[] input = new float[]{1f}; // Falls into [0, 3] partition
+     float[] result = instance.eval(input);
+   Assertions:
+     assertEquals(1, result.length);
+     // Assuming func0.eval(new float[]{0.333f}) returns 10f (after interpolation)
+     assertEquals(10f, result[0], 0.001f);
+
+5. testEvalWithStitchingFunctionMiddlePartition
+   Scenario: Verifies correct evaluation when input falls into a middle partition, with `functionsArray` and `boundsValues` already initialized.
+   Covers branches: Branch 5, Branch 6, Branch 7
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance as in testEvalWithStitchingFunctionFirstPartition.
+     // Perform an initial call to eval to ensure functionsArray and boundsValues are initialized.
+     float[] initialInput = new float[]{1f};
+     instance.eval(initialInput);
+     // Configure func1.eval(float[]) to return new float[]{20f} for input new float[]{0.5f}.
+     // Configure instance.interpolate(5f, 3f, 7f, 0f, 1f) to return 0.5f.
+   Method calls:
+     float[] input = new float[]{5f}; // Falls into [3, 7] partition
+     float[] result = instance.eval(input);
+   Assertions:
+     assertEquals(1, result.length);
+     // Assuming func1.eval(new float[]{0.5f}) returns 20f (after interpolation)
+     assertEquals(20f, result[0], 0.001f);
+
+6. testEvalWithStitchingFunctionLastPartitionInclusive
+   Scenario: Verifies correct evaluation when input falls into the last partition, specifically at its upper bound, covering the inclusive check.
+   Covers branches: Branch 5, Branch 6, Branch 7
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance as in testEvalWithStitchingFunctionFirstPartition.
+     // Perform an initial call to eval to ensure functionsArray and boundsValues are initialized.
+     float[] initialInput = new float[]{1f};
+     instance.eval(initialInput);
+     // Configure func2.eval(float[]) to return new float[]{30f} for input new float[]{1f}.
+     // Configure instance.interpolate(10f, 7f, 10f, 0f, 1f) to return 1f.
+   Method calls:
+     float[] input = new float[]{10f}; // Falls into [7, 10] partition, at upper bound
+     float[] result = instance.eval(input);
+   Assertions:
+     assertEquals(1, result.length);
+     // Assuming func2.eval(new float[]{1f}) returns 30f (after interpolation)
+     assertEquals(30f, result[0], 0.001f);
+
+7. testEvalWithStitchingFunctionNoPartitionFoundThrowsIOException
+   Scenario: Verifies that an IOException is thrown when input does not fall into any defined partition.
+   Covers branches: Branch 5, Branch 6, Branch 7
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance as in testEvalWithStitchingFunctionFirstPartition.
+     // Perform an initial call to eval to ensure functionsArray and boundsValues are initialized.
+     float[] initialInput = new float[]{1f};
+     instance.eval(initialInput);
+   Method calls:
+     float[] input = new float[]{11f}; // Outside all partitions (domain [0,10], bounds [3,7])
+     instance.eval(input);
+   Assertions:
+     assertThrows(IOException.class, () -> instance.eval(input));
+
+8. testEvalWithStitchingFunctionSubsequentCall
+   Scenario: Verifies that `functionsArray` and `boundsValues` are not re-initialized on subsequent calls when stitching functions are present.
+   Covers branches: Branch 1, Branch 4
+   Setup:
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     // Configure instance as in testEvalWithStitchingFunctionFirstPartition.
+     // Perform an initial call to eval to ensure functionsArray and boundsValues are initialized.
+     float[] initialInput = new float[]{1f};
+     instance.eval(initialInput);
+     // Configure func0.eval(float[]) to return new float[]{15f} for input new float[]{0.666f}.
+     // Configure instance.interpolate(2f, 0f, 3f, 0f, 1f) to return 0.666f.
+   Method calls:
+     float[] input = new float[]{2f}; // Falls into [0, 3] partition
+     float[] result = instance.eval(input);
+   Assertions:
+     assertEquals(1, result.length);
+     // Assuming func0.eval(new float[]{0.666f}) returns 15f (after interpolation)
+     assertEquals(15f, result[0], 0.001f);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testEvalWithEmptyFunctionsArrayThrowsIOException, testEvalWithSingleFunctionFirstCall, testEvalWithSingleFunctionSubsequentCall, testEvalWithStitchingFunctionFirstPartition, testEvalWithStitchingFunctionSubsequentCall
+- Branch 2: covered by test testEvalWithEmptyFunctionsArrayThrowsIOException, testEvalWithSingleFunctionFirstCall, testEvalWithStitchingFunctionFirstPartition
+- Branch 3: covered by test testEvalWithEmptyFunctionsArrayThrowsIOException, testEvalWithSingleFunctionFirstCall, testEvalWithSingleFunctionSubsequentCall, testEvalWithStitchingFunctionFirstPartition
+- Branch 4: covered by test testEvalWithStitchingFunctionFirstPartition, testEvalWithStitchingFunctionSubsequentCall
+- Branch 5: covered by test testEvalWithStitchingFunctionFirstPartition, testEvalWithStitchingFunctionMiddlePartition, testEvalWithStitchingFunctionLastPartitionInclusive, testEvalWithStitchingFunctionNoPartitionFoundThrowsIOException
+- Branch 6: covered by test testEvalWithStitchingFunctionFirstPartition, testEvalWithStitchingFunctionMiddlePartition, testEvalWithStitchingFunctionLastPartitionInclusive, testEvalWithStitchingFunctionNoPartitionFoundThrowsIOException
+- Branch 7: covered by test testEvalWithEmptyFunctionsArrayThrowsIOException, testEvalWithSingleFunctionFirstCall, testEvalWithStitchingFunctionFirstPartition, testEvalWithStitchingFunctionMiddlePartition, testEvalWithStitchingFunctionLastPartitionInclusive, testEvalWithStitchingFunctionNoPartitionFoundThrowsIOException
+
+=== METHOD UNDER TEST ===
+Signature: public float[] eval(float[] input) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFunctionType3_eval_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common.function
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFunctionType3_eval_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFunctionType3`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFunctionType3` (e.g. `PDFunctionType3 obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

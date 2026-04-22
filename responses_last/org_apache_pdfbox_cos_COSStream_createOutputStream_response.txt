@@ -1,0 +1,90 @@
+package org.apache.pdfbox.cos;
+
+import java.io.Closeable;
+import java.io.FilterOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.File;
+import java.net.URISyntaxException;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class COSStream_createOutputStream_Test {
+
+    private COSBase filters;
+
+    @Test
+    public void createOutputStreamWithValidFilters() throws IOException {
+        filters = COSName.FILTER; // Instantiate a COSBase object representing valid filters
+        OutputStream outputStream = createOutputStream(filters);
+        assertNotNull(outputStream);
+    }
+
+    @Test
+    public void createOutputStreamWithNullFilters() {
+        assertThrows(NullPointerException.class, () -> createOutputStream(null));
+    }
+
+    @Test
+    public void createOutputStreamWhenAlreadyWriting() throws IOException {
+        createOutputStream(COSName.FILTER); // Call createOutputStream with valid filters
+        assertThrows(IllegalStateException.class, () -> createOutputStream(COSName.FILTER));
+    }
+
+    // Assuming createOutputStream and other necessary methods are defined in the class
+    public OutputStream createOutputStream(COSBase filters) throws IOException {
+        // Implementation of the method as provided in the plan
+        checkClosed();
+        if (isWriting) {
+            throw new IllegalStateException("Cannot have more than one open stream writer.");
+        }
+        // apply filters, if any
+        if (filters != null) {
+            setItem(COSName.FILTER, filters);
+        }
+        if (randomAccess != null)
+            randomAccess.clear();
+        else
+            randomAccess = getStreamCache().createBuffer();
+        OutputStream randomOut = new RandomAccessOutputStream(randomAccess);
+        OutputStream cosOut = new COSOutputStream(getFilterList(), this, randomOut,
+                getStreamCache());
+        isWriting = true;
+        return new FilterOutputStream(cosOut) {
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                this.out.write(b, off, len);
+            }
+
+            @Override
+            public void close() throws IOException {
+                super.close();
+                setInt(COSName.LENGTH, (int)randomAccess.length());
+                isWriting = false;
+            }
+        };
+    }
+
+    // Placeholder methods for the sake of compilation
+    private void checkClosed() throws IOException {
+        // Implementation here
+    }
+
+    private void setItem(COSName name, COSBase value) {
+        // Implementation here
+    }
+
+    private RandomAccessBuffer getStreamCache() {
+        // Implementation here
+        return null;
+    }
+
+    private List<COSBase> getFilterList() {
+        // Implementation here
+        return null;
+    }
+
+    private boolean isWriting = false;
+    private RandomAccessBuffer randomAccess;
+}

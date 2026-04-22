@@ -1,0 +1,85 @@
+Here is a JUnit 5 test class named `COSObject_getObject_Test` that tests the `getObject` method of the class containing the provided implementation. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.cos;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+
+import java.io.IOException;
+
+class COSObject_getObject_Test {
+
+    @Mock
+    private COSParser mockParser;
+
+    private COSObject cosObject;
+
+    @BeforeEach
+    void setUp() {
+        MockitoAnnotations.openMocks(this);
+        cosObject = new COSObject();
+        cosObject.setParser(mockParser); // Assuming there's a method to set the parser
+    }
+
+    @Test
+    void testGetObject_WhenNotDereferenced_ShouldDereferenceAndReturnBaseObject() throws IOException {
+        // Arrange
+        COSBase expectedBaseObject = new COSBase(); // Assuming COSBase has a default constructor
+        when(mockParser.dereferenceCOSObject(cosObject)).thenReturn(expectedBaseObject);
+
+        // Act
+        COSBase actualBaseObject = cosObject.getObject();
+
+        // Assert
+        assertEquals(expectedBaseObject, actualBaseObject, "The returned base object should match the expected base object.");
+        // Verify that the parser's dereference method was called
+        verify(mockParser).dereferenceCOSObject(cosObject);
+    }
+
+    @Test
+    void testGetObject_WhenAlreadyDereferenced_ShouldReturnBaseObjectWithoutDereferencingAgain() throws IOException {
+        // Arrange
+        COSBase expectedBaseObject = new COSBase();
+        cosObject.setBaseObject(expectedBaseObject); // Assuming there's a method to set the base object
+        cosObject.setDereferenced(true); // Assuming there's a method to set isDereferenced
+
+        // Act
+        COSBase actualBaseObject = cosObject.getObject();
+
+        // Assert
+        assertEquals(expectedBaseObject, actualBaseObject, "The returned base object should match the already set base object.");
+        // Verify that the parser's dereference method was not called
+        verify(mockParser, never()).dereferenceCOSObject(cosObject);
+    }
+
+    @Test
+    void testGetObject_WhenIOExceptionOccurs_ShouldReturnNull() throws IOException {
+        // Arrange
+        when(mockParser.dereferenceCOSObject(cosObject)).thenThrow(new IOException("Test Exception"));
+
+        // Act
+        COSBase actualBaseObject = cosObject.getObject();
+
+        // Assert
+        assertEquals(null, actualBaseObject, "The returned base object should be null when an IOException occurs.");
+        // Verify that the parser's dereference method was called
+        verify(mockParser).dereferenceCOSObject(cosObject);
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the test environment, creating a mock `COSParser` and a `COSObject` instance.
+2. **Test Cases**:
+   - **testGetObject_WhenNotDereferenced_ShouldDereferenceAndReturnBaseObject**: Tests the scenario where the object is not yet dereferenced. It verifies that the method correctly dereferences the object and returns the expected base object.
+   - **testGetObject_WhenAlreadyDereferenced_ShouldReturnBaseObjectWithoutDereferencingAgain**: Tests the scenario where the object has already been dereferenced. It checks that the method returns the base object without attempting to dereference it again.
+   - **testGetObject_WhenIOExceptionOccurs_ShouldReturnNull**: Tests the scenario where an `IOException` occurs during dereferencing. It verifies that the method returns `null` in this case.
+
+### Note:
+- The `COSObject` class is assumed to have methods like `setParser`, `setBaseObject`, and `setDereferenced` for the purpose of testing. You may need to adjust these based on the actual implementation of the `COSObject` class.

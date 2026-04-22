@@ -1,0 +1,180 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDAnnotationCircle.getNormalAppearanceStream
+  - PDAnnotationCircle.getBorderEffect
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import java.io.IOException;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationCircle;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PDCircleAppearanceHandler_generateNormalAppearance_Test {
+
+    private static final Log LOG = LogFactory.getLog(PDCircleAppearanceHandler_generateNormalAppearance_Test.class);
+
+    @Test
+    public void generateNormalAppearance_happyPath() throws IOException, URISyntaxException {
+        PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation(); // TODO: Provide a valid PDAnnotationCircle instance
+        PDCircleAppearanceHandler instance = new PDCircleAppearanceHandler(annotation);
+        instance.generateNormalAppearance();
+        Assertions.assertNotNull(annotation.getNormalAppearanceStream()); // Check that the normal appearance stream is not null
+    }
+
+    @Test
+    public void generateNormalAppearance_withCloudyBorderEffect() throws IOException, URISyntaxException {
+        PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation(); // TODO: Provide a valid PDAnnotationCircle instance with cloudy border effect
+        PDCircleAppearanceHandler instance = new PDCircleAppearanceHandler(annotation);
+        instance.generateNormalAppearance();
+        Assertions.assertEquals(PDBorderEffectDictionary.STYLE_CLOUDY, annotation.getBorderEffect().getStyle()); // Check that the border effect style is cloudy
+    }
+
+    @Test
+    public void generateNormalAppearance_ioException() throws IOException, URISyntaxException {
+        PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation(); // TODO: Provide a valid PDAnnotationCircle instance that triggers IOException
+        PDCircleAppearanceHandler instance = new PDCircleAppearanceHandler(annotation);
+        Assertions.assertThrows(IOException.class, () -> instance.generateNormalAppearance());
+        Assertions.assertTrue(LOG.isErrorEnabled()); // Check that an error was logged during the IOException handling
+    }
+
+    private PDAnnotation getAnnotation() {
+        // TODO: Implement this method to return a valid PDAnnotationCircle instance
+        return null; // Placeholder
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void generateNormalAppearance()
+
+// Implementation:
+{
+        float lineWidth = getLineWidth();
+        PDAnnotationCircle annotation = (PDAnnotationCircle) getAnnotation();
+        try (PDAppearanceContentStream contentStream = getNormalAppearanceAsContentStream())
+        {
+            boolean hasStroke = contentStream.setStrokingColorOnDemand(getColor());
+            boolean hasBackground = contentStream
+                    .setNonStrokingColorOnDemand(annotation.getInteriorColor());
+
+            setOpacity(contentStream, annotation.getConstantOpacity());
+
+            contentStream.setBorderLine(lineWidth, annotation.getBorderStyle(), annotation.getBorder());
+            PDBorderEffectDictionary borderEffect = annotation.getBorderEffect();
+
+            if (borderEffect != null && borderEffect.getStyle().equals(PDBorderEffectDictionary.STYLE_CLOUDY))
+            {
+                CloudyBorder cloudyBorder = new CloudyBorder(contentStream,
+                    borderEffect.getIntensity(), lineWidth, getRectangle());
+                cloudyBorder.createCloudyEllipse(annotation.getRectDifference());
+                annotation.setRectangle(cloudyBorder.getRectangle());
+                annotation.setRectDifference(cloudyBorder.getRectDifference());
+                PDAppearanceStream appearanceStream = annotation.getNormalAppearanceStream();
+                appearanceStream.setBBox(cloudyBorder.getBBox());
+                appearanceStream.setMatrix(cloudyBorder.getMatrix());
+            }
+            else
+            {
+                // Acrobat applies a padding to each side of the bbox so the line is completely within
+                // the bbox.
+
+                PDRectangle borderBox = handleBorderBox(annotation, lineWidth);
+
+                // lower left corner
+                float x0 = borderBox.getLowerLeftX();
+                float y0 = borderBox.getLowerLeftY();
+                // upper right corner
+                float x1 = borderBox.getUpperRightX();
+                float y1 = borderBox.getUpperRightY();
+                // mid points
+                float xm = x0 + borderBox.getWidth() / 2;
+                float ym = y0 + borderBox.getHeight() / 2;
+                // see http://spencermortensen.com/articles/bezier-circle/
+                // the below number was calculated from sampling content streams
+                // generated using Adobe Reader
+                float magic = 0.55555417f;
+                // control point offsets
+                float vOffset = borderBox.getHeight() / 2 * magic;
+                float hOffset = borderBox.getWidth() / 2 * magic;
+
+                contentStream.moveTo(xm, y1);
+                contentStream.curveTo((xm + hOffset), y1, x1, (ym + vOffset), x1, ym);
+                contentStream.curveTo(x1, (ym - vOffset), (xm + hOffset), y0, xm, y0);
+                contentStream.curveTo((xm - hOffset), y0, x0, (ym - vOffset), x0, ym);
+                contentStream.curveTo(x0, (ym + vOffset), (xm - hOffset), y1, xm, y1);
+                contentStream.closePath();
+            }
+
+            contentStream.drawShape(lineWidth, hasStroke, hasBackground);
+        }
+        catch (IOException e)
+        {
+            LOG.error(e);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDCircleAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationCircle
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDAnnotationCircle
+//     [Public Method] public void constructAppearances(PDDocument document)
+//   Class: PDAppearanceContentStream
+//     [Public Method] public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException
+//     [Public Method] public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs,
+                                               COSArray border) throws IOException
+//     [Public Method] public void setLineWidthOnDemand(float lineWidth) throws IOException
+//     [Public Method] public void setNonStrokingColor(float[] components) throws IOException
+//     [Public Method] public boolean setNonStrokingColorOnDemand(PDColor color) throws IOException
+//     [Public Method] public void setStrokingColor(float[] components) throws IOException
+//     [Public Method] public boolean setStrokingColorOnDemand(PDColor color) throws IOException
+//   Class: PDRectangle
+//     [Public Method] public boolean contains( float x, float y )
+//     [Public Method] public PDRectangle createRetranslatedRectangle()
+//     [Public Method] public GeneralPath toGeneralPath()
+//     [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

@@ -1,0 +1,163 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `rectArray != null` → `rectArray` is present and processed | `rectArray` is null, `rectangle` remains `null`, returns `null`.
+Branch 2: `rectArray.size() == 4 && rectArray.getObject(0) instanceof COSNumber && rectArray.getObject(1) instanceof COSNumber && rectArray.getObject(2) instanceof COSNumber && rectArray.getObject(3) instanceof COSNumber` → `rectangle = new PDRectangle(rectArray);`, returns `PDRectangle` | `LOG.warn(...)`, `rectangle` remains `null`, returns `null`.
+Branch 3: `else` block for the inner `if` (i.e., `rectArray` is not null, but the conditions for creating `PDRectangle` are not met) → `LOG.warn(...)`, `rectangle` remains `null`, returns `null` | `rectangle = new PDRectangle(rectArray);`, returns `PDRectangle`.
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Test`
+- `org.junit.jupiter.api.BeforeEach`
+- `org.junit.jupiter.api.Assertions`
+- `org.apache.pdfbox.cos.COSArray`
+- `org.apache.pdfbox.cos.COSDictionary`
+- `org.apache.pdfbox.cos.COSName`
+- `org.apache.pdfbox.cos.COSNumber`
+- `org.apache.pdfbox.pdmodel.common.PDRectangle`
+
+TEST METHODS:
+1. `getRectangle_noRectEntry_returnsNull`
+   Scenario: Verifies that `getRectangle()` returns null when the dictionary does not contain a `/Rect` entry.
+   Covers branches: Branch 1 (false path)
+   Setup:
+       COSDictionary dictionary = new COSDictionary();
+       PDAnnotation annotation = new PDAnnotation(dictionary) {};
+   Method calls:
+       PDRectangle result = annotation.getRectangle();
+   Assertions:
+       Assertions.assertNull(result);
+
+2. `getRectangle_validRectArray_returnsPDRectangle`
+   Scenario: Verifies that `getRectangle()` returns a `PDRectangle` object when the dictionary contains a valid `/Rect` array (4 `COSNumber` elements).
+   Covers branches: Branch 1 (true path), Branch 2 (true path)
+   Setup:
+       COSDictionary dictionary = new COSDictionary();
+       COSArray rectArray = new COSArray();
+       float x1 = 10.0f;
+       float y1 = 20.0f;
+       float x2 = 30.0f;
+       float y2 = 40.0f;
+       COSNumber num1 = COSNumber.get(String.valueOf(x1));
+       COSNumber num2 = COSNumber.get(String.valueOf(y1));
+       COSNumber num3 = COSNumber.get(String.valueOf(x2));
+       COSNumber num4 = COSNumber.get(String.valueOf(y2));
+       rectArray.add(num1);
+       rectArray.add(num2);
+       rectArray.add(num3);
+       rectArray.add(num4);
+       dictionary.setItem(COSName.RECT, rectArray);
+       PDAnnotation annotation = new PDAnnotation(dictionary) {};
+   Method calls:
+       PDRectangle result = annotation.getRectangle();
+   Assertions:
+       Assertions.assertNotNull(result);
+       Assertions.assertTrue(result.contains(x1, y1));
+       Assertions.assertTrue(result.contains(x2, y2));
+       Assertions.assertFalse(result.contains(x1 - 0.1f, y1 - 0.1f)); // Point just outside lower-left
+       Assertions.assertFalse(result.contains(x2 + 0.1f, y2 + 0.1f)); // Point just outside upper-right
+
+3. `getRectangle_rectArrayTooSmall_returnsNull`
+   Scenario: Verifies that `getRectangle()` returns null when the `/Rect` array has fewer than 4 elements.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path)
+   Setup:
+       COSDictionary dictionary = new COSDictionary();
+       COSArray rectArray = new COSArray();
+       COSNumber num1 = COSNumber.get("10.0");
+       COSNumber num2 = COSNumber.get("20.0");
+       COSNumber num3 = COSNumber.get("30.0");
+       rectArray.add(num1);
+       rectArray.add(num2);
+       rectArray.add(num3); // Only 3 elements
+       dictionary.setItem(COSName.RECT, rectArray);
+       PDAnnotation annotation = new PDAnnotation(dictionary) {};
+   Method calls:
+       PDRectangle result = annotation.getRectangle();
+   Assertions:
+       Assertions.assertNull(result);
+
+4. `getRectangle_rectArrayTooLarge_returnsNull`
+   Scenario: Verifies that `getRectangle()` returns null when the `/Rect` array has more than 4 elements.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path)
+   Setup:
+       COSDictionary dictionary = new COSDictionary();
+       COSArray rectArray = new COSArray();
+       COSNumber num1 = COSNumber.get("10.0");
+       COSNumber num2 = COSNumber.get("20.0");
+       COSNumber num3 = COSNumber.get("30.0");
+       COSNumber num4 = COSNumber.get("40.0");
+       COSNumber num5 = COSNumber.get("50.0");
+       rectArray.add(num1);
+       rectArray.add(num2);
+       rectArray.add(num3);
+       rectArray.add(num4);
+       rectArray.add(num5); // 5 elements
+       dictionary.setItem(COSName.RECT, rectArray);
+       PDAnnotation annotation = new PDAnnotation(dictionary) {};
+   Method calls:
+       PDRectangle result = annotation.getRectangle();
+   Assertions:
+       Assertions.assertNull(result);
+
+5. `getRectangle_rectArrayContainsNonNumber_returnsNull`
+   Scenario: Verifies that `getRectangle()` returns null when the `/Rect` array contains a non-`COSNumber` element.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path)
+   Setup:
+       COSDictionary dictionary = new COSDictionary();
+       COSArray rectArray = new COSArray();
+       COSNumber num1 = COSNumber.get("10.0");
+       COSNumber num2 = COSNumber.get("20.0");
+       COSArray nonNumber = new COSArray(); // COSArray is a COSBase but not a COSNumber
+       COSNumber num4 = COSNumber.get("40.0");
+       rectArray.add(num1);
+       rectArray.add(num2);
+       rectArray.add(nonNumber); // Third element is not a COSNumber
+       rectArray.add(num4);
+       dictionary.setItem(COSName.RECT, rectArray);
+       PDAnnotation annotation = new PDAnnotation(dictionary) {};
+   Method calls:
+       PDRectangle result = annotation.getRectangle();
+   Assertions:
+       Assertions.assertNull(result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getRectangle_noRectEntry_returnsNull, getRectangle_validRectArray_returnsPDRectangle
+- Branch 2: covered by test getRectangle_validRectArray_returnsPDRectangle, getRectangle_rectArrayTooSmall_returnsNull, getRectangle_rectArrayTooLarge_returnsNull, getRectangle_rectArrayContainsNonNumber_returnsNull
+- Branch 3: covered by test getRectangle_rectArrayTooSmall_returnsNull, getRectangle_rectArrayTooLarge_returnsNull, getRectangle_rectArrayContainsNonNumber_returnsNull
+
+=== METHOD UNDER TEST ===
+Signature: public PDRectangle getRectangle()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDAnnotation_getRectangle_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDAnnotation_getRectangle_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDAnnotation`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDAnnotation` (e.g. `PDAnnotation obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,88 @@
+Here is a JUnit 5 test class named `DefaultResourceCache_removeColorSpace_Test` that tests the `removeColorSpace` method. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+class DefaultResourceCache_removeColorSpace_Test {
+
+    private DefaultResourceCache defaultResourceCache;
+    private COSObject mockIndirect;
+    private PDColorSpace mockColorSpace;
+    private Long objectKey;
+
+    @BeforeEach
+    void setUp() {
+        defaultResourceCache = new DefaultResourceCache();
+        mockIndirect = mock(COSObject.class);
+        mockColorSpace = mock(PDColorSpace.class);
+        objectKey = 12345L;
+
+        // Set up the mock behavior
+        when(mockIndirect.getKey()).thenReturn(new COSKey(objectKey));
+        defaultResourceCache.stableCacheEnabled = true;
+        defaultResourceCache.maxRemovals = 3;
+        defaultResourceCache.removedColorSpaces = new HashMap<>();
+        defaultResourceCache.stableColorSpaces = new HashSet<>();
+        defaultResourceCache.colorSpaces = new HashMap<>();
+        defaultResourceCache.colorSpaces.put(mockIndirect, new SoftReference<>(mockColorSpace));
+    }
+
+    @Test
+    void testRemoveColorSpace_whenColorSpaceExistsAndNotRemoved() {
+        // Act
+        PDColorSpace result = defaultResourceCache.removeColorSpace(mockIndirect);
+
+        // Assert
+        assertNotNull(result, "Expected the color space to be returned.");
+        assertSame(mockColorSpace, result, "Expected the returned color space to be the same as the mock.");
+        assertEquals(1, defaultResourceCache.removedColorSpaces.get(objectKey), "Expected the removal counter to be incremented.");
+    }
+
+    @Test
+    void testRemoveColorSpace_whenColorSpaceRemovedExceedsMaxRemovals() {
+        // Arrange
+        defaultResourceCache.removedColorSpaces.put(objectKey, 3); // Set counter to max
+
+        // Act
+        PDColorSpace result = defaultResourceCache.removeColorSpace(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected the color space to be null after exceeding max removals.");
+        assertTrue(defaultResourceCache.stableColorSpaces.contains(objectKey), "Expected the object key to be added to stable color spaces.");
+        assertFalse(defaultResourceCache.removedColorSpaces.containsKey(objectKey), "Expected the removed color spaces to not contain the object key.");
+    }
+
+    @Test
+    void testRemoveColorSpace_whenColorSpaceDoesNotExist() {
+        // Arrange
+        when(mockIndirect.getKey()).thenReturn(null); // Simulate no key
+
+        // Act
+        PDColorSpace result = defaultResourceCache.removeColorSpace(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected the color space to be null when no key is present.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DefaultResourceCache` and mocks the `COSObject` and `PDColorSpace`. It also sets up the necessary state for the cache.
+2. **Test Cases**:
+   - **`testRemoveColorSpace_whenColorSpaceExistsAndNotRemoved`**: Tests the scenario where the color space exists and is removed successfully. It checks that the returned color space is not null and matches the expected mock.
+   - **`testRemoveColorSpace_whenColorSpaceRemovedExceedsMaxRemovals`**: Tests the scenario where the removal count exceeds the maximum allowed. It verifies that the method returns null and updates the stable color spaces correctly.
+   - **`testRemoveColorSpace_whenColorSpaceDoesNotExist`**: Tests the scenario where the `COSObject` does not have a key, ensuring that the method returns null.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

@@ -1,0 +1,99 @@
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_ColorSpace;
+import java.awt.color.ICC_Profile;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDICCBased_getDefaultDecode_Test {
+
+    @Test
+    public void getDefaultDecodeWithAwtColorSpaceAndMultipleComponents() {
+        // Scenario: Verify that the method correctly decodes when `awtColorSpace` is present and has multiple components.
+        // Covers branches: Branch 1, Branch 2, Branch 3
+        // Setup:
+        ICC_Profile profile = ICC_Profile.getInstance(ColorSpace.CS_sRGB);
+        ColorSpace awtColorSpace = new ICC_ColorSpace(profile);
+        // Assuming PDICCBased has a constructor that takes ColorSpace and PDColorSpace
+        // and that getNumberOfComponents() delegates to awtColorSpace.getNumComponents()
+        PDICCBased pdiccBased = new PDICCBased(awtColorSpace, null);
+        int bitsPerComponent = 8;
+        float[] expectedDecode = new float[awtColorSpace.getNumComponents() * 2];
+        for (int i = 0; i < awtColorSpace.getNumComponents(); i++) {
+            expectedDecode[i * 2] = awtColorSpace.getMinValue(i);
+            expectedDecode[i * 2 + 1] = awtColorSpace.getMaxValue(i);
+        }
+        // Method calls:
+        float[] actualDecode = pdiccBased.getDefaultDecode(bitsPerComponent);
+        // Assertions:
+        Assertions.assertNotNull(actualDecode);
+        Assertions.assertEquals(expectedDecode.length, actualDecode.length);
+        Assertions.assertArrayEquals(expectedDecode, actualDecode, 0.0001f);
+    }
+
+    @Test
+    public void getDefaultDecodeWithNullAwtColorSpaceAndNullAlternateColorSpace() {
+        // Scenario: Verify that a NullPointerException is thrown when `awtColorSpace` is null and `alternateColorSpace` is also null, as the method attempts to call `getDefaultDecode` on a null object.
+        // Covers branches: Branch 1, Branch 4, Branch 5
+        // Setup:
+        ColorSpace awtColorSpace = null;
+        // PDColorSpace is not available for construction, so we use null to trigger NPE
+        PDColorSpace alternateColorSpace = null;
+        // Assuming PDICCBased has a constructor that takes ColorSpace and PDColorSpace
+        PDICCBased pdiccBased = new PDICCBased(awtColorSpace, alternateColorSpace);
+        int bitsPerComponent = 8;
+        // Method calls:
+        // The method call is part of the assertThrows lambda
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> pdiccBased.getDefaultDecode(bitsPerComponent));
+    }
+
+    @Test
+    public void getDefaultDecodeWithAwtColorSpaceAndZeroComponents() {
+        // Scenario: Verify that an empty array is returned when `awtColorSpace` is present but reports zero components.
+        // Covers branches: Branch 1, Branch 2, Branch 3
+        // Setup:
+        // Create a custom ColorSpace that reports 0 components
+        ColorSpace awtColorSpace = new ColorSpace(ColorSpace.TYPE_RGB, 0) {
+            @Override
+            public float[] toRGB(float[] colorvalue) {
+                return new float[0];
+            }
+
+            @Override
+            public float[] fromRGB(float[] rgbvalue) {
+                return new float[0];
+            }
+
+            @Override
+            public float[] toCIEXYZ(float[] colorvalue) {
+                return new float[0];
+            }
+
+            @Override
+            public float[] fromCIEXYZ(float[] xyzvalue) {
+                return new float[0];
+            }
+
+            @Override
+            public float getMinValue(int component) {
+                return 0.0f;
+            }
+
+            @Override
+            public float getMaxValue(int component) {
+                return 1.0f;
+            }
+        };
+        // Assuming PDICCBased has a constructor that takes ColorSpace and PDColorSpace
+        // and that getNumberOfComponents() delegates to awtColorSpace.getNumComponents()
+        PDICCBased pdiccBased = new PDICCBased(awtColorSpace, null);
+        int bitsPerComponent = 8;
+        // Method calls:
+        float[] actualDecode = pdiccBased.getDefaultDecode(bitsPerComponent);
+        // Assertions:
+        Assertions.assertNotNull(actualDecode);
+        Assertions.assertEquals(0, actualDecode.length);
+    }
+}

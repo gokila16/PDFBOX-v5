@@ -1,0 +1,153 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.FilterInputStream
+- java.io.IOException
+- java.io.InputStream
+- org.junit.jupiter.api.Assertions.*
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathReadTest
+   Scenario: Verifies that the read method correctly reads a byte from a valid ASCII85 encoded input stream.
+   Setup: InputStream _is_instance = new java.io.ByteArrayInputStream(new byte[]{'!', 'u', 'u', 'u', 'u'}); ASCII85InputStream instance = new ASCII85InputStream(_is_instance);
+   Method calls: instance.read()
+   Assertions: assertEquals(expectedByte, instance.read(), "The byte read should match the expected byte.");
+
+2. endOfStreamTest
+   Scenario: Verifies that the read method returns -1 when the end of the stream is reached.
+   Setup: InputStream _is_instance = new java.io.ByteArrayInputStream(new byte[]{'!', 'u', 'u', 'u', 'u'}); ASCII85InputStream instance = new ASCII85InputStream(_is_instance);
+   Method calls: instance.read(); // Read until the end
+   Assertions: assertEquals(-1, instance.read(), "The read method should return -1 at the end of the stream.");
+
+3. invalidDataTest
+   Scenario: Verifies that the read method throws an IOException when invalid data is encountered in the stream.
+   Setup: InputStream _is_instance = new java.io.ByteArrayInputStream(new byte[]{'!', 'u', 'u', 'u', 'u', (byte) 255}); ASCII85InputStream instance = new ASCII85InputStream(_is_instance);
+   Method calls: assertThrows(IOException.class, () -> instance.read());
+   Assertions: assertThrows(IOException.class, () -> instance.read(), "An IOException should be thrown for invalid data.");
+
+=== METHOD UNDER TEST ===
+Signature: public int read() throws IOException
+
+Implementation:
+{
+        if (index >= n)
+        {
+            if (eof)
+            {
+                return -1;
+            }
+            index = 0;
+            int k;
+            byte z;
+            do
+            {
+                int zz = (byte) in.read();
+                if (zz == -1)
+                {
+                    eof = true;
+                    return -1;
+                }
+                z = (byte) zz;
+            } while (z == NEWLINE || z == RETURN || z == SPACE);
+
+            if (z == TERMINATOR)
+            {
+                eof = true;
+                ascii = b = null;
+                n = 0;
+                return -1;
+            }
+            else if (z == Z)
+            {
+                b[0] = b[1] = b[2] = b[3] = 0;
+                n = 4;
+            }
+            else
+            {
+                ascii[0] = z; // may be EOF here....
+                for (k = 1; k < 5; ++k)
+                {
+                    do
+                    {
+                        int zz = (byte) in.read();
+                        if (zz == -1)
+                        {
+                            eof = true;
+                            return -1;
+                        }
+                        z = (byte) zz;
+                    } while (z == NEWLINE || z == RETURN || z == SPACE);
+                    ascii[k] = z;
+                    if (z == TERMINATOR)
+                    {
+                        // don't include ~ as padding byte
+                        ascii[k] = (byte) PADDING_U;
+                        break;
+                    }
+                }
+                n = k - 1;
+                if (n == 0)
+                {
+                    eof = true;
+                    ascii = null;
+                    b = null;
+                    return -1;
+                }
+                if (k < 5)
+                {
+                    for (++k; k < 5; ++k)
+                    {
+                        // use 'u' for padding
+                        ascii[k] = (byte) PADDING_U;
+                    }
+                    eof = true;
+                }
+                // decode stream
+                long t = 0;
+                for (k = 0; k < 5; ++k)
+                {
+                    z = (byte) (ascii[k] - OFFSET);
+                    if (z < 0 || z > 93)
+                    {
+                        n = 0;
+                        eof = true;
+                        ascii = null;
+                        b = null;
+                        throw new IOException("Invalid data in Ascii85 stream");
+                    }
+                    t = (t * 85L) + z;
+                }
+                for (k = 3; k >= 0; --k)
+                {
+                    b[k] = (byte) (t & 0xFFL);
+                    t >>>= 8;
+                }
+            }
+        }
+        return b[index++] & 0xFF;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: ASCII85InputStream_read_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

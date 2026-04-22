@@ -1,0 +1,77 @@
+```java
+package org.apache.pdfbox.pdfparser;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSVisitor; // Added this import based on error diagnosis
+import org.apache.pdfbox.io.RandomAccessStreamCache; // Added this import based on error diagnosis
+// Removed import org.apache.pdfbox.pdfparser.xref.PDFXRefStream; as it seems to have moved to the current package
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+public class PDFXRefStream_getStream_Test {
+
+    private static class TestCOSBase extends COSBase {
+        boolean directSet = false;
+        @Override
+        public void setDirect(boolean direct) {
+            this.directSet = direct;
+        }
+        @Override
+        public boolean isDirect() {
+            return directSet;
+        }
+        @Override
+        public void accept(COSVisitor visitor) throws IOException {
+            // Not relevant for this test
+        }
+        @Override
+        public void writePDF(OutputStream output) throws IOException {
+            // Not relevant for this test
+        }
+    }
+
+    private static class TestOutputStream extends OutputStream {
+        boolean flushed = false;
+        ByteArrayOutputStream delegate = new ByteArrayOutputStream();
+        @Override
+        public void write(int b) throws IOException {
+            delegate.write(b);
+        }
+        @Override
+        public void flush() throws IOException {
+            flushed = true;
+            super.flush();
+        }
+    }
+
+    private static class TestCOSStream extends COSStream {
+        COSName capturedType;
+        COSName capturedXRef;
+        COSName capturedSizeName;
+        long capturedSizeValue;
+        COSName capturedIndexName;
+        COSArray capturedIndexArray;
+        COSName capturedWName;
+        COSArray capturedWArray;
+        COSBase capturedFilter;
+        TestOutputStream mockOutputStream;
+        boolean createOutputStreamCalled = false;
+        Set<COSName> mockKeySet = new HashSet<>();
+        Map<COSName, COSBase>

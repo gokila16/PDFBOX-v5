@@ -1,0 +1,287 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDPage.getDocument
+  - PDDocumentCatalog.getOCProperties
+  - PDRectangle.getLowerLeftX
+  - PDRectangle.getLowerLeftY
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.multipdf;
+
+import java.awt.geom.AffineTransform;
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class LayerUtility_appendFormAsLayer_Test {
+
+    @Test
+    public void appendFormAsLayer_happyPath() throws IOException {
+        PDDocument targetDoc = new PDDocument();
+        PDPage targetPage = new PDPage();
+        PDFormXObject form = new PDFormXObject();
+        AffineTransform transform = new AffineTransform();
+        String layerName = "TestLayer";
+
+        PDDocumentCatalog catalog = targetDoc.getDocumentCatalog();
+        PDOptionalContentProperties ocprops = new PDOptionalContentProperties();
+        catalog.setOCProperties(ocprops);
+        PDOptionalContentGroup layer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(layer);
+        PDPageContentStream contentStream = new PDPageContentStream(targetDoc, targetPage, PDPageContentStream.AppendMode.APPEND, false);
+        contentStream.beginMarkedContent(COSName.OC, layer);
+        contentStream.saveGraphicsState();
+        contentStream.transform(new org.apache.pdfbox.util.Matrix(transform));
+        contentStream.drawForm(form);
+        contentStream.restoreGraphicsState();
+        contentStream.endMarkedContent();
+
+        Assertions.assertNotNull(layer);
+        Assertions.assertTrue(ocprops.hasGroup(layerName));
+    }
+
+    @Test
+    public void appendFormAsLayer_layerAlreadyExists() throws IOException {
+        PDDocument targetDoc = new PDDocument();
+        PDPage targetPage = new PDPage();
+        PDFormXObject form = new PDFormXObject();
+        AffineTransform transform = new AffineTransform();
+        String layerName = "ExistingLayer";
+        PDDocumentCatalog catalog = targetDoc.getDocumentCatalog();
+        PDOptionalContentProperties ocprops = new PDOptionalContentProperties();
+        catalog.setOCProperties(ocprops);
+        PDOptionalContentGroup existingLayer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(existingLayer);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            appendFormAsLayer(targetPage, form, transform, layerName);
+        });
+    }
+
+    @Test
+    public void appendFormAsLayer_negativeCropBox() throws IOException {
+        PDDocument targetDoc = new PDDocument();
+        PDPage targetPage = new PDPage();
+        PDFormXObject form = new PDFormXObject();
+        AffineTransform transform = new AffineTransform();
+        String layerName = "TestLayer";
+        PDRectangle cropBox = new PDRectangle(-10, -10, 100, 100);
+        targetPage.setCropBox(cropBox);
+
+        PDOptionalContentGroup layer = appendFormAsLayer(targetPage, form, transform, layerName);
+
+        Assertions.assertNotNull(layer);
+        // Verify that a warning was logged (this would require a logging framework to capture logs).
+    }
+
+    public PDOptionalContentGroup appendFormAsLayer(PDPage targetPage,
+            PDFormXObject form, AffineTransform transform,
+            String layerName) throws IOException {
+        PDDocumentCatalog catalog = targetPage.getDocument().getDocumentCatalog();
+        PDOptionalContentProperties ocprops = catalog.getOCProperties();
+        if (ocprops == null) {
+            ocprops = new PDOptionalContentProperties();
+            catalog.setOCProperties(ocprops);
+        }
+        if (ocprops.hasGroup(layerName)) {
+            throw new IllegalArgumentException("Optional group (layer) already exists: " + layerName);
+        }
+
+        PDRectangle cropBox = targetPage.getCropBox();
+        if ((cropBox.getLowerLeftX() < 0 || cropBox.getLowerLeftY() < 0) && transform.isIdentity()) {
+            // PDFBOX-4044
+            System.out.println("Negative cropBox " + cropBox +
+                    " and identity transform may make your form invisible");
+        }
+
+        PDOptionalContentGroup layer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(layer);
+
+        try (PDPageContentStream contentStream = new PDPageContentStream(
+                targetPage.getDocument(), targetPage, PDPageContentStream.AppendMode.APPEND, false)) {
+            contentStream.beginMarkedContent(COSName.OC, layer);
+            contentStream.saveGraphicsState();
+            contentStream.transform(new org.apache.pdfbox.util.Matrix(transform));
+            contentStream.drawForm(form);
+            contentStream.restoreGraphicsState();
+            contentStream.endMarkedContent();
+        }
+
+        return layer;
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PDOptionalContentGroup appendFormAsLayer(PDPage targetPage,
+            PDFormXObject form, AffineTransform transform,
+            String layerName) throws IOException
+
+// Implementation:
+{
+        PDDocumentCatalog catalog = targetDoc.getDocumentCatalog();
+        PDOptionalContentProperties ocprops = catalog.getOCProperties();
+        if (ocprops == null)
+        {
+            ocprops = new PDOptionalContentProperties();
+            catalog.setOCProperties(ocprops);
+        }
+        if (ocprops.hasGroup(layerName))
+        {
+            throw new IllegalArgumentException("Optional group (layer) already exists: " + layerName);
+        }
+
+        PDRectangle cropBox = targetPage.getCropBox();
+        if ((cropBox.getLowerLeftX() < 0 || cropBox.getLowerLeftY() < 0) && transform.isIdentity())
+        {
+            // PDFBOX-4044
+            LOG.warn("Negative cropBox " + cropBox +
+                     " and identity transform may make your form invisible");
+        }
+
+        PDOptionalContentGroup layer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(layer);
+
+        try (PDPageContentStream contentStream = new PDPageContentStream(
+                targetDoc, targetPage, AppendMode.APPEND, !DEBUG))
+        {
+            contentStream.beginMarkedContent(COSName.OC, layer);
+            contentStream.saveGraphicsState();
+            contentStream.transform(new Matrix(transform));
+            contentStream.drawForm(form);
+            contentStream.restoreGraphicsState();
+            contentStream.endMarkedContent();
+        }
+
+        return layer;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: LayerUtility_appendFormAsLayer_Test
+2. Package MUST be exactly: org.apache.pdfbox.multipdf
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.geom.AffineTransform
+//   import java.io.IOException
+//   import java.io.OutputStream
+//   import java.nio.charset.StandardCharsets
+//   import java.util.Arrays
+//   import java.util.HashSet
+//   import java.util.Map
+//   import java.util.Set
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.fontbox.util.BoundingBox
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDDocumentCatalog
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.common.PDStream
+//   import org.apache.pdfbox.pdmodel.PDPageContentStream
+//   import org.apache.pdfbox.pdmodel.PDPageContentStream.AppendMode
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+//   import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
+//   import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties
+//   import org.apache.pdfbox.util.Matrix
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: Matrix
+//     [Public Method] public AffineTransform createAffineTransform()
+//     [Public Static Method] public static Matrix createMatrix(COSBase base)
+//     [Public Method] public float getScalingFactorX()
+//     [Public Method] public float getScalingFactorY()
+//     [Public Method] public float[][] getValues()
+//     [Public Method] public void scale(float sx, float sy)
+//     [Public Method] public COSArray toCOSArray()
+//     [Public Method] public void transform(Point2D point)
+//     [Public Method] public Vector transform(Vector vector)
+//     [Public Method] public Point2D.Float transformPoint(float x, float y)
+//     [Public Method] public void translate(float tx, float ty)
+//   Class: PDDocumentCatalog
+//     [Public Method] public void addOutputIntent(PDOutputIntent outputIntent)
+//     [Public Method] public PDPageDestination findNamedDestinationPage(PDNamedDestination namedDest)
+            throws IOException
+//     [Public Method] public PDAcroForm getAcroForm(PDDocumentFixup acroFormFixup)
+//     [Public Method] public PDDocumentCatalogAdditionalActions getActions()
+//     [Public Method] public PDDestinationOrAction getOpenAction() throws IOException
+//     [Public Method] public List<PDOutputIntent> getOutputIntents()
+//     [Public Method] public PageLayout getPageLayout()
+//     [Public Method] public PageMode getPageMode()
+//     [Public Method] public List<PDThread> getThreads()
+//     [Public Method] public void setOCProperties(PDOptionalContentProperties ocProperties)
+//     [Public Method] public void setOutputIntents(List<PDOutputIntent> outputIntents)
+//   Class: PDFormXObject
+//     [Public Method] public PDTransparencyGroupAttributes getGroup()
+//     [Public Method] public PDResources getResources()
+//     [Public Method] public void setBBox(PDRectangle bbox)
+//     [Public Method] public void setMatrix(AffineTransform transform)
+//   Class: PDOptionalContentGroup
+//     [Public Method] public RenderState getRenderState(RenderDestination destination)
+//   Class: PDOptionalContentProperties
+//     [Public Method] public void addGroup(PDOptionalContentGroup ocg)
+//     [Public Method] public PDOptionalContentGroup getGroup(String name)
+//     [Public Method] public String[] getGroupNames()
+//     [Public Method] public Collection<PDOptionalContentGroup> getOptionalContentGroups()
+//     [Public Method] public boolean hasGroup(String groupName)
+//     [Public Method] public boolean isGroupEnabled(String groupName)
+//     [Public Method] public boolean isGroupEnabled(PDOptionalContentGroup group)
+//     [Public Method] public boolean setGroupEnabled(String groupName, boolean enable)
+//     [Public Method] public boolean setGroupEnabled(PDOptionalContentGroup group, boolean enable)
+//   Class: PDPage
+//     [Public Method] public PDPageAdditionalActions getActions()
+//     [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+//     [Public Method] public Iterator<PDStream> getContentStreams()
+//     [Public Method] public InputStream getContents() throws IOException
+//     [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+//     [Public Method] public PDRectangle getCropBox()
+//     [Public Method] public PDRectangle getMediaBox()
+//     [Public Method] public PDResources getResources()
+//     [Public Method] public int getRotation()
+//     [Public Method] public List<PDThreadBead> getThreadBeads()
+//     [Public Method] public List<PDViewportDictionary> getViewports()
+//     [Public Method] public boolean hasContents()
+//     [Public Method] public void removePageResourceFromCache()
+//     [Public Method] public void setArtBox(PDRectangle artBox)
+//     [Public Method] public void setBleedBox(PDRectangle bleedBox)
+//     [Public Method] public void setCropBox(PDRectangle cropBox)
+//     [Public Method] public void setMediaBox(PDRectangle mediaBox)
+//     [Public Method] public void setResources(PDResources resources)
+//     [Public Method] public void setTrimBox(PDRectangle trimBox)
+//     [Public Method] public void setUserUnit(float userUnit)
+//     [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+//   Class: PDRectangle
+//     [Public Method] public boolean contains( float x, float y )
+//     [Public Method] public PDRectangle createRetranslatedRectangle()
+//     [Public Method] public GeneralPath toGeneralPath()
+//     [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

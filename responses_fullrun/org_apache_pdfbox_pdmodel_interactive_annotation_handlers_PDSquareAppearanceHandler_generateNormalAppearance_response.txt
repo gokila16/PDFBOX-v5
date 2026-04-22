@@ -1,0 +1,183 @@
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import org.junit.jupiter.api.*;
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquare;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class PDSquareAppearanceHandler_generateNormalAppearance_Test {
+
+    // Helper class to allow instantiation of PDSquareAppearanceHandler with a null document
+    // and to provide access to protected methods for testing purposes.
+    // This is a common pattern when testing abstract classes or classes with protected constructors/methods.
+    private static class TestPDSquareAppearanceHandler extends PDSquareAppearanceHandler {
+        public TestPDSquareAppearanceHandler(PDAnnotation annotation) {
+            super(annotation);
+        }
+
+        // Override protected methods to make them accessible for testing or to provide mock behavior
+        @Override
+        protected float getLineWidth() {
+            return super.getLineWidth();
+        }
+
+        @Override
+        protected PDAnnotation getAnnotation() {
+            return super.getAnnotation();
+        }
+
+        @Override
+        protected org.apache.pdfbox.pdmodel.graphics.color.PDColor getColor() {
+            return super.getColor();
+        }
+
+        @Override
+        protected PDAppearanceContentStream getNormalAppearanceAsContentStream() throws IOException {
+            return super.getNormalAppearanceAsContentStream();
+        }
+
+        @Override
+        protected PDRectangle handleBorderBox(PDAnnotationSquare annotation, float lineWidth) {
+            return super.handleBorderBox(annotation, lineWidth);
+        }
+    }
+
+    @Test
+    void testIOExceptionIsCaught() {
+        final boolean[] drawShapeCalled = {false};
+
+        PDSquareAppearanceHandler instance = new PDSquareAppearanceHandler(null) {
+            @Override
+            protected float getLineWidth() { return 1.0f; }
+            @Override
+            protected PDAnnotation getAnnotation() {
+                return new PDAnnotationSquare() {
+                    @Override
+                    public PDBorderEffectDictionary getBorderEffect() { return null; } // Ensure else path
+                    @Override
+                    public org.apache.pdfbox.pdmodel.graphics.color.PDColor getInteriorColor() { return null; }
+                };
+            }
+            @Override
+            protected org.apache.pdfbox.pdmodel.graphics.color.PDColor getColor() { return null; }
+            @Override
+            protected PDAppearanceContentStream getNormalAppearanceAsContentStream() throws IOException {
+                return new PDAppearanceContentStream(null, null) { // PDDocument and PDAppearanceStream are not relevant for this test
+                    @Override
+                    public boolean setStrokingColorOnDemand(org.apache.pdfbox.pdmodel.graphics.color.PDColor color) { return false; }
+                    @Override
+                    public boolean setNonStrokingColorOnDemand(org.apache.pdfbox.pdmodel.graphics.color.PDColor color) { return false; }
+                    @Override
+                    public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs, COSArray border) throws IOException { /* do nothing */ }
+                    @Override
+                    public void addRect(float x, float y, float width, float height) { /* do nothing */ }
+                    @Override
+                    public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException {
+                        drawShapeCalled[0] = true;
+                        throw new IOException("Test IOException");
+                    }
+                };
+            }
+            @Override
+            protected PDRectangle handleBorderBox(PDAnnotationSquare annotation, float lineWidth) {
+                return new PDRectangle(0, 0, 100, 100) {
+                    @Override public float getLowerLeftX() { return 0; }
+                    @Override public float getLowerLeftY() { return 0; }
+                    @Override public float getWidth() { return 100; }
+                    @Override public float getHeight() { return 100; }
+                };
+            }
+        };
+
+        // Method calls:
+        instance.generateNormalAppearance();
+
+        // Assertions:
+        // Verify that no exception is thrown from the method, indicating it was caught internally.
+        // This is an implicit assertion.
+        assertTrue(drawShapeCalled[0], "drawShape should have been called before IOException was thrown");
+    }
+
+    @Test
+    void testNormalAppearanceWithNullBorderEffect() {
+        final boolean[] setStrokingColorCalled = {false};
+        final boolean[] setNonStrokingColorCalled = {false};
+        final boolean[] setBorderLineCalled = {false};
+        final boolean[] addRectCalled = {false};
+        final boolean[] drawShapeCalled = {false};
+
+        PDSquareAppearanceHandler instance = new PDSquareAppearanceHandler(null) {
+            @Override
+            protected float getLineWidth() { return 1.0f; }
+            @Override
+            protected PDAnnotation getAnnotation() {
+                return new PDAnnotationSquare() {
+                    @Override
+                    public PDBorderEffectDictionary getBorderEffect() { return null; } // Null border effect
+                    @Override
+                    public org.apache.pdfbox.pdmodel.graphics.color.PDColor getInteriorColor() { return null; }
+                    @Override
+                    public PDBorderStyleDictionary getBorderStyle() { return null; }
+                    @Override
+                    public COSArray getBorder() { return null; }
+                };
+            }
+            @Override
+            protected org.apache.pdfbox.pdmodel.graphics.color.PDColor getColor() { return null; }
+            @Override
+            protected PDAppearanceContentStream getNormalAppearanceAsContentStream() throws IOException {
+                return new PDAppearanceContentStream(null, null) { // PDDocument and PDAppearanceStream are not relevant for this test
+                    @Override
+                    public boolean setStrokingColorOnDemand(org.apache.pdfbox.pdmodel.graphics.color.PDColor color) {
+                        setStrokingColorCalled[0] = true;
+                        return false;
+                    }
+                    @Override
+                    public boolean setNonStrokingColorOnDemand(org.apache.pdfbox.pdmodel.graphics.color.PDColor color) {
+                        setNonStrokingColorCalled[0] = true;
+                        return false;
+                    }
+                    @Override
+                    public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs, COSArray border) throws IOException {
+                        setBorderLineCalled[0] = true;
+                    }
+                    @Override
+                    public void addRect(float x, float y, float width, float height) {
+                        addRectCalled[0] = true;
+                    }
+                    @Override
+                    public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException {
+                        drawShapeCalled[0] = true;
+                    }
+                };
+            }
+            @Override
+            protected PDRectangle handleBorderBox(PDAnnotationSquare annotation, float lineWidth) {
+                return new PDRectangle(0, 0, 100, 100) {
+                    @Override public float getLowerLeftX() { return 0; }
+                    @Override public float getLowerLeftY() { return 0; }
+                    @Override public float getWidth() { return 100; }
+                    @Override public float getHeight() { return 100; }
+                };
+            }
+        };
+
+        // Method calls:
+        instance.generateNormalAppearance();
+
+        // Assertions:
+        assertTrue(setStrokingColorCalled[0], "setStrokingColorOnDemand should have been called");
+        assertTrue(setNonStrokingColorCalled[0], "setNonStrokingColorOnDemand should have been called");
+        assertTrue(setBorderLineCalled[0], "setBorderLine should have been called");
+        assertTrue(addRectCalled[0], "addRect should have been called");
+        assertTrue(drawShapeCalled[0], "drawShape should have been called");
+    }
+}

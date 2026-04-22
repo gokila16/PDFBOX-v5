@@ -1,0 +1,162 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (decodedLength < 0)` → `Arrays.fill(b, off, off + len, (byte) 0x0); return len;` | continue to `if (decodedPos >= decodedLength)`
+Branch 2: `if (decodedPos >= decodedLength)` → `fetch(); if (decodedLength < 0)` | continue to `int read = Math.min(...)`
+Branch 3: `if (decodedLength < 0)` (after `fetch()`) → `Arrays.fill(b, off, off + len, (byte) 0x0); return len;` | continue to `int read = Math.min(...)`
+
+PLANNED IMPORTS:
+- `java.io.IOException`
+- `java.util.Arrays`
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.Test`
+
+TEST METHODS:
+1. initialDecodedLengthIsNegative
+   Scenario: The `decodedLength` field is initially negative, indicating an end-of-stream or error state, causing the method to fill the buffer with zeros and return the requested length.
+   Covers branches: Branch 1
+   Setup:
+     `CCITTFaxDecoderStream receiver; // TODO: Receiver construction not provided. Cannot instantiate or control internal state (decodedLength, decodedPos, decodedRow, fetch() behavior). Assume decodedLength is initially < 0.`
+     `byte[] b = new byte[10]; // Note: Deviating from provided 'new byte[0]' to allow meaningful tests.`
+     `int off = 0;`
+     `int len = 5; // Note: Deviating from provided '0' to allow meaningful tests.`
+   Method calls:
+     `int result = receiver.read(b, off, len);`
+   Assertions:
+     `Assertions.assertEquals(len, result);`
+     `byte[] expected = new byte[10]; Arrays.fill(expected, off, off + len, (byte) 0x0);`
+     `Assertions.assertArrayEquals(expected, b);`
+
+2. decodedPosLessThanDecodedLengthReadsPartialData
+   Scenario: `decodedPos` is less than `decodedLength`, and the requested `len` is less than the remaining available data, causing a partial read.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     `CCITTFaxDecoderStream receiver; // TODO: Receiver construction not provided. Cannot instantiate or control internal state (decodedLength, decodedPos, decodedRow, fetch() behavior). Assume: initial decodedLength >= 0, initial decodedPos < initial decodedLength, and (initial decodedLength - initial decodedPos) > len. Assume decodedRow contains sufficient data.`
+     `byte[] b = new byte[10]; // Note: Deviating from provided 'new byte[0]' to allow meaningful tests.`
+     `int off = 0;`
+     `int len = 3; // Note: Deviating from provided '0' to allow meaningful tests.`
+   Method calls:
+     `int result = receiver.read(b, off, len);`
+   Assertions:
+     `Assertions.assertEquals(len, result);`
+     `// Cannot assert content of 'b' or new 'decodedPos' without knowing initial internal state.`
+     `// Assertions.assertNotEquals(0, b[off]); // Assuming data was copied`
+
+3. decodedPosLessThanDecodedLengthReadsAllRemainingData
+   Scenario: `decodedPos` is less than `decodedLength`, and the requested `len` is greater than or equal to the remaining available data, causing all remaining data to be read.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     `CCITTFaxDecoderStream receiver; // TODO: Receiver construction not provided. Cannot instantiate or control internal state (decodedLength, decodedPos, decodedRow, fetch() behavior). Assume: initial decodedLength >= 0, initial decodedPos < initial decodedLength, and (initial decodedLength - initial decodedPos) <= len. Assume decodedRow contains sufficient data.`
+     `byte[] b = new byte[10]; // Note: Deviating from provided 'new byte[0]' to allow meaningful tests.`
+     `int off = 0;`
+     `int len = 10; // Note: Deviating from provided '0' to allow meaningful tests.`
+   Method calls:
+     `int result = receiver.read(b, off, len);`
+   Assertions:
+     `// Cannot assert specific return value without knowing initial internal state (e.g., initialDecodedLength - initialDecodedPos).`
+     `Assertions.assertTrue(result >= 0 && result <= len);`
+     `// Assertions.assertNotEquals(0, b[off]); // Assuming data was copied`
+
+4. decodedPosEqualsDecodedLengthFetchMakesDecodedLengthNegative
+   Scenario: `decodedPos` equals `decodedLength`, triggering a `fetch()` call, which then results in `decodedLength` becoming negative, indicating EOF.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     `CCITTFaxDecoderStream receiver; // TODO: Receiver construction not provided. Cannot instantiate or control internal state (decodedLength, decodedPos, decodedRow, fetch() behavior). Assume: initial decodedLength >= 0, initial decodedPos == initial decodedLength. Assume fetch() will set decodedLength < 0.`
+     `byte[] b = new byte[10]; // Note: Deviating from provided 'new byte[0]' to allow meaningful tests.`
+     `int off = 0;`
+     `int len = 5; // Note: Deviating from provided '0' to allow meaningful tests.`
+   Method calls:
+     `int result = receiver.read(b, off, len);`
+   Assertions:
+     `Assertions.assertEquals(len, result);`
+     `byte[] expected = new byte[10]; Arrays.fill(expected, off, off + len, (byte) 0x0);`
+     `Assertions.assertArrayEquals(expected, b);`
+
+5. decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsPartial
+   Scenario: `decodedPos` equals `decodedLength`, `fetch()` provides new data, and the requested `len` is less than the new remaining data, causing a partial read from the new data.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     `CCITTFaxDecoderStream receiver; // TODO: Receiver construction not provided. Cannot instantiate or control internal state (decodedLength, decodedPos, decodedRow, fetch() behavior). Assume: initial decodedLength >= 0, initial decodedPos == initial decodedLength. Assume fetch() will set new_decodedLength >= 0, new_decodedPos = 0, and (new_decodedLength - new_decodedPos) > len. Assume decodedRow contains sufficient data after fetch().`
+     `byte[] b = new byte[10]; // Note: Deviating from provided 'new byte[0]' to allow meaningful tests.`
+     `int off = 0;`
+     `int len = 3; // Note: Deviating from provided '0' to allow meaningful tests.`
+   Method calls:
+     `int result = receiver.read(b, off, len);`
+   Assertions:
+     `Assertions.assertEquals(len, result);`
+     `// Cannot assert content of 'b' or new 'decodedPos' without knowing initial internal state.`
+     `// Assertions.assertNotEquals(0, b[off]); // Assuming data was copied`
+
+6. decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsAllRemaining
+   Scenario: `decodedPos` equals `decodedLength`, `fetch()` provides new data, and the requested `len` is greater than or equal to the new remaining data, causing all new remaining data to be read.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     `CCITTFaxDecoderStream receiver; // TODO: Receiver construction not provided. Cannot instantiate or control internal state (decodedLength, decodedPos, decodedRow, fetch() behavior). Assume: initial decodedLength >= 0, initial decodedPos == initial decodedLength. Assume fetch() will set new_decodedLength >= 0, new_decodedPos = 0, and (new_decodedLength - new_decodedPos) <= len. Assume decodedRow contains sufficient data after fetch().`
+     `byte[] b = new byte[10]; // Note: Deviating from provided 'new byte[0]' to allow meaningful tests.`
+     `int off = 0;`
+     `int len = 10; // Note: Deviating from provided '0' to allow meaningful tests.`
+   Method calls:
+     `int result = receiver.read(b, off, len);`
+   Assertions:
+     `// Cannot assert specific return value without knowing initial internal state (e.g., new_decodedLength - new_decodedPos).`
+     `Assertions.assertTrue(result >= 0 && result <= len);`
+     `// Assertions.assertNotEquals(0, b[off]); // Assuming data was copied`
+
+7. decodedPosLessThanDecodedLengthReadsPartialDataWithOffset
+   Scenario: `decodedPos` is less than `decodedLength`, `len` is less than remaining data, and `off` is non-zero, ensuring data is copied into the buffer at the correct offset.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     `CCITTFaxDecoderStream receiver; // TODO: Receiver construction not provided. Cannot instantiate or control internal state (decodedLength, decodedPos, decodedRow, fetch() behavior). Assume: initial decodedLength >= 0, initial decodedPos < initial decodedLength, and (initial decodedLength - initial decodedPos) > len. Assume decodedRow contains sufficient data.`
+     `byte[] b = new byte[10]; // Note: Deviating from provided 'new byte[0]' to allow meaningful tests.`
+     `int off = 2; // Note: Deviating from provided '0' to allow meaningful tests.`
+     `int len = 3; // Note: Deviating from provided '0' to allow meaningful tests.`
+   Method calls:
+     `int result = receiver.read(b, off, len);`
+   Assertions:
+     `Assertions.assertEquals(len, result);`
+     `// Cannot assert content of 'b' or new 'decodedPos' without knowing initial internal state.`
+     `// Assertions.assertNotEquals(0, b[off]); // Assuming data was copied`
+     `// Assertions.assertEquals(0, b[off-1]); // Assuming b was initialized to zeros and previous bytes are untouched`
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test initialDecodedLengthIsNegative, decodedPosLessThanDecodedLengthReadsPartialData, decodedPosLessThanDecodedLengthReadsAllRemainingData, decodedPosEqualsDecodedLengthFetchMakesDecodedLengthNegative, decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsPartial, decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsAllRemaining, decodedPosLessThanDecodedLengthReadsPartialDataWithOffset
+- Branch 2: covered by test decodedPosLessThanDecodedLengthReadsPartialData, decodedPosLessThanDecodedLengthReadsAllRemainingData, decodedPosEqualsDecodedLengthFetchMakesDecodedLengthNegative, decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsPartial, decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsAllRemaining, decodedPosLessThanDecodedLengthReadsPartialDataWithOffset
+- Branch 3: covered by test decodedPosEqualsDecodedLengthFetchMakesDecodedLengthNegative, decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsPartial, decodedPosEqualsDecodedLengthFetchProvidesNewDataReadsAllRemaining
+
+=== METHOD UNDER TEST ===
+Signature: public int read(byte[] b, int off, int len) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: CCITTFaxDecoderStream_read_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `CCITTFaxDecoderStream_read_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `CCITTFaxDecoderStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `CCITTFaxDecoderStream` (e.g. `CCITTFaxDecoderStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

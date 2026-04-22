@@ -1,0 +1,62 @@
+package org.apache.pdfbox;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.File;
+import java.nio.file.Files;
+import java.net.URISyntaxException;
+import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction;
+import org.apache.pdfbox.io.RandomAccessBuffer;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+
+public class Loader_loadPDF_Test
+{
+    @Test
+    void loadPDF_validUnencryptedDocument_returnsPDDocument() throws IOException, URISyntaxException
+    {
+        // Setup:
+        byte[] input = Files.readAllBytes(new File(getClass().getClassLoader().getResource("input/hello3.pdf").toURI()).toPath());
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = (initialOffset) -> new RandomAccessBuffer();
+
+        // Method calls:
+        PDDocument document = Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction);
+
+        // Assertions:
+        Assertions.assertNotNull(document);
+        document.close();
+    }
+
+    @Test
+    void loadPDF_emptyInput_throwsIOException()
+    {
+        // Setup:
+        byte[] input = new byte[0];
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = (initialOffset) -> new RandomAccessBuffer();
+
+        // Assertions:
+        Assertions.assertThrows(IOException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+
+    @Test
+    void loadPDF_corruptInput_throwsIOException()
+    {
+        // Setup:
+        byte[] input = new byte[] { 0x25, };
+        String password = null;
+        InputStream keyStore = null;
+        String alias = null;
+        StreamCacheCreateFunction streamCacheCreateFunction = (initialOffset) -> new RandomAccessBuffer();
+
+        // Assertions:
+        Assertions.assertThrows(IOException.class, () -> Loader.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction));
+    }
+}

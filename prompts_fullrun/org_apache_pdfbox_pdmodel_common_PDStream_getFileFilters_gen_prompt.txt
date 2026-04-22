@@ -1,0 +1,161 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (filters instanceof COSName)` → `filters is a COSName` | `filters is not a COSName`
+Branch 2: `else if (filters instanceof COSArray)` → `filters is a COSArray` | `filters is not a COSArray`
+Branch 3: `return Collections.emptyList();` → `filters is neither COSName nor COSArray` | `(default path)`
+
+PLANNED IMPORTS:
+- `import java.io.ByteArrayInputStream;`
+- `import java.io.InputStream;`
+- `import java.util.Collections;`
+- `import java.util.List;`
+- `import org.apache.pdfbox.cos.COSArray;`
+- `import org.apache.pdfbox.cos.COSBase;`
+- `import org.apache.pdfbox.cos.COSDocument;`
+- `import org.apache.pdfbox.cos.COSDictionary;`
+- `import org.apache.pdfbox.cos.COSName;`
+- `import org.apache.pdfbox.cos.COSNull;`
+- `import org.apache.pdfbox.cos.COSStream;`
+- `import org.apache.pdfbox.pdmodel.common.PDStream;`
+- `import org.junit.jupiter.api.Test;`
+- `import static org.junit.jupiter.api.Assertions.assertEquals;`
+- `import static org.junit.jupiter.api.Assertions.assertTrue;`
+
+TEST METHODS:
+1. getFileFilters_singleCOSNameFilter
+   Scenario: Verifies that a single COSName filter is correctly returned as a singleton list.
+   Covers branches: Branch 1
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     InputStream is = new ByteArrayInputStream(new byte[0]);
+     COSStream cosStream = new COSStream(cosDoc, is);
+     COSName filterName = COSName.get("FlateDecode");
+     cosStream.setItem(COSName.F_FILTER, filterName);
+     PDStream pdStream = new PDStream(cosStream);
+   Method calls:
+     List<String> result = pdStream.getFileFilters();
+   Assertions:
+     assertEquals(Collections.singletonList("FlateDecode"), result);
+
+2. getFileFilters_cosArrayOfCOSNamesFilter
+   Scenario: Verifies that a COSArray containing multiple COSName filters is correctly returned as a list of strings.
+   Covers branches: Branch 2
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     InputStream is = new ByteArrayInputStream(new byte[0]);
+     COSStream cosStream = new COSStream(cosDoc, is);
+     COSArray filterArray = new COSArray();
+     filterArray.add(COSName.get("FlateDecode"));
+     filterArray.add(COSName.get("DCTDecode"));
+     cosStream.setItem(COSName.F_FILTER, filterArray);
+     PDStream pdStream = new PDStream(cosStream);
+   Method calls:
+     List<String> result = pdStream.getFileFilters();
+   Assertions:
+     assertEquals(List.of("FlateDecode", "DCTDecode"), result);
+
+3. getFileFilters_emptyCOSArrayFilter
+   Scenario: Verifies that an empty COSArray filter is correctly returned as an empty list.
+   Covers branches: Branch 2
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     InputStream is = new ByteArrayInputStream(new byte[0]);
+     COSStream cosStream = new COSStream(cosDoc, is);
+     COSArray filterArray = new COSArray(); // Empty array
+     cosStream.setItem(COSName.F_FILTER, filterArray);
+     PDStream pdStream = new PDStream(cosStream);
+   Method calls:
+     List<String> result = pdStream.getFileFilters();
+   Assertions:
+     assertTrue(result.isEmpty());
+     assertEquals(Collections.emptyList(), result);
+
+4. getFileFilters_noFilterEntry
+   Scenario: Verifies that when no filter entry exists in the stream dictionary, an empty list is returned.
+   Covers branches: Branch 3
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     InputStream is = new ByteArrayInputStream(new byte[0]);
+     COSStream cosStream = new COSStream(cosDoc, is);
+     // No filter entry set in cosStream
+     PDStream pdStream = new PDStream(cosStream);
+   Method calls:
+     List<String> result = pdStream.getFileFilters();
+   Assertions:
+     assertTrue(result.isEmpty());
+     assertEquals(Collections.emptyList(), result);
+
+5. getFileFilters_cosNullFilter
+   Scenario: Verifies that when the filter entry is COSNull, an empty list is returned.
+   Covers branches: Branch 3
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     InputStream is = new ByteArrayInputStream(new byte[0]);
+     COSStream cosStream = new COSStream(cosDoc, is);
+     cosStream.setItem(COSName.F_FILTER, COSNull.NULL);
+     PDStream pdStream = new PDStream(cosStream);
+   Method calls:
+     List<String> result = pdStream.getFileFilters();
+   Assertions:
+     assertTrue(result.isEmpty());
+     assertEquals(Collections.emptyList(), result);
+
+6. getFileFilters_otherCOSBaseFilter
+   Scenario: Verifies that when the filter entry is a COSBase type other than COSName or COSArray (e.g., COSDictionary), an empty list is returned.
+   Covers branches: Branch 3
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     InputStream is = new ByteArrayInputStream(new byte[0]);
+     COSStream cosStream = new COSStream(cosDoc, is);
+     COSDictionary otherType = new COSDictionary();
+     cosStream.setItem(COSName.F_FILTER, otherType);
+     PDStream pdStream = new PDStream(cosStream);
+   Method calls:
+     List<String> result = pdStream.getFileFilters();
+   Assertions:
+     assertTrue(result.isEmpty());
+     assertEquals(Collections.emptyList(), result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getFileFilters_singleCOSNameFilter
+- Branch 2: covered by test getFileFilters_cosArrayOfCOSNamesFilter, getFileFilters_emptyCOSArrayFilter
+- Branch 3: covered by test getFileFilters_noFilterEntry, getFileFilters_cosNullFilter, getFileFilters_otherCOSBaseFilter
+
+=== METHOD UNDER TEST ===
+Signature: public List<String> getFileFilters()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDStream_getFileFilters_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDStream_getFileFilters_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDStream` (e.g. `PDStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

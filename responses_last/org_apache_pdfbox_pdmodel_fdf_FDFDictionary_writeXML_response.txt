@@ -1,0 +1,66 @@
+package org.apache.pdfbox.pdmodel.fdf;
+
+import java.io.IOException;
+import java.io.Writer;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDFileSpecification;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class FDFDictionary_writeXML_Test {
+
+    @Test
+    void happyPathWriteXML() throws IOException {
+        FDFDictionary instance = new FDFDictionary();
+        PDFileSpecification fs = PDFileSpecification.createFS(new COSDictionary());
+        instance.setFile(fs);
+        COSArray ids = new COSArray();
+        ids.add(new COSString("originalHexValue"));
+        ids.add(new COSString("modifiedHexValue"));
+        instance.setID(ids);
+        List<FDFField> fields = new ArrayList<>();
+        fields.add(new FDFField());
+        instance.setFields(fields);
+        
+        StringWriter output = new StringWriter();
+        instance.writeXML(output);
+        
+        String expectedXML = "<f href=\"" + fs.getFile() + "\" />\n" +
+                             "<ids original=\"originalHexValue\" modified=\"modifiedHexValue\" />\n" +
+                             "<fields>\n" +
+                             // Assuming FDFField has a proper writeXML implementation
+                             "</fields>\n"; // Replace with actual expected content
+        assertEquals(expectedXML, output.toString());
+    }
+
+    @Test
+    void nullFileSpecification() {
+        FDFDictionary instance = new FDFDictionary();
+        instance.setFile(null);
+        
+        StringWriter output = new StringWriter();
+        assertThrows(IOException.class, () -> instance.writeXML(output));
+    }
+
+    @Test
+    void emptyFields() throws IOException {
+        FDFDictionary instance = new FDFDictionary();
+        PDFileSpecification fs = PDFileSpecification.createFS(new COSDictionary());
+        instance.setFile(fs);
+        instance.setID(new COSArray());
+        instance.setFields(new ArrayList<>());
+        
+        StringWriter output = new StringWriter();
+        instance.writeXML(output);
+        
+        String expectedXMLWithoutFields = "<f href=\"" + fs.getFile() + "\" />\n" +
+                                           "<ids original=\"\" modified=\"\" />\n" +
+                                           "<fields>\n" +
+                                           "</fields>\n"; // Replace with actual expected content
+        assertEquals(expectedXMLWithoutFields, output.toString());
+    }
+}

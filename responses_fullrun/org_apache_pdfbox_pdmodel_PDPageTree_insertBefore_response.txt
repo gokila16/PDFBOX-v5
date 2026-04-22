@@ -1,0 +1,156 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageTree;
+import org.apache.pdfbox.cos.COSDocument;
+
+public class PDPageTree_insertBefore_Test {
+
+    @Test
+    public void shouldInsertPageBeforeNextPageWhenNextPageIsInMiddleOfKidsArray() {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kids = new COSArray();
+        PDPage existingPage1 = new PDPage(new COSDictionary());
+        PDPage nextPage = new PDPage(new COSDictionary());
+        PDPage existingPage2 = new PDPage(new COSDictionary());
+        kids.add(existingPage1.getCOSObject());
+        kids.add(nextPage.getCOSObject());
+        kids.add(existingPage2.getCOSObject());
+        parentDict.setItem(COSName.KIDS, kids);
+        existingPage1.getCOSObject().setItem(COSName.PARENT, parentDict);
+        nextPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+        existingPage2.getCOSObject().setItem(COSName.PARENT, parentDict);
+        PDPage newPage = new PDPage(new COSDictionary());
+        PDPageTree pageTree = new PDPageTree(new COSDocument());
+
+        // Method calls:
+        pageTree.insertBefore(newPage, nextPage);
+
+        // Assertions:
+        Assertions.assertEquals(4, kids.size());
+        Assertions.assertSame(newPage.getCOSObject(), kids.getObject(1));
+        Assertions.assertSame(parentDict, newPage.getCOSObject().getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void shouldInsertPageBeforeNextPageWhenNextPageIsFirstInKidsArray() {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kids = new COSArray();
+        PDPage nextPage = new PDPage(new COSDictionary());
+        PDPage existingPage1 = new PDPage(new COSDictionary());
+        kids.add(nextPage.getCOSObject());
+        kids.add(existingPage1.getCOSObject());
+        parentDict.setItem(COSName.KIDS, kids);
+        nextPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+        existingPage1.getCOSObject().setItem(COSName.PARENT, parentDict);
+        PDPage newPage = new PDPage(new COSDictionary());
+        PDPageTree pageTree = new PDPageTree(new COSDocument());
+
+        // Method calls:
+        pageTree.insertBefore(newPage, nextPage);
+
+        // Assertions:
+        Assertions.assertEquals(3, kids.size());
+        Assertions.assertSame(newPage.getCOSObject(), kids.getObject(0));
+        Assertions.assertSame(parentDict, newPage.getCOSObject().getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void shouldInsertPageBeforeNextPageWhenNextPageIsOnlyPageInKidsArray() {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kids = new COSArray();
+        PDPage nextPage = new PDPage(new COSDictionary());
+        kids.add(nextPage.getCOSObject());
+        parentDict.setItem(COSName.KIDS, kids);
+        nextPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+        PDPage newPage = new PDPage(new COSDictionary());
+        PDPageTree pageTree = new PDPageTree(new COSDocument());
+
+        // Method calls:
+        pageTree.insertBefore(newPage, nextPage);
+
+        // Assertions:
+        Assertions.assertEquals(2, kids.size());
+        Assertions.assertSame(newPage.getCOSObject(), kids.getObject(0));
+        Assertions.assertSame(parentDict, newPage.getCOSObject().getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void throwsIllegalArgumentExceptionWhenNextPageIsNotInKidsArray() {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kids = new COSArray();
+        PDPage existingPage = new PDPage(new COSDictionary());
+        kids.add(existingPage.getCOSObject());
+        parentDict.setItem(COSName.KIDS, kids);
+        existingPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+        PDPage nextPage = new PDPage(new COSDictionary()); // This page is not added to 'kids'
+        nextPage.getCOSObject().setItem(COSName.PARENT, parentDict); // It claims 'parentDict' as parent
+        PDPage newPage = new PDPage(new COSDictionary());
+        PDPageTree pageTree = new PDPageTree(new COSDocument());
+
+        // Method calls:
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pageTree.insertBefore(newPage, nextPage));
+
+        // Assertions:
+        Assertions.assertEquals(1, kids.size());
+        Assertions.assertNull(newPage.getCOSObject().getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void throwsIllegalArgumentExceptionWhenKidsArrayIsEmpty() {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kids = new COSArray(); // Empty kids array
+        parentDict.setItem(COSName.KIDS, kids);
+        PDPage nextPage = new PDPage(new COSDictionary());
+        nextPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+        PDPage newPage = new PDPage(new COSDictionary());
+        PDPageTree pageTree = new PDPageTree(new COSDocument());
+
+        // Method calls:
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pageTree.insertBefore(newPage, nextPage));
+
+        // Assertions:
+        Assertions.assertEquals(0, kids.size());
+        Assertions.assertNull(newPage.getCOSObject().getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void throwsNullPointerExceptionWhenNextPageHasNoParent() {
+        // Setup:
+        PDPage nextPage = new PDPage(new COSDictionary()); // No PARENT entry set in its COSObject
+        PDPage newPage = new PDPage(new COSDictionary());
+        PDPageTree pageTree = new PDPageTree(new COSDocument());
+
+        // Method calls:
+        Assertions.assertThrows(NullPointerException.class, () -> pageTree.insertBefore(newPage, nextPage));
+
+        // Assertions:
+        Assertions.assertNull(newPage.getCOSObject().getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void throwsNullPointerExceptionWhenParentHasNoKidsArray() {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary(); // No KIDS entry set in this dictionary
+        PDPage nextPage = new PDPage(new COSDictionary());
+        nextPage.getCOSObject().setItem(COSName.PARENT, parentDict);
+        PDPage newPage = new PDPage(new COSDictionary());
+        PDPageTree pageTree = new PDPageTree(new COSDocument());
+
+        // Method calls:
+        Assertions.assertThrows(NullPointerException.class, () -> pageTree.insertBefore(newPage, nextPage));
+
+        // Assertions:
+        Assertions.assertNull(newPage.getCOSObject().getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+}

@@ -1,0 +1,96 @@
+METHOD SEMANTICS:
+Purpose: This method loads an FDF document from the specified file by creating a `RandomAccessReadBufferedFile` for reading, then parsing it using an `FDFParser`, and finally returning the resulting `FDFDocument`.
+Input → Output map:
+  - When `file` is a valid FDF file (e.g., `org/apache/pdfbox/pdfparser/withcatalog.fdf`): returns an `FDFDocument` object populated with the content of the file, including its catalog.
+  - When `file` is a valid FDF file (e.g., `org/apache/pdfbox/pdfparser/nocatalog.fdf`): returns an `FDFDocument` object populated with the content of the file, with a null catalog.
+  - When `file` is `null`: throws `NullPointerException`.
+  - When `file` points to a non-existent file: throws `IOException`.
+  - When `file` points to a directory: throws `IOException`.
+  - When `file` points to an empty file or a file with invalid FDF format (e.g., a PDF file): throws `IOException`.
+Assertion derivation:
+  - With `file` = `new File(getClass().getClassLoader().getResource("org/apache/pdfbox/pdfparser/withcatalog.fdf").toURI())`: `assertNotNull(result)` and `assertNotNull(result.getCatalog())`
+  - With `file` = `new File(getClass().getClassLoader().getResource("org/apache/pdfbox/pdfparser/nocatalog.fdf").toURI())`: `assertNotNull(result)` and `assertNull(result.getCatalog())`
+  - With `file` = `(File) null`: `assertThrows(NullPointerException.class, ...)`
+  - With `file` = `new File("nonExistentFile.fdf")`: `assertThrows(IOException.class, ...)`
+  - With `file` = `new File(System.getProperty("java.io.tmpdir"))`: `assertThrows(IOException.class, ...)`
+  - With `file` = `File.createTempFile("empty", ".fdf")`: `assertThrows(IOException.class, ...)`
+  - With `file` = `new File(getClass().getClassLoader().getResource("input/hello3.pdf").toURI())`: `assertThrows(IOException.class, ...)`
+
+BRANCH ANALYSIS:
+Branch 1: Successful execution of `try` block → `return parser.parse();` | `catch` block is skipped.
+Branch 2: `new RandomAccessReadBufferedFile(file)` throws `IOException` → `raFile` is `null`, `catch` block executes, `IOUtils.closeQuietly(null)` is called, `ioe` is rethrown. | `parser` creation and `parse()` are skipped.
+Branch 3: `new FDFParser(raFile)` or `parser.parse()` throws `IOException` → `raFile` is not `null`, `catch` block executes, `IOUtils.closeQuietly(raFile)` is called, `ioe` is rethrown. | `return` statement is skipped.
+Branch 4: `file` is `null` → `new RandomAccessReadBufferedFile(null)` throws `NullPointerException`. | Normal execution.
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions
+- import java.io.File
+- import java.io.IOException
+- import java.net.URISyntaxException
+- import org.apache.pdfbox.pdmodel.fdf.FDFDocument
+
+TEST METHODS:
+1. loadFDF_validFileWithCatalog_returnsDocumentWithCatalog
+   Scenario: Verifies that a valid FDF file containing a catalog is loaded successfully and the returned document has a catalog.
+   Covers branches: Branch 1
+   Setup: File file = new File(getClass().getClassLoader().getResource("org/apache/pdfbox/pdfparser/withcatalog.fdf").toURI());
+   Method calls: FDFDocument result = Loader.loadFDF(file);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertNotNull(result.getCatalog());
+     result.close();
+
+2. loadFDF_validFileNoCatalog_returnsDocumentNoCatalog
+   Scenario: Verifies that a valid FDF file without a catalog is loaded successfully and the returned document has no catalog.
+   Covers branches: Branch 1
+   Setup: File file = new File(getClass().getClassLoader().getResource("org/apache/pdfbox/pdfparser/nocatalog.fdf").toURI());
+   Method calls: FDFDocument result = Loader.loadFDF(file);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertNull(result.getCatalog());
+     result.close();
+
+3. loadFDF_nullFile_throwsNullPointerException
+   Scenario: Verifies that passing a null File object throws a NullPointerException.
+   Covers branches: Branch 4
+   Setup: File file = (File) null;
+   Method calls: Assertions.assertThrows(NullPointerException.class, () -> Loader.loadFDF(file));
+   Assertions: Assertions.assertThrows(NullPointerException.class, () -> Loader.loadFDF(file))
+
+4. loadFDF_nonExistentFile_throwsIOException
+   Scenario: Verifies that passing a non-existent File object throws an IOException.
+   Covers branches: Branch 2
+   Setup: File file = new File("nonExistentFile.fdf");
+   Method calls: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file));
+   Assertions: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file))
+
+5. loadFDF_directoryAsFile_throwsIOException
+   Scenario: Verifies that passing a directory as a File object throws an IOException.
+   Covers branches: Branch 2
+   Setup: File file = new File(System.getProperty("java.io.tmpdir"));
+   Method calls: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file));
+   Assertions: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file))
+
+6. loadFDF_emptyFile_throwsIOException
+   Scenario: Verifies that passing an empty file throws an IOException during parsing, and `raFile` is closed.
+   Covers branches: Branch 3
+   Setup:
+     File tempFile = File.createTempFile("empty", ".fdf");
+     tempFile.deleteOnExit();
+     File file = tempFile;
+   Method calls: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file));
+   Assertions: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file))
+
+7. loadFDF_invalidFDFFile_throwsIOException
+   Scenario: Verifies that passing a file with invalid FDF content (e.g., a PDF file) throws an IOException during parsing, and `raFile` is closed.
+   Covers branches: Branch 3
+   Setup: File file = new File(getClass().getClassLoader().getResource("input/hello3.pdf").toURI());
+   Method calls: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file));
+   Assertions: Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(file))
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test loadFDF_validFileWithCatalog_returnsDocumentWithCatalog, loadFDF_validFileNoCatalog_returnsDocumentNoCatalog
+- Branch 2: covered by test loadFDF_nonExistentFile_throwsIOException, loadFDF_directoryAsFile_throwsIOException
+- Branch 3: covered by test loadFDF_emptyFile_throwsIOException, loadFDF_invalidFDFFile_throwsIOException
+- Branch 4: covered by test loadFDF_nullFile_throwsNullPointerException

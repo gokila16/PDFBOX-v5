@@ -1,0 +1,129 @@
+package org.apache.pdfbox.multipdf;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+
+class LayerUtility_wrapInSaveRestore_Test {
+
+    @Test
+    void wrapInSaveRestore_contentsIsCOSStream() throws IOException {
+        // Setup:
+        PDDocument document = new PDDocument();
+        LayerUtility layerUtility = new LayerUtility(document);
+        PDPage page = new PDPage();
+        COSDictionary pageDictionary = page.getCOSObject();
+        COSStream originalContentsStream = document.createCOSStream();
+        OutputStream os = originalContentsStream.createOutputStream();
+        os.write("original content".getBytes(StandardCharsets.ISO_8859_1));
+        os.close();
+        pageDictionary.setItem(COSName.CONTENTS, originalContentsStream);
+
+        // Method calls:
+        layerUtility.wrapInSaveRestore(page);
+
+        // Assertions:
+        COSBase newContents = pageDictionary.getDictionaryObject(COSName.CONTENTS);
+        Assertions.assertInstanceOf(COSArray.class, newContents);
+        COSArray contentsArray = (COSArray) newContents;
+        
+        COSBase firstElement = contentsArray.getObject(0);
+        Assertions.assertInstanceOf(COSStream.class, firstElement);
+        COSStream firstStream = (COSStream) firstElement;
+        Assertions.assertEquals("q\n", firstStream.toTextString());
+        
+        COSBase secondElement = contentsArray.getObject(1);
+        Assertions.assertSame(originalContentsStream, secondElement);
+        
+        COSBase thirdElement = contentsArray.getObject(2);
+        Assertions.assertInstanceOf(COSStream.class, thirdElement);
+        COSStream thirdStream = (COSStream) thirdElement;
+        Assertions.assertEquals("Q\n", thirdStream.toTextString());
+        
+        document.close(); // Clean up document
+    }
+
+    @Test
+    void wrapInSaveRestore_contentsIsCOSArray() throws IOException {
+        // Setup:
+        PDDocument document = new PDDocument();
+        LayerUtility layerUtility = new LayerUtility(document);
+        PDPage page = new PDPage();
+        COSDictionary pageDictionary = page.getCOSObject();
+        COSArray originalContentsArray = new COSArray();
+        
+        COSStream stream1 = document.createCOSStream();
+        OutputStream os1 = stream1.createOutputStream();
+        os1.write("part1".getBytes(StandardCharsets.ISO_8859_1));
+        os1.close();
+        
+        COSStream stream2 = document.createCOSStream();
+        OutputStream os2 = stream2.createOutputStream();
+        os2.write("part2".getBytes(StandardCharsets.ISO_8859_1));
+        os2.close();
+        
+        originalContentsArray.add(stream1);
+        originalContentsArray.add(stream2);
+        pageDictionary.setItem(COSName.CONTENTS, originalContentsArray);
+
+        // Method calls:
+        layerUtility.wrapInSaveRestore(page);
+
+        // Assertions:
+        COSBase newContents = pageDictionary.getDictionaryObject(COSName.CONTENTS);
+        Assertions.assertSame(originalContentsArray, newContents);
+        
+        COSBase firstElement = originalContentsArray.getObject(0);
+        Assertions.assertInstanceOf(COSStream.class, firstElement);
+        COSStream firstStream = (COSStream) firstElement;
+        Assertions.assertEquals("q\n", firstStream.toTextString());
+        
+        COSBase secondElement = originalContentsArray.getObject(1); // Corrected from Object(1)
+        Assertions.assertSame(stream1, secondElement);
+        
+        COSBase thirdElement = originalContentsArray.getObject(2);
+        Assertions.assertSame(stream2, thirdElement);
+        
+        COSBase fourthElement = originalContentsArray.getObject(3);
+        Assertions.assertInstanceOf(COSStream.class, fourthElement);
+        COSStream fourthStream = (COSStream) fourthElement;
+        Assertions.assertEquals("Q\n", fourthStream.toTextString());
+        
+        document.close(); // Clean up document
+    }
+
+    @Test
+    void wrapInSaveRestore_contentsIsUnsupportedType() {
+        PDDocument document = null; // Initialize to null for finally block
+        try {
+            // Setup:
+            document = new PDDocument();
+            LayerUtility layerUtility = new LayerUtility(document);
+            PDPage page = new PDPage();
+            COSDictionary pageDictionary = page.getCOSObject();
+            COSDictionary unsupportedContents = new COSDictionary();
+            pageDictionary.setItem(COSName.CONTENTS, unsupportedContents);
+
+            // Method calls & Assertions:
+            Assertions.assertThrows(IOException.class, () -> layerUtility.wrapInSaveRestore(page));
+        } finally {
+            if (document != null) {
+                try {
+                    document.close();
+                } catch (IOException e) {
+                    // Ignore, or log if necessary in a real application.
+                    // For a test, it's often acceptable to ignore cleanup exceptions.
+                }
+            }
+        }
+    }
+}

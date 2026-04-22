@@ -1,0 +1,126 @@
+package org.apache.pdfbox.contentstream.operator.markedcontent;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Minimal stub for PDFStreamEngine to allow compilation of the SUT.
+// This class is defined within the test file as an internal helper.
+class PDFStreamEngine {
+    public PDFStreamEngine() {
+        // Default constructor
+    }
+
+    // Minimal stub for getResources()
+    public PDResources getResources() {
+        // For the specific test cases, this method is not reached or its return value is not used.
+        return new PDResources();
+    }
+
+    // Minimal stub for beginMarkedContentSequence()
+    public void beginMarkedContentSequence(COSName tag, COSDictionary properties) {
+        // For the specific test cases, this method is not reached.
+    }
+}
+
+// Minimal stub for PDResources to allow compilation of the SUT.
+// This class is defined within the test file as an internal helper.
+class PDResources {
+    public PDPropertyList getProperties(COSName name) {
+        // For the specific test cases, this method is not reached or its return value is not used.
+        return null;
+    }
+}
+
+// Minimal stub for PDPropertyList to allow compilation of the SUT.
+// This class is defined within the test file as an internal helper.
+class PDPropertyList {
+    public COSDictionary getCOSObject() {
+        // For the specific test cases, this method is not reached or its return value is not used.
+        return null;
+    }
+}
+
+// The class under test, defined minimally to contain the process method.
+// This class is defined within the test file as an internal helper.
+class BeginMarkedContentSequenceWithProperties {
+    private PDFStreamEngine context;
+
+    public BeginMarkedContentSequenceWithProperties(PDFStreamEngine context) {
+        this.context = context;
+    }
+
+    protected PDFStreamEngine getContext() {
+        return context;
+    }
+
+    // The method under test, copied verbatim from the plan.
+    public void process(Operator operator, List<COSBase> operands) throws IOException {
+        if (operands.size() < 2) {
+            throw new MissingOperandException(operator, operands);
+        }
+        if (!(operands.get(0) instanceof COSName)) {
+            return;
+        }
+        PDFStreamEngine context = getContext();
+        COSName tag = (COSName) operands.get(0);
+        COSBase op1 = operands.get(1);
+        COSDictionary propDict = null;
+        if (op1 instanceof COSName) {
+            // PDFBOX-5980 and SO79549651
+            // This path is not reached in the provided tests due to early returns/exceptions.
+            // If it were reached with a null context, it would throw NullPointerException.
+            PDPropertyList prop = context.getResources().getProperties((COSName) op1);
+            if (prop != null) {
+                propDict = prop.getCOSObject();
+            }
+        } else if (op1 instanceof COSDictionary) {
+            propDict = (COSDictionary) op1;
+        }
+        if (propDict == null) {
+            // wrong type or property not found
+            return;
+        }
+        // This path is not reached in the provided tests due to early returns/exceptions.
+        // If it were reached with a null context, it would throw NullPointerException.
+        context.beginMarkedContentSequence(tag, propDict);
+    }
+}
+
+public class BeginMarkedContentSequenceWithProperties_process_Test {
+
+    @Test
+    void testProcess_MissingOperandException_Less_Than_Two_Operands() {
+        // Setup
+        BeginMarkedContentSequenceWithProperties instance = new BeginMarkedContentSequenceWithProperties(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSDictionary cosDictionary = new COSDictionary();
+        operands.add(cosDictionary); // Add one operand, so size is 1
+
+        // Assertions
+        Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+    }
+
+    @Test
+    void testProcess_FirstOperandNotCOSName_ReturnsEarly() {
+        // Setup
+        BeginMarkedContentSequenceWithProperties instance = new BeginMarkedContentSequenceWithProperties(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSDictionary firstOperand = new COSDictionary(); // Not a COSName
+        COSDictionary secondOperand = new COSDictionary();
+        operands.add(firstOperand);
+        operands.add(secondOperand);
+
+        // Assertions
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands));
+    }
+}

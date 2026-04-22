@@ -1,0 +1,94 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.geom.GeneralPath
+- java.io.IOException
+- org.apache.fontbox.FontBoxFont
+- org.apache.pdfbox.pdmodel.font.encoding.GlyphList
+- org.apache.pdfbox.pdmodel.font.encoding.SymbolEncoding
+- org.junit.jupiter.api.Assertions.*
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. testGetGlyphPathHappyPath
+   Scenario: Verifies that the method returns a valid GeneralPath for a known glyph in a standard font.
+   Setup: FontName baseName = FontName.SYMBOL; String glyphName = "circleplus";
+   Method calls: GeneralPath path = Standard14Fonts.getGlyphPath(baseName, glyphName);
+   Assertions: assertNotNull(path); assertTrue(path.getBounds2D().getWidth() > 0);
+
+2. testGetGlyphPathWithUnknownGlyph
+   Scenario: Verifies that the method returns an empty GeneralPath when the glyph name is not found.
+   Setup: FontName baseName = FontName.HELVETICA; String glyphName = "unknownGlyph";
+   Method calls: GeneralPath path = Standard14Fonts.getGlyphPath(baseName, glyphName);
+   Assertions: assertNotNull(path); assertEquals(0, path.getBounds2D().getWidth());
+
+3. testGetGlyphPathThrowsIOException
+   Scenario: Verifies that the method throws an IOException when the font data cannot be read.
+   Setup: FontName baseName = FontName.values()[0]; String glyphName = "test"; // Assuming this will trigger an IOException
+   Method calls: assertThrows(IOException.class, () -> Standard14Fonts.getGlyphPath(baseName, glyphName));
+   Assertions: // No additional assertions needed as we are only checking for the exception.
+
+=== METHOD UNDER TEST ===
+Signature: public static GeneralPath getGlyphPath(FontName baseName, String glyphName) throws IOException
+
+Implementation:
+{
+        // copied and adapted from PDType1Font.getNameInFont(String)
+        if (!glyphName.equals(".notdef"))
+        {
+            FontBoxFont mappedFont = getMappedFont(baseName);
+            if (mappedFont != null)
+            {
+                if (mappedFont.hasGlyph(glyphName))
+                {
+                    return mappedFont.getPath(glyphName);
+                }
+                String unicodes = getGlyphList(baseName).toUnicode(glyphName);
+                if (unicodes != null && unicodes.length() == 1)
+                {
+                    String uniName = getUniNameOfCodePoint(unicodes.codePointAt(0));
+                    if (mappedFont.hasGlyph(uniName))
+                    {
+                        return mappedFont.getPath(uniName);
+                    }
+                }
+                if ("SymbolMT".equals(mappedFont.getName()))
+                {
+                    Integer code = SymbolEncoding.INSTANCE.getNameToCodeMap().get(glyphName);
+                    if (code != null)
+                    {
+                        String uniName = getUniNameOfCodePoint(code + 0xF000);
+                        if (mappedFont.hasGlyph(uniName))
+                        {
+                            return mappedFont.getPath(uniName);
+                        }
+                    }
+                }
+            }
+        }
+        return new GeneralPath();
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: Standard14Fonts_getGlyphPath_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

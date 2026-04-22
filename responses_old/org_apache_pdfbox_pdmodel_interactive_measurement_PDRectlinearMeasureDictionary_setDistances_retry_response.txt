@@ -1,0 +1,61 @@
+The error you're encountering is due to the fact that the `assertEquals` method is comparing two `COSArray` instances, which are different objects in memory, even though they contain the same data. In Java, the default behavior of `assertEquals` for objects is to check for reference equality, not content equality. 
+
+To fix this, you need to ensure that the comparison checks the contents of the `COSArray` rather than their references. You can do this by overriding the `equals` method in the `COSArray` class (if you have control over it) or by implementing a custom comparison method in your test.
+
+Since you mentioned that you cannot invent or guess class names, I will provide a simple test that checks the contents of the `COSArray` manually.
+
+Here’s the fixed test:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.measurement;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.interactive.measurement.PDNumberFormatDictionary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PDRectlinearMeasureDictionary_setDistances_Test {
+
+    private PDRectlinearMeasureDictionary measureDictionary;
+
+    @BeforeEach
+    void setUp() {
+        measureDictionary = new PDRectlinearMeasureDictionary();
+    }
+
+    @Test
+    void testSetDistances_SetsCorrectDistances() {
+        // Arrange
+        PDNumberFormatDictionary distance1 = new PDNumberFormatDictionary();
+        PDNumberFormatDictionary distance2 = new PDNumberFormatDictionary();
+        PDNumberFormatDictionary[] distances = {distance1, distance2};
+
+        // Act
+        measureDictionary.setDistances(distances);
+
+        // Assert
+        COSArray expectedArray = new COSArray();
+        expectedArray.add(distance1);
+        expectedArray.add(distance2);
+        
+        // Verify that the COS object has the correct distances set
+        COSArray actualArray = (COSArray) measureDictionary.getCOSObject().getItem(COSName.D);
+        
+        // Check if the actual array has the same size and contents as the expected array
+        assertTrue(actualArray.size() == expectedArray.size(), "Size of COSArray does not match");
+        
+        for (int i = 0; i < expectedArray.size(); i++) {
+            assertTrue(actualArray.get(i).equals(expectedArray.get(i)), "Element at index " + i + " does not match");
+        }
+    }
+}
+```
+
+### Changes Made:
+1. **Custom Comparison**: Instead of using `assertEquals`, I used `assertTrue` to check the size of the arrays and then compared each element individually.
+2. **Error Messages**: Added error messages to the assertions to make it clear where the test might fail.
+
+This approach ensures that the test checks for content equality rather than reference equality, which should resolve the compilation error you encountered.

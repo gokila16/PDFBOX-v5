@@ -1,0 +1,111 @@
+Here is a JUnit 5 test class named `SetStrokingColorSpace_process_Test` that tests the `process` method of the specified class. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.contentstream.operator.color;
+
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.state.GraphicsState;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Collections;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class SetStrokingColorSpace_process_Test {
+
+    private SetStrokingColorSpace setStrokingColorSpace;
+    private PDFStreamEngine mockContext;
+    private GraphicsState mockGraphicsState;
+    private PDColorSpace mockColorSpace;
+
+    @BeforeEach
+    void setUp() {
+        setStrokingColorSpace = new SetStrokingColorSpace();
+        mockContext = mock(PDFStreamEngine.class);
+        mockGraphicsState = mock(GraphicsState.class);
+        mockColorSpace = mock(PDColorSpace.class);
+        
+        // Set up the mock context to return the mock graphics state
+        when(mockContext.getGraphicsState()).thenReturn(mockGraphicsState);
+        when(mockContext.isShouldProcessColorOperators()).thenReturn(true);
+        when(mockContext.getResources().getColorSpace(any(COSName.class))).thenReturn(mockColorSpace);
+        
+        // Inject the mock context into the operator
+        setStrokingColorSpace.setContext(mockContext);
+    }
+
+    @Test
+    void testProcess_WithValidCOSName_ShouldSetStrokingColorSpace() throws IOException {
+        // Arrange
+        COSName colorSpaceName = COSName.getPDFName("DeviceRGB");
+        Operator mockOperator = mock(Operator.class);
+        
+        // Act
+        setStrokingColorSpace.process(mockOperator, Collections.singletonList(colorSpaceName));
+        
+        // Assert
+        verify(mockGraphicsState).setStrokingColorSpace(mockColorSpace);
+        verify(mockGraphicsState).setStrokingColor(mockColorSpace.getInitialColor());
+    }
+
+    @Test
+    void testProcess_WithEmptyArguments_ShouldNotChangeGraphicsState() throws IOException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        
+        // Act
+        setStrokingColorSpace.process(mockOperator, Collections.emptyList());
+        
+        // Assert
+        verify(mockGraphicsState, never()).setStrokingColorSpace(any());
+        verify(mockGraphicsState, never()).setStrokingColor(any());
+    }
+
+    @Test
+    void testProcess_WithNonCOSNameArgument_ShouldNotChangeGraphicsState() throws IOException {
+        // Arrange
+        COSBase nonCOSName = mock(COSBase.class);
+        Operator mockOperator = mock(Operator.class);
+        
+        // Act
+        setStrokingColorSpace.process(mockOperator, Collections.singletonList(nonCOSName));
+        
+        // Assert
+        verify(mockGraphicsState, never()).setStrokingColorSpace(any());
+        verify(mockGraphicsState, never()).setStrokingColor(any());
+    }
+
+    @Test
+    void testProcess_WhenColorOperatorsShouldNotBeProcessed_ShouldNotChangeGraphicsState() throws IOException {
+        // Arrange
+        COSName colorSpaceName = COSName.getPDFName("DeviceRGB");
+        Operator mockOperator = mock(Operator.class);
+        when(mockContext.isShouldProcessColorOperators()).thenReturn(false);
+        
+        // Act
+        setStrokingColorSpace.process(mockOperator, Collections.singletonList(colorSpaceName));
+        
+        // Assert
+        verify(mockGraphicsState, never()).setStrokingColorSpace(any());
+        verify(mockGraphicsState, never()).setStrokingColor(any());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `@BeforeEach` method initializes the test class and mocks necessary dependencies, including `PDFStreamEngine`, `GraphicsState`, and `PDColorSpace`.
+2. **Test Cases**:
+   - **testProcess_WithValidCOSName_ShouldSetStrokingColorSpace**: Tests that when a valid `COSName` is provided, the stroking color space and color are set correctly.
+   - **testProcess_WithEmptyArguments_ShouldNotChangeGraphicsState**: Tests that if the arguments list is empty, no changes are made to the graphics state.
+   - **testProcess_WithNonCOSNameArgument_ShouldNotChangeGraphicsState**: Tests that if a non-`COSName` argument is provided, no changes are made to the graphics state.
+   - **testProcess_WhenColorOperatorsShouldNotBeProcessed_ShouldNotChangeGraphicsState**: Tests that if the context is set to not process color operators, no changes are made to the graphics state.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

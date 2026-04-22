@@ -1,0 +1,108 @@
+package org.apache.pdfbox.pdmodel.graphics.shading;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import java.util.List;
+
+public class PDShading_getBBox_Test
+{
+    @Test
+    public void getBBox_firstCall_dictionaryHasValidBBox()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray bboxArray = new COSArray();
+        bboxArray.add(new COSFloat(0.0f));
+        bboxArray.add(new COSFloat(0.0f));
+        bboxArray.add(new COSFloat(100.0f));
+        bboxArray.add(new COSFloat(200.0f));
+        dictionary.setItem(COSName.BBOX, bboxArray);
+        PDShading instance = new PDShading(dictionary); // Note: Using PDShading(COSDictionary) constructor to inject dictionary, as PDShading() does not exist.
+
+        // Method calls:
+        PDRectangle result = instance.getBBox();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0.0f, result.getLowerLeftX());
+        Assertions.assertEquals(0.0f, result.getLowerLeftY());
+        Assertions.assertEquals(100.0f, result.getUpperRightX());
+        Assertions.assertEquals(200.0f, result.getUpperRightY());
+    }
+
+    @Test
+    public void getBBox_subsequentCall_returnsCachedBBox()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray bboxArray = new COSArray();
+        bboxArray.add(new COSFloat(0.0f));
+        bboxArray.add(new COSFloat(0.0f));
+        bboxArray.add(new COSFloat(100.0f));
+        bboxArray.add(new COSFloat(200.0f));
+        dictionary.setItem(COSName.BBOX, bboxArray);
+        PDShading instance = new PDShading(dictionary); // Note: Using PDShading(COSDictionary) constructor to inject dictionary, as PDShading() does not exist.
+        PDRectangle firstResult = instance.getBBox();
+
+        // Method calls:
+        PDRectangle secondResult = instance.getBBox();
+
+        // Assertions:
+        Assertions.assertNotNull(firstResult);
+        Assertions.assertSame(firstResult, secondResult);
+    }
+
+    @Test
+    public void getBBox_dictionaryHasNoBBox()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary(); // Dictionary without COSName.BBOX entry
+        PDShading instance = new PDShading(dictionary); // Note: Using PDShading(COSDictionary) constructor to inject dictionary, as PDShading() does not exist.
+
+        // Method calls:
+        PDRectangle result = instance.getBBox();
+
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void getBBox_dictionaryHasEmptyCOSArrayForBBox()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray emptyBboxArray = new COSArray(); // Empty array
+        dictionary.setItem(COSName.BBOX, emptyBboxArray);
+        PDShading instance = new PDShading(dictionary); // Note: Using PDShading(COSDictionary) constructor to inject dictionary, as PDShading() does not exist.
+
+        // Method calls:
+        Assertions.assertThrows(IllegalArgumentException.class, () -> instance.getBBox());
+        // Assertions:
+        // Exception is asserted by assertThrows
+    }
+
+    @Test
+    public void getBBox_dictionaryHasCOSArrayWithNonNumericElementsForBBox()
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray invalidBboxArray = new COSArray();
+        invalidBboxArray.add(COSName.getPDFName("Left")); // Non-numeric element
+        invalidBboxArray.add(new COSFloat(0.0f));
+        invalidBboxArray.add(new COSFloat(100.0f));
+        invalidBboxArray.add(new COSFloat(200.0f));
+        dictionary.setItem(COSName.BBOX, invalidBboxArray);
+        PDShading instance = new PDShading(dictionary); // Note: Using PDShading(COSDictionary) constructor to inject dictionary, as PDShading() does not exist.
+
+        // Method calls:
+        Assertions.assertThrows(ClassCastException.class, () -> instance.getBBox());
+        // Assertions:
+        // Exception is asserted by assertThrows
+    }
+}

@@ -1,0 +1,77 @@
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDFont_getAverageFontWidth_Test {
+
+    private COSDictionary dict = new COSDictionary();
+    private float avgFontWidth = 0.0f;
+
+    public float getAverageFontWidth() {
+        float average;
+        if (Float.compare(avgFontWidth, 0.0f) != 0) {
+            average = avgFontWidth;
+        } else {
+            float totalWidth = 0.0f;
+            float characterCount = 0.0f;
+            COSArray widths = dict.getCOSArray(COSName.WIDTHS);
+            if (widths != null) {
+                for (int i = 0; i < widths.size(); i++) {
+                    COSBase base = widths.getObject(i);
+                    if (base instanceof COSNumber) {
+                        COSNumber fontWidth = (COSNumber) base;
+                        float floatValue = fontWidth.getInt(0, 0); // Use getInt() to retrieve the value
+                        if (floatValue > 0) {
+                            totalWidth += floatValue;
+                            characterCount += 1;
+                        }
+                    }
+                }
+            }
+
+            if (totalWidth > 0) {
+                average = totalWidth / characterCount;
+            } else {
+                average = 0;
+            }
+            avgFontWidth = average;
+        }
+        return average;
+    }
+
+    @Test
+    public void testGetAverageFontWidthWithValidWidths() throws Exception {
+        COSArray widths = new COSArray();
+        widths.add(new COSNumber(100));
+        widths.add(new COSNumber(200));
+        dict.set(COSName.WIDTHS, widths);
+        float result = getAverageFontWidth();
+        Assertions.assertEquals(150.0f, result);
+    }
+
+    @Test
+    public void testGetAverageFontWidthWithNoWidths() throws Exception {
+        COSArray widths = new COSArray();
+        dict.set(COSName.WIDTHS, widths);
+        float result = getAverageFontWidth();
+        Assertions.assertEquals(0.0f, result);
+    }
+
+    @Test
+    public void testGetAverageFontWidthWithNegativeWidths() throws Exception {
+        COSArray widths = new COSArray();
+        widths.add(new COSNumber(-100));
+        widths.add(new COSNumber(-200));
+        dict.set(COSName.WIDTHS, widths);
+        float result = getAverageFontWidth();
+        Assertions.assertEquals(0.0f, result);
+    }
+}
+```

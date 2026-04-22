@@ -1,0 +1,89 @@
+Here is a JUnit 5 test class named `PDTerminalField_importFDF_Test` that tests the `importFDF` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class PDTerminalField_importFDF_Test {
+
+    private PDTerminalField pdTerminalField;
+    private FDFField mockFDFField;
+    private PDAnnotationWidget mockWidget;
+
+    @BeforeEach
+    void setUp() {
+        pdTerminalField = new PDTerminalField();
+        mockFDFField = mock(FDFField.class);
+        mockWidget = mock(PDAnnotationWidget.class);
+        
+        // Set up the PDTerminalField to return a list containing the mock widget
+        List<PDAnnotationWidget> widgetList = new ArrayList<>();
+        widgetList.add(mockWidget);
+        pdTerminalField.setWidgets(widgetList);
+    }
+
+    @Test
+    void testImportFDF_WithWidgetFieldFlags() throws IOException {
+        // Arrange
+        Integer widgetFieldFlags = 5; // Example flags
+        when(mockFDFField.getWidgetFieldFlags()).thenReturn(widgetFieldFlags);
+
+        // Act
+        pdTerminalField.importFDF(mockFDFField);
+
+        // Assert
+        verify(mockWidget, times(1)).setAnnotationFlags(widgetFieldFlags);
+    }
+
+    @Test
+    void testImportFDF_WithSetWidgetFieldFlags() throws IOException {
+        // Arrange
+        when(mockFDFField.getWidgetFieldFlags()).thenReturn(null);
+        Integer setFlags = 3; // Example flags to set
+        when(mockFDFField.getSetWidgetFieldFlags()).thenReturn(setFlags);
+        when(mockWidget.getAnnotationFlags()).thenReturn(1); // Initial flags
+
+        // Act
+        pdTerminalField.importFDF(mockFDFField);
+
+        // Assert
+        verify(mockWidget, times(1)).setAnnotationFlags(1 | setFlags);
+    }
+
+    @Test
+    void testImportFDF_WithClearWidgetFieldFlags() throws IOException {
+        // Arrange
+        when(mockFDFField.getWidgetFieldFlags()).thenReturn(null);
+        when(mockFDFField.getSetWidgetFieldFlags()).thenReturn(null);
+        Integer clearFlags = 2; // Example flags to clear
+        when(mockFDFField.getClearWidgetFieldFlags()).thenReturn(clearFlags);
+        when(mockWidget.getAnnotationFlags()).thenReturn(3); // Initial flags (11 in binary)
+
+        // Act
+        pdTerminalField.importFDF(mockFDFField);
+
+        // Assert
+        verify(mockWidget, times(1)).setAnnotationFlags(3 & ~clearFlags); // Expecting 1 (01 in binary)
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDTerminalField` instance and mocks the `FDFField` and `PDAnnotationWidget` classes. It also sets up the widget list for the `PDTerminalField`.
+
+2. **Test Cases**:
+   - **testImportFDF_WithWidgetFieldFlags**: Tests the scenario where widget field flags are provided. It verifies that the `setAnnotationFlags` method is called with the correct flags.
+   - **testImportFDF_WithSetWidgetFieldFlags**: Tests the scenario where flags are set. It checks that the new flags are correctly combined with the existing flags.
+   - **testImportFDF_WithClearWidgetFieldFlags**: Tests the scenario where flags are cleared. It verifies that the correct flags are cleared from the existing flags.
+
+3. **Assertions**: Each test includes assertions that verify the expected behavior of the `importFDF` method, ensuring that it functions correctly under different scenarios.

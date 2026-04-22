@@ -1,0 +1,182 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `COSObject indirect = getIndirect(COSName.COLORSPACE, name);`
+  Branch 1a: `indirect` is not null → `indirect` is a `COSObject` found in resources.
+  Branch 1b: `indirect` is null → `indirect` is not found or is not a `COSObject`.
+Branch 2: `if (cache != null && indirect != null)` (simplified to `if (indirect != null)` as `cache` is always non-null)
+  Branch 2a: `indirect` is not null → Attempt to retrieve from cache.
+  Branch 2b: `indirect` is null → Skip cache lookup.
+Branch 3: `if (cached != null)`
+  Branch 3a: `cached` is not null → Return cached `PDColorSpace`.
+  Branch 3b: `cached` is null → Cache miss, proceed to create new `PDColorSpace`.
+Branch 4: `COSBase object = get(COSName.COLORSPACE, name);`
+  Branch 4a: `object` is not null → `COSBase` object found in resources.
+  Branch 4b: `object` is null → No `COSBase` object found for the given name.
+Branch 5: `if (object != null)`
+  Branch 5a: `object` is not null → Call `PDColorSpace.create(object, this, wasDefault)`.
+  Branch 5b: `object` is null → Call `PDColorSpace.create(name, this, wasDefault)`.
+Branch 6: `if (cache != null && indirect != null && !(colorSpace instanceof PDPattern))` (simplified to `if (indirect != null && !(colorSpace instanceof PDPattern))`)
+  Branch 6a: `indirect` is not null AND `colorSpace` is NOT `PDPattern` → Cache the created `PDColorSpace`.
+  Branch 6b: `indirect` is null OR `colorSpace` IS `PDPattern` → Do not cache the `PDColorSpace`.
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- import org.apache.pdfbox.pdmodel.graphics.color.PDPattern
+- import org.junit.jupiter.api.Assertions.assertFalse
+- import org.junit.jupiter.api.Assertions.assertNotNull
+- import org.junit.jupiter.api.Assertions.assertNotSame
+- import org.junit.jupiter.api.Assertions.assertSame
+- import org.junit.jupiter.api.Assertions.assertTrue
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. getColorSpace_cacheHit
+   Scenario: A color space resource exists as an indirect object, is not a PDPattern, and is retrieved from the cache on a subsequent call.
+   Covers branches: 1a, 2a, 3a, 3b, 4a, 5a, 6a
+   Setup:
+     PDResources instance = new PDResources();
+     COSName name = COSName.getPDFName("testColorSpace");
+     boolean wasDefault = false;
+     COSDictionary colorSpaceMap = new COSDictionary();
+     instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+     COSDictionary actualColorSpaceDict = new COSDictionary();
+     COSObject indirectColorSpace = new COSObject(actualColorSpaceDict);
+     colorSpaceMap.setItem(name, indirectColorSpace);
+   Method calls:
+     PDColorSpace firstCallResult = instance.getColorSpace(name, wasDefault);
+     PDColorSpace secondCallResult = instance.getColorSpace(name, wasDefault);
+   Assertions:
+     assertNotNull(firstCallResult);
+     assertFalse(firstCallResult instanceof PDPattern);
+     assertNotNull(secondCallResult);
+     assertSame(firstCallResult, secondCallResult);
+
+2. getColorSpace_noCache_indirectNull_resourceExists
+   Scenario: A color space resource exists as a direct object (not indirect), so it is not cached.
+   Covers branches: 1b, 2b, 4a, 5a, 6b
+   Setup:
+     PDResources instance = new PDResources();
+     COSName name = COSName.getPDFName("directColorSpace");
+     boolean wasDefault = false;
+     COSDictionary colorSpaceMap = new COSDictionary();
+     instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+     COSDictionary actualColorSpaceDict = new COSDictionary();
+     colorSpaceMap.setItem(name, actualColorSpaceDict);
+   Method calls:
+     PDColorSpace result = instance.getColorSpace(name, wasDefault);
+   Assertions:
+     assertNotNull(result);
+     assertFalse(result instanceof PDPattern);
+
+3. getColorSpace_resourceDoesNotExist_returnsDefault
+   Scenario: The requested color space resource does not exist in the dictionary, but its name corresponds to a default color space.
+   Covers branches: 1b, 2b, 4b, 5b, 6b
+   Setup:
+     PDResources instance = new PDResources();
+     COSName name = COSName.DEVICERGB;
+     boolean wasDefault = false;
+     COSDictionary colorSpaceMap = new COSDictionary();
+     instance.setItem(COSName.COLORSPACE, colorSpaceMap); // Ensure /ColorSpace dictionary exists but not the specific name
+   Method calls:
+     PDColorSpace result = instance.getColorSpace(name, wasDefault);
+   Assertions:
+     assertNotNull(result);
+
+4. getColorSpace_cacheMiss_returnsPDPattern_notCached
+   Scenario: A color space resource exists as an indirect object, but `PDColorSpace.create` returns a `PDPattern`, which should not be cached.
+   Covers branches: 1a, 2a, 3b, 4a, 5a, 6b
+   Setup:
+     PDResources instance = new PDResources();
+     COSName name = COSName.getPDFName("patternColorSpace");
+     boolean wasDefault = false;
+     COSDictionary colorSpaceMap = new COSDictionary();
+     instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+     COSDictionary patternDict = new COSDictionary();
+     patternDict.setItem(COSName.TYPE, COSName.PATTERN); // Hint for PDColorSpace.create to return PDPattern
+     COSObject indirectPatternCS = new COSObject(patternDict);
+     colorSpaceMap.setItem(name, indirectPatternCS);
+   Method calls:
+     PDColorSpace firstCallResult = instance.getColorSpace(name, wasDefault);
+     PDColorSpace secondCallResult = instance.getColorSpace(name, wasDefault);
+   Assertions:
+     assertNotNull(firstCallResult);
+     assertTrue(firstCallResult instanceof PDPattern);
+     assertNotNull(secondCallResult);
+     assertNotSame(firstCallResult, secondCallResult);
+
+5. getColorSpace_wasDefaultTrue
+   Scenario: A color space resource is retrieved with `wasDefault` set to true.
+   Covers branches: 1a, 2a, 3b, 4a, 5a, 6a
+   Setup:
+     PDResources instance = new PDResources();
+     COSName name = COSName.getPDFName("defaultFlagColorSpace");
+     boolean wasDefault = true;
+     COSDictionary colorSpaceMap = new COSDictionary();
+     instance.setItem(COSName.COLORSPACE, colorSpaceMap);
+     COSDictionary actualColorSpaceDict = new COSDictionary();
+     COSObject indirectColorSpace = new COSObject(actualColorSpaceDict);
+     colorSpaceMap.setItem(name, indirectColorSpace);
+   Method calls:
+     PDColorSpace result = instance.getColorSpace(name, wasDefault);
+   Assertions:
+     assertNotNull(result);
+     assertFalse(result instanceof PDPattern);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1a: covered by test getColorSpace_cacheHit, getColorSpace_cacheMiss_returnsPDPattern_notCached, getColorSpace_wasDefaultTrue
+- Branch 1b: covered by test getColorSpace_noCache_indirectNull_resourceExists, getColorSpace_resourceDoesNotExist_returnsDefault
+- Branch 2a: covered by test getColorSpace_cacheHit, getColorSpace_cacheMiss_returnsPDPattern_notCached, getColorSpace_wasDefaultTrue
+- Branch 2b: covered by test getColorSpace_noCache_indirectNull_resourceExists, getColorSpace_resourceDoesNotExist_returnsDefault
+- Branch 3a: covered by test getColorSpace_cacheHit
+- Branch 3b: covered by test getColorSpace_cacheHit, getColorSpace_cacheMiss_returnsPDPattern_notCached, getColorSpace_wasDefaultTrue
+- Branch 4a: covered by test getColorSpace_cacheHit, getColorSpace_noCache_indirectNull_resourceExists, getColorSpace_cacheMiss_returnsPDPattern_notCached, getColorSpace_wasDefaultTrue
+- Branch 4b: covered by test getColorSpace_resourceDoesNotExist_returnsDefault
+- Branch 5a: covered by test getColorSpace_cacheHit, getColorSpace_noCache_indirectNull_resourceExists, getColorSpace_cacheMiss_returnsPDPattern_notCached, getColorSpace_wasDefaultTrue
+- Branch 5b: covered by test getColorSpace_resourceDoesNotExist_returnsDefault
+- Branch 6a: covered by test getColorSpace_cacheHit, getColorSpace_wasDefaultTrue
+- Branch 6b: covered by test getColorSpace_noCache_indirectNull_resourceExists, getColorSpace_resourceDoesNotExist_returnsDefault, getColorSpace_cacheMiss_returnsPDPattern_notCached
+
+=== METHOD UNDER TEST ===
+Signature: public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDResources_getColorSpace_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDResources_getColorSpace_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDResources`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDResources` (e.g. `PDResources obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

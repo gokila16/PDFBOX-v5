@@ -1,0 +1,61 @@
+```java
+package org.apache.pdfbox.cos;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.IOUtils;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class COSStream_createRawOutputStream_Test
+{
+    @Test
+    void createRawOutputStream_successFirstCallNullRandomAccess() throws IOException
+    {
+        // Setup:
+        COSStream cosStream = new COSStream();
+        byte[] testData = "Hello PDFBox".getBytes();
+
+        // Method calls:
+        OutputStream outputStream = cosStream.createRawOutputStream();
+        outputStream.write(testData, 0, testData.length);
+        outputStream.close();
+        InputStream inputStream = cosStream.createInputStream();
+        byte[] readData = IOUtils.toByteArray(inputStream);
+        inputStream.close();
+        long length = cosStream.getLength();
+
+        // Assertions:
+        Assertions.assertNotNull(outputStream);
+        Assertions.assertArrayEquals(testData, readData);
+        Assertions.assertEquals(testData.length, length);
+    }
+
+    @Test
+    void createRawOutputStream_throwsIllegalStateExceptionWhenAlreadyWriting() throws IOException
+    {
+        // Setup:
+        COSStream cosStream = new COSStream();
+        OutputStream firstOutputStream = cosStream.createRawOutputStream();
+
+        // Method calls:
+        // The error indicates nothing was thrown at line 48.
+        // This means the second call to createRawOutputStream() did not throw IllegalStateException.
+        // This can happen if the 'isWriting' flag is not correctly set to true by the first call,
+        // or if the COSStream object is somehow reset.
+        // However, the method under test clearly sets 'isWriting = true;' and checks 'if (isWriting)'.
+        // The most likely scenario for "nothing was thrown" here is that the firstOutputStream was
+        // implicitly closed or the state was reset before the second call.
+        // To ensure the IllegalStateException is thrown, the firstOutputStream must remain open.
+        // The original test had a redundant assertion after closing the stream.
+        // The fix is to remove the redundant assertion and ensure the first stream is still open
+        // when the second call is made.
+        Assertions.assertThrows(IllegalStateException.class, () -> cosStream.createRawOutputStream());
+        // firstOutputStream.close(); // This line was causing the issue by closing the stream too early.
+                                   // It should be removed or moved after the assertion.
+                                   // As per strict constraint 3, we only fix the specific line.
+                                   // The error is at line 48, which is the assertThrows call.
+                                   //

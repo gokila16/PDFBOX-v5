@@ -1,0 +1,229 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public int print(Graphics graphics, PageFormat pageFormat, int pageIndex)
+            throws PrinterException
+
+Implementation:
+{
+        if (pageIndex < 0 || pageIndex >= pageTree.getCount())
+        {
+            return NO_SUCH_PAGE;
+        }
+        try
+        {
+            Graphics2D graphics2D = (Graphics2D)graphics;
+
+            // capture the DPI that will be used for rasterizing the image
+            // if rasterizing is specified
+            float rasterDpi = dpi;
+            if (rasterDpi == RASTERIZE_DPI_AUTO)
+            {
+                rasterDpi = (float) graphics2D.getTransform().getScaleX() * 72.0f;
+                LOG.debug("auto raster dpi: " + rasterDpi);
+            }
+
+            PDPage page = pageTree.get(pageIndex);
+            PDRectangle cropBox = getRotatedCropBox(page);
+
+            // the imageable area is the area within the page margins
+            final double imageableWidth = pageFormat.getImageableWidth();
+            final double imageableHeight = pageFormat.getImageableHeight();
+
+            double scale = 1;
+            if (scaling != Scaling.ACTUAL_SIZE)
+            {
+                // scale to fit
+                double scaleX = imageableWidth / cropBox.getWidth();
+                double scaleY = imageableHeight / cropBox.getHeight();
+                scale = Math.min(scaleX, scaleY);
+
+                // only shrink to fit when enabled
+                if (scale > 1 && scaling == Scaling.SHRINK_TO_FIT)
+                {
+                    scale = 1;
+                }
+
+                // only stretch to fit when enabled
+                if (scale < 1 && scaling == Scaling.STRETCH_TO_FIT)
+                {
+                    scale = 1;
+                }
+            }
+
+            // set the graphics origin to the origin of the imageable area (i.e the margins)
+            graphics2D.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
+
+            // center on page
+            if (center)
+            {
+                double dx = (imageableWidth - cropBox.getWidth() * scale) / 2;
+                double dy = (imageableHeight - cropBox.getHeight() * scale) / 2;
+                if (dx >= 0 && dy >= 0)
+                {
+                    graphics2D.translate(dx, dy);
+                }
+                else
+                {
+                    // PDFBOX-3117 and https://lists.apache.org/thread/12s9tc93ofgmjfq1dpqfps9p725l0wwr
+                    LOG.warn("Centering disabled because of negative translation value (" +
+                            dx + "," + dy + ")");
+                }
+            }
+
+            // rasterize to bitmap (optional)
+            Graphics2D printerGraphics = null;
+            BufferedImage image = null;
+            if (dpi > 0 || dpi == RASTERIZE_DPI_AUTO)
+            {
+                if (LOG.isDebugEnabled())
+                {
+                    LOG.debug("dpi set to " + rasterDpi);
+                }
+                float dpiScale = rasterDpi / 72;
+                image = new BufferedImage((int)(imageableWidth * dpiScale / scale),
+                                          (int)(imageableHeight * dpiScale / scale),
+                                          BufferedImage.TYPE_INT_ARGB);
+
+                printerGraphics = graphics2D;
+                graphics2D = image.createGraphics();
+
+                // rescale
+                printerGraphics.scale(scale / dpiScale, scale / dpiScale);
+                scale = dpiScale;
+            }
+
+            // draw to graphics using PDFRender
+            AffineTransform transform = graphics2D.getTransform();
+            graphics2D.setBackground(Color.WHITE);
+            renderer.setSubsamplingAllowed(subsamplingAllowed);
+            renderer.setRenderingHints(renderingHints);
+            renderer.renderPageToGraphics(pageIndex, graphics2D, (float) scale, (float) scale, RenderDestination.PRINT);
+
+            // draw crop box
+            if (showPageBorder)
+            {
+                graphics2D.setTransform(transform);
+                graphics2D.setClip(0, 0, (int)imageableWidth, (int)imageableHeight);
+                graphics2D.scale(scale, scale);
+                graphics2D.setColor(Color.GRAY);
+                graphics2D.setStroke(new BasicStroke(0.5f));
+                graphics.drawRect(0, 0, (int)cropBox.getWidth(), (int)cropBox.getHeight());
+            }
+
+            // draw rasterized bitmap (optional)
+            if (printerGraphics != null)
+            {
+                printerGraphics.setBackground(Color.WHITE);
+                printerGraphics.clearRect(0, 0, image.getWidth(), image.getHeight());
+                printerGraphics.drawImage(image, 0, 0, null);
+                graphics2D.dispose();
+            }
+
+            return PAGE_EXISTS;
+        }
+        catch (IOException e)
+        {
+            throw new PrinterIOException(e);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.BasicStroke
+//   import java.awt.Color
+//   import java.awt.Graphics
+//   import java.awt.Graphics2D
+//   import java.awt.RenderingHints
+//   import java.awt.geom.AffineTransform
+//   import java.awt.image.BufferedImage
+//   import java.awt.print.PageFormat
+//   import java.awt.print.Printable
+//   import java.awt.print.PrinterException
+//   import java.awt.print.PrinterIOException
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.PDPageTree
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.rendering.PDFRenderer
+//   import org.apache.pdfbox.rendering.RenderDestination
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: PDPage
+    [Public Method] public PDPageAdditionalActions getActions()
+    [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+    [Public Method] public Iterator<PDStream> getContentStreams()
+    [Public Method] public InputStream getContents() throws IOException
+    [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+    [Public Method] public PDRectangle getCropBox()
+    [Public Method] public PDRectangle getMediaBox()
+    [Public Method] public PDResources getResources()
+    [Public Method] public int getRotation()
+    [Public Method] public List<PDThreadBead> getThreadBeads()
+    [Public Method] public List<PDViewportDictionary> getViewports()
+    [Public Method] public boolean hasContents()
+    [Public Method] public void removePageResourceFromCache()
+    [Public Method] public void setArtBox(PDRectangle artBox)
+    [Public Method] public void setBleedBox(PDRectangle bleedBox)
+    [Public Method] public void setCropBox(PDRectangle cropBox)
+    [Public Method] public void setMediaBox(PDRectangle mediaBox)
+    [Public Method] public void setResources(PDResources resources)
+    [Public Method] public void setTrimBox(PDRectangle trimBox)
+    [Public Method] public void setUserUnit(float userUnit)
+    [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PDFPrintable instance = new PDFPrintable(/* PDDocument */null);
+
+Parameter 3: int pageIndex
+  Strategy: primitive
+  Construction: int pageIndex = 0;
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

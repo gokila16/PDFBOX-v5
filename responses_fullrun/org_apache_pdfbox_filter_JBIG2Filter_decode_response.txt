@@ -1,0 +1,338 @@
+```java
+package org.apache.pdfbox.filter;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import java.awt.Graphics;
+import java.awt.image.BufferedImage;
+import java.awt.image.ColorModel;
+import java.awt.image.DataBuffer;
+import java.awt.image.DataBufferByte;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.SequenceInputStream;
+import java.net.URISyntaxException; // Planned import, though not directly used for file resources in this test
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.spi.IIORegistry;
+import javax.imageio.spi.ImageReaderSpi;
+import javax.imageio.stream.ImageInputStream;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+
+import java.util.Iterator;
+
+public class JBIG2Filter_decode_Test {
+
+    private JBIG2Filter filter;
+    private static DummyJBIG2ImageReaderSpi dummySpi;
+    private static DummyJBIG2ImageReader currentDummyReader;
+
+    // --- Helper classes for ImageIO simulation ---
+
+    /**
+     * Base abstract dummy ImageReader to control behavior for testing.
+     */
+    static abstract class DummyJBIG2ImageReader extends ImageReader {
+        protected boolean disposed = false;
+        protected BufferedImage imageToReturn;
+        protected IOException exceptionToThrowOnRead;
+        protected boolean readCalled = false;
+
+        protected DummyJBIG2ImageReader(ImageReaderSpi originatingProvider) {
+            super(originatingProvider);
+        }
+
+        @Override
+        public int getNumImages(boolean allowSearch) throws IOException {
+            return 1;
+        }
+
+        @Override
+        public BufferedImage read(int imageIndex, ImageReadParam param) throws IOException {
+            readCalled = true;
+            if (exceptionToThrowOnRead != null) {
+                throw exceptionToThrowOnRead;
+            }
+            if (imageToReturn == null) {
+                // Default image: 1x1 1-bit binary image
+                imageToReturn = new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_BINARY);
+            }
+            return imageToReturn;
+        }
+
+        @Override
+        public void dispose() {
+            disposed = true;
+            super.dispose();
+        }
+
+        public boolean isDisposed() {
+            return disposed;
+        }
+
+        public boolean isReadCalled() {
+            return readCalled;
+        }
+
+        public void setImageToReturn(BufferedImage imageToReturn) {
+            this.imageToReturn = imageToReturn;
+        }
+
+        public void setExceptionToThrowOnRead(IOException exceptionToThrowOnRead) {
+            this.exceptionToThrowOnRead = exceptionToThrowOnRead;
+        }
+    }
+
+    /**
+     * Dummy ImageReader whose class name does NOT contain "levigo".
+     * Used to test the "logLevigoDonated() is skipped" path (Branch 1).
+     */
+    static class NonLevigoDummyJBIG2ImageReader extends DummyJBIG2ImageReader {
+        public NonLevigoDummyJBIG2ImageReader(ImageReaderSpi originatingProvider) {
+            super(originatingProvider);
+        }
+    }
+
+    /**
+     * Dummy ImageReader whose class name DOES contain "levigo".
+     * Used to test the "logLevigoDonated() is called" path (Branch 1).
+     * The class name itself must contain "levigo" for `getClass().getName().contains("levigo")` to be true.
+     */
+    static class LevigoDummyJBIG2ImageReader extends DummyJBIG2ImageReader {
+        public LevigoDummyJBIG2ImageReader(ImageReaderSpi originatingProvider) {
+            super(originatingProvider);
+        }
+    }
+
+    /**
+     * Dummy ImageReaderSpi to register with ImageIO, allowing control over which ImageReader is returned
+     * and whether input can be decoded.
+     */
+    static class DummyJBIG2ImageReaderSpi extends ImageReaderSpi {
+        private boolean canDecode = true; // Controls canDecodeInput behavior
+
+        public DummyJBIG2ImageReaderSpi() {
+            super("Apache PDFBox", "1.0", new String[]{"JBIG2"}, new String[]{"jbig2"},
+                  new String[]{"image/jbig2"}, "org.apache.pdfbox.filter.JBIG2Filter_decode_Test$NonLevigoDummyJBIG2ImageReader", // Default reader class name
+                  new Class[]{ImageInputStream.class}, null, null, null, null, null, true, null, null, null, null);
+        }
+
+        @Override
+        public boolean canDecodeInput(Object source) throws IOException {
+            // For simplicity, always claim to decode if it's an ImageInputStream and canDecode is true.
+            return canDecode && source instanceof ImageInputStream;
+        }
+
+        @Override
+        public ImageReader createReaderInstance(Object extension) throws IOException {
+            // Return the currently configured dummy reader instance.
+            // This allows tests to set a specific reader (e.g., LevigoDummyJBIG2ImageReader).
+            if (currentDummyReader == null) {
+                currentDummyReader = new NonLevigoDummyJBIG2ImageReader(this);
+            }
+            return currentDummyReader;
+        }
+
+        public void setCanDecode(boolean canDecode) {
+            this.canDecode = canDecode;
+        }
+    }
+
+    // --- Setup and Teardown ---
+
+    @BeforeEach
+    void setUp() {
+        filter = new JBIG2Filter();
+
+        // Deregister any existing JBIG2 readers to ensure our dummy is used.
+        // This is crucial to prevent real ImageIO plugins from interfering.
+        IIORegistry registry = IIORegistry.getDefaultInstance();
+        Iterator<ImageReaderSpi> serviceProviders = registry.getServiceProviders(ImageReaderSpi.class, true);
+        while (serviceProviders.hasNext()) {
+            ImageReaderSpi spi = serviceProviders.next();
+            if (spi.getFormatNames() != null) {
+                for (String formatName : spi.getFormatNames()) {
+                    if ("JBIG2".equalsIgnoreCase(formatName)) {
+                        registry.deregisterServiceProvider(spi);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Register our dummy SPI
+        dummySpi = new DummyJBIG2ImageReaderSpi();
+        registry.registerServiceProvider(dummySpi);
+
+        // Reset dummy reader and SPI state for each test
+        currentDummyReader = new NonLevigoDummyJBIG2ImageReader(dummySpi);
+        dummySpi.setCanDecode(true);
+    }
+
+    // --- Test Methods ---
+
+    /**
+     * Tests the happy path where no special conditions are met, and the image is decoded directly.
+     * Covers:
+     * - Branch 1: `logLevigoDonated()` is skipped (using `NonLevigoDummyJBIG2ImageReader`).
+     * - Branch 2: `params == null` -> `source` remains `encoded`.
+     * - Branch 3: `globals == null` (implicitly, as `params` is null) -> `source` remains `encoded`.
+     * - Branch 4: `try` block executes successfully (`ImageIO.createImageInputStream` succeeds).
+     * - Branch 5: `reader.read` executes successfully (dummy reader returns default image).
+     * - Branch 6: `image.getColorModel().getPixelSize() == bits` (default image is 1-bit, `bits=1`) -> skip conversion.
+     * - Branch 7: `bits == 1` -> `LOG.warn` is skipped.
+     * - Branch 8: `dBuf.getDataType() == DataBuffer.TYPE_BYTE` (default image is `TYPE_BYTE_BINARY`).
+     * - Branch 9: `reader.dispose()` is called.
+     */
+    @Test
+    void testDecodeHappyPath() throws IOException {
+        InputStream encoded = new ByteArrayInputStream(new byte[]{0x01, 0x02, 0x03}); // Dummy JBIG2 data
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = null; // Branch 2: params == null
+        int index = 0;
+        DecodeOptions options = new DecodeOptions();
+        options.setBitsPerComponent(1); // Match default image pixel size
+
+        // Configure dummy reader for happy path: 1x1 1-bit image, TYPE_BYTE_BINARY
+        BufferedImage defaultImage = new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_BINARY);
+        currentDummyReader.setImageToReturn(defaultImage);
+        currentDummyReader.setExceptionToThrowOnRead(null);
+
+        DecodeResult result = filter.decode(encoded, decoded, parameters, index, options);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(decoded.size() > 0, "Decoded output stream should not be empty");
+        Assertions.assertTrue(currentDummyReader.isDisposed(), "ImageReader.dispose() should be called"); // Branch 9
+        Assertions.assertTrue(currentDummyReader.isReadCalled(), "ImageReader.read() should be called"); // Branch 5 success
+    }
+
+    /**
+     * Tests the scenario where global data is provided in the parameters dictionary.
+     * Covers:
+     * - Branch 2: `params != null` -> `COSStream globals = params.getCOSStream(COSName.JBIG2_GLOBALS);`
+     * - Branch 3: `globals != null` -> `source = new SequenceInputStream(globals.createInputStream(), encoded);`
+     */
+    @Test
+    void testDecodeWithGlobals() throws IOException {
+        InputStream encoded = new ByteArrayInputStream(new byte[]{0x01, 0x02, 0x03}); // Dummy JBIG2 data
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary(); // Branch 2: params != null
+        int index = 0;
+        DecodeOptions options = new DecodeOptions();
+        options.setBitsPerComponent(1);
+
+        // Create a dummy COSStream for globals
+        COSStream globalsStream = new COSStream();
+        // Write some dummy data to the COSStream
+        try (OutputStream os = globalsStream.createOutputStream()) {
+            os.write(new byte[]{0x04, 0x05, 0x06}); // Dummy global data
+        }
+        globalsStream.setItem(COSName.LENGTH, COSName.getPDFName(3)); // Set length for completeness
+
+        parameters.setItem(COSName.JBIG2_GLOBALS, globalsStream); // Branch 3: globals != null
+
+        // Configure dummy reader for happy path
+        BufferedImage defaultImage = new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_BINARY);
+        currentDummyReader.setImageToReturn(defaultImage);
+
+        DecodeResult result = filter.decode(encoded, decoded, parameters, index, options);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(decoded.size() > 0, "Decoded output stream should not be empty");
+        Assertions.assertTrue(currentDummyReader.isDisposed(), "ImageReader.dispose() should be called");
+        Assertions.assertTrue(currentDummyReader.isReadCalled(), "ImageReader.read() should be called");
+        // Verifying SequenceInputStream formation is implicit if decode succeeds.
+    }
+
+    /**
+     * Tests the scenario where parameters are provided, but no JBIG2_GLOBALS stream is present.
+     * Covers:
+     * - Branch 2: `params != null` -> `COSStream globals = params.getCOSStream(COSName.JBIG2_GLOBALS);`
+     * - Branch 3: `globals == null` -> `source` remains `encoded`.
+     */
+    @Test
+    void testDecodeWithParamsButNoGlobals() throws IOException {
+        InputStream encoded = new ByteArrayInputStream(new byte[]{0x01, 0x02, 0x03}); // Dummy JBIG2 data
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary(); // Branch 2: params != null
+        int index = 0;
+        DecodeOptions options = new DecodeOptions();
+        options.setBitsPerComponent(1);
+
+        // No JBIG2_GLOBALS item in parameters -> Branch 3: globals == null
+
+        // Configure dummy reader for happy path
+        BufferedImage defaultImage = new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_BINARY);
+        currentDummyReader.setImageToReturn(defaultImage);
+
+        DecodeResult result = filter.decode(encoded, decoded, parameters, index, options);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(decoded.size() > 0, "Decoded output stream should not be empty");
+        Assertions.assertTrue(currentDummyReader.isDisposed(), "ImageReader.dispose() should be called");
+        Assertions.assertTrue(currentDummyReader.isReadCalled(), "ImageReader.read() should be called");
+    }
+
+    /**
+     * Tests the scenario where `reader.read()` throws an `IOException`.
+     * Covers:
+     * - Branch 5: `reader.read` throws an `Exception`.
+     * - Branch 9: `reader.dispose()` is called (even on exception).
+     */
+    @Test
+    void testDecodeReaderReadThrowsException() {
+        InputStream encoded = new ByteArrayInputStream(new byte[]{0x01, 0x02, 0x03});
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = null;
+        int index = 0;
+        DecodeOptions options = new DecodeOptions();
+        options.setBitsPerComponent(1);
+
+        // Configure dummy reader to throw an exception on read
+        currentDummyReader.setExceptionToThrowOnRead(new IOException("Simulated read error"));
+
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> {
+            filter.decode(encoded, decoded, parameters, index, options);
+        });
+
+        Assertions.assertTrue(thrown.getMessage().contains("Simulated read error"), "Expected specific exception message");
+        Assertions.assertTrue(currentDummyReader.isDisposed(), "ImageReader.dispose() should be called even after read error"); // Branch 9
+        Assertions.assertTrue(currentDummyReader.isReadCalled(), "ImageReader.read() should have been attempted"); // Branch 5 attempted
+    }
+
+    /**
+     * Tests the scenario where image conversion is needed because `pixelSize != bits`.
+     * Also covers the `LOG.warn` condition when `bits != 1` during conversion.
+     * Covers:
+     * - Branch 6: `image.getColorModel().getPixelSize() != bits` -> enter block for image conversion.
+     * - Branch 7: `bits != 1` -> `LOG.warn` is called (implicitly, as direct log assertion is not possible).
+     */
+    @Test
+    void testDecodeImageConversionNeededAndWarn() throws IOException {
+        InputStream encoded = new ByteArrayInputStream(new byte[]{0x01, 0x02, 0x03});
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = null;
+        int index = 0;
+        DecodeOptions options = new DecodeOptions();
+
+        // Configure dummy reader to return a 1-bit image (pixelSize = 1)
+        BufferedImage oneBitImage = new BufferedImage(10, 10, BufferedImage.TYPE_BYTE_BINARY);
+        currentDummyReader.setImageToReturn(oneBitImage);
+
+        // Set bits to 8 (different from 1-bit image's pixelSize=1)
+        // This will trigger Branch 6 (conversion) and Branch 7 (warn because bits != 1)
+        options.setBitsPerComponent(8);
+
+        DecodeResult result = filter.decode(encoded, decoded, parameters, index, options);
+
+        Assertions.assertNotNull(result);
+        

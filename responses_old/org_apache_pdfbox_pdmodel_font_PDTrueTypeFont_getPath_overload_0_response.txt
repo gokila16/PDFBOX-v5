@@ -1,0 +1,93 @@
+Here is a JUnit 5 test class named `PDTrueTypeFont_getPath_Test` that tests the `getPath(int code)` method. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.geom.GeneralPath;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class PDTrueTypeFont_getPath_Test {
+
+    private PDTrueTypeFont pdTrueTypeFont;
+    private GlyphTable mockGlyphTable;
+    private GlyphData mockGlyphData;
+
+    @BeforeEach
+    void setUp() {
+        pdTrueTypeFont = Mockito.mock(PDTrueTypeFont.class);
+        mockGlyphTable = Mockito.mock(GlyphTable.class);
+        mockGlyphData = Mockito.mock(GlyphData.class);
+    }
+
+    @Test
+    void testGetPathReturnsCorrectPathForValidGlyph() throws IOException {
+        int code = 65; // Assuming 'A' character
+        int gid = 1; // Example GID for 'A'
+        
+        // Mocking behavior
+        Mockito.when(pdTrueTypeFont.codeToGID(code)).thenReturn(gid);
+        Mockito.when(pdTrueTypeFont.ttf.getGlyph()).thenReturn(mockGlyphTable);
+        Mockito.when(mockGlyphTable.getGlyph(gid)).thenReturn(mockGlyphData);
+        
+        GeneralPath expectedPath = new GeneralPath();
+        // Assuming the mockGlyphData returns a specific path
+        Mockito.when(mockGlyphData.getPath()).thenReturn(expectedPath);
+        
+        GeneralPath actualPath = pdTrueTypeFont.getPath(code);
+        
+        // Assert that the returned path is the same as the expected path
+        assertEquals(expectedPath, actualPath, "The returned path should match the expected path for the given code.");
+    }
+
+    @Test
+    void testGetPathReturnsEmptyPathForMissingGlyph() throws IOException {
+        int code = 66; // Assuming 'B' character
+        int gid = 2; // Example GID for 'B'
+        
+        // Mocking behavior
+        Mockito.when(pdTrueTypeFont.codeToGID(code)).thenReturn(gid);
+        Mockito.when(pdTrueTypeFont.ttf.getGlyph()).thenReturn(mockGlyphTable);
+        Mockito.when(mockGlyphTable.getGlyph(gid)).thenReturn(null); // No glyph data
+        
+        GeneralPath actualPath = pdTrueTypeFont.getPath(code);
+        
+        // Assert that the returned path is an empty path
+        assertEquals(new GeneralPath(), actualPath, "The returned path should be empty for a missing glyph.");
+    }
+
+    @Test
+    void testGetPathThrowsIOExceptionForMissingGlyphTable() {
+        int code = 67; // Assuming 'C' character
+        int gid = 3; // Example GID for 'C'
+        
+        // Mocking behavior
+        Mockito.when(pdTrueTypeFont.codeToGID(code)).thenReturn(gid);
+        Mockito.when(pdTrueTypeFont.ttf.getGlyph()).thenReturn(null); // No glyph table
+        
+        // Assert that an IOException is thrown
+        IOException exception = assertThrows(IOException.class, () -> {
+            pdTrueTypeFont.getPath(code);
+        });
+        
+        assertEquals("glyf table is missing in font " + pdTrueTypeFont.getName() + ", please report this file", exception.getMessage());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDTrueTypeFont` and mocks its dependencies.
+2. **Test Cases**:
+   - **testGetPathReturnsCorrectPathForValidGlyph**: Tests that the method returns the correct `GeneralPath` for a valid glyph.
+   - **testGetPathReturnsEmptyPathForMissingGlyph**: Tests that the method returns an empty `GeneralPath` when the glyph is missing.
+   - **testGetPathThrowsIOExceptionForMissingGlyphTable**: Tests that the method throws an `IOException` when the glyph table is missing.
+
+### Note:
+- The actual implementation of `PDTrueTypeFont`, `GlyphTable`, and `GlyphData` should be available in your project for this test to compile and run successfully.
+- The test uses Mockito to mock dependencies and simulate different scenarios. Make sure to include Mockito in your project dependencies.

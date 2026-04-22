@@ -1,0 +1,163 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `obj instanceof COSString` → `objects.contains(obj)` check | `obj instanceof COSStream` check
+Branch 1.1: `objects.contains(obj)` (true, within `COSString` block) → `return` | `objects.add(obj)` and `decryptString`
+Branch 2: `obj instanceof COSStream` (true, after `COSString` check fails) → `objects.contains(obj)` check | `obj instanceof COSDictionary` check
+Branch 2.1: `objects.contains(obj)` (true, within `COSStream` block) → `return` | `objects.add(obj)` and `decryptStream`
+Branch 3: `obj instanceof COSDictionary` (true, after `COSString` and `COSStream` checks fail) → `decryptDictionary` | `obj instanceof COSArray` check
+Branch 4: `obj instanceof COSArray` (true, after `COSString`, `COSStream`, and `COSDictionary` checks fail) → `decryptArray` | implicit else
+Branch 5: Implicit else (no `if/else if` condition met) → method completes without action
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSStream
+- org.apache.pdfbox.cos.COSString
+- org.apache.pdfbox.pdmodel.encryption.SecurityHandler
+- org.apache.pdfbox.pdmodel.encryption.PublicKeySecurityHandler
+- java.io.IOException
+
+TEST METHODS:
+1. decryptsCOSStringFirstTime
+   Scenario: Verifies that when a COSString is decrypted for the first time, it is processed and added to the internal cache.
+   Covers branches: Branch 1, Branch 1.1
+   Setup:
+     SecurityHandler instance = new PublicKeySecurityHandler();
+     COSString obj = COSString.parseHex("00");
+     long objNum = 0L;
+     long genNum = 0L;
+   Method calls:
+     instance.decrypt(obj, objNum, genNum);
+   Assertions:
+     // No exception is thrown, indicating successful dispatch to decryptString and internal caching.
+
+2. decryptsCOSStringSecondTimeSameInstance
+   Scenario: Verifies that when the same COSString instance is decrypted a second time, the method returns early due to caching.
+   Covers branches: Branch 1, Branch 1.1
+   Setup:
+     SecurityHandler instance = new PublicKeySecurityHandler();
+     COSString obj = COSString.parseHex("00");
+     long objNum = 0L;
+     long genNum = 0L;
+   Method calls:
+     instance.decrypt(obj, objNum, genNum); // First call to populate cache
+     instance.decrypt(obj, objNum, genNum); // Second call to hit cache and return early
+   Assertions:
+     // No exception is thrown, indicating successful early return due to cache hit.
+
+3. decryptsCOSStreamFirstTime
+   Scenario: Verifies that when a COSStream is decrypted for the first time, it is processed and added to the internal cache.
+   Covers branches: Branch 1, Branch 2, Branch 2.1
+   Setup:
+     SecurityHandler instance = new PublicKeySecurityHandler();
+     COSStream obj = new COSStream();
+     long objNum = 0L;
+     long genNum = 0L;
+   Method calls:
+     instance.decrypt(obj, objNum, genNum);
+   Assertions:
+     // No exception is thrown, indicating successful dispatch to decryptStream and internal caching.
+
+4. decryptsCOSStreamSecondTimeSameInstance
+   Scenario: Verifies that when the same COSStream instance is decrypted a second time, the method returns early due to caching.
+   Covers branches: Branch 1, Branch 2, Branch 2.1
+   Setup:
+     SecurityHandler instance = new PublicKeySecurityHandler();
+     COSStream obj = new COSStream();
+     long objNum = 0L;
+     long genNum = 0L;
+   Method calls:
+     instance.decrypt(obj, objNum, genNum); // First call to populate cache
+     instance.decrypt(obj, objNum, genNum); // Second call to hit cache and return early
+   Assertions:
+     // No exception is thrown, indicating successful early return due to cache hit.
+
+5. decryptsCOSDictionary
+   Scenario: Verifies that a COSDictionary object is correctly dispatched for decryption.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     SecurityHandler instance = new PublicKeySecurityHandler();
+     COSDictionary obj = new COSDictionary();
+     long objNum = 0L;
+     long genNum = 0L;
+   Method calls:
+     instance.decrypt(obj, objNum, genNum);
+   Assertions:
+     // No exception is thrown, indicating successful dispatch to decryptDictionary.
+
+6. decryptsCOSArray
+   Scenario: Verifies that a COSArray object is correctly dispatched for decryption.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup:
+     SecurityHandler instance = new PublicKeySecurityHandler();
+     COSArray obj = new COSArray();
+     long objNum = 0L;
+     long genNum = 0L;
+   Method calls:
+     instance.decrypt(obj, objNum, genNum);
+   Assertions:
+     // No exception is thrown, indicating successful dispatch to decryptArray.
+
+7. decryptsUnsupportedCOSBaseType
+   Scenario: Verifies that the method gracefully handles a COSBase subclass that is not explicitly supported, resulting in no action.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5
+   Setup:
+     SecurityHandler instance = new PublicKeySecurityHandler();
+     COSName obj = COSName.getPDFName("Test"); // COSName is a COSBase subclass not handled by if/else if
+     long objNum = 0L;
+     long genNum = 0L;
+   Method calls:
+     instance.decrypt(obj, objNum, genNum);
+   Assertions:
+     // No exception is thrown, indicating that the method completes without error for unhandled types.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test decryptsCOSStringFirstTime, decryptsCOSStringSecondTimeSameInstance, decryptsCOSStreamFirstTime, decryptsCOSStreamSecondTimeSameInstance, decryptsCOSDictionary, decryptsCOSArray, decryptsUnsupportedCOSBaseType
+- Branch 1.1: covered by test decryptsCOSStringFirstTime, decryptsCOSStringSecondTimeSameInstance
+- Branch 2: covered by test decryptsCOSStreamFirstTime, decryptsCOSStreamSecondTimeSameInstance, decryptsCOSDictionary, decryptsCOSArray, decryptsUnsupportedCOSBaseType
+- Branch 2.1: covered by test decryptsCOSStreamFirstTime, decryptsCOSStreamSecondTimeSameInstance
+- Branch 3: covered by test decryptsCOSDictionary, decryptsCOSArray, decryptsUnsupportedCOSBaseType
+- Branch 4: covered by test decryptsCOSArray, decryptsUnsupportedCOSBaseType
+- Branch 5: covered by test decryptsUnsupportedCOSBaseType
+
+=== METHOD UNDER TEST ===
+Signature: public void decrypt(COSBase obj, long objNum, long genNum) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: SecurityHandler_decrypt_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `SecurityHandler_decrypt_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `SecurityHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `SecurityHandler` (e.g. `SecurityHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

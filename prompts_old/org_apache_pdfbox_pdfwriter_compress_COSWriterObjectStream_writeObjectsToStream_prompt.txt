@@ -1,0 +1,74 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: COSWriterObjectStream_writeObjectsToStream_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdfwriter.compress
+
+// Method Signature:
+public COSStream writeObjectsToStream(COSStream stream) throws IOException
+
+// Method Implementation:
+{
+        int objectCount = preparedKeys.size();
+        stream.setItem(COSName.TYPE, COSName.OBJ_STM);
+        stream.setInt(COSName.N, objectCount);
+        // Prepare the compressible objects for writing.
+        List<Long> objectNumbers = new ArrayList<>(objectCount);
+        List<byte[]> objectsBuffer = new ArrayList<>(objectCount);
+        for (int i = 0; i < objectCount; i++)
+        {
+            try (ByteArrayOutputStream partialOutput = new ByteArrayOutputStream())
+            {
+                objectNumbers.add(preparedKeys.get(i).getNumber());
+                COSBase base = preparedObjects.get(i);
+                writeObject(partialOutput, base, true);
+                objectsBuffer.add(partialOutput.toByteArray());
+            }
+        }
+
+        // Deduce the object stream byte offset map.
+        byte[] offsetsMapBuffer;
+        long nextObjectOffset = 0;
+        try (ByteArrayOutputStream partialOutput = new ByteArrayOutputStream())
+        {
+            for (int i = 0; i < objectNumbers.size(); i++)
+            {
+                partialOutput.write(
+                        String.valueOf(objectNumbers.get(i)).getBytes(StandardCharsets.ISO_8859_1));
+                partialOutput.write(COSWriter.SPACE);
+                partialOutput.write(
+                        String.valueOf(nextObjectOffset).getBytes(StandardCharsets.ISO_8859_1));
+                partialOutput.write(COSWriter.SPACE);
+                nextObjectOffset += objectsBuffer.get(i).length;
+            }
+            offsetsMapBuffer = partialOutput.toByteArray();
+        }
+
+        // Write Flate compressed object stream data.
+        try (OutputStream output = stream.createOutputStream(COSName.FLATE_DECODE))
+        {
+            output.write(offsetsMapBuffer);
+            stream.setInt(COSName.FIRST, offsetsMapBuffer.length);
+            for (byte[] rawObject : objectsBuffer)
+            {
+                output.write(rawObject);
+            }
+        }
+        return stream;
+    }
+
+// Documentation Comment:
+/**
+     * Writes all prepared {@link COSObject}s to the given {@link COSStream}.
+     *
+     * @param stream The stream for the compressed objects.
+     * @return The given {@link COSStream} of this object stream.
+     * @throws IOException Shall be thrown, if writing the object stream failed.
+     */
+
+Now generate the JUnit 5 test:

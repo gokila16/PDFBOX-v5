@@ -1,0 +1,111 @@
+Here is a JUnit 5 test class named `BeginMarkedContentSequenceWithProperties_process_Test` that tests the `process` method of the specified class. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.contentstream.operator.markedcontent;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.pdmodel.PDPropertyList;
+import org.apache.pdfbox.pdmodel.common.COSDictionary;
+import org.apache.pdfbox.pdmodel.common.COSName;
+import org.apache.pdfbox.pdmodel.common.COSBase;
+import org.apache.pdfbox.pdmodel.common.PDFStreamEngine;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class BeginMarkedContentSequenceWithProperties_process_Test {
+
+    private BeginMarkedContentSequenceWithProperties operator;
+    private PDFStreamEngine mockContext;
+
+    @BeforeEach
+    void setUp() {
+        operator = new BeginMarkedContentSequenceWithProperties();
+        mockContext = Mockito.mock(PDFStreamEngine.class);
+        operator.setContext(mockContext); // Assuming there's a method to set context
+    }
+
+    @Test
+    void testProcess_WithValidCOSNameAndCOSDictionary_ShouldBeginMarkedContentSequence() throws IOException {
+        // Arrange
+        COSName tag = COSName.getPDFName("TagName");
+        COSDictionary properties = new COSDictionary();
+        properties.setItem(COSName.getPDFName("Key"), COSName.getPDFName("Value"));
+        List<COSBase> operands = Arrays.asList(tag, properties);
+        when(mockContext.getResources()).thenReturn(mockResourcesWithProperties());
+
+        // Act
+        operator.process(new Operator("BeginMarkedContent"), operands);
+
+        // Assert
+        verify(mockContext).beginMarkedContentSequence(tag, properties);
+    }
+
+    @Test
+    void testProcess_WithValidCOSNameAndCOSName_ShouldBeginMarkedContentSequence() throws IOException {
+        // Arrange
+        COSName tag = COSName.getPDFName("TagName");
+        COSName propName = COSName.getPDFName("PropertyName");
+        List<COSBase> operands = Arrays.asList(tag, propName);
+        PDPropertyList mockPropertyList = mock(PDPropertyList.class);
+        COSDictionary properties = new COSDictionary();
+        properties.setItem(COSName.getPDFName("Key"), COSName.getPDFName("Value"));
+        when(mockContext.getResources().getProperties(propName)).thenReturn(mockPropertyList);
+        when(mockPropertyList.getCOSObject()).thenReturn(properties);
+
+        // Act
+        operator.process(new Operator("BeginMarkedContent"), operands);
+
+        // Assert
+        verify(mockContext).beginMarkedContentSequence(tag, properties);
+    }
+
+    @Test
+    void testProcess_WithInsufficientOperands_ShouldThrowMissingOperandException() {
+        // Arrange
+        List<COSBase> operands = Arrays.asList(COSName.getPDFName("TagName"));
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            operator.process(new Operator("BeginMarkedContent"), operands);
+        });
+    }
+
+    @Test
+    void testProcess_WithInvalidFirstOperand_ShouldNotBeginMarkedContentSequence() throws IOException {
+        // Arrange
+        List<COSBase> operands = Arrays.asList(new COSDictionary(), COSName.getPDFName("PropertyName"));
+
+        // Act
+        operator.process(new Operator("BeginMarkedContent"), operands);
+
+        // Assert
+        verify(mockContext, never()).beginMarkedContentSequence(any(), any());
+    }
+
+    private Resources mockResourcesWithProperties() {
+        // Mock implementation of Resources to return a mock property list
+        Resources mockResources = mock(Resources.class);
+        when(mockResources.getProperties(any(COSName.class))).thenReturn(null);
+        return mockResources;
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the test class and mocks the `PDFStreamEngine` context.
+2. **Test Cases**:
+   - **Valid COSName and COSDictionary**: Verifies that the `beginMarkedContentSequence` method is called with the correct parameters.
+   - **Valid COSName and COSName**: Similar to the first test but checks the behavior when the second operand is a `COSName`.
+   - **Insufficient Operands**: Ensures that a `MissingOperandException` is thrown when there are not enough operands.
+   - **Invalid First Operand**: Confirms that no method is called on the context when the first operand is not a `COSName`.
+3. **Mocking**: Uses Mockito to create mock objects and define their behavior, allowing for isolated testing of the `process` method.
+
+Make sure to include the necessary dependencies for JUnit 5 and Mockito in your project to run this test successfully.

@@ -1,0 +1,285 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `try (InputStream iis = pdImage.createInputStream())` → normal execution of try block | `catch (IOException e)` block executes
+Branch 2: `catch (IOException e)` → IOException is caught and rethrown | normal execution of try block
+Branch 3: `decode[0] < decode[1]` → `value` is 1 (condition true) | `value` is 0 (condition false)
+Branch 4: `decode[0] < decode[1]` → `value` is 0 (condition false) | `value` is 1 (condition true)
+Branch 5: `if (width % 8 > 0)` → `rowLen++` executes (condition true) | `rowLen++` does not execute (condition false)
+Branch 6: `if (width % 8 > 0)` → `rowLen++` does not execute (condition false) | `rowLen++` executes (condition true)
+Branch 7: `for (int y = 0; y < height; y++)` → loop body executes (height > 0) | loop body does not execute (height <= 0)
+Branch 8: `for (int y = 0; y < height; y++)` → loop body does not execute (height <= 0) | loop body executes (height > 0)
+Branch 9: `for (int r = 0; r < rowLen && r < readLen; r++)` → loop body executes (rowLen > 0 and readLen > 0) | loop body does not execute (rowLen <= 0 or readLen <= 0)
+Branch 10: `for (int r = 0; r < rowLen && r < readLen; r++)` → loop body does not execute (rowLen <= 0 or readLen <= 0) | loop body executes (rowLen > 0 and readLen > 0)
+Branch 11: `for (int i = 0; i < 8; i++)` → loop body executes (at least one bit processed) | loop body does not execute (e.g., x == width immediately)
+Branch 12: `for (int i = 0; i < 8; i++)` → loop body does not execute (e.g., x == width immediately) | loop body executes (at least one bit processed)
+Branch 13: `if (bit == value)` → `raster.setPixel` called (condition true) | `raster.setPixel` not called (condition false)
+Branch 14: `if (bit == value)` → `raster.setPixel` not called (condition false) | `raster.setPixel` called (condition true)
+Branch 15: `if (x == width)` → `break` from inner loop (condition true) | continue inner loop (condition false)
+Branch 16: `if (x == width)` → continue inner loop (condition false) | `break` from inner loop (condition true)
+Branch 17: `if (readLen != rowLen)` → `LOG.warn` and `break` from outer loop (condition true) | continue outer loop (condition false)
+Branch 18: `if (readLen != rowLen)` → continue outer loop (condition false) | `LOG.warn` and `break` from outer loop (condition true)
+
+PLANNED IMPORTS:
+- import java.awt.Color
+- import java.awt.Paint
+- import java.awt.image.BufferedImage
+- import java.io.IOException
+- import java.io.InputStream
+- import java.io.ByteArrayInputStream
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- org.apache.pdfbox.io.IOUtils
+- org.apache.pdfbox.pdmodel.graphics.image.PDImage
+
+TEST METHODS:
+Note: The `PDImage` parameter construction is marked as TODO in the prompt. To fulfill the requirement of covering all branches, a conceptual `PDImage` instance is described for each test, assuming its methods (`getWidth`, `getHeight`, `createInputStream`, and the implicit behavior for `getDecodeArray`) can be configured to return specific values. This is a necessary deviation from the "do not invent construction code" rule to enable branch coverage planning.
+
+1. basicStencilAllTransparent
+   Scenario: Verifies that an image with all mask bits matching the 'value' (transparent) results in a fully transparent masked image.
+   Covers branches: Branch 1, Branch 3, Branch 6, Branch 7, Branch 9, Branch 11, Branch 13, Branch 16, Branch 18
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 8
+     // pdImage.getHeight() returns 1
+     // pdImage.createInputStream() returns a ByteArrayInputStream containing { (byte) 0xFF } (all bits are 1)
+     // getDecodeArray(pdImage) conceptually returns {0f, 1f} (making 'value' = 1)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(8, resultImage.getWidth());
+     Assertions.assertEquals(1, resultImage.getHeight());
+     // Verify all pixels are transparent (ARGB: 0x00000000)
+     for (int x = 0; x < resultImage.getWidth(); x++) {
+       for (int y = 0; y < resultImage.getHeight(); y++) {
+         Assertions.assertEquals(0x00000000, resultImage.getRGB(x, y));
+       }
+     }
+
+2. basicStencilAllOpaque
+   Scenario: Verifies that an image with all mask bits not matching the 'value' (opaque) results in a fully opaque masked image.
+   Covers branches: Branch 1, Branch 3, Branch 6, Branch 7, Branch 9, Branch 11, Branch 14, Branch 16, Branch 18
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 8
+     // pdImage.getHeight() returns 1
+     // pdImage.createInputStream() returns a ByteArrayInputStream containing { (byte) 0x00 } (all bits are 0)
+     // getDecodeArray(pdImage) conceptually returns {0f, 1f} (making 'value' = 1)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(8, resultImage.getWidth());
+     Assertions.assertEquals(1, resultImage.getHeight());
+     // Verify all pixels are opaque black (ARGB: 0xFF000000)
+     for (int x = 0; x < resultImage.getWidth(); x++) {
+       for (int y = 0; y < resultImage.getHeight(); y++) {
+         Assertions.assertEquals(0xFF000000, resultImage.getRGB(x, y));
+       }
+     }
+
+3. inverseStencilAllTransparent
+   Scenario: Verifies that an inverse stencil image with all mask bits matching the 'value' (transparent) results in a fully transparent masked image.
+   Covers branches: Branch 1, Branch 4, Branch 6, Branch 7, Branch 9, Branch 11, Branch 13, Branch 16, Branch 18
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 8
+     // pdImage.getHeight() returns 1
+     // pdImage.createInputStream() returns a ByteArrayInputStream containing { (byte) 0x00 } (all bits are 0)
+     // getDecodeArray(pdImage) conceptually returns {1f, 0f} (making 'value' = 0)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(8, resultImage.getWidth());
+     Assertions.assertEquals(1, resultImage.getHeight());
+     // Verify all pixels are transparent (ARGB: 0x00000000)
+     for (int x = 0; x < resultImage.getWidth(); x++) {
+       for (int y = 0; y < resultImage.getHeight(); y++) {
+         Assertions.assertEquals(0x00000000, resultImage.getRGB(x, y));
+       }
+     }
+
+4. inverseStencilAllOpaque
+   Scenario: Verifies that an inverse stencil image with all mask bits not matching the 'value' (opaque) results in a fully opaque masked image.
+   Covers branches: Branch 1, Branch 4, Branch 6, Branch 7, Branch 9, Branch 11, Branch 14, Branch 16, Branch 18
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 8
+     // pdImage.getHeight() returns 1
+     // pdImage.createInputStream() returns a ByteArrayInputStream containing { (byte) 0xFF } (all bits are 1)
+     // getDecodeArray(pdImage) conceptually returns {1f, 0f} (making 'value' = 0)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(8, resultImage.getWidth());
+     Assertions.assertEquals(1, resultImage.getHeight());
+     // Verify all pixels are opaque black (ARGB: 0xFF000000)
+     for (int x = 0; x < resultImage.getWidth(); x++) {
+       for (int y = 0; y < resultImage.getHeight(); y++) {
+         Assertions.assertEquals(0xFF000000, resultImage.getRGB(x, y));
+       }
+     }
+
+5. stencilImageWidthNotMultipleOf8
+   Scenario: Tests an image where the width is not a multiple of 8, ensuring `rowLen` calculation and inner loop `x == width` break work correctly.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 7, Branch 9, Branch 11, Branch 14, Branch 15, Branch 18
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 7
+     // pdImage.getHeight() returns 1
+     // pdImage.createInputStream() returns a ByteArrayInputStream containing { (byte) 0x00 } (all bits are 0)
+     // getDecodeArray(pdImage) conceptually returns {0f, 1f} (making 'value' = 1)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(7, resultImage.getWidth());
+     Assertions.assertEquals(1, resultImage.getHeight());
+     // Verify all pixels are opaque black (ARGB: 0xFF000000)
+     for (int x = 0; x < resultImage.getWidth(); x++) {
+       for (int y = 0; y < resultImage.getHeight(); y++) {
+         Assertions.assertEquals(0xFF000000, resultImage.getRGB(x, y));
+       }
+     }
+
+6. stencilImageEmptyHeight
+   Scenario: Tests an image with zero height, ensuring the outer loop does not execute.
+   Covers branches: Branch 1, Branch 3, Branch 6, Branch 8
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 8
+     // pdImage.getHeight() returns 0
+     // pdImage.createInputStream() returns an empty ByteArrayInputStream
+     // getDecodeArray(pdImage) conceptually returns {0f, 1f} (making 'value' = 1)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(8, resultImage.getWidth());
+     Assertions.assertEquals(0, resultImage.getHeight()); // Expecting 0 height image
+
+7. stencilImageEmptyWidth
+   Scenario: Tests an image with zero width, ensuring the inner loops do not execute.
+   Covers branches: Branch 1, Branch 3, Branch 6, Branch 7, Branch 10
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 0
+     // pdImage.getHeight() returns 1
+     // pdImage.createInputStream() returns an empty ByteArrayInputStream
+     // getDecodeArray(pdImage) conceptually returns {0f, 1f} (making 'value' = 1)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(0, resultImage.getWidth()); // Expecting 0 width image
+     Assertions.assertEquals(1, resultImage.getHeight());
+
+8. stencilImageThrowsIOException
+   Scenario: Verifies that an IOException during InputStream creation is caught and rethrown.
+   Covers branches: Branch 2
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 1
+     // pdImage.getHeight() returns 1
+     // pdImage.createInputStream() throws an IOException
+     // getDecodeArray(pdImage) conceptually returns {0f, 1f}
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> SampledImageReader.getStencilImage(pdImage, paint));
+   Assertions:
+     Assertions.assertThrows(IOException.class, () -> SampledImageReader.getStencilImage(pdImage, paint));
+
+9. stencilImagePrematureEOF
+   Scenario: Verifies that a premature EOF during image data reading is handled by logging a warning and breaking the outer loop.
+   Covers branches: Branch 1, Branch 3, Branch 6, Branch 7, Branch 9, Branch 11, Branch 14, Branch 16, Branch 17
+   Setup:
+     Paint paint = Color.BLACK;
+     // Conceptual PDImage instance:
+     // pdImage.getWidth() returns 8
+     // pdImage.getHeight() returns 2
+     // pdImage.createInputStream() returns a ByteArrayInputStream containing { (byte) 0x00 } (only one byte for two rows)
+     // getDecodeArray(pdImage) conceptually returns {0f, 1f} (making 'value' = 1)
+   Method calls:
+     BufferedImage resultImage = SampledImageReader.getStencilImage(pdImage, paint);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertEquals(8, resultImage.getWidth());
+     Assertions.assertEquals(2, resultImage.getHeight());
+     // Verify first row is opaque black
+     for (int x = 0; x < resultImage.getWidth(); x++) {
+       Assertions.assertEquals(0xFF000000, resultImage.getRGB(x, 0));
+     }
+     // Verify second row is also opaque black (as the loop broke early, it wasn't processed for transparency)
+     for (int x = 0; x < resultImage.getWidth(); x++) {
+       Assertions.assertEquals(0xFF000000, resultImage.getRGB(x, 1));
+     }
+     // Note: This test implicitly checks for the LOG.warn call, which would typically be verified via a logging framework mock,
+     // but mocking is disallowed. The functional outcome (image content) is asserted.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test basicStencilAllTransparent, basicStencilAllOpaque, inverseStencilAllTransparent, inverseStencilAllOpaque, stencilImageWidthNotMultipleOf8, stencilImageEmptyHeight, stencilImageEmptyWidth, stencilImagePrematureEOF
+- Branch 2: covered by test stencilImageThrowsIOException
+- Branch 3: covered by test basicStencilAllTransparent, basicStencilAllOpaque, stencilImageWidthNotMultipleOf8, stencilImageEmptyHeight, stencilImageEmptyWidth, stencilImagePrematureEOF
+- Branch 4: covered by test inverseStencilAllTransparent, inverseStencilAllOpaque
+- Branch 5: covered by test stencilImageWidthNotMultipleOf8
+- Branch 6: covered by test basicStencilAllTransparent, basicStencilAllOpaque, inverseStencilAllTransparent, inverseStencilAllOpaque, stencilImageEmptyHeight, stencilImageEmptyWidth, stencilImagePrematureEOF
+- Branch 7: covered by test basicStencilAllTransparent, basicStencilAllOpaque, inverseStencilAllTransparent, inverseStencilAllOpaque, stencilImageWidthNotMultipleOf8, stencilImageEmptyWidth, stencilImagePrematureEOF
+- Branch 8: covered by test stencilImageEmptyHeight
+- Branch 9: covered by test basicStencilAllTransparent, basicStencilAllOpaque, inverseStencilAllTransparent, inverseStencilAllOpaque, stencilImageWidthNotMultipleOf8, stencilImagePrematureEOF
+- Branch 10: covered by test stencilImageEmptyWidth
+- Branch 11: covered by test basicStencilAllTransparent, basicStencilAllOpaque, inverseStencilAllTransparent, inverseStencilAllOpaque, stencilImageWidthNotMultipleOf8, stencilImagePrematureEOF
+- Branch 12: covered by test stencilImageEmptyWidth (implicitly, as inner-most loop doesn't run if outer loops don't)
+- Branch 13: covered by test basicStencilAllTransparent, inverseStencilAllTransparent
+- Branch 14: covered by test basicStencilAllOpaque, inverseStencilAllOpaque, stencilImageWidthNotMultipleOf8, stencilImagePrematureEOF
+- Branch 15: covered by test stencilImageWidthNotMultipleOf8
+- Branch 16: covered by test basicStencilAllTransparent, basicStencilAllOpaque, inverseStencilAllTransparent, inverseStencilAllOpaque, stencilImagePrematureEOF
+- Branch 17: covered by test stencilImagePrematureEOF
+- Branch 18: covered by test basicStencilAllTransparent, basicStencilAllOpaque, inverseStencilAllTransparent, inverseStencilAllOpaque, stencilImageWidthNotMultipleOf8, stencilImageEmptyHeight, stencilImageEmptyWidth
+
+=== METHOD UNDER TEST ===
+Signature: public static BufferedImage getStencilImage(PDImage pdImage, Paint paint) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: SampledImageReader_getStencilImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `SampledImageReader_getStencilImage_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `SampledImageReader`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `SampledImageReader` (e.g. `SampledImageReader obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

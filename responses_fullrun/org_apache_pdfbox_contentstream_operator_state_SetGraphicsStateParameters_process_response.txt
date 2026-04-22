@@ -1,0 +1,88 @@
+package org.apache.pdfbox.contentstream.operator.state;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class SetGraphicsStateParameters_process_Test {
+
+    @Test
+    void processThrowsMissingOperandExceptionWhenArgumentsEmpty() {
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+        SetGraphicsStateParameters instance = new SetGraphicsStateParameters(pdfStreamEngine);
+
+        assertThrows(MissingOperandException.class, () -> instance.process(operator, arguments));
+    }
+
+    @Test
+    void processReturnsWhenFirstArgumentIsNotCOSName() throws IOException {
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSBase nonCOSNameBase = new COSBase() {}; // Anonymous subclass of COSBase
+        arguments.add(nonCOSNameBase);
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+        SetGraphicsStateParameters instance = new SetGraphicsStateParameters(pdfStreamEngine);
+
+        // No exception should be thrown, and the method should complete without further execution.
+        // This is implicitly asserted by the test not throwing an unexpected exception.
+        instance.process(operator, arguments);
+    }
+
+    @Test
+    void processReturnsWhenGraphicsStateNotFound() throws IOException {
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName graphicsName = COSName.getPDFName("NonExistentGS");
+        arguments.add(graphicsName);
+
+        // Assumptions: PDFStreamEngine, PDResources, PDGraphicsState have public constructors and setters/getters for test setup.
+        // These are necessary to configure the internal state that getContext(), getResources(), getExtGState() rely on.
+        PDFStreamEngine mockContext = new PDFStreamEngine();
+        org.apache.pdfbox.pdmodel.PDResources mockResources = new org.apache.pdfbox.pdmodel.PDResources(); // Assumption: PDResources has a public constructor.
+        mockContext.setResources(mockResources); // Assumption: PDFStreamEngine has a public setResources method.
+        org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState mockGraphicsState = new org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState(); // Assumption: PDGraphicsState has a public constructor.
+        mockContext.setGraphicsState(mockGraphicsState); // Assumption: PDFStreamEngine has a public setGraphicsState method.
+
+        SetGraphicsStateParameters instance = new SetGraphicsStateParameters(mockContext);
+
+        // No exception should be thrown, and the method should complete without further execution.
+        // The LOG.error call cannot be directly asserted without mocking, which is forbidden.
+        instance.process(operator, arguments);
+    }
+
+    @Test
+    void processSuccessfullyCopiesGraphicsState() throws IOException {
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName graphicsName = COSName.getPDFName("GS1");
+        arguments.add(graphicsName);
+
+        // Assumptions: PDFStreamEngine, PDResources, PDGraphicsState have public constructors and setters/getters for test setup.
+        // PDResources.put(COSName, PDExtendedGraphicsState) is assumed to exist for test setup.
+        PDFStreamEngine mockContext = new PDFStreamEngine();
+        org.apache.pdfbox.pdmodel.PDResources mockResources = new org.apache.pdfbox.pdmodel.PDResources();
+        mockContext.setResources(mockResources);
+        org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState mockGraphicsState = new org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState();
+        mockContext.setGraphicsState(mockGraphicsState);
+
+        PDExtendedGraphicsState mockGs = new PDExtendedGraphicsState(); // Assumption: PDExtendedGraphicsState has a public constructor.
+        mockResources.put(graphicsName, mockGs); // Assumption: PDResources has a public put method for this purpose.
+
+        SetGraphicsStateParameters instance = new SetGraphicsStateParameters(mockContext);
+
+        // No exception should be thrown.
+        // Verifying the state change in mockGraphicsState is difficult without mocking or direct field access, which are forbidden.
+        // The successful completion of the method without exception implies the copyIntoGraphicsState call was made.
+        instance.process(operator, arguments);
+    }
+}

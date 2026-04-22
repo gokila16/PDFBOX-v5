@@ -1,0 +1,149 @@
+package org.apache.pdfbox.util.filetypedetector;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+// The ByteTrie class and its Node inner class are assumed to be available on the classpath
+// for these tests to compile and run. A minimal representation for compilation would be:
+/*
+class ByteTrie<T> {
+    private final Node<T> root;
+
+    public ByteTrie() {
+        root = new Node<>();
+    }
+
+    public void put(byte[] key, T value) {
+        Node<T> current = root;
+        for (byte b : key) {
+            current.children.computeIfAbsent(b, k -> new Node<>());
+            current = current.children.get(b);
+        }
+        current.value = value;
+    }
+
+    public T find(byte[] bytes) {
+        Node<T> current = root;
+        T lastFoundValue = null;
+
+        if (root.getValue() != null) {
+            lastFoundValue = root.getValue();
+        }
+
+        for (byte b : bytes) {
+            Node<T> child = current.children.get(b);
+            if (child == null) {
+                return lastFoundValue;
+            }
+            current = child;
+            if (current.getValue() != null) {
+                lastFoundValue = current.getValue();
+            }
+        }
+        return lastFoundValue;
+    }
+
+    private static class Node<T> {
+        T value;
+        Map<Byte, Node<T>> children;
+
+        Node() {
+            this.children = new HashMap<>();
+        }
+
+        public T getValue() {
+            return value;
+        }
+    }
+}
+*/
+public class ByteTrie_find_Test {
+
+    @Test
+    void findWithEmptyBytesArrayAndNullRootValue() {
+        // Setup:
+        ByteTrie<String> instance = new ByteTrie<>();
+        // Method calls:
+        String result = instance.find(new byte[0]);
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void findWithEmptyBytesArrayAndNonNullRootValue() {
+        // Setup:
+        ByteTrie<String> instance = new ByteTrie<>();
+        instance.put(new byte[]{}, "RootValue");
+        // Method calls:
+        String result = instance.find(new byte[0]);
+        // Assertions:
+        Assertions.assertEquals("RootValue", result);
+    }
+
+    @Test
+    void findWhenPathDoesNotExist() {
+        // Setup:
+        ByteTrie<String> instance = new ByteTrie<>();
+        instance.put(new byte[]{1, 2}, "Value12");
+        instance.put(new byte[]{1, 5}, "Value15");
+        byte[] searchBytes = {1, 3};
+        // Method calls:
+        String result = instance.find(searchBytes);
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void findWhenPathExistsAndHasValueAtEnd() {
+        // Setup:
+        ByteTrie<String> instance = new ByteTrie<>();
+        instance.put(new byte[]{1, 2, 3}, "FinalValue");
+        byte[] searchBytes = {1, 2, 3};
+        // Method calls:
+        String result = instance.find(searchBytes);
+        // Assertions:
+        Assertions.assertEquals("FinalValue", result);
+    }
+
+    @Test
+    void findWhenPathExistsButFinalNodeHasNoValue() {
+        // Setup:
+        ByteTrie<String> instance = new ByteTrie<>();
+        instance.put(new byte[]{1, 2, 3, 4}, "LongerValue");
+        byte[] searchBytes = {1, 2, 3};
+        // Method calls:
+        String result = instance.find(searchBytes);
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void findWithIntermediateValueAndLongerSearchPath() {
+        // Setup:
+        ByteTrie<String> instance = new ByteTrie<>();
+        instance.put(new byte[]{1, 2}, "IntermediateValue");
+        instance.put(new byte[]{1, 2, 5}, "AnotherValue"); // Ensure {1,2,3} is not part of a longer key
+        byte[] searchBytes = {1, 2, 3};
+        // Method calls:
+        String result = instance.find(searchBytes);
+        // Assertions:
+        Assertions.assertEquals("IntermediateValue", result);
+    }
+
+    @Test
+    void findWithMostSpecificValue() {
+        // Setup:
+        ByteTrie<String> instance = new ByteTrie<>();
+        instance.put(new byte[]{1}, "Value1");
+        instance.put(new byte[]{1, 2}, "Value12");
+        instance.put(new byte[]{1, 2, 3}, "Value123");
+        byte[] searchBytes = {1, 2, 3};
+        // Method calls:
+        String result = instance.find(searchBytes);
+        // Assertions:
+        Assertions.assertEquals("Value123", result);
+    }
+}

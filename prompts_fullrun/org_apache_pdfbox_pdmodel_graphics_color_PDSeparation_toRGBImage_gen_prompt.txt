@@ -1,0 +1,214 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `alternateColorSpace instanceof PDLab` → `toRGBImage2(raster)` is called | `else if` block is entered
+Branch 2: `alternateColorSpace instanceof PDICCBased` → inner `if` block is entered | main logic continues
+Branch 3: `iccAlternateColorSpace instanceof PDLab` → `toRGBImage2(raster)` is called | main logic continues
+Branch 4: `for (int y = 0; y < height; y++)` → loop body executes | loop body does not execute
+Branch 5: `for (int x = 0; x < width; x++)` → loop body executes | loop body does not execute
+Branch 6: `if (alt == null)` → `tintTransform` is called, `calculatedValues` is updated | `tintTransform` is skipped, `calculatedValues` is used
+
+PLANNED IMPORTS:
+- import java.awt.Point
+- import java.awt.image.BufferedImage
+- import java.awt.image.DataBuffer
+- import java.awt.image.Raster
+- import java.awt.image.WritableRaster
+- import java.io.IOException
+- import java.util.HashMap
+- import java.util.List
+- import java.util.Map
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.common.function.PDFunction
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. toRGBImage_alternateColorSpaceIsPDLab
+   Scenario: Verifies that when `alternateColorSpace` is an instance of `PDLab`, `toRGBImage2` is called.
+   Covers branches: Branch 1
+   Setup:
+     PDLab pdLab = new PDLab(); // Assuming a no-arg constructor for PDLab
+     COSName cosName = COSName.getPDFName("Separation");
+     PDFunction pdfFunction = new PDFunction(); // Assuming a no-arg constructor for PDFunction
+     PDSeparation instance = new PDSeparation(cosName, pdLab, pdfFunction); // Assuming this constructor is available to set alternateColorSpace
+     WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 10, 10, 1, new Point(0, 0));
+   Method calls:
+     instance.toRGBImage(raster)
+   Assertions:
+     Assertions.assertNotNull(BufferedImage); // Assert that a BufferedImage is returned.
+     // Verification of toRGBImage2 being called would typically require mocking, which is disallowed.
+     // The test implicitly verifies the path by not throwing an exception and returning a BufferedImage.
+
+2. toRGBImage_iccBasedAlternateColorSpaceIsPDLab
+   Scenario: Verifies that when `alternateColorSpace` is `PDICCBased` and its internal `alternateColorSpace` is `PDLab`, `toRGBImage2` is called.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     PDLab innerPdLab = new PDLab(); // Assuming a no-arg constructor for PDLab
+     COSArray iccArray = new COSArray();
+     PDResources resources = new PDResources();
+     PDICCBased pdIccBased = PDICCBased.create(iccArray, resources);
+     pdIccBased.setAlternateColorSpaces(List.of(innerPdLab)); // Assuming getAlternateColorSpace() returns the first in this list
+     COSName cosName = COSName.getPDFName("Separation");
+     PDFunction pdfFunction = new PDFunction();
+     PDSeparation instance = new PDSeparation(cosName, pdIccBased, pdfFunction); // Assuming this constructor is available
+     WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 10, 10, 1, new Point(0, 0));
+   Method calls:
+     instance.toRGBImage(raster)
+   Assertions:
+     Assertions.assertNotNull(BufferedImage); // Assert that a BufferedImage is returned.
+     // Verification of toRGBImage2 being called would typically require mocking, which is disallowed.
+
+3. toRGBImage_iccBasedAlternateColorSpaceIsNotPDLab_uniquePixels
+   Scenario: Verifies the main logic path when `alternateColorSpace` is `PDICCBased` but its internal `alternateColorSpace` is not `PDLab`, and all pixels have unique sample values.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+   Setup:
+     // Create a non-PDLab alternate for PDICCBased
+     COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+     PDResources resourcesForDeviceRGB = new PDResources();
+     PDColorSpace nonLabAlt = PDColorSpace.create(deviceRGBName, resourcesForDeviceRGB, false);
+     COSArray iccArray = new COSArray();
+     PDResources resourcesForICC = new PDResources();
+     PDICCBased pdIccBased = PDICCBased.create(iccArray, resourcesForICC);
+     pdIccBased.setAlternateColorSpaces(List.of(nonLabAlt)); // Assuming getAlternateColorSpace() returns the first in this list
+     COSName cosName = COSName.getPDFName("Separation");
+     PDFunction pdfFunction = new PDFunction();
+     PDSeparation instance = new PDSeparation(cosName, pdIccBased, pdfFunction); // Assuming this constructor is available
+     WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+     raster.setPixel(0, 0, new int[]{10});
+     raster.setPixel(0, 1, new int[]{20});
+     raster.setPixel(1, 0, new int[]{30});
+     raster.setPixel(1, 1, new int[]{40});
+   Method calls:
+     instance.toRGBImage(raster)
+   Assertions:
+     Assertions.assertNotNull(BufferedImage); // Assert that a BufferedImage is returned.
+     Assertions.assertEquals(2, BufferedImage.getWidth());
+     Assertions.assertEquals(2, BufferedImage.getHeight());
+
+4. toRGBImage_iccBasedAlternateColorSpaceIsNotPDLab_duplicatePixels
+   Scenario: Verifies the main logic path when `alternateColorSpace` is `PDICCBased` but its internal `alternateColorSpace` is not `PDLab`, and some pixels have duplicate sample values, testing the caching mechanism.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6
+   Setup:
+     // Create a non-PDLab alternate for PDICCBased
+     COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+     PDResources resourcesForDeviceRGB = new PDResources();
+     PDColorSpace nonLabAlt = PDColorSpace.create(deviceRGBName, resourcesForDeviceRGB, false);
+     COSArray iccArray = new COSArray();
+     PDResources resourcesForICC = new PDResources();
+     PDICCBased pdIccBased = PDICCBased.create(iccArray, resourcesForICC);
+     pdIccBased.setAlternateColorSpaces(List.of(nonLabAlt));
+     COSName cosName = COSName.getPDFName("Separation");
+     PDFunction pdfFunction = new PDFunction();
+     PDSeparation instance = new PDSeparation(cosName, pdIccBased, pdfFunction);
+     WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+     raster.setPixel(0, 0, new int[]{10});
+     raster.setPixel(0, 1, new int[]{20});
+     raster.setPixel(1, 0, new int[]{10}); // Duplicate
+     raster.setPixel(1, 1, new int[]{20}); // Duplicate
+   Method calls:
+     instance.toRGBImage(raster)
+   Assertions:
+     Assertions.assertNotNull(BufferedImage); // Assert that a BufferedImage is returned.
+     Assertions.assertEquals(2, BufferedImage.getWidth());
+     Assertions.assertEquals(2, BufferedImage.getHeight());
+
+5. toRGBImage_genericAlternateColorSpace_uniquePixels
+   Scenario: Verifies the main logic path when `alternateColorSpace` is a generic `PDColorSpace` (not `PDLab` or `PDICCBased`), and all pixels have unique sample values.
+   Covers branches: Branch 1, Branch 2, Branch 4, Branch 5, Branch 6
+   Setup:
+     COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+     PDResources resources = new PDResources();
+     PDColorSpace deviceRGB = PDColorSpace.create(deviceRGBName, resources, false);
+     COSName cosName = COSName.getPDFName("Separation");
+     PDFunction pdfFunction = new PDFunction();
+     PDSeparation instance = new PDSeparation(cosName, deviceRGB, pdfFunction); // Assuming this constructor is available
+     WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+     raster.setPixel(0, 0, new int[]{10});
+     raster.setPixel(0, 1, new int[]{20});
+     raster.setPixel(1, 0, new int[]{30});
+     raster.setPixel(1, 1, new int[]{40});
+   Method calls:
+     instance.toRGBImage(raster)
+   Assertions:
+     Assertions.assertNotNull(BufferedImage); // Assert that a BufferedImage is returned.
+     Assertions.assertEquals(2, BufferedImage.getWidth());
+     Assertions.assertEquals(2, BufferedImage.getHeight());
+
+6. toRGBImage_genericAlternateColorSpace_duplicatePixels
+   Scenario: Verifies the main logic path when `alternateColorSpace` is a generic `PDColorSpace` (not `PDLab` or `PDICCBased`), and some pixels have duplicate sample values, testing the caching mechanism.
+   Covers branches: Branch 1, Branch 2, Branch 4, Branch 5, Branch 6
+   Setup:
+     COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+     PDResources resources = new PDResources();
+     PDColorSpace deviceRGB = PDColorSpace.create(deviceRGBName, resources, false);
+     COSName cosName = COSName.getPDFName("Separation");
+     PDFunction pdfFunction = new PDFunction();
+     PDSeparation instance = new PDSeparation(cosName, deviceRGB, pdfFunction);
+     WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 2, 1, new Point(0, 0));
+     raster.setPixel(0, 0, new int[]{10});
+     raster.setPixel(0, 1, new int[]{20});
+     raster.setPixel(1, 0, new int[]{10}); // Duplicate
+     raster.setPixel(1, 1, new int[]{20}); // Duplicate
+   Method calls:
+     instance.toRGBImage(raster)
+   Assertions:
+     Assertions.assertNotNull(BufferedImage); // Assert that a BufferedImage is returned.
+     Assertions.assertEquals(2, BufferedImage.getWidth());
+     Assertions.assertEquals(2, BufferedImage.getHeight());
+
+7. toRGBImage_zeroWidthAndHeightRaster
+   Scenario: Verifies that the method handles a raster with zero width and height correctly, skipping the pixel processing loops.
+   Covers branches: Branch 4, Branch 5
+   Setup:
+     COSName deviceRGBName = COSName.getPDFName("DeviceRGB");
+     PDResources resources = new PDResources();
+     PDColorSpace deviceRGB = PDColorSpace.create(deviceRGBName, resources, false);
+     COSName cosName = COSName.getPDFName("Separation");
+     PDFunction pdfFunction = new PDFunction();
+     PDSeparation instance = new PDSeparation(cosName, deviceRGB, pdfFunction);
+     WritableRaster raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 0, 0, 1, new Point(0, 0));
+   Method calls:
+     instance.toRGBImage(raster)
+   Assertions:
+     Assertions.assertNotNull(BufferedImage); // Assert that a BufferedImage is returned
+
+=== METHOD UNDER TEST ===
+Signature: public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDSeparation_toRGBImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDSeparation_toRGBImage_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDSeparation`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDSeparation` (e.g. `PDSeparation obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

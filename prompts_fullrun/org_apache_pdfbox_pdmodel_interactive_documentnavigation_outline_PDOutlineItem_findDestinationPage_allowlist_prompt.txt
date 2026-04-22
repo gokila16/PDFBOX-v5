@@ -1,0 +1,346 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDPageDestination.setPage
+  - PDPageDestination.setPageNumber
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.interactive.action.PDAction;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination;
+
+public class PDOutlineItem_findDestinationPage_Test {
+
+    @Test
+    void findDestinationPage_nullDestinationAndNullAction_returnsNull() throws IOException {
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(null);
+        outlineItem.setAction(null);
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_nullDestinationAndNonGoToAction_returnsNull() throws IOException {
+        // PDAction is an abstract class, and PDActionFactory.create(COSDictionary) is not allowed.
+        // The method under test only cares if the action is an instance of PDActionGoTo.
+        // If it's not, it behaves as if there's no action for finding the destination.
+        // Setting action to null achieves the same test condition for this path.
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(null);
+        outlineItem.setAction(null); // Simulates a non-GoTo action or no action for destination finding
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_nullDestinationAndGoToActionWithNullDestination_returnsNull() throws IOException {
+        PDActionGoTo goTo = new PDActionGoTo(new COSDictionary());
+        goTo.setDestination(null);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(null);
+        outlineItem.setAction(goTo);
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_directPageDestinationWithValidPage_returnsPage() throws IOException {
+        PDPage expectedPage = new PDPage();
+        PDPageDestination pageDest = new PDPageDestination(new COSArray()); // Use COSArray for PDPageDestination constructor
+        pageDest.setPage(expectedPage);
+        pageDest.setPageNumber(0); // Not used in this path, but set for completeness
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(pageDest);
+        outlineItem.setAction(null);
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_directPageDestinationWithNullPageAndValidPageNumber_returnsPageFromDoc() throws IOException {
+        PDPage expectedPage = new PDPage();
+        int pageNum = 5;
+        PDPageDestination pageDest = new PDPageDestination(new COSArray()); // Use COSArray for PDPageDestination constructor
+        pageDest.setPage((PDPage) null); // Set page to null
+        pageDest.setPageNumber(pageNum); // Set page number
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(pageDest);
+        outlineItem.setAction(null);
+        PDDocument doc = new PDDocument() {
+            private List<PDPage> pages = new ArrayList<>();
+            {
+                for (int i = 0; i <= pageNum; i++) {
+                    pages.add(new PDPage());
+                } // Populate pages
+                pages.set(pageNum, expectedPage); // Set the expected page at the correct index
+            }
+
+            @Override
+            public PDPage getPage(int number) {
+                return (number >= 0 && number < pages.size()) ? pages.get(number) : null;
+            }
+        };
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_directPageDestinationWithNullPageAndInvalidPageNumber_returnsNull() throws IOException {
+        PDPageDestination pageDest = new PDPageDestination(new COSArray()); // Use COSArray for PDPageDestination constructor
+        pageDest.setPage((PDPage) null); // Set page to null
+        pageDest.setPageNumber(-1); // Set page number
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(pageDest);
+        outlineItem.setAction(null);
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_unknownDestinationType_throwsIOException() {
+        PDDestination unknownDest = PDDestination.create(new COSDictionary()); // Creates a generic PDDestination
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(unknownDest);
+        outlineItem.setAction(null);
+        PDDocument doc = new PDDocument();
+        Assertions.assertThrows(IOException.class, () -> outlineItem.findDestinationPage(doc));
+        try {
+            doc.close();
+        } catch (IOException e) {
+            // ignore
+        }
+    }
+
+    @Test
+    void findDestinationPage_goToActionWithValidPageDestination_returnsPage() throws IOException {
+        PDPage expectedPage = new PDPage();
+        PDPageDestination pageDest = new PDPageDestination(new COSArray()); // Use COSArray for PDPageDestination constructor
+        pageDest.setPage(expectedPage);
+        pageDest.setPageNumber(0);
+        PDActionGoTo goTo = new PDActionGoTo(new COSDictionary());
+        goTo.setDestination(pageDest);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(null);
+        outlineItem.setAction(goTo);
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_goToActionWithNullPageAndValidPageNumber_returnsPageFromDoc() throws IOException {
+        PDPage expectedPage = new PDPage();
+        int pageNum = 3;
+        PDPageDestination pageDest = new PDPageDestination(new COSArray()); // Use COSArray for PDPageDestination constructor
+        pageDest.setPage((PDPage) null);
+        pageDest.setPageNumber(pageNum);
+        PDActionGoTo goTo = new PDActionGoTo(new COSDictionary());
+        goTo.setDestination(pageDest);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(null);
+        outlineItem.setAction(goTo);
+        PDDocument doc = new PDDocument() {
+            private List<PDPage> pages = new ArrayList<>();
+            {
+                for (int i = 0; i <= pageNum; i++) {
+                    pages.add(new PDPage());
+                }
+                pages.set(pageNum, expectedPage);
+            }
+
+            @Override
+            public PDPage getPage(int number) {
+                return (number >= 0 && number < pages.size()) ? pages.get(number) : null;
+            }
+        };
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_goToActionWithNullPageAndInvalidPageNumber_returnsNull() throws IOException {
+        PDPageDestination pageDest = new PDPageDestination(new COSArray()); // Use COSArray for PDPageDestination constructor
+        pageDest.setPage((PDPage) null);
+        pageDest.setPageNumber(-1);
+        PDActionGoTo goTo = new PDActionGoTo(new COSDictionary());
+        goTo.setDestination(pageDest);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary());
+        outlineItem.setDestination(null);
+        outlineItem.setAction(goTo);
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PDPage findDestinationPage(PDDocument doc) throws IOException
+
+// Implementation:
+{
+        PDDestination dest = getDestination();
+        if (dest == null)
+        {
+            PDAction outlineAction = getAction();
+            if (outlineAction instanceof PDActionGoTo)
+            {
+                dest = ((PDActionGoTo) outlineAction).getDestination();
+            }
+        }
+        if (dest == null)
+        {
+            return null;
+        }
+
+        PDPageDestination pageDestination = null;
+        if (dest instanceof PDNamedDestination)
+        {
+            pageDestination = doc.getDocumentCatalog().findNamedDestinationPage((PDNamedDestination) dest);
+            if (pageDestination == null)
+            {
+                return null;
+            }
+        }
+        else if (dest instanceof PDPageDestination)
+        {
+            pageDestination = (PDPageDestination) dest;
+        }
+        else
+        {
+            throw new IOException("Error: Unknown destination type " + dest);
+        }
+
+        PDPage page = pageDestination.getPage();
+        if (page == null)
+        {
+            // Malformed PDF: local destinations must have a page object,
+            // not a page number, these are meant for remote destinations.
+            int pageNumber = pageDestination.getPageNumber();
+            if (pageNumber != -1)
+            {
+                page = doc.getPage(pageNumber);
+            }
+        }
+        return page;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDOutlineItem_findDestinationPage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Color
+//   import java.io.IOException
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSFloat
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDActionFactory
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDAction
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageXYZDestination
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDAction
+//     [Public Method] public List<PDAction> getNext()
+//   Class: PDActionGoTo
+//     [Public Method] public void setDestination( PDDestination d )
+//   Class: PDDestination
+//     [Public Static Method] public static PDDestination create( COSBase base ) throws IOException
+//   Class: PDDocument
+//     [Public Method] public void addPage(PDPage page)
+//     [Public Method] public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public AccessPermission getCurrentAccessPermission()
+//     [Public Method] public PDDocumentInformation getDocumentInformation()
+//     [Public Method] public PDEncryption getEncryption()
+//     [Public Method] public PDSignature getLastSignatureDictionary()
+//     [Public Method] public List<PDSignatureField> getSignatureFields()
+//     [Public Method] public float getVersion()
+//     [Public Method] public PDPage importPage(PDPage page) throws IOException
+//     [Public Method] public void protect(ProtectionPolicy policy) throws IOException
+//     [Public Method] public void save(File file, CompressParameters compressParameters) throws IOException
+//     [Public Method] public void save(OutputStream output, CompressParameters compressParameters)
+            throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output) throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output, Set<COSDictionary> objectsToWrite) throws IOException
+//     [Public Method] public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+//     [Public Method] public void setVersion(float newVersion)
+//   Class: PDNamedDestination
+//     [Public Method] public String getNamedDestination()
+//     [Public Method] public void setNamedDestination( String dest ) throws IOException
+//   Class: PDPage
+//     [Public Method] public PDPageAdditionalActions getActions()
+//     [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+//     [Public Method] public Iterator<PDStream> getContentStreams()
+//     [Public Method] public InputStream getContents() throws IOException
+//     [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+//     [Public Method] public PDRectangle getCropBox()
+//     [Public Method] public PDRectangle getMediaBox()
+//     [Public Method] public PDResources getResources()
+//     [Public Method] public int getRotation()
+//     [Public Method] public List<PDThreadBead> getThreadBeads()
+//     [Public Method] public List<PDViewportDictionary> getViewports()
+//     [Public Method] public boolean hasContents()
+//     [Public Method] public void removePageResourceFromCache()
+//     [Public Method] public void setArtBox(PDRectangle artBox)
+//     [Public Method] public void setBleedBox(PDRectangle bleedBox)
+//     [Public Method] public void setCropBox(PDRectangle cropBox)
+//     [Public Method] public void setMediaBox(PDRectangle mediaBox)
+//     [Public Method] public void setResources(PDResources resources)
+//     [Public Method] public void setTrimBox(PDRectangle trimBox)
+//     [Public Method] public void setUserUnit(float userUnit)
+//     [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+//   Class: PDPageDestination
+//     [Public Method] public PDPage getPage()
+//     [Public Method] public int getPageNumber()
+//     [Public Method] public int retrievePageNumber()
+
+
+Generate the corrected test class now:

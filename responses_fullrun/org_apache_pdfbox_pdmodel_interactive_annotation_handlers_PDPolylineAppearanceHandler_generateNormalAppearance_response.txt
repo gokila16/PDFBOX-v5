@@ -1,0 +1,219 @@
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.IOException;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationPolyline;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import static org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLine.LE_NONE;
+import org.apache.pdfbox.util.Matrix;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.List;
+import java.util.ArrayList;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.pdmodel.interactive.annotation.AnnotationBorder; // Added based on necessity for testability
+
+// Custom PDPolylineAppearanceHandler to inject mocks for protected methods and fields.
+// This class is necessary because the production PDPolylineAppearanceHandler relies on protected methods
+// (like getAnnotation(), getNormalAppearanceAsContentStream(), setOpacity(), getAnnotationBorder(), drawStyle())
+// that need to be controlled for testing purposes, and static dependencies (like LogFactory) that cannot be
+// mocked with the given constraints (no mocking framework, no private access).
+class TestablePDPolylineAppearanceHandler extends PDPolylineAppearanceHandler {
+    public PDAppearanceContentStream injectedContentStream;
+    public List<String> setOpacityCalls = new ArrayList<>();
+    public List<String> drawStyleCalls = new ArrayList<>();
+    public PDAnnotation injectedAnnotation;
+    public AnnotationBorder injectedAnnotationBorder;
+
+    public TestablePDPolylineAppearanceHandler(PDAnnotationPolyline annotation) {
+        super(annotation);
+        this.injectedAnnotation = annotation;
+    }
+
+    @Override
+    protected PDAnnotation getAnnotation() {
+        return injectedAnnotation;
+    }
+
+    @Override
+    protected PDAppearanceContentStream getNormalAppearanceAsContentStream() throws IOException {
+        return injectedContentStream;
+    }
+
+    @Override
+    protected void setOpacity(PDAppearanceContentStream cs, float opacity) {
+        setOpacityCalls.add("setOpacity:" + opacity);
+    }
+
+    @Override
+    protected AnnotationBorder getAnnotationBorder() {
+        if (injectedAnnotationBorder != null) {
+            return injectedAnnotationBorder;
+        }
+        // Provide a default AnnotationBorder if not explicitly injected, to prevent NPEs
+        // This path should ideally not be taken in tests where AnnotationBorder behavior is critical.
+        return new AnnotationBorder(1.0f, null);
+    }
+
+    @Override
+    protected void drawStyle(String style, PDAppearanceContentStream cs, float x, float y, float width, boolean hasStroke, boolean hasBackground, boolean isEndPoint) throws IOException {
+        drawStyleCalls.add("drawStyle:" + style);
+    }
+}
+
+public class PDPolylineAppearanceHandler_generateNormalAppearance_Test {
+
+    @Test
+    public void testReturnWhenRectangleIsNull() {
+        PDRectangle mockRect = null;
+        PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+            @Override public PDRectangle getRectangle() { return mockRect; }
+            @Override public float[] getVertices() { return new float[]{0,0,1,1,2,2,3,3}; }
+            @Override public PDColor getColor() { return new PDColor(new float[]{0}, null); }
+            @Override public String getBorderStyle() { return "S"; }
+            @Override public PDColor getInteriorColor() { return null; }
+            @Override public float getConstantOpacity() { return 1.0f; }
+            @Override public String getStartPointEndingStyle() { return LE_NONE; }
+            @Override public String getEndPointEndingStyle() { return LE_NONE; }
+        };
+        TestablePDPolylineAppearanceHandler instance = new TestablePDPolylineAppearanceHandler(mockAnnotation);
+        instance.injectedAnnotation = mockAnnotation; // Ensure the handler uses this mock
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+        // Verification that no further methods are called is implicit as the method should return early.
+    }
+
+    @Test
+    public void testReturnWhenPathsArrayIsNull() {
+        PDRectangle mockRect = new PDRectangle();
+        PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+            @Override public PDRectangle getRectangle() { return mockRect; }
+            @Override public float[] getVertices() { return null; }
+            @Override public PDColor getColor() { return new PDColor(new float[]{0}, null); }
+            @Override public String getBorderStyle() { return "S"; }
+            @Override public PDColor getInteriorColor() { return null; }
+            @Override public float getConstantOpacity() { return 1.0f; }
+            @Override public String getStartPointEndingStyle() { return LE_NONE; }
+            @Override public String getEndPointEndingStyle() { return LE_NONE; }
+        };
+        TestablePDPolylineAppearanceHandler instance = new TestablePDPolylineAppearanceHandler(mockAnnotation);
+        instance.injectedAnnotation = mockAnnotation;
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+        // Verification that no further methods are called is implicit.
+    }
+
+    @Test
+    public void testReturnWhenPathsArrayLengthIsLessThanFour() {
+        PDRectangle mockRect = new PDRectangle();
+        PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+            @Override public PDRectangle getRectangle() { return mockRect; }
+            @Override public float[] getVertices() { return new float[]{10, 20}; } // Length 2
+            @Override public PDColor getColor() { return new PDColor(new float[]{0}, null); }
+            @Override public String getBorderStyle() { return "S"; }
+            @Override public PDColor getInteriorColor() { return null; }
+            @Override public float getConstantOpacity() { return 1.0f; }
+            @Override public String getStartPointEndingStyle() { return LE_NONE; }
+            @Override public String getEndPointEndingStyle() { return LE_NONE; }
+        };
+        TestablePDPolylineAppearanceHandler instance = new TestablePDPolylineAppearanceHandler(mockAnnotation);
+        instance.injectedAnnotation = mockAnnotation;
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+        // Verification that no further methods are called is implicit.
+    }
+
+    @Test
+    public void testReturnWhenColorIsNull() {
+        PDRectangle mockRect = new PDRectangle();
+        PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+            @Override public PDRectangle getRectangle() { return mockRect; }
+            @Override public float[] getVertices() { return new float[]{10, 20, 30, 40}; }
+            @Override public PDColor getColor() { return null; }
+            @Override public String getBorderStyle() { return "S"; }
+            @Override public PDColor getInteriorColor() { return null; }
+            @Override public float getConstantOpacity() { return 1.0f; }
+            @Override public String getStartPointEndingStyle() { return LE_NONE; }
+            @Override public String getEndPointEndingStyle() { return LE_NONE; }
+        };
+        TestablePDPolylineAppearanceHandler instance = new TestablePDPolylineAppearanceHandler(mockAnnotation);
+        instance.injectedAnnotation = mockAnnotation;
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+        // Verification that no further methods are called is implicit.
+    }
+
+    @Test
+    public void testReturnWhenColorComponentsAreEmpty() {
+        PDRectangle mockRect = new PDRectangle();
+        PDColor mockColor = new PDColor(new float[]{}, null) {
+            @Override public float[] getComponents() { return new float[]{}; }
+        };
+        PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+            @Override public PDRectangle getRectangle() { return mockRect; }
+            @Override public float[] getVertices() { return new float[]{10, 20, 30, 40}; }
+            @Override public PDColor getColor() { return mockColor; }
+            @Override public String getBorderStyle() { return "S"; }
+            @Override public PDColor getInteriorColor() { return null; }
+            @Override public float getConstantOpacity() { return 1.0f; }
+            @Override public String getStartPointEndingStyle() { return LE_NONE; }
+            @Override public String getEndPointEndingStyle() { return LE_NONE; }
+        };
+        TestablePDPolylineAppearanceHandler instance = new TestablePDPolylineAppearanceHandler(mockAnnotation);
+        instance.injectedAnnotation = mockAnnotation;
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+        // Verification that no further methods are called is implicit.
+    }
+
+    @Test
+    public void testReturnWhenAnnotationBorderWidthIsZero() {
+        PDRectangle mockRect = new PDRectangle();
+        PDColor mockColor = new PDColor(new float[]{0}, null) {
+            @Override public float[] getComponents() { return new float[]{0.5f}; }
+        };
+        // Use a real AnnotationBorder instance with width 0.0f
+        AnnotationBorder zeroWidthBorder = new AnnotationBorder(0.0f, null);
+
+        PDAnnotationPolyline mockAnnotation = new PDAnnotationPolyline() {
+            @Override public PDRectangle getRectangle() { return mockRect; }
+            @Override public float[] getVertices() { return new float[]{10, 20, 30, 40}; }
+            @Override public PDColor getColor() { return mockColor; }
+            @Override public String getBorderStyle() { return "S"; }
+            @Override public PDColor getInteriorColor() { return null; }
+            @Override public float getConstantOpacity() { return 1.0f; }
+            @Override public String getStartPointEndingStyle() { return LE_NONE; }
+            @Override public String getEndPointEndingStyle() { return LE_NONE; }
+        };
+        TestablePDPolylineAppearanceHandler instance = new TestablePDPolylineAppearanceHandler(mockAnnotation);
+        instance.injectedAnnotation = mockAnnotation;
+        instance.injectedAnnotationBorder = zeroWidthBorder; // Inject the zero-width border
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+        // Verification that no further methods are called is implicit.
+    }
+
+    @Test
+    public void testHappyPathWithBasicPolylineAndNoEndingStyles() {
+        float[] vertices = new float[]{10, 20, 30, 40, 50, 60}; // 3 points
+        PDRectangle mockRect = new PDRectangle(0, 0, 100, 100) {
+            private float llx = 0, lly = 0, urx = 100, ury = 100;
+            @Override public float getLowerLeftX() { return llx; }
+            @Override public float getLowerLeftY() { return lly; }
+            @Override public float getUpperRightX() { return urx; }
+            @Override public float getUpperRightY() { return ury; }
+            @Override public void setLowerLeftX(float x) { this.llx = x; }
+            @Override public void setLowerLeftY(float y) { this.lly = y; }
+            @Override public void setUpperRightX(float x) { this.urx = x; }
+            @Override public void setUpperRightY(float y) { this.ury = y; }
+        };
+        PDColor mockColor = new PDColor(new float[]{0.1f, 0.2f, 0.3f}, null) {
+            @Override public float[] getComponents() { return new float[]{0.1f, 0.2f, 0.3f}; }

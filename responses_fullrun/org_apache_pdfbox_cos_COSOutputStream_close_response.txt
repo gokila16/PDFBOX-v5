@@ -1,0 +1,431 @@
+package org.apache.pdfbox.cos;
+
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.FilterOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.filter.Filter;
+import org.apache.pdfbox.io.RandomAccess;
+import org.apache.pdfbox.io.RandomAccessInputStream;
+import org.apache.pdfbox.io.RandomAccessOutputStream;
+import org.apache.pdfbox.io.RandomAccessStreamCache;
+import org.junit.jupiter.api.Test;
+
+// Dummy COSDictionary for Filter.encode signature.
+// This class is assumed to be available on the classpath as a production class.
+// It is not defined here to adhere to rule #5.
+// class COSDictionary { /* ... */ }
+
+// Test doubles for dependencies. These are not production classes and can be defined here.
+class TestOutputStream extends OutputStream {
+    private boolean closed = false;
+    private boolean closeThrowsException = false;
+    private List<Byte> writtenBytes = new ArrayList<>(); // For potential future content verification
+
+    TestOutputStream() {
+        this(false);
+    }
+
+    TestOutputStream(boolean closeThrowsException) {
+        this.closeThrowsException = closeThrowsException;
+    }
+
+    @Override
+    public void write(int b) throws IOException {
+        writtenBytes.add((byte) b);
+    }
+
+    @Override
+    public void write(byte[] b, int off, int len) throws IOException {
+        for (int i = 0; i < len; i++) {
+            writtenBytes.add(b[off + i]);
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        closed = true;
+        if (closeThrowsException) {
+            throw new IOException("TestOutputStream close failed");
+        }
+    }
+
+    boolean isClosed() {
+        return closed;
+    }
+}
+
+class TestRandomAccess implements RandomAccess {
+    private boolean closed = false;
+    private boolean closeThrowsException = false;
+    private boolean failOnUse = false; // For read/write operations
+    private byte[] data = new byte[0]; // Simulate some data
+    private int position = 0;
+
+    TestRandomAccess() {
+        this(false);
+    }
+
+    TestRandomAccess(boolean failOnUse) {
+        this.failOnUse = failOnUse;
+    }
+
+    void setCloseThrowsException(boolean closeThrowsException) {
+        this.closeThrowsException = closeThrowsException;
+    }
+
+    @Override
+    public void close() throws IOException {
+        closed = true;
+        if (closeThrowsException) {
+            throw new IOException("TestRandomAccess close failed");
+        }
+    }
+
+    @Override
+    public void seek(long position) throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess seek failed");
+        this.position = (int) position;
+    }
+
+    @Override
+    public long getPosition() throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess getPosition failed");
+        return position;
+    }
+
+    @Override
+    public int read() throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess read failed");
+        if (position >= data.length) {
+            return -1;
+        }
+        return data[position++] & 0xFF;
+    }
+
+    @Override
+    public int read(byte[] b, int offset, int length) throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess read failed");
+        if (position >= data.length) {
+            return -1;
+        }
+        int bytesToRead = Math.min(length, data.length - position);
+        System.arraycopy(data, position, b, offset, bytesToRead);
+        position += bytesToRead;
+        return bytesToRead;
+    }
+
+    @Override
+    public long length() throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess length failed");
+        return data.length;
+    }
+
+    @Override
+    public void write(int b) throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess write failed");
+        // For simplicity, just expand data if needed, don't care about content
+        if (position >= data.length) {
+            byte[] newData = new byte[position + 1];
+            System.arraycopy(data, 0, newData, 0, data.length);
+            data = newData;
+        }
+        data[position++] = (byte) b;
+    }
+
+    @Override
+    public void write(byte[] b, int offset, int length) throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess write failed");
+        // For simplicity, just expand data if needed, don't care about content
+        if (position + length > data.length) {
+            byte[] newData = new byte[position + length];
+            System.arraycopy(data, 0, newData, 0, data.length);
+            data = newData;
+        }
+        System.arraycopy(b, offset, data, position, length);
+        position += length;
+    }
+
+    @Override
+    public void clear() throws IOException {
+        if (failOnUse) throw new IOException("TestRandomAccess clear failed");
+        data = new byte[0];
+        position = 0;
+    }
+
+    boolean isClosed() {
+        return closed;
+    }
+}
+
+class TestFilter implements Filter {
+    private boolean encodeThrowsException;
+    private boolean encodeCalled = false;
+    private OutputStream receivedOutputStream;
+    private InputStream receivedInputStream; // Stored for completeness, not directly asserted in plan
+
+    TestFilter() {
+        this(false);
+    }
+
+    TestFilter(boolean encodeThrowsException) {
+        this.encodeThrowsException = encodeThrowsException;
+    }
+
+    // Assuming COSDictionary is available on the classpath
+    @Override
+    public void encode(InputStream in, OutputStream out, COSDictionary parameters, int filterIndex) throws IOException {
+        encodeCalled = true;
+        receivedInputStream = in;
+        receivedOutputStream = out;
+        if (encodeThrowsException) {
+            throw new IOException("Filter encode failed");
+        }
+        // Simulate data transfer to ensure streams are used
+        byte[] buffer = new byte[1024];
+        int len;
+        while ((len = in.read(buffer)) != -1) {
+            out.write(buffer, 0, len);
+        }
+    }
+
+    boolean wasEncodeCalled() {
+        return encodeCalled;
+    }
+
+    // This method is implemented to satisfy the assertion in the test plan.
+    // For RandomAccessOutputStream, it only checks the type, as inspecting the wrapped RandomAccess
+    // is not possible without reflection or modifying production classes.
+    boolean wasEncodeCalledWith(OutputStream expectedOut) {
+        if (!encodeCalled) {
+            return false;
+        }
+        if (expectedOut instanceof TestOutputStream) {
+            return receivedOutputStream == expectedOut;
+        }
+        if (expectedOut instanceof RandomAccessOutputStream) {
+            // Cannot verify the specific RandomAccess instance wrapped by RandomAccessOutputStream
+            // without reflection or a getter in RandomAccessOutputStream (which is a production class).
+            // So, we only assert that it's an instance of RandomAccessOutputStream.
+            return receivedOutputStream instanceof RandomAccessOutputStream;
+        }
+        return false; // Should not be reached with the given test plan scenarios
+    }
+}
+
+class TestRandomAccessStreamCache implements RandomAccessStreamCache {
+    private RandomAccess bufferToReturn;
+
+    TestRandomAccessStreamCache(RandomAccess bufferToReturn) {
+        this.bufferToReturn = bufferToReturn;
+    }
+
+    @Override
+    public RandomAccess createRandomAccess() throws IOException {
+        return bufferToReturn;
+    }
+}
+
+// The COSOutputStream class itself is assumed to be available on the classpath
+// with a constructor matching:
+// COSOutputStream(OutputStream out, RandomAccessStreamCache streamCache, List<Filter> filters, RandomAccess buffer, Object parameters)
+// and a public 'buffer' field for direct assertion, as specified in the test plan.
+// It is NOT defined in this file to adhere to rule #5.
+
+public class COSOutputStream_close_Test {
+
+    // 1. closeWhenBufferIsNull
+    @Test
+    void closeWhenBufferIsNull() throws IOException {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        // Assuming a constructor like: COSOutputStream(OutputStream out, RandomAccessStreamCache streamCache, List<Filter> filters, RandomAccess buffer, Object parameters)
+        COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, (List<Filter>) null, (RandomAccess) null, (Object) null);
+        // Method calls:
+        receiver.close();
+        // Assertions:
+        assertTrue(testOut.isClosed());
+        assertNull(receiver.buffer); // Assuming buffer field is accessible for assertion
+    }
+
+    // 2. closeWhenFiltersIsEmpty
+    @Test
+    void closeWhenFiltersIsEmpty() throws IOException {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess testBuffer = new TestRandomAccess();
+        COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, new ArrayList<>(), testBuffer, (Object) null);
+        // Method calls:
+        receiver.close();
+        // Assertions:
+        assertTrue(testBuffer.isClosed());
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 3. closeWithSingleLastFilter
+    @Test
+    void closeWithSingleLastFilter() throws IOException {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess testBuffer = new TestRandomAccess();
+        TestFilter lastFilter = new TestFilter();
+        List<Filter> filters = new ArrayList<>();
+        filters.add(lastFilter);
+        COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, filters, testBuffer, (Object) null);
+        // Method calls:
+        receiver.close();
+        // Assertions:
+        assertTrue(lastFilter.wasEncodeCalledWith(testOut));
+        assertTrue(testBuffer.isClosed());
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 4. closeWithMultipleFiltersIntermediateAndLast
+    @Test
+    void closeWithMultipleFiltersIntermediateAndLast() throws IOException {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess originalBuffer = new TestRandomAccess();
+        TestRandomAccess intermediateFilteredBuffer = new TestRandomAccess();
+        TestRandomAccessStreamCache testStreamCache = new TestRandomAccessStreamCache(intermediateFilteredBuffer);
+        TestFilter intermediateFilter = new TestFilter();
+        TestFilter lastFilter = new TestFilter();
+        List<Filter> filters = new ArrayList<>();
+        filters.add(intermediateFilter);
+        filters.add(lastFilter);
+        COSOutputStream receiver = new COSOutputStream(testOut, testStreamCache, filters, originalBuffer, (Object) null);
+        // Method calls:
+        receiver.close();
+        // Assertions:
+        // This assertion relies on TestFilter.wasEncodeCalledWith being able to verify the OutputStream type.
+        // As discussed in thought process, for RandomAccessOutputStream, it only checks if it's an instance of it.
+        assertTrue(intermediateFilter.wasEncodeCalledWith(new RandomAccessOutputStream(intermediateFilteredBuffer))); // Assuming TestFilter can verify OutputStream type
+        assertTrue(lastFilter.wasEncodeCalledWith(testOut));
+        assertTrue(originalBuffer.isClosed());
+        assertTrue(intermediateFilteredBuffer.isClosed());
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 5. closeThrowsIOExceptionWhenFilterEncodeFails
+    @Test
+    void closeThrowsIOExceptionWhenFilterEncodeFails() {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess testBuffer = new TestRandomAccess();
+        TestFilter failingFilter = new TestFilter(true); // Configure to throw IOException
+        List<Filter> filters = new ArrayList<>();
+        filters.add(failingFilter);
+        COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, filters, testBuffer, (Object) null);
+        // Method calls:
+        assertThrows(IOException.class, () -> receiver.close());
+        // Assertions:
+        assertTrue(testBuffer.isClosed());
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 6. closeThrowsIOExceptionWhenRandomAccessInputStreamFails
+    @Test
+    void closeThrowsIOExceptionWhenRandomAccessInputStreamFails() {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess failingBuffer = new TestRandomAccess(true); // Configure to fail when used by RandomAccessInputStream
+        TestFilter filter = new TestFilter();
+        List<Filter> filters = new ArrayList<>();
+        filters.add(filter);
+        COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, filters, failingBuffer, (Object) null);
+        // Method calls:
+        assertThrows(IOException.class, () -> receiver.close());
+        // Assertions:
+        assertTrue(failingBuffer.isClosed());
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 7. closeThrowsIOExceptionWhenRandomAccessOutputStreamFails
+    @Test
+    void closeThrowsIOExceptionWhenRandomAccessOutputStreamFails() {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess originalBuffer = new TestRandomAccess();
+        TestRandomAccess failingFilteredBuffer = new TestRandomAccess(true); // Configure to fail when used by RandomAccessOutputStream
+        TestRandomAccessStreamCache testStreamCache = new TestRandomAccessStreamCache(failingFilteredBuffer);
+        TestFilter intermediateFilter = new TestFilter();
+        TestFilter lastFilter = new TestFilter();
+        List<Filter> filters = new ArrayList<>();
+        filters.add(intermediateFilter);
+        filters.add(lastFilter);
+        COSOutputStream receiver = new COSOutputStream(testOut, testStreamCache, filters, originalBuffer, (Object) null);
+        // Method calls:
+        assertThrows(IOException.class, () -> receiver.close());
+        // Assertions:
+        assertTrue(originalBuffer.isClosed());
+        assertTrue(failingFilteredBuffer.isClosed()); // filteredBuffer should still be closed by its try-with-resources
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 8. closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally
+    @Test
+    void closeThrowsIOExceptionWhenBufferCloseFailsInFilteredOutFinally() {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess originalBuffer = new TestRandomAccess();
+        originalBuffer.setCloseThrowsException(true); // Configure original buffer to throw on close
+        TestRandomAccess intermediateFilteredBuffer = new TestRandomAccess();
+        TestRandomAccessStreamCache testStreamCache = new TestRandomAccessStreamCache(intermediateFilteredBuffer);
+        TestFilter intermediateFilter = new TestFilter();
+        TestFilter lastFilter = new TestFilter();
+        List<Filter> filters = new ArrayList<>();
+        filters.add(intermediateFilter);
+        filters.add(lastFilter);
+        COSOutputStream receiver = new COSOutputStream(testOut, testStreamCache, filters, originalBuffer, (Object) null);
+        // Method calls:
+        assertThrows(IOException.class, () -> receiver.close());
+        // Assertions:
+        assertTrue(originalBuffer.isClosed()); // Should be called, then throws
+        assertTrue(intermediateFilteredBuffer.isClosed());
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 9. closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally
+    @Test
+    void closeThrowsIOExceptionWhenBufferCloseFailsInInnerFinally() {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream();
+        TestRandomAccess testBuffer = new TestRandomAccess();
+        testBuffer.setCloseThrowsException(true); // Configure buffer to throw on close in inner finally
+        COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, new ArrayList<>(), testBuffer, (Object) null);
+        // Method calls:
+        assertThrows(IOException.class, () -> receiver.close());
+        // Assertions:
+        assertTrue(testBuffer.isClosed()); // Should be called, then throws
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed());
+    }
+
+    // 10. closeThrowsIOExceptionWhenSuperCloseFails
+    @Test
+    void closeThrowsIOExceptionWhenSuperCloseFails() {
+        // Setup:
+        TestOutputStream testOut = new TestOutputStream(true); // Configure to throw IOException on close
+        TestRandomAccess testBuffer = new TestRandomAccess();
+        COSOutputStream receiver = new COSOutputStream(testOut, (RandomAccessStreamCache) null, new ArrayList<>(), testBuffer, (Object) null);
+        // Method calls:
+        assertThrows(IOException.class, () -> receiver.close());
+        // Assertions:
+        assertTrue(testBuffer.isClosed());
+        assertNull(receiver.buffer);
+        assertTrue(testOut.isClosed()); // Should be called, then throws
+    }
+}

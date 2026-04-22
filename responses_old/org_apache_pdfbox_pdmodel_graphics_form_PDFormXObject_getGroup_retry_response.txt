@@ -1,0 +1,74 @@
+To fix the test, we need to ensure that the `PDStream` mock is set up correctly so that it returns a valid `COSObject`. The `NullPointerException` is occurring because the `getCOSObject()` method of `PDStream` is returning `null`, which means that when we try to call `setName` on it, it fails.
+
+Here's the corrected version of the test class:
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.form;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroupAttributes;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDFormXObject_getGroup_Test {
+
+    private PDFormXObject pdFormXObject;
+    private COSDictionary mockDictionary;
+    private COSObject mockCOSObject;
+
+    @BeforeEach
+    void setUp() {
+        // Create a mock PDStream to pass to the PDFormXObject constructor
+        PDStream mockStream = mock(PDStream.class);
+        mockCOSObject = mock(COSObject.class);
+        mockDictionary = mock(COSDictionary.class);
+
+        // Set up the mock to return a valid COSObject
+        when(mockStream.getCOSObject()).thenReturn(mockCOSObject);
+        when(mockCOSObject.getDictionary()).thenReturn(mockDictionary);
+
+        pdFormXObject = new PDFormXObject(mockStream); // Use the appropriate constructor
+    }
+
+    @Test
+    void testGetGroup_WhenGroupIsNull_ShouldReturnPDTransparencyGroupAttributes() {
+        // Arrange
+        when(mockDictionary.getDictionary(COSName.GROUP)).thenReturn(null);
+
+        // Act
+        PDTransparencyGroupAttributes result = pdFormXObject.getGroup();
+
+        // Assert
+        assertNotNull(result, "Expected PDTransparencyGroupAttributes to be non-null");
+    }
+
+    @Test
+    void testGetGroup_WhenGroupIsAlreadyInitialized_ShouldReturnExistingGroup() {
+        // Arrange
+        PDTransparencyGroupAttributes existingGroup = new PDTransparencyGroupAttributes(mockDictionary);
+        when(mockDictionary.getDictionary(COSName.GROUP)).thenReturn(existingGroup.getCOSObject());
+
+        // Act
+        PDTransparencyGroupAttributes result = pdFormXObject.getGroup();
+
+        // Assert
+        assertNotNull(result, "Expected PDTransparencyGroupAttributes to be non-null");
+        assertSame(existingGroup, result, "Expected to return the existing group instance");
+    }
+}
+```
+
+### Changes Made:
+1. **Mocking `COSObject`:** A mock `COSObject` is created and set up to return the `mockDictionary` when `getDictionary()` is called.
+2. **Setting Up `PDStream`:** The `mockStream` is configured to return the `mockCOSObject` when `getCOSObject()` is called.
+3. **Handling Group Retrieval:** The tests are adjusted to correctly handle the retrieval of the group from the `mockDictionary`.
+
+This should resolve the `NullPointerException` and allow the tests to compile and run successfully.

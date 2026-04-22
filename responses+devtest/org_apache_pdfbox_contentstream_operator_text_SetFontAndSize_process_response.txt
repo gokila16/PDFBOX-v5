@@ -1,0 +1,65 @@
+package org.apache.pdfbox.contentstream.operator.text;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class SetFontAndSize_process_Test {
+
+    private SetFontAndSize operatorProcessor;
+    private Operator operator;
+    private List<COSBase> arguments;
+
+    @BeforeEach
+    void setUp() {
+        operatorProcessor = new SetFontAndSize();
+        operator = new Operator(OperatorName.SET_FONT_AND_SIZE);
+        arguments = new ArrayList<>();
+    }
+
+    @Test
+    void testProcess_withValidFontAndSize() throws IOException {
+        COSName fontName = COSName.getPDFName("Helvetica");
+        COSNumber fontSize = new COSNumber(12);
+        arguments.add(fontName);
+        arguments.add(fontSize);
+
+        operatorProcessor.process(operator, arguments);
+
+        PDFStreamEngine context = operatorProcessor.getContext();
+        assertNotNull(context.getGraphicsState().getTextState().getFont());
+        assertEquals(12, context.getGraphicsState().getTextState().getFontSize());
+    }
+
+    @Test
+    void testProcess_withMissingOperands() {
+        assertThrows(MissingOperandException.class, () -> {
+            operatorProcessor.process(operator, arguments);
+        });
+    }
+
+    @Test
+    void testProcess_withInvalidFontName() throws IOException {
+        COSNumber fontSize = new COSNumber(12);
+        arguments.add(new COSNumber(1)); // Invalid font name
+        arguments.add(fontSize);
+
+        operatorProcessor.process(operator, arguments);
+
+        PDFStreamEngine context = operatorProcessor.getContext();
+        assertNotNull(context.getGraphicsState().getTextState().getFont());
+    }
+}

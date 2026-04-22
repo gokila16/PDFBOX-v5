@@ -1,0 +1,365 @@
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach; // Included as per planned imports, even if not explicitly used in this specific test class
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+// Helper mock class for PDAnnotationFileAttachment, as assumed by the test plan.
+// This is defined as a static nested class to adhere to the "single file" output
+// and the spirit of not creating new top-level production classes, while still
+// allowing the test plan to be implemented.
+static class MockPDAnnotationFileAttachment extends PDAnnotationFileAttachment
+{
+    private String attachmentName;
+    private float constantOpacity;
+    private PDRectangle rectangle;
+
+    public MockPDAnnotationFileAttachment()
+    {
+        // Default constructor as assumed by the plan
+    }
+
+    @Override
+    public String getAttachmentName()
+    {
+        return attachmentName;
+    }
+
+    public void setAttachmentName(String attachmentName)
+    {
+        this.attachmentName = attachmentName;
+    }
+
+    @Override
+    public float getConstantOpacity()
+    {
+        return constantOpacity;
+    }
+
+    public void setConstantOpacity(float constantOpacity)
+    {
+        this.constantOpacity = constantOpacity;
+    }
+
+    @Override
+    public PDRectangle getRectangle()
+    {
+        return rectangle;
+    }
+
+    public void setRectangle(PDRectangle rectangle)
+    {
+        this.rectangle = rectangle;
+    }
+}
+
+// Helper mock class for PDAppearanceContentStream, used in setup.
+// This is defined as a static nested class for the same reasons as MockPDAnnotationFileAttachment.
+static class MockPDAppearanceContentStream extends PDAppearanceContentStream
+{
+    public MockPDAppearanceContentStream(PDAnnotation annotation, PDRectangle rect) throws IOException
+    {
+        super(annotation, rect);
+    }
+
+    @Override
+    public void close() throws IOException
+    {
+        // Do nothing for mock
+    }
+}
+
+// Test-specific subclass of PDFileAttachmentAppearanceHandler, used to override protected methods
+// for test control and verification.
+// This is defined as a static nested class to adhere to the "single file" output
+// and the spirit of not creating new top-level production classes, while still
+// allowing the test plan to be implemented.
+static class TestPDFileAttachmentAppearanceHandler extends PDFileAttachmentAppearanceHandler
+{
+    // The base class PDFileAttachmentAppearanceHandler is assumed to exist and be importable.
+    // It needs a constructor that takes PDAnnotationFileAttachment.
+    // It needs protected methods: getRectangle(), getNormalAppearanceAsContentStream(),
+    // setOpacity(), drawPaperclip(), drawGraph(), drawTag(), drawPushPin().
+
+    private PDRectangle rectangleToReturn;
+    private PDAppearanceContentStream contentStreamToReturn;
+    private IOException ioExceptionToThrow;
+
+    private boolean setOpacityCalled = false;
+    private float capturedOpacity = 0.0f;
+    private boolean drawPaperclipCalled = false;
+    private boolean drawGraphCalled = false;
+    private boolean drawTagCalled = false;
+    private boolean drawPushPinCalled = false;
+
+    public TestPDFileAttachmentAppearanceHandler(PDAnnotationFileAttachment annotation)
+    {
+        super(annotation);
+    }
+
+    // --- Test Control Methods ---
+    // The plan includes `instance.setMockAnnotation(mockAnnotation);`.
+    // In PDFBox, the `annotation` field in `PDAnnotationHandler` (superclass of `PDFileAttachmentAppearanceHandler`)
+    // is `final`. Therefore, this setter would not change the annotation used by the base class logic.
+    // The annotation passed to the constructor is the one that matters.
+    // We include this method to match the test plan's setup instructions, but it's effectively a no-op for the base class's state.
+    public void setMockAnnotation(PDAnnotationFileAttachment mockAnnotation)
+    {
+        // This setter is effectively a no-op for the base class's final annotation field.
+        // The annotation passed to the constructor is the one that matters.
+        // We keep it here to match the test plan's setup instructions.
+    }
+
+    public void setRectangleToReturn(PDRectangle rectangleToReturn)
+    {
+        this.rectangleToReturn = rectangleToReturn;
+    }
+
+    public void setContentStreamToReturn(PDAppearanceContentStream contentStreamToReturn)
+    {
+        this.contentStreamToReturn = contentStreamToReturn;
+    }
+
+    public void setIoExceptionToThrow(IOException ioExceptionToThrow)
+    {
+        this.ioExceptionToThrow = ioExceptionToThrow;
+    }
+
+    // --- Overridden Methods for Test Verification/Control ---
+    @Override
+    protected PDRectangle getRectangle()
+    {
+        // The base class's getRectangle() would typically call annotation.getRectangle().
+        // We override it to return our controlled value for the test.
+        return rectangleToReturn;
+    }
+
+    @Override
+    protected PDAppearanceContentStream getNormalAppearanceAsContentStream() throws IOException
+    {
+        if (ioExceptionToThrow != null)
+        {
+            throw ioExceptionToThrow;
+        }
+        return contentStreamToReturn;
+    }
+
+    @Override
+    protected void setOpacity(PDAppearanceContentStream contentStream, float opacity) throws IOException
+    {
+        this.setOpacityCalled = true;
+        this.capturedOpacity = opacity;
+    }
+
+    @Override
+    protected void drawPaperclip(PDAppearanceContentStream contentStream) throws IOException
+    {
+        this.drawPaperclipCalled = true;
+    }
+
+    @Override
+    protected void drawGraph(PDAppearanceContentStream contentStream) throws IOException
+    {
+        this.drawGraphCalled = true;
+    }
+
+    @Override
+    protected void drawTag(PDAppearanceContentStream contentStream) throws IOException
+    {
+        this.drawTagCalled = true;
+    }
+
+    @Override
+    protected void drawPushPin(PDAppearanceContentStream contentStream) throws IOException
+    {
+        this.drawPushPinCalled = true;
+    }
+
+    // --- Getters for Assertions ---
+    public boolean isSetOpacityCalled()
+    {
+        return setOpacityCalled;
+    }
+
+    public float getCapturedOpacity()
+    {
+        return capturedOpacity;
+    }
+
+    public boolean isDrawPaperclipCalled()
+    {
+        return drawPaperclipCalled;
+    }
+
+    public boolean isDrawGraphCalled()
+    {
+        return drawGraphCalled;
+    }
+
+    public boolean isDrawTagCalled()
+    {
+        return drawTagCalled;
+    }
+
+    public boolean isDrawPushPinCalled()
+    {
+        return drawPushPinCalled;
+    }
+}
+
+@DisplayName("PDFileAttachmentAppearanceHandler.generateNormalAppearance Test")
+class PDFileAttachmentAppearanceHandler_generateNormalAppearance_Test
+{
+    @Test
+    @DisplayName("generateNormalAppearance_nullRectangle_returnsEarly")
+    void generateNormalAppearance_nullRectangle_returnsEarly() throws IOException
+    {
+        // Setup:
+        MockPDAnnotationFileAttachment mockAnnotation = new MockPDAnnotationFileAttachment();
+        mockAnnotation.setAttachmentName("Paperclip"); // Set a dummy name to avoid NPE later if execution continued
+        mockAnnotation.setConstantOpacity(1.0f);
+        TestPDFileAttachmentAppearanceHandler instance = new TestPDFileAttachmentAppearanceHandler(mockAnnotation);
+        instance.setMockAnnotation(mockAnnotation);
+        instance.setRectangleToReturn(null);
+        // Dummy stream, not used in this path as getNormalAppearanceAsContentStream won't be called
+        instance.setContentStreamToReturn(new MockPDAppearanceContentStream(null, null));
+
+        // Method calls:
+        instance.generateNormalAppearance();
+
+        // Assertions:
+        Assertions.assertFalse(instance.isSetOpacityCalled(), "setOpacity should not be called");
+        Assertions.assertFalse(instance.isDrawPaperclipCalled(), "drawPaperclip should not be called");
+        Assertions.assertFalse(instance.isDrawGraphCalled(), "drawGraph should not be called");
+        Assertions.assertFalse(instance.isDrawTagCalled(), "drawTag should not be called");
+        Assertions.assertFalse(instance.isDrawPushPinCalled(), "drawPushPin should not be called");
+    }
+
+    @Test
+    @DisplayName("generateNormalAppearance_ioExceptionInTryBlock_catchesException")
+    void generateNormalAppearance_ioExceptionInTryBlock_catchesException() throws IOException
+    {
+        // Setup:
+        MockPDAnnotationFileAttachment mockAnnotation = new MockPDAnnotationFileAttachment();
+        mockAnnotation.setAttachmentName("Paperclip");
+        mockAnnotation.setConstantOpacity(1.0f);
+        TestPDFileAttachmentAppearanceHandler instance = new TestPDFileAttachmentAppearanceHandler(mockAnnotation);
+        instance.setMockAnnotation(mockAnnotation);
+        instance.setRectangleToReturn(new PDRectangle(0, 0, 100, 100));
+        instance.setIoExceptionToThrow(new IOException("Test IOException"));
+        // Dummy stream, not returned if exception is thrown
+        instance.setContentStreamToReturn(new MockPDAppearanceContentStream(null, null));
+
+        // Method calls & Assertions:
+        // Assert that the method completes without re-throwing the IOException
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance(), "IOException should be caught");
+        Assertions.assertFalse(instance.isSetOpacityCalled(), "setOpacity should not be called if stream creation fails");
+        Assertions.assertFalse(instance.isDrawPaperclipCalled(), "drawPaperclip should not be called");
+    }
+
+    @Test
+    @DisplayName("generateNormalAppearance_attachmentNamePaperclip_drawsPaperclip")
+    void generateNormalAppearance_attachmentNamePaperclip_drawsPaperclip() throws IOException
+    {
+        // Setup:
+        MockPDAnnotationFileAttachment mockAnnotation = new MockPDAnnotationFileAttachment();
+        mockAnnotation.setAttachmentName("Paperclip");
+        mockAnnotation.setConstantOpacity(0.5f);
+        TestPDFileAttachmentAppearanceHandler instance = new TestPDFileAttachmentAppearanceHandler(mockAnnotation);
+        instance.setMockAnnotation(mockAnnotation);
+        instance.setRectangleToReturn(new PDRectangle(0, 0, 100, 100));
+        instance.setContentStreamToReturn(new MockPDAppearanceContentStream(null, null)); // Dummy stream
+
+        // Method calls:
+        instance.generateNormalAppearance();
+
+        // Assertions:
+        Assertions.assertTrue(instance.isSetOpacityCalled(), "setOpacity should be called");
+        Assertions.assertEquals(0.5f, instance.getCapturedOpacity(), 0.001f, "Opacity should be set correctly");
+        Assertions.assertTrue(instance.isDrawPaperclipCalled(), "drawPaperclip should be called");
+        Assertions.assertFalse(instance.isDrawGraphCalled(), "drawGraph should not be called");
+        Assertions.assertFalse(instance.isDrawTagCalled(), "drawTag should not be called");
+        Assertions.assertFalse(instance.isDrawPushPinCalled(), "drawPushPin should not be called");
+    }
+
+    @Test
+    @DisplayName("generateNormalAppearance_attachmentNameGraph_drawsGraph")
+    void generateNormalAppearance_attachmentNameGraph_drawsGraph() throws IOException
+    {
+        // Setup:
+        MockPDAnnotationFileAttachment mockAnnotation = new MockPDAnnotationFileAttachment();
+        mockAnnotation.setAttachmentName("Graph");
+        mockAnnotation.setConstantOpacity(0.7f);
+        TestPDFileAttachmentAppearanceHandler instance = new TestPDFileAttachmentAppearanceHandler(mockAnnotation);
+        instance.setMockAnnotation(mockAnnotation);
+        instance.setRectangleToReturn(new PDRectangle(0, 0, 100, 100));
+        instance.setContentStreamToReturn(new MockPDAppearanceContentStream(null, null)); // Dummy stream
+
+        // Method calls:
+        instance.generateNormalAppearance();
+
+        // Assertions:
+        Assertions.assertTrue(instance.isSetOpacityCalled(), "setOpacity should be called");
+        Assertions.assertEquals(0.7f, instance.getCapturedOpacity(), 0.001f, "Opacity should be set correctly");
+        Assertions.assertFalse(instance.isDrawPaperclipCalled(), "drawPaperclip should not be called");
+        Assertions.assertTrue(instance.isDrawGraphCalled(), "drawGraph should be called");
+        Assertions.assertFalse(instance.isDrawTagCalled(), "drawTag should not be called");
+        Assertions.assertFalse(instance.isDrawPushPinCalled(), "drawPushPin should not be called");
+    }
+
+    @Test
+    @DisplayName("generateNormalAppearance_attachmentNameTag_drawsTag")
+    void generateNormalAppearance_attachmentNameTag_drawsTag() throws IOException
+    {
+        // Setup:
+        MockPDAnnotationFileAttachment mockAnnotation = new MockPDAnnotationFileAttachment();
+        mockAnnotation.setAttachmentName("Tag");
+        mockAnnotation.setConstantOpacity(0.9f);
+        TestPDFileAttachmentAppearanceHandler instance = new TestPDFileAttachmentAppearanceHandler(mockAnnotation);
+        instance.setMockAnnotation(mockAnnotation);
+        instance.setRectangleToReturn(new PDRectangle(0, 0, 100, 100));
+        instance.setContentStreamToReturn(new MockPDAppearanceContentStream(null, null)); // Dummy stream
+
+        // Method calls:
+        instance.generateNormalAppearance();
+
+        // Assertions:
+        Assertions.assertTrue(instance.isSetOpacityCalled(), "setOpacity should be called");
+        Assertions.assertEquals(0.9f, instance.getCapturedOpacity(), 0.001f, "Opacity should be set correctly");
+        Assertions.assertFalse(instance.isDrawPaperclipCalled(), "drawPaperclip should not be called");
+        Assertions.assertFalse(instance.isDrawGraphCalled(), "drawGraph should not be called");
+        Assertions.assertTrue(instance.isDrawTagCalled(), "drawTag should be called");
+        Assertions.assertFalse(instance.isDrawPushPinCalled(), "drawPushPin should not be called");
+    }
+
+    @Test
+    @DisplayName("generateNormalAppearance_attachmentNameDefault_drawsPushPin")
+    void generateNormalAppearance_attachmentNameDefault_drawsPushPin() throws IOException
+    {
+        // Setup:
+        MockPDAnnotationFileAttachment mockAnnotation = new MockPDAnnotationFileAttachment();
+        mockAnnotation.setAttachmentName("UnknownAttachment"); // Default case
+        mockAnnotation.setConstantOpacity(1.0f);
+        TestPDFileAttachmentAppearanceHandler instance = new TestPDFileAttachmentAppearanceHandler(mockAnnotation);
+        instance.setMockAnnotation(mockAnnotation);
+        instance.setRectangleToReturn(new PDRectangle(0, 0, 100, 100));
+        instance.setContentStreamToReturn(new MockPDAppearanceContentStream(null, null)); // Dummy stream
+
+        // Method calls:
+        instance.generateNormalAppearance();
+
+        // Assertions:
+        Assertions.assertTrue(instance.isSetOpacityCalled(), "setOpacity should be called");
+        Assertions.assertEquals(1.0f, instance.getCapturedOpacity(), 0.001f, "Opacity should be set correctly");
+        Assertions.assertFalse(instance.isDrawPaperclipCalled(), "drawPaperclip should not be called");
+        Assertions.assertFalse(instance.isDrawGraphCalled(), "drawGraph should not be called");
+        Assertions.assertFalse(instance.isDrawTagCalled(), "drawTag should not be called");
+        Assertions.assertTrue(instance.isDrawPushPinCalled(), "drawPushPin should be called");
+    }
+}

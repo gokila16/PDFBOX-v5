@@ -1,0 +1,330 @@
+package org.apache.pdfbox.pdmodel.common;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Assuming PDNameTreeNode is an abstract class in the production code
+// with the getValue method as described in the branch analysis.
+// It also has protected fields: names, kids, lowerLimit, upperLimit
+// and a static LOG field (e.g., org.apache.logging.log4j.Logger).
+// The actual PDNameTreeNode class is NOT defined here, it's assumed to be on the classpath.
+
+public class PDNameTreeNode_getValue_Test {
+
+    // Helper class to simulate PDNameTreeNode for testing.
+    // This class extends the assumed production PDNameTreeNode
+    // and allows setting its internal state for testing purposes.
+    private static class ConcretePDNameTreeNode<T> extends PDNameTreeNode<T> {
+        private boolean throwIOExceptionOnGetValue = false;
+
+        public ConcretePDNameTreeNode() {
+            // Initialize protected fields from superclass
+            this.names = null;
+            this.kids = null;
+            this.lowerLimit = null;
+            this.upperLimit = null;
+        }
+
+        // Setters for the protected fields of PDNameTreeNode
+        public void setNames(Map<String, T> names) {
+            this.names = names;
+        }
+
+        public void setKids(List<PDNameTreeNode<T>> kids) {
+            this.kids = kids;
+        }
+
+        public void setLowerLimit(String lowerLimit) {
+            this.lowerLimit = lowerLimit;
+        }
+
+        public void setUpperLimit(String upperLimit) {
+            this.upperLimit = upperLimit;
+        }
+
+        // Special method to configure throwing IOException for test case 15
+        public void setThrowIOExceptionOnGetValue(boolean throwIOExceptionOnGetValue) {
+            this.throwIOExceptionOnGetValue = throwIOExceptionOnGetValue;
+        }
+
+        // Override getValue to simulate IOException if configured, otherwise call superclass's method
+        @Override
+        public T getValue(String name) throws IOException {
+            if (throwIOExceptionOnGetValue) {
+                throw new IOException("Simulated IOException from child node.");
+            }
+            // Call the superclass's getValue for normal behavior
+            return super.getValue(name);
+        }
+    }
+
+    @Test
+    public void testGetValueFromNamesMap() throws IOException {
+        // Scenario: Retrieves a value successfully when the 'names' map contains the key.
+        // Covers branches: Branch 1 (taken), Branch 2 (value found)
+        // Setup:
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        Map<String, String> namesMap = new LinkedHashMap<>();
+        namesMap.put("Key1", "Value1");
+        namesMap.put("Key2", "Value2");
+        receiver.setNames(namesMap); // Assume receiver's getNames() is configured to return namesMap
+        receiver.setKids(null);      // Assume receiver's getKids() is configured to return null
+        // Method calls:
+        String actualValue = receiver.getValue("Key1");
+        // Assertions:
+        Assertions.assertEquals("Value1", actualValue);
+    }
+
+    @Test
+    public void testGetValueFromNamesMapNotFound() throws IOException {
+        // Scenario: Returns null when the 'names' map exists but does not contain the key.
+        // Covers branches: Branch 1 (taken), Branch 2 (value not found), Branch 3 (not taken), Branch 9 (not taken), Branch 10 (taken)
+        // Setup:
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        Map<String, String> namesMap = new LinkedHashMap<>();
+        namesMap.put("Key1", "Value1");
+        receiver.setNames(namesMap); // Assume receiver's getNames() is configured to return namesMap
+        receiver.setKids(null);      // Assume receiver's getKids() is configured to return null
+        // Method calls:
+        String actualValue = receiver.getValue("NonExistentKey");
+        // Assertions:
+        Assertions.assertNull(actualValue);
+    }
+
+    @Test
+    public void testGetValueFromKidsNodeWithNullLimits() throws IOException {
+        // Scenario: Recursively retrieves a value from a child node whose limits are null.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (taken), Branch 8 (recursive call returns value)
+        // Setup:
+        ConcretePDNameTreeNode<String> childNode = new ConcretePDNameTreeNode<>();
+        childNode.setLowerLimit(null); // Assume childNode's getLowerLimit() is configured to return null
+        childNode.setUpperLimit(null); // Assume childNode's getUpperLimit() is configured to return null
+        Map<String, String> childNamesMap = new LinkedHashMap<>();
+        childNamesMap.put("TargetName", "TargetValue");
+        childNode.setNames(childNamesMap); // Assume childNode's getNames() is configured to return childNamesMap
+        childNode.setKids(null);           // Assume childNode's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("TargetName");
+        // Assertions:
+        Assertions.assertEquals("TargetValue", actualValue);
+    }
+
+    @Test
+    public void testGetValueFromKidsNodeWithInvalidRange() throws IOException {
+        // Scenario: Recursively retrieves a value from a child node whose upper limit is less than its lower limit.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken), Branch 6 (taken), Branch 8 (recursive call returns value)
+        // Setup:
+        ConcretePDNameTreeNode<String> childNode = new ConcretePDNameTreeNode<>();
+        childNode.setLowerLimit("Z"); // Assume childNode's getLowerLimit() is configured to return "Z"
+        childNode.setUpperLimit("A"); // Assume childNode's getUpperLimit() is configured to return "A"
+        Map<String, String> childNamesMap = new LinkedHashMap<>();
+        childNamesMap.put("TargetName", "TargetValue");
+        childNode.setNames(childNamesMap); // Assume childNode's getNames() is configured to return childNamesMap
+        childNode.setKids(null);           // Assume childNode's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("TargetName");
+        // Assertions:
+        Assertions.assertEquals("TargetValue", actualValue);
+    }
+
+    @Test
+    public void testGetValueFromKidsNodeWithNameInRange() throws IOException {
+        // Scenario: Recursively retrieves a value from a child node when the name falls within its defined range.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (taken), Branch 8 (recursive call returns value)
+        // Setup:
+        ConcretePDNameTreeNode<String> childNode = new ConcretePDNameTreeNode<>();
+        childNode.setLowerLimit("A"); // Assume childNode's getLowerLimit() is configured to return "A"
+        childNode.setUpperLimit("Z"); // Assume childNode's getUpperLimit() is configured to return "Z"
+        Map<String, String> childNamesMap = new LinkedHashMap<>();
+        childNamesMap.put("M", "MidValue");
+        childNode.setNames(childNamesMap); // Assume childNode's getNames() is configured to return childNamesMap
+        childNode.setKids(null);           // Assume childNode's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("M");
+        // Assertions:
+        Assertions.assertEquals("MidValue", actualValue);
+    }
+
+    @Test
+    public void testGetValueFromKidsNodeWithNameAtLowerLimit() throws IOException {
+        // Scenario: Recursively retrieves a value from a child node when the name is exactly its lower limit.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (taken), Branch 8 (recursive call returns value)
+        // Setup:
+        ConcretePDNameTreeNode<String> childNode = new ConcretePDNameTreeNode<>();
+        childNode.setLowerLimit("A"); // Assume childNode's getLowerLimit() is configured to return "A"
+        childNode.setUpperLimit("Z"); // Assume childNode's getUpperLimit() is configured to return "Z"
+        Map<String, String> childNamesMap = new LinkedHashMap<>();
+        childNamesMap.put("A", "FirstValue");
+        childNode.setNames(childNamesMap); // Assume childNode's getNames() is configured to return childNamesMap
+        childNode.setKids(null);           // Assume childNode's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("A");
+        // Assertions:
+        Assertions.assertEquals("FirstValue", actualValue);
+    }
+
+    @Test
+    public void testGetValueFromKidsNodeWithNameAtUpperLimit() throws IOException {
+        // Scenario: Recursively retrieves a value from a child node when the name is exactly its upper limit.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (taken), Branch 8 (recursive call returns value)
+        // Setup:
+        ConcretePDNameTreeNode<String> childNode = new ConcretePDNameTreeNode<>();
+        childNode.setLowerLimit("A"); // Assume childNode's getLowerLimit() is configured to return "A"
+        childNode.setUpperLimit("Z"); // Assume childNode's getUpperLimit() is configured to return "Z"
+        Map<String, String> childNamesMap = new LinkedHashMap<>();
+        childNamesMap.put("Z", "LastValue");
+        childNode.setNames(childNamesMap); // Assume childNode's getNames() is configured to return childNamesMap
+        childNode.setKids(null);           // Assume childNode's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("Z");
+        // Assertions:
+        Assertions.assertEquals("LastValue", actualValue);
+    }
+
+    @Test
+    public void testGetValueFromKidsNodeWithNameOutOfRange() throws IOException {
+        // Scenario: Continues to the next child node when the name is outside the current child's range.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (not taken)
+        // Setup:
+        ConcretePDNameTreeNode<String> childNode1 = new ConcretePDNameTreeNode<>();
+        childNode1.setLowerLimit("A"); // Assume childNode1's getLowerLimit() is configured to return "A"
+        childNode1.setUpperLimit("C"); // Assume childNode1's getUpperLimit() is configured to return "C"
+        childNode1.setNames(new LinkedHashMap<>()); // Assume childNode1's getNames() is configured to return an empty map
+        childNode1.setKids(null);                   // Assume childNode1's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> childNode2 = new ConcretePDNameTreeNode<>();
+        childNode2.setLowerLimit("D"); // Assume childNode2's getLowerLimit() is configured to return "D"
+        childNode2.setUpperLimit("F"); // Assume childNode2's getUpperLimit() is configured to return "F"
+        Map<String, String> childNamesMap2 = new LinkedHashMap<>();
+        childNamesMap2.put("E", "FoundValue");
+        childNode2.setNames(childNamesMap2); // Assume childNode2's getNames() is configured to return childNamesMap2
+        childNode2.setKids(null);            // Assume childNode2's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode1);
+        kidsList.add(childNode2);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("E");
+        // Assertions:
+        Assertions.assertEquals("FoundValue", actualValue);
+    }
+
+    @Test
+    public void testGetValueFromEmptyKidsList() throws IOException {
+        // Scenario: Returns null when the 'kids' list is empty and 'names' map is null.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (not taken), Branch 9 (not taken), Branch 10 (taken)
+        // Setup:
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>(); // Empty list
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("AnyName");
+        // Assertions:
+        Assertions.assertNull(actualValue);
+    }
+
+    @Test
+    public void testGetValueWhenBothNamesAndKidsAreNull() throws IOException {
+        // Scenario: Returns null and logs a warning when both 'names' map and 'kids' list are null.
+        // Covers branches: Branch 1 (not taken), Branch 3 (not taken), Branch 9 (taken), Branch 10 (taken)
+        // Setup:
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        receiver.setKids(null);  // Assume receiver's getKids() is configured to return null
+        // Assume a mechanism to capture LOG.warn() calls for verification (e.g., a custom Log appender)
+        // Method calls:
+        String actualValue = receiver.getValue("AnyName");
+        // Assertions:
+        Assertions.assertNull(actualValue);
+        // Assert that LOG.warn("NameTreeNode does not have \"names\" nor \"kids\" objects.") was called.
+        // NOTE: Direct assertion for LOG.warn is not possible within the strict constraints
+        // without specific logging framework setup and capture mechanism.
+        // The functional assertion (actualValue is null) is covered.
+    }
+
+    @Test
+    public void testGetValueNotFoundInKidsHierarchy() throws IOException {
+        // Scenario: Returns null when the name is not found in any child node within the hierarchy.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (not taken), Branch 8 (recursive call returns null), Branch 10 (taken)
+        // Setup:
+        ConcretePDNameTreeNode<String> childNode1 = new ConcretePDNameTreeNode<>();
+        childNode1.setLowerLimit("A"); // Assume childNode1's getLowerLimit() is configured to return "A"
+        childNode1.setUpperLimit("C"); // Assume childNode1's getUpperLimit() is configured to return "C"
+        childNode1.setNames(new LinkedHashMap<>()); // Assume childNode1's getNames() is configured to return an empty map
+        childNode1.setKids(null);                   // Assume childNode1's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> childNode2 = new ConcretePDNameTreeNode<>();
+        childNode2.setLowerLimit("D"); // Assume childNode2's getLowerLimit() is configured to return "D"
+        childNode2.setUpperLimit("F"); // Assume childNode2's getUpperLimit() is configured to return "F"
+        childNode2.setNames(new LinkedHashMap<>()); // Assume childNode2's getNames() is configured to return an empty map
+        childNode2.setKids(null);                   // Assume childNode2's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode1);
+        kidsList.add(childNode2);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue = receiver.getValue("X"); // Name outside all ranges and not in any direct names map
+        // Assertions:
+        Assertions.assertNull(actualValue);
+    }
+
+    @Test
+    public void testGetValueWithNestedKidsHierarchy() throws IOException {
+        // Scenario: Retrieves a value from a grandchild node.
+        // Covers branches: Branch 1 (not taken), Branch 3 (taken), Branch 4 (taken), Branch 5 (not taken), Branch 6 (not taken), Branch 7 (taken), Branch 8 (recursive call returns value)
+        // Setup:
+        ConcretePDNameTreeNode<String> grandChildNode = new ConcretePDNameTreeNode<>();
+        grandChildNode.setLowerLimit("X"); // Assume grandChildNode's getLowerLimit() is configured to return "X"
+        grandChildNode.setUpperLimit("Z"); // Assume grandChildNode's getUpperLimit() is configured to return "Z"
+        Map<String, String> grandChildNamesMap = new LinkedHashMap<>();
+        grandChildNamesMap.put("Y", "GrandchildValue");
+        grandChildNode.setNames(grandChildNamesMap); // Assume grandChildNode's getNames() is configured to return grandChildNamesMap
+        grandChildNode.setKids(null);                 // Assume grandChildNode's getKids() is configured to return null
+        ConcretePDNameTreeNode<String> childNode = new ConcretePDNameTreeNode<>();
+        childNode.setLowerLimit("A"); // Assume childNode's getLowerLimit() is configured to return "A"
+        childNode.setUpperLimit("Z"); // Assume childNode's getUpperLimit() is configured to return "Z"
+        childNode.setNames(null);     // Assume childNode's getNames() is configured to return null
+        List<PDNameTreeNode<String>> childKidsList = new ArrayList<>();
+        childKidsList.add(grandChildNode);
+        childNode.setKids(childKidsList); // Assume childNode's getKids() is configured to return childKidsList
+        ConcretePDNameTreeNode<String> receiver = new ConcretePDNameTreeNode<>();
+        receiver.setNames(null); // Assume receiver's getNames() is configured to return null
+        List<PDNameTreeNode<String>> kidsList = new ArrayList<>();
+        kidsList.add(childNode);
+        receiver.setKids(kidsList); // Assume receiver's getKids() is configured to return kidsList
+        // Method calls:
+        String actualValue

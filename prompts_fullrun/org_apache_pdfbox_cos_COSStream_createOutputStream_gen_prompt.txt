@@ -1,0 +1,266 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `checkClosed()`: `checkClosed()` throws `IllegalStateException` | `checkClosed()` proceeds
+Branch 2: `if (isWriting)`: `isWriting` is `true` (throws `IllegalStateException`) | `isWriting` is `false` (continues)
+Branch 3: `if (filters != null)`: `filters` is `null` (skips `setItem`) | `filters` is not `null` (calls `setItem`)
+Branch 4: `if (randomAccess != null)`: `randomAccess` is `null` (calls `getStreamCache().createBuffer()`) | `randomAccess` is not `null` (calls `randomAccess.clear()`)
+Branch 5: `FilterOutputStream.write(byte[] b, int off, int len)`: Execution of the overridden `write` method
+Branch 6: `FilterOutputStream.close()`: Execution of the overridden `close` method
+Branch 7: `(int)randomAccess.length()`: Execution of `randomAccess.length()` within `close()`
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.DisplayName
+- org.junit.jupiter.api.Test
+- java.io.IOException
+- java.io.OutputStream
+- java.io.InputStream
+- java.io.FilterOutputStream
+- java.io.ByteArrayOutputStream
+- java.io.File
+- java.nio.file.Files
+- java.net.URISyntaxException
+- java.util.List
+- java.util.ArrayList
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSStream
+- org.apache.pdfbox.io.RandomAccess
+- org.apache.pdfbox.io.RandomAccessOutputStream
+- org.apache.pdfbox.io.RandomAccessStreamCache
+- org.apache.pdfbox.filter.Filter
+
+TEST METHODS:
+1. createOutputStream_noFilters_initialCall_success
+   Scenario: Verifies that an OutputStream is returned when no filters are specified and the stream is not already writing, initializing randomAccess.
+   Covers branches: Branch 2 (false), Branch 3 (false), Branch 4 (false)
+   Setup:
+     COSStream cosStream = new COSStream();
+     // Assume cosStream.getStreamCache() returns a functional RandomAccessStreamCache
+     // Assume cosStream.getFilterList() returns an empty list
+     // Assume cosStream.checkClosed() proceeds without throwing
+     // Assume cosStream.isWriting is initially false
+   Method calls:
+     OutputStream outputStream = cosStream.createOutputStream((COSBase) null);
+     byte[] testData = "Hello World".getBytes();
+     outputStream.write(testData, 0, testData.length);
+     outputStream.close();
+   Assertions:
+     Assertions.assertNotNull(outputStream, "OutputStream should not be null");
+     // Assert that isWriting is false after close (indirectly by allowing subsequent call)
+     // Assert that randomAccess was initialized (indirectly by length check)
+     // Assert that COSName.LENGTH was set (requires cosStream.getInt(COSName.LENGTH))
+     Assertions.assertEquals(testData.length, cosStream.getInt(COSName.LENGTH), "Length should match written data");
+
+2. createOutputStream_withCOSNameFilter_success
+   Scenario: Verifies that an OutputStream is returned when a COSName filter is specified, and the filter is set.
+   Covers branches: Branch 2 (false), Branch 3 (true), Branch 4 (false)
+   Setup:
+     COSStream cosStream = new COSStream();
+     COSName filterName = COSName.getPDFName("FlateDecode");
+     // Assume cosStream.getStreamCache() returns a functional RandomAccessStreamCache
+     // Assume cosStream.getFilterList() returns a list that would include FlateDecode
+     // Assume cosStream.checkClosed() proceeds without throwing
+     // Assume cosStream.isWriting is initially false
+   Method calls:
+     OutputStream outputStream = cosStream.createOutputStream(filterName);
+     byte[] testData = "Filtered Data".getBytes();
+     outputStream.write(testData, 0, testData.length);
+     outputStream.close();
+   Assertions:
+     Assertions.assertNotNull(outputStream, "OutputStream should not be null");
+     // Assert that COSName.FILTER was set (requires cosStream.getItem(COSName.FILTER))
+     Assertions.assertSame(filterName, cosStream.getItem(COSName.FILTER), "Filter should be set to COSName");
+     Assertions.assertEquals(testData.length, cosStream.getInt(COSName.LENGTH), "Length should match written data");
+
+3. createOutputStream_withCOSArrayFilter_success
+   Scenario: Verifies that an OutputStream is returned when a COSArray of filters is specified, and the filters are set.
+   Covers branches: Branch 2 (false), Branch 3 (true), Branch 4 (false)
+   Setup:
+     COSStream cosStream = new COSStream();
+     COSArray filterArray = new COSArray();
+     filterArray.add(COSName.getPDFName("FlateDecode"));
+     filterArray.add(COSName.getPDFName("DCTDecode"));
+     // Assume cosStream.getStreamCache() returns a functional RandomAccessStreamCache
+     // Assume cosStream.getFilterList() returns a list that would include these filters
+     // Assume cosStream.checkClosed() proceeds without throwing
+     // Assume cosStream.isWriting is initially false
+   Method calls:
+     OutputStream outputStream = cosStream.createOutputStream(filterArray);
+     byte[] testData = "Multi-filtered Data".getBytes();
+     outputStream.write(testData, 0, testData.length);
+     outputStream.close();
+   Assertions:
+     Assertions.assertNotNull(outputStream, "OutputStream should not be null");
+     // Assert that COSName.FILTER was set (requires cosStream.getItem(COSName.FILTER))
+     Assertions.assertSame(filterArray, cosStream.getItem(COSName.FILTER), "Filter should be set to COSArray");
+     Assertions.assertEquals(testData.length, cosStream.getInt(COSName.LENGTH), "Length should match written data");
+
+4. createOutputStream_alreadyWriting_throwsIllegalStateException
+   Scenario: Verifies that calling createOutputStream while another stream is already open throws an IllegalStateException.
+   Covers branches: Branch 2 (true)
+   Setup:
+     COSStream cosStream = new COSStream();
+     OutputStream firstOutputStream = cosStream.createOutputStream((COSBase) null);
+     // At this point, cosStream.isWriting should be true
+   Method calls:
+     // Attempt to create a second output stream
+     Assertions.assertThrows(IllegalStateException.class, () -> cosStream.createOutputStream((COSBase) null));
+     firstOutputStream.close(); // Clean up the first stream
+   Assertions:
+     // Exception is asserted by assertThrows
+
+5. createOutputStream_streamClosed_throwsIllegalStateException
+   Scenario: Verifies that calling createOutputStream on a closed COSStream throws an IllegalStateException.
+   Covers branches: Branch 1 (throws IllegalStateException)
+   Setup:
+     COSStream cosStream = new COSStream();
+     // Assume cosStream has a public close() method that sets its internal state to closed
+     cosStream.close();
+   Method calls:
+     Assertions.assertThrows(IllegalStateException.class, () -> cosStream.createOutputStream((COSBase) null));
+   Assertions:
+     // Exception is asserted by assertThrows
+
+6. createOutputStream_existingRandomAccess_clearsIt
+   Scenario: Verifies that if randomAccess is already initialized, it is cleared before writing new data.
+   Covers branches: Branch 2 (false), Branch 3 (false), Branch 4 (true)
+   Setup:
+     COSStream cosStream = new COSStream();
+     OutputStream firstOutputStream = cosStream.createOutputStream((COSBase) null);
+     byte[] initialData = "Initial Data".getBytes();
+     firstOutputStream.write(initialData, 0, initialData.length);
+     firstOutputStream.close();
+     // At this point, randomAccess should be non-null and contain initialData, and isWriting is false.
+     // Assume cosStream.getStreamCache().createBuffer() returns a RandomAccess instance that can be checked for clear()
+     // This test relies on the internal RandomAccess object being cleared.
+     // To verify clear(), we need to check the length after the second stream is created and closed.
+   Method calls:
+     OutputStream secondOutputStream = cosStream.createOutputStream((COSBase) null);
+     byte[] newData = "New Data".getBytes();
+     secondOutputStream.write(newData, 0, newData.length);
+     secondOutputStream.close();
+   Assertions:
+     Assertions.assertNotNull(secondOutputStream, "Second OutputStream should not be null");
+     // Assert that randomAccess.clear() was effectively called by checking the length after the second write
+     Assertions.assertEquals(newData.length, cosStream.getInt(COSName.LENGTH), "Length should reflect only the new data, implying clear() was called");
+
+7. returnedOutputStream_write_delegatesCorrectly
+   Scenario: Verifies that the overridden write method in the returned FilterOutputStream correctly delegates to the underlying stream.
+   Covers branches: Branch 5
+   Setup:
+     COSStream cosStream = new COSStream();
+     OutputStream outputStream = cosStream.createOutputStream((COSBase) null);
+     byte[] expectedData = "Test Write".getBytes();
+     // To verify delegation, we need to read from the underlying RandomAccess after writing.
+     // This requires access to the RandomAccess object, which is internal.
+     // We can indirectly verify by checking the final length and content after close.
+   Method calls:
+     outputStream.write(expectedData, 0, expectedData.length);
+     outputStream.close();
+   Assertions:
+     Assertions.assertEquals(expectedData.length, cosStream.getInt(COSName.LENGTH), "Length should match written data");
+     // Further assertion would require reading the actual content from the COSStream's internal buffer,
+     // which is not directly exposed by the allowed methods. This is the best indirect assertion.
+
+8. returnedOutputStream_close_updatesStateAndLength
+   Scenario: Verifies that the overridden close method correctly calls super.close(), sets the length, and updates the isWriting flag.
+   Covers branches: Branch 6, Branch 7
+   Setup:
+     COSStream cosStream = new COSStream();
+     OutputStream outputStream = cosStream.createOutputStream((COSBase) null);
+     byte[] data = "Data to close".getBytes();
+     outputStream.write(data, 0, data.length);
+     // At this point, cosStream.isWriting should be true
+   Method calls:
+     outputStream.close();
+   Assertions:
+     // Assert that isWriting is false (indirectly by allowing a new stream to be created)
+     Assertions.assertDoesNotThrow(() -> cosStream.createOutputStream((COSBase) null), "Should be able to create a new stream after closing the previous one");
+     // Assert that COSName.LENGTH was set with the correct length
+     Assertions.assertEquals(data.length, cosStream.getInt(COSName.LENGTH), "Length should be set correctly upon close");
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test createOutputStream_streamClosed_throwsIllegalStateException
+- Branch 2: covered by test createOutputStream_noFilters_initialCall_success, createOutputStream_withCOSNameFilter_success, createOutputStream_withCOSArrayFilter_success, createOutputStream_alreadyWriting_throwsIllegalStateException, createOutputStream_existingRandomAccess_clearsIt
+- Branch 3: covered by test createOutputStream_noFilters_initialCall_success, createOutputStream_withCOSNameFilter_success, createOutputStream_withCOSArrayFilter_success, createOutputStream_existingRandomAccess_clearsIt
+- Branch 4: covered by test createOutputStream_noFilters_initialCall_success, createOutputStream_withCOSNameFilter_success, createOutputStream_withCOSArrayFilter_success, createOutputStream_existingRandomAccess_clearsIt
+- Branch 5: covered by test returnedOutputStream_write_delegatesCorrectly
+- Branch 6: covered by test returnedOutputStream_close_updatesStateAndLength
+- Branch 7: covered by test returnedOutputStream_close_updatesStateAndLength
+
+=== METHOD UNDER TEST ===
+Signature: public OutputStream createOutputStream(COSBase filters) throws IOException
+
+## AVAILABLE TEST RESOURCE FILES
+The following real test files are available in src/test/resources/ and are
+guaranteed to be valid and parseable by the project under test:
+
+.ai files: input/rendering/26101_Colors.ai, input/rendering/ARCHIVERGB.ai, input/rendering/FANTASTICCMYK.ai, input/rendering/HOTRODCMYK.ai
+.bin files: org/apache/pdfbox/filter/PDFBOX-1977.bin
+.copying files: org/apache/pdfbox/pdmodel/sRGB.icc.COPYING
+.der files: org/apache/pdfbox/encryption/test1.der, org/apache/pdfbox/encryption/test2.der
+.fdf files: org/apache/pdfbox/pdfparser/nocatalog.fdf, org/apache/pdfbox/pdfparser/withcatalog.fdf
+.gif files: org/apache/pdfbox/pdmodel/graphics/image/gif-1bit-transparent.gif, org/apache/pdfbox/pdmodel/graphics/image/gif.gif
+.icc files: org/apache/pdfbox/pdmodel/sRGB.icc, org/apache/pdfbox/resources/icc/ISOcoated_v2_300_bas.icc
+.jpg files: org/apache/pdfbox/pdmodel/graphics/image/jpeg.jpg, org/apache/pdfbox/pdmodel/graphics/image/jpeg256.jpg, org/apache/pdfbox/pdmodel/graphics/image/jpegcmyk.jpg
+.license-zlib files: org/apache/pdfbox/pdmodel/sRGB.icc.LICENSE-ZLIB
+.p12 files: org/apache/pdfbox/encryption/PDFBOX-5249.p12
+.pdf files: input/FC60_Times.pdf, input/Liste732004001452_001_0.pdf_0_.pdf, input/PDFBOX-2984-rotations.pdf, input/PDFBOX-3025.pdf, input/PDFBOX-3038-001033-p2.pdf, input/PDFBOX-3042-003177-p2.pdf, input/PDFBOX-3044-010197-p5-ligatures.pdf, input/PDFBOX-3053-reduced.pdf, input/PDFBOX-3061-092465-reduced.pdf, input/PDFBOX-3062-002207-p1.pdf, input/PDFBOX-3062-005717-p1.pdf, input/PDFBOX-3062-N2MOQ7YZICIYGTPLQJAWJ4HLN6CCEMHZ-reduced.pdf, input/PDFBOX-3067-negativeTf.pdf, input/PDFBOX-3110-poems-beads-cropbox.pdf, input/PDFBOX-3110-poems-beads.pdf, input/PDFBOX-3123-ADSFWTRB3HBZBZKEVESVTBRZC2MNKZF5_reduced.pdf, input/PDFBOX-3127-RAU4G6QMOVRYBISJU7R6MOVZCRFUO7P4-VFont.pdf, input/PDFBOX-3195.pdf, input/PDFBOX-3498-Y5TLCWTIAE3FYDVJTV2TXRZGXLEDUNSW.pdf, input/PDFBOX-3833-reduced.pdf, input/PDFBOX-4322-Empty-ToUnicode-reduced.pdf, input/PDFBOX-4531-bidi-ligature-1.pdf, input/PDFBOX-4531-bidi-ligature-2.pdf, input/PDFBOX-4532-reduced.pdf, input/PDFBOX-5002.pdf, input/PDFBOX-5350-JX57O5E5YG6XM4FZABPULQGTW4OXPCWA-p1-reduced.pdf, input/PDFBOX-5747-unicode-surrogate-with-diacritic-reduced.pdf, input/PDFBOX-5920-4MQTG6ZXOYSMTQ444KGQOVC6ZFQHWFNY-spaces-reduced.pdf, input/PDFBOX-5920-Y5U2XZCKG2U6TO3FC36NCGOZECHQA2PY-p39-reduced.pdf, input/compression/acroform.pdf, input/compression/attachment.pdf, input/compression/unencrypted.pdf, input/cweb.pdf, input/data-000001.pdf, input/eu-001.pdf, input/hello3.pdf, input/merge/PDFA3A.pdf, input/merge/PDFBOX-4417-001031.pdf, input/merge/PDFBOX-4417-054080.pdf, input/merge/PDFBOX-5762-722238.pdf, input/merge/PDFBOX-5792-240045.pdf, input/merge/PDFBOX-5809-509329.pdf, input/merge/PDFBOX-5811-362972.pdf, input/merge/PDFBOX-5840-410609.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc01.decoded.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc01.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc02.decoded.pdf, input/merge/PDFBox.GlobalResourceMergeTest.Doc02.pdf, input/merge/jpegrgb.pdf, input/merge/multitiff.pdf, input/openoffice-test-document.pdf, input/rendering/4PP-Highlighting.pdf, input/rendering/PDFBOX-4372-2DAYCLVOFG3FTVO4RMAJJL3VTPNYDFRO-p4_reduced.pdf, input/rendering/source.pdf, input/rendering/survey.pdf, input/rendering/test-landscape2.pdf, input/rendering/tiger-as-form-xobject.pdf, input/rotation.pdf, input/sampleForSpec.pdf, input/sample_fonts_solidconvertor.pdf, input/simple-openoffice.pdf, input/yaddatest.pdf, org/apache/pdfbox/encryption/AES128ExposedMeta.pdf, org/apache/pdfbox/encryption/AES256ExposedMeta.pdf, org/apache/pdfbox/encryption/AESkeylength128.pdf, org/apache/pdfbox/encryption/AESkeylength256.pdf, org/apache/pdfbox/encryption/Acroform-PDFBOX-2333.pdf, org/apache/pdfbox/encryption/PasswordSample-128bit.pdf, org/apache/pdfbox/encryption/PasswordSample-256bit.pdf, org/apache/pdfbox/encryption/PasswordSample-40bit.pdf, org/apache/pdfbox/encryption/preEnc_20141025_105451.pdf, org/apache/pdfbox/encryption/test.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-DifferentExportValues.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-DifferentFieldType.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-DifferentOptions.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-SameNameNode.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge-TextFieldsOnly.pdf, org/apache/pdfbox/multipdf/AcroFormForMerge.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentExportValues-WasMaster.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentExportValues.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentFieldType-WasMaster.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentFieldType.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentOptions-WasMaster.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-DifferentOptions.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-SameMerged.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-SameNameNode.pdf, org/apache/pdfbox/multipdf/AcrobatMerge-TextFieldsOnly-SameMerged.pdf, org/apache/pdfbox/multipdf/OverlayTestBaseRot0.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot0.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot180.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot270.pdf, org/apache/pdfbox/multipdf/Overlayed-with-rot90.pdf, org/apache/pdfbox/multipdf/PDFBoxLegacyMerge-SameMerged.pdf, org/apache/pdfbox/multipdf/rot0.pdf, org/apache/pdfbox/multipdf/rot180.pdf, org/apache/pdfbox/multipdf/rot270.pdf, org/apache/pdfbox/multipdf/rot90.pdf, org/apache/pdfbox/pdfparser/MissingCatalog.pdf, org/apache/pdfbox/pdfparser/SimpleForm2Fields.pdf, org/apache/pdfbox/pdfparser/embedded_zip.pdf, org/apache/pdfbox/pdmodel/PDFBOX-3068.pdf, org/apache/pdfbox/pdmodel/badpagelabels.pdf, org/apache/pdfbox/pdmodel/common/null_PDComplexFileSpecification.pdf, org/apache/pdfbox/pdmodel/common/testPDF_multiFormatEmbFiles.pdf, org/apache/pdfbox/pdmodel/documentinterchange/logicalstructure/PDFBOX-2725-878725.pdf, org/apache/pdfbox/pdmodel/font/F001u_3_7j.pdf, org/apache/pdfbox/pdmodel/interactive/annotation/AnnotationTypes.pdf, org/apache/pdfbox/pdmodel/interactive/annotation/PDFBOX-5797-SO79271803.pdf, org/apache/pdfbox/pdmodel/interactive/annotation/PDSquareAnnotationTest.pdf, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsBasicFields.pdf, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsRotation.pdf, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests.pdf, org/apache/pdfbox/pdmodel/interactive/form/CombTest.pdf, org/apache/pdfbox/pdmodel/interactive/form/ControlCharacters.pdf, org/apache/pdfbox/pdmodel/interactive/form/DifferentDALevels.pdf, org/apache/pdfbox/pdmodel/interactive/form/MultilineFields.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-3835-input-acrobat-wrap.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-4958.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-5784.pdf, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX3812-acrobat-multiline-auto.pdf, org/apache/pdfbox/pdmodel/interactive/pagenavigation/transitions_test.pdf, org/apache/pdfbox/pdmodel/page_tree_multiple_levels.pdf, org/apache/pdfbox/pdmodel/test.unc.pdf, org/apache/pdfbox/pdmodel/test_pagelabels.pdf, org/apache/pdfbox/pdmodel/with_outline.pdf, org/apache/pdfbox/text/BidiSample.pdf
+.pfx files: org/apache/pdfbox/encryption/PDFBOX-4421-keystore.pfx, org/apache/pdfbox/encryption/test1.pfx, org/apache/pdfbox/encryption/test2.pfx
+.png files: input/rendering/26101_Colors.ai-1.png, input/rendering/4PP-Highlighting.pdf-1.png, input/rendering/ARCHIVERGB.ai-1.png, input/rendering/FANTASTICCMYK.ai-1.png, input/rendering/HOTRODCMYK.ai-1.png, input/rendering/PDFBOX-4372-2DAYCLVOFG3FTVO4RMAJJL3VTPNYDFRO-p4_reduced.pdf-1.png, input/rendering/source.pdf-1.png, input/rendering/survey.pdf-1.png, input/rendering/survey.pdf-2.png, input/rendering/survey.pdf-3.png, input/rendering/survey.pdf-4.png, input/rendering/survey.pdf-5.png, input/rendering/survey.pdf-6.png, input/rendering/survey.pdf-7.png, input/rendering/survey.pdf-8.png, input/rendering/survey.pdf-9.png, input/rendering/test-landscape2.pdf-1.png, input/rendering/tiger-as-form-xobject.pdf-1.png, org/apache/pdfbox/cos/simple.png, org/apache/pdfbox/pdmodel/graphics/image/929316.png, org/apache/pdfbox/pdmodel/graphics/image/png.png, org/apache/pdfbox/pdmodel/graphics/image/png_alpha_gray.png, org/apache/pdfbox/pdmodel/graphics/image/png_alpha_rgb.png, org/apache/pdfbox/pdmodel/graphics/image/png_gray.png, org/apache/pdfbox/pdmodel/graphics/image/png_gray_with_gama.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_1bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_2bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_4bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_indexed_8bit_alpha.png, org/apache/pdfbox/pdmodel/graphics/image/png_rgb_gamma.png, org/apache/pdfbox/pdmodel/graphics/image/png_rgb_romm_16bit.png, org/apache/pdfbox/pdmodel/interactive/annotation/AnnotationTypes.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsRotation.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AcroFormsRotation.pdf-2.png, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests-flattened-noRef.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests-flattened.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/AlignmentTests.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/MultilineFields.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/PDFBOX-5784.pdf-1.png, org/apache/pdfbox/pdmodel/interactive/form/combtest.pdf-1.png, org/apache/pdfbox/ttf/Bengali.pdf-1.png, org/apache/pdfbox/ttf/Devanagari.pdf-1.png, org/apache/pdfbox/ttf/Gujarati.pdf-1.png, org/apache/pdfbox/ttf/PDFBOX-5812.pdf-1.png
+.properties files: commons-logging.properties, junit-platform.properties
+.readme files: org/apache/pdfbox/pdmodel/sRGB.icc.README
+.tif files: org/apache/pdfbox/pdmodel/graphics/image/ccittg3-garbage-padded-fields-bigendian.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg3-garbage-padded-fields.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg3.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg4.tif, org/apache/pdfbox/pdmodel/graphics/image/ccittg4multi.tif, org/apache/pdfbox/pdmodel/graphics/image/lzw.tif
+.ttf files: org/apache/pdfbox/ttf/Lohit-Bengali.ttf, org/apache/pdfbox/ttf/Lohit-Devanagari.ttf, org/apache/pdfbox/ttf/Lohit-Gujarati.ttf
+.txt files: input/FC60_Times.pdf-sorted.txt, input/FC60_Times.pdf.txt, input/Liste732004001452_001_0.pdf_0_.pdf-sorted.txt, input/Liste732004001452_001_0.pdf_0_.pdf.txt, input/PDFBOX-2984-rotations.pdf-sorted.txt, input/PDFBOX-2984-rotations.pdf.txt, input/PDFBOX-3025.pdf-sorted.txt, input/PDFBOX-3025.pdf.txt, input/PDFBOX-3038-001033-p2.pdf-sorted.txt, input/PDFBOX-3038-001033-p2.pdf.txt, input/PDFBOX-3042-003177-p2.pdf-sorted.txt, input/PDFBOX-3042-003177-p2.pdf.txt, input/PDFBOX-3044-010197-p5-ligatures.pdf-sorted.txt, input/PDFBOX-3044-010197-p5-ligatures.pdf.txt, input/PDFBOX-3053-reduced.pdf-sorted.txt, input/PDFBOX-3053-reduced.pdf.txt, input/PDFBOX-3061-092465-reduced.pdf-sorted.txt, input/PDFBOX-3061-092465-reduced.pdf.txt, input/PDFBOX-3062-002207-p1.pdf-sorted.txt, input/PDFBOX-3062-002207-p1.pdf.txt, input/PDFBOX-3062-005717-p1.pdf-sorted.txt, input/PDFBOX-3062-005717-p1.pdf.txt, input/PDFBOX-3062-N2MOQ7YZICIYGTPLQJAWJ4HLN6CCEMHZ-reduced.pdf-sorted.txt, input/PDFBOX-3062-N2MOQ7YZICIYGTPLQJAWJ4HLN6CCEMHZ-reduced.pdf.txt, input/PDFBOX-3067-negativeTf.pdf-sorted.txt, input/PDFBOX-3067-negativeTf.pdf.txt, input/PDFBOX-3110-poems-beads-cropbox.pdf-sorted.txt, input/PDFBOX-3110-poems-beads-cropbox.pdf.txt, input/PDFBOX-3110-poems-beads.pdf-sorted.txt, input/PDFBOX-3110-poems-beads.pdf.txt, input/PDFBOX-3123-ADSFWTRB3HBZBZKEVESVTBRZC2MNKZF5_reduced.pdf-sorted.txt, input/PDFBOX-3123-ADSFWTRB3HBZBZKEVESVTBRZC2MNKZF5_reduced.pdf.txt, input/PDFBOX-3127-RAU4G6QMOVRYBISJU7R6MOVZCRFUO7P4-VFont.pdf-sorted.txt, input/PDFBOX-3127-RAU4G6QMOVRYBISJU7R6MOVZCRFUO7P4-VFont.pdf.txt, input/PDFBOX-3195.pdf-sorted.txt, input/PDFBOX-3195.pdf.txt, input/PDFBOX-3498-Y5TLCWTIAE3FYDVJTV2TXRZGXLEDUNSW.pdf-sorted.txt, input/PDFBOX-3498-Y5TLCWTIAE3FYDVJTV2TXRZGXLEDUNSW.pdf.txt, input/PDFBOX-3833-reduced.pdf-sorted.txt, input/PDFBOX-3833-reduced.pdf.txt, input/PDFBOX-4322-Empty-ToUnicode-reduced.pdf-sorted.txt, input/PDFBOX-4322-Empty-ToUnicode-reduced.pdf.txt, input/PDFBOX-4531-bidi-ligature-1.pdf-sorted.txt, input/PDFBOX-4531-bidi-ligature-1.pdf.txt, input/PDFBOX-4531-bidi-ligature-2.pdf-sorted.txt, input/PDFBOX-4531-bidi-ligature-2.pdf.txt, input/PDFBOX-4532-reduced.pdf-sorted.txt, input/PDFBOX-4532-reduced.pdf.txt, input/PDFBOX-5002.pdf-sorted.txt, input/PDFBOX-5002.pdf.txt, input/PDFBOX-5350-JX57O5E5YG6XM4FZABPULQGTW4OXPCWA-p1-reduced.pdf-sorted.txt, input/PDFBOX-5350-JX57O5E5YG6XM4FZABPULQGTW4OXPCWA-p1-reduced.pdf.txt, input/PDFBOX-5747-unicode-surrogate-with-diacritic-reduced.pdf-sorted.txt, input/PDFBOX-5747-unicode-surrogate-with-diacritic-reduced.pdf.txt, input/PDFBOX-5920-4MQTG6ZXOYSMTQ444KGQOVC6ZFQHWFNY-spaces-reduced.pdf-sorted.txt, input/PDFBOX-5920-4MQTG6ZXOYSMTQ444KGQOVC6ZFQHWFNY-spaces-reduced.pdf.txt, input/PDFBOX-5920-Y5U2XZCKG2U6TO3FC36NCGOZECHQA2PY-p39-reduced.pdf-sorted.txt, input/PDFBOX-5920-Y5U2XZCKG2U6TO3FC36NCGOZECHQA2PY-p39-reduced.pdf.txt, input/cweb.pdf-sorted.txt, input/cweb.pdf.txt, input/data-000001.pdf-sorted.txt, input/data-000001.pdf.txt, input/eu-001.pdf-sorted.txt, input/eu-001.pdf-tabula.txt, input/eu-001.pdf.txt, input/hello3.pdf-sorted.txt, input/hello3.pdf.txt, input/openoffice-test-document.pdf-sorted.txt, input/openoffice-test-document.pdf.txt, input/rotation.pdf-sorted.txt, input/rotation.pdf.txt, input/sampleForSpec.pdf-sorted.txt, input/sampleForSpec.pdf.txt, input/sample_fonts_solidconvertor.pdf-sorted.txt, input/sample_fonts_solidconvertor.pdf.txt, input/simple-openoffice.pdf-sorted.txt, input/simple-openoffice.pdf.txt, input/yaddatest.pdf-sorted.txt, input/yaddatest.pdf.txt, org/apache/pdfbox/text/BidiSample.pdf-sorted.txt, org/apache/pdfbox/text/BidiSample.pdf.txt
+.xml files: log4j2.xml, org/apache/pdfbox/pdmodel/fdf/xfdf-test-document-annotations.xml
+
+Access them in tests using:
+    new File(getClass().getClassLoader().getResource("FILENAME").toURI())
+
+RULES:
+- Always use one of these files for happy path tests that require a valid file input.
+- Never construct file content programmatically for happy path tests.
+- Never use File.createTempFile() for happy path tests — temp files are empty and will fail format parsing.
+- File.createTempFile() is only acceptable when explicitly testing the empty-file or corrupt-file error case.
+- Never hardcode placeholder paths like "path/to/file.fdf" or "validDocument.fdf".
+- Always include java.net.URISyntaxException in PLANNED IMPORTS when using getResource(). Never include java.net.URL — it is not needed with the single-line pattern.
+- When accessing test resources, always use the single-line pattern: new File(getClass().getClassLoader().getResource("FILENAME").toURI()). Never declare a URL variable — this avoids needing to import java.net.URL.
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSStream_createOutputStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSStream_createOutputStream_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSStream` (e.g. `COSStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,74 @@
+The error you're encountering is due to the fact that `PDResources` is a final class, which means it cannot be mocked using Mockito. To resolve this issue, you can create a real instance of `PDResources` instead of trying to mock it. 
+
+Here's the fixed test code that adheres to your requirements:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.OutputStream;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+
+class PDAbstractContentStream_newLineAtOffset_Test {
+
+    private PDAbstractContentStream contentStream;
+
+    @BeforeEach
+    void setUp() {
+        PDDocument mockDocument = mock(PDDocument.class);
+        OutputStream mockOutputStream = mock(OutputStream.class);
+        PDResources resources = new PDResources(); // Create a real instance of PDResources
+        
+        contentStream = new PDAbstractContentStream(mockDocument, mockOutputStream, resources) {
+            @Override
+            protected void writeOperand(float operand) {
+                // Mock implementation for testing
+            }
+
+            @Override
+            protected void writeOperator(String operator) {
+                // Mock implementation for testing
+            }
+        };
+    }
+
+    @Test
+    void testNewLineAtOffset_throwsExceptionWhenNotInTextMode() {
+        // Arrange
+        float translationX = 10.0f;
+        float translationY = 20.0f;
+
+        // Act & Assert
+        assertThrows(IllegalStateException.class, () -> {
+            contentStream.newLineAtOffset(translationX, translationY);
+        });
+    }
+
+    @Test
+    void testNewLineAtOffset_writesOperandsAndOperatorWhenInTextMode() throws IOException {
+        // Arrange
+        contentStream.beginText(); // Assuming this method sets inTextMode to true
+        float translationX = 15.0f;
+        float translationY = 25.0f;
+
+        // Act
+        contentStream.newLineAtOffset(translationX, translationY);
+
+        // Assert
+        verify(contentStream).writeOperand(translationX);
+        verify(contentStream).writeOperand(translationY);
+        verify(contentStream).writeOperator("Tm"); // Assuming "Tm" is the operator for MOVE_TEXT
+    }
+}
+```
+
+### Changes Made:
+1. **PDResources Instance**: Instead of mocking `PDResources`, a real instance is created using `new PDResources()`.
+2. **Mockito Verification**: The verification of method calls remains unchanged, as it is assumed that the `writeOperand` and `writeOperator` methods are correctly implemented in the abstract class.
+
+This should resolve the compilation error and allow your tests to run successfully.

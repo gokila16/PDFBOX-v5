@@ -1,0 +1,52 @@
+```java
+package org.apache.pdfbox;
+
+import java.io.IOException;
+import java.io.InputStream;
+import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class Loader_loadPDF_Test
+{
+
+    @Test
+    public void loadUnencryptedPdfSuccessfully() throws IOException
+    {
+        byte[] input;
+        try (InputStream resourceAsStream = getClass().getClassLoader().getResourceAsStream("input/cweb.pdf"))
+        {
+            input = resourceAsStream.readAllBytes();
+        }
+
+        try (PDDocument document = Loader.loadPDF(input, (String) null, (InputStream) null, (String) null, (StreamCacheCreateFunction) null))
+        {
+            Assertions.assertNotNull(document, "The loaded document should not be null.");
+            Assertions.assertNotNull(document.getDocumentInformation(), "The document information should not be null.");
+        }
+    }
+
+    @Test
+    public void loadEncryptedPdfWithWrongPasswordThrowsInvalidPasswordException() throws IOException
+    {
+        byte[] input;
+        try (InputStream resourceAsStream = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/encryption/PasswordSample-40bit.pdf"))
+        {
+            input = resourceAsStream.readAllBytes();
+        }
+        String password = "wrong_password";
+
+        Assertions.assertThrows(InvalidPasswordException.class, () -> {
+            Loader.loadPDF(input, password, (InputStream) null, (String) null, (StreamCacheCreateFunction) null);
+        });
+    }
+
+    @Test
+    public void loadCorruptPdfThrowsIOException()
+    {
+        byte[] input = new byte[0];
+
+        Assertions.assertThrows(IOException.class, () -> {
+            Loader.loadPDF(input, (String) null, (InputStream) null, (String) null,

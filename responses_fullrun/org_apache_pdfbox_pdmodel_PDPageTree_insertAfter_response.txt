@@ -1,0 +1,154 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDPageTree_insertAfter_Test {
+
+    @Test
+    public void insertAfter_prevPageFoundInMiddle_insertsPageCorrectly() {
+        // Setup:
+        PDPage newPage = new PDPage();
+        PDPage prevPage = new PDPage();
+        PDPage page1 = new PDPage();
+        PDPage page3 = new PDPage();
+        COSDictionary newPageDict = newPage.getCOSObject();
+        COSDictionary prevPageDict = prevPage.getCOSObject();
+        COSDictionary page1Dict = page1.getCOSObject();
+        COSDictionary page3Dict = page3.getCOSObject();
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        kidsArray.add(page1Dict);
+        kidsArray.add(prevPageDict);
+        kidsArray.add(page3Dict);
+        parentDict.setItem(COSName.KIDS, kidsArray);
+        prevPageDict.setItem(COSName.PARENT, parentDict);
+        page1Dict.setItem(COSName.PARENT, parentDict);
+        page3Dict.setItem(COSName.PARENT, parentDict);
+        PDPageTree pageTree = new PDPageTree();
+
+        // Method calls:
+        pageTree.insertAfter(newPage, prevPage);
+
+        // Assertions:
+        Assertions.assertEquals(4, kidsArray.size());
+        Assertions.assertSame(page1Dict, kidsArray.getObject(0));
+        Assertions.assertSame(prevPageDict, kidsArray.getObject(1));
+        Assertions.assertSame(newPageDict, kidsArray.getObject(2));
+        Assertions.assertSame(page3Dict, kidsArray.getObject(3));
+        Assertions.assertSame(parentDict, newPageDict.getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void insertAfter_prevPageFoundAtBeginning_insertsPageCorrectly() {
+        // Setup:
+        PDPage newPage = new PDPage();
+        PDPage prevPage = new PDPage();
+        PDPage page1 = new PDPage();
+        COSDictionary newPageDict = newPage.getCOSObject();
+        COSDictionary prevPageDict = prevPage.getCOSObject();
+        COSDictionary page1Dict = page1.getCOSObject();
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        kidsArray.add(prevPageDict);
+        kidsArray.add(page1Dict);
+        parentDict.setItem(COSName.KIDS, kidsArray);
+        prevPageDict.setItem(COSName.PARENT, parentDict);
+        page1Dict.setItem(COSName.PARENT, parentDict);
+        PDPageTree pageTree = new PDPageTree();
+
+        // Method calls:
+        pageTree.insertAfter(newPage, prevPage);
+
+        // Assertions:
+        Assertions.assertEquals(3, kidsArray.size());
+        Assertions.assertSame(prevPageDict, kidsArray.getObject(0));
+        Assertions.assertSame(newPageDict, kidsArray.getObject(1));
+        Assertions.assertSame(page1Dict, kidsArray.getObject(2));
+        Assertions.assertSame(parentDict, newPageDict.getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void insertAfter_prevPageFoundAtEnd_insertsPageCorrectly() {
+        // Setup:
+        PDPage newPage = new PDPage();
+        PDPage prevPage = new PDPage();
+        PDPage page1 = new PDPage();
+        COSDictionary newPageDict = newPage.getCOSObject();
+        COSDictionary prevPageDict = prevPage.getCOSObject();
+        COSDictionary page1Dict = page1.getCOSObject();
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        kidsArray.add(page1Dict);
+        kidsArray.add(prevPageDict);
+        parentDict.setItem(COSName.KIDS, kidsArray);
+        prevPageDict.setItem(COSName.PARENT, parentDict);
+        page1Dict.setItem(COSName.PARENT, parentDict);
+        PDPageTree pageTree = new PDPageTree();
+
+        // Method calls:
+        pageTree.insertAfter(newPage, prevPage);
+
+        // Assertions:
+        Assertions.assertEquals(3, kidsArray.size());
+        Assertions.assertSame(page1Dict, kidsArray.getObject(0));
+        Assertions.assertSame(prevPageDict, kidsArray.getObject(1));
+        Assertions.assertSame(newPageDict, kidsArray.getObject(2));
+        Assertions.assertSame(parentDict, newPageDict.getCOSDictionary(COSName.PARENT, COSName.P));
+    }
+
+    @Test
+    public void insertAfter_prevPageNotFound_throwsIllegalArgumentException() {
+        // Setup:
+        PDPage newPage = new PDPage();
+        PDPage prevPage = new PDPage();
+        PDPage page1 = new PDPage();
+        COSDictionary newPageDict = newPage.getCOSObject();
+        COSDictionary prevPageDict = prevPage.getCOSObject(); // This dictionary is not added to kidsArray
+        COSDictionary page1Dict = page1.getCOSObject();
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        kidsArray.add(page1Dict);
+        parentDict.setItem(COSName.KIDS, kidsArray);
+        // prevPageDict's parent is set, but prevPageDict is not in parentDict's kids array
+        prevPageDict.setItem(COSName.PARENT, parentDict);
+        page1Dict.setItem(COSName.PARENT, parentDict);
+        PDPageTree pageTree = new PDPageTree();
+
+        // Method calls:
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pageTree.insertAfter(newPage, prevPage));
+
+        // Assertions:
+        // The exception message is checked by assertThrows.
+        // No change to kidsArray or newPageDict parent.
+        Assertions.assertEquals(1, kidsArray.size()); // Verify kidsArray is unchanged
+        Assertions.assertNull(newPageDict.getCOSDictionary(COSName.PARENT, COSName.P)); // Verify newPageDict parent is not set
+    }
+
+    @Test
+    public void insertAfter_emptyKidsArray_throwsIllegalArgumentException() {
+        // Setup:
+        PDPage newPage = new PDPage();
+        PDPage prevPage = new PDPage();
+        COSDictionary newPageDict = newPage.getCOSObject();
+        COSDictionary prevPageDict = prevPage.getCOSObject();
+        COSDictionary parentDict = new COSDictionary();
+        COSArray kidsArray = new COSArray(); // Empty kids array
+        parentDict.setItem(COSName.KIDS, kidsArray);
+        prevPageDict.setItem(COSName.PARENT, parentDict);
+        PDPageTree pageTree = new PDPageTree();
+
+        // Method calls:
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pageTree.insertAfter(newPage, prevPage));
+
+        // Assertions:
+        // The exception message is checked by assertThrows.
+        // No change to kidsArray or newPageDict parent.
+        Assertions.assertEquals(0, kidsArray.size()); // Verify kidsArray is unchanged
+        Assertions.assertNull(newPageDict.getCOSDictionary(COSName.PARENT, COSName.P)); // Verify newPageDict parent is not set
+    }
+}

@@ -1,0 +1,144 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if( user != null )` → `user` is a COSString | `user` is null
+Branch 2: `if (r <= 4)` → `r` is less than or equal to 4 | `r` is greater than 4
+Branch 3: `else if (r == 5 || r == 6)` → `r` is 5 or 6 | `r` is not 5 or 6 (i.e., `r` is greater than 6)
+
+PLANNED IMPORTS:
+- import java.util.Arrays
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSString
+- import org.junit.jupiter.api.Test
+- import static org.junit.jupiter.api.Assertions.assertArrayEquals
+- import static org.junit.jupiter.api.Assertions.assertEquals
+- import static org.junit.jupiter.api.Assertions.assertNotNull
+- import static org.junit.jupiter.api.Assertions.assertNull
+
+TEST METHODS:
+1. getUserKey_noUserKey
+   Scenario: Verifies that null is returned when the 'U' entry is not present in the encryption dictionary.
+   Covers branches: Branch 1 (`if( user != null )` → `user` is null)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDEncryption instance = new PDEncryption(dictionary);
+   Method calls:
+     instance.getUserKey()
+   Assertions:
+     assertNull(instance.getUserKey());
+
+2. getUserKey_revisionLessThanOrEqualTo4
+   Scenario: Verifies that a 32-byte user key is returned when the 'U' entry exists and the revision is 4 or less.
+   Covers branches: Branch 1 (`if( user != null )` → `user` is a COSString), Branch 2 (`if (r <= 4)` → `r` is less than or equal to 4)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSString userString = new COSString("shortkey"); // Original length 8 bytes
+     dictionary.setItem(COSName.U, userString);
+     dictionary.setInt(COSName.R, 4); // Set revision to 4
+     PDEncryption instance = new PDEncryption(dictionary);
+   Method calls:
+     instance.getUserKey()
+   Assertions:
+     byte[] expectedKey = Arrays.copyOf(userString.getBytes(), 32);
+     byte[] actualKey = instance.getUserKey();
+     assertNotNull(actualKey);
+     assertEquals(32, actualKey.length);
+     assertArrayEquals(expectedKey, actualKey);
+
+3. getUserKey_revision5
+   Scenario: Verifies that a 48-byte user key is returned when the 'U' entry exists and the revision is 5.
+   Covers branches: Branch 1 (`if( user != null )` → `user` is a COSString), Branch 2 (`if (r <= 4)` → `r` is greater than 4), Branch 3 (`else if (r == 5 || r == 6)` → `r` is 5 or 6)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSString userString = new COSString("mediumkeywithsomepadding"); // Original length 24 bytes
+     dictionary.setItem(COSName.U, userString);
+     dictionary.setInt(COSName.R, 5); // Set revision to 5
+     PDEncryption instance = new PDEncryption(dictionary);
+   Method calls:
+     instance.getUserKey()
+   Assertions:
+     byte[] expectedKey = Arrays.copyOf(userString.getBytes(), 48);
+     byte[] actualKey = instance.getUserKey();
+     assertNotNull(actualKey);
+     assertEquals(48, actualKey.length);
+     assertArrayEquals(expectedKey, actualKey);
+
+4. getUserKey_revision6
+   Scenario: Verifies that a 48-byte user key is returned when the 'U' entry exists and the revision is 6.
+   Covers branches: Branch 1 (`if( user != null )` → `user` is a COSString), Branch 2 (`if (r <= 4)` → `r` is greater than 4), Branch 3 (`else if (r == 5 || r == 6)` → `r` is 5 or 6)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSString userString = new COSString("anothermediumkeywithpadding"); // Original length 27 bytes
+     dictionary.setItem(COSName.U, userString);
+     dictionary.setInt(COSName.R, 6); // Set revision to 6
+     PDEncryption instance = new PDEncryption(dictionary);
+   Method calls:
+     instance.getUserKey()
+   Assertions:
+     byte[] expectedKey = Arrays.copyOf(userString.getBytes(), 48);
+     byte[] actualKey = instance.getUserKey();
+     assertNotNull(actualKey);
+     assertEquals(48, actualKey.length);
+     assertArrayEquals(expectedKey, actualKey);
+
+5. getUserKey_revisionGreaterThan6
+   Scenario: Verifies that the original user key bytes are returned when the 'U' entry exists and the revision is greater than 6.
+   Covers branches: Branch 1 (`if( user != null )` → `user` is a COSString), Branch 2 (`if (r <= 4)` → `r` is greater than 4), Branch 3 (`else if (r == 5 || r == 6)` → `r` is not 5 or 6)
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSString userString = new COSString("thisisalonguserkeythatshouldnotbetruncatedorpadded"); // Original length 50 bytes
+     dictionary.setItem(COSName.U, userString);
+     dictionary.setInt(COSName.R, 7); // Set revision to 7
+     PDEncryption instance = new PDEncryption(dictionary);
+   Method calls:
+     instance.getUserKey()
+   Assertions:
+     byte[] expectedKey = userString.getBytes();
+     byte[] actualKey = instance.getUserKey();
+     assertNotNull(actualKey);
+     assertEquals(expectedKey.length, actualKey.length);
+     assertArrayEquals(expectedKey, actualKey);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getUserKey_noUserKey, getUserKey_revisionLessThanOrEqualTo4
+- Branch 2: covered by test getUserKey_revisionLessThanOrEqualTo4, getUserKey_revision5
+- Branch 3: covered by test getUserKey_revision5, getUserKey_revisionGreaterThan6
+
+=== METHOD UNDER TEST ===
+Signature: public byte[] getUserKey() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDEncryption_getUserKey_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDEncryption_getUserKey_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDEncryption`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDEncryption` (e.g. `PDEncryption obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

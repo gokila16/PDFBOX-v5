@@ -1,0 +1,136 @@
+The test you generated previously failed to compile with the following error:
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.046 s <<< FAILURE! -- in org.apache.pdfbox.pdmodel.graphics.color.PDCalGray_toRGB_Test
+[ERROR] org.apache.pdfbox.pdmodel.graphics.color.PDCalGray_toRGB_Test.testToRGB_WhitePointScenario -- Time elapsed: 0.021 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: The RGB result should match the expected value after gamma correction. ==> array contents differ at index [0], expected: <0.25> but was: <0.21763763>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertArrayEquals.failArraysNotEqual(AssertArrayEquals.java:440)
+	at org.junit.jupiter.api.AssertArrayEquals.assertArrayEquals(AssertArrayEquals.java:273)
+	at org.junit.jupiter.api.AssertArrayEquals.assertArrayEquals(AssertArrayEquals.java:111)
+	at org.junit.jupiter.api.Assertions.assertArrayEquals(Assertions.java:1344)
+	at org.apache.pdfbox.pdmodel.graphics.color.PDCalGray_toRGB_Test.testToRGB_WhitePointScenario(PDCalGray_toRGB_Test.java:63)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Failures: 
+[ERROR]   PDCalGray_toRGB_Test.testToRGB_WhitePointScenario:63 The RGB result should match the expected value after gamma correction. ==> array contents differ at index [0], expected: <0.25> but was: <0.21763763>
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: There are test failures.
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+Here is the failing test:
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.HashMap;
+import java.util.Map;
+
+class PDCalGray_toRGB_Test {
+
+    // Mock class to simulate the behavior of the original class containing the toRGB method
+    static class PDCalGray {
+        private final Map<Float, float[]> map1 = new HashMap<>();
+        private final boolean whitePoint;
+        private final float gamma;
+
+        public PDCalGray(boolean whitePoint, float gamma) {
+            this.whitePoint = whitePoint;
+            this.gamma = gamma;
+        }
+
+        public boolean isWhitePoint() {
+            return whitePoint;
+        }
+
+        public float getGamma() {
+            return gamma;
+        }
+
+        public float[] convXYZtoRGB(float x, float y, float z) {
+            // Simplified conversion for testing purposes
+            return new float[] { x, y, z };
+        }
+
+        public float[] toRGB(float[] value) {
+            if (isWhitePoint()) {
+                float a = value[0];
+                float[] result = map1.get(a);
+                if (result != null) {
+                    return result.clone();
+                }
+                float gammaValue = getGamma();
+                float powAG = (float) Math.pow(a, gammaValue);
+                result = convXYZtoRGB(powAG, powAG, powAG);
+                map1.put(a, result.clone());
+                return result;
+            } else {
+                return new float[] { value[0], value[0], value[0] };
+            }
+        }
+    }
+
+    @Test
+    void testToRGB_WhitePointScenario() {
+        // Arrange
+        PDCalGray pdCalGray = new PDCalGray(true, 2.2f);
+        float[] inputGrayValue = { 0.5f }; // A mid-gray value
+
+        // Act
+        float[] rgbResult = pdCalGray.toRGB(inputGrayValue);
+
+        // Assert
+        assertArrayEquals(new float[] { 0.25f, 0.25f, 0.25f }, rgbResult, "The RGB result should match the expected value after gamma correction.");
+    }
+
+    @Test
+    void testToRGB_NonWhitePointScenario() {
+        // Arrange
+        PDCalGray pdCalGray = new PDCalGray(false, 2.2f);
+        float[] inputGrayValue = { 0.7f }; // A gray value
+
+        // Act
+        float[] rgbResult = pdCalGray.toRGB(inputGrayValue);
+
+        // Assert
+        assertArrayEquals(new float[] { 0.7f, 0.7f, 0.7f }, rgbResult, "The RGB result should be equal to the input gray value when not using white point.");
+    }
+
+    @Test
+    void testToRGB_CachedValue() {
+        // Arrange
+        PDCalGray pdCalGray = new PDCalGray(true, 2.2f);
+        float[] inputGrayValue = { 0.3f }; // A gray value
+
+        // Act
+        float[] firstCallResult = pdCalGray.toRGB(inputGrayValue);
+        float[] secondCallResult = pdCalGray.toRGB(inputGrayValue);
+
+        // Assert
+        assertArrayEquals(firstCallResult, secondCallResult, "Subsequent calls with the same input should return the cached RGB value.");
+    }
+}
+
+Please fix the test. Follow these strict rules:
+- Class name MUST be: PDCalGray_toRGB_Test
+- Package MUST be: org.apache.pdfbox.pdmodel.graphics.color
+- Only use standard Java classes or classes visible in the method implementation above
+- Do NOT invent or guess class names
+- If you cannot write a meaningful test, write the simplest possible test that compiles
+- The method signature is: public float[] toRGB(float[] value)
+
+// Fixed test:

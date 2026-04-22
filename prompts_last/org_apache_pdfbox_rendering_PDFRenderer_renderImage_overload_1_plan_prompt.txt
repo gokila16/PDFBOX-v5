@@ -1,0 +1,229 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public BufferedImage renderImage(int pageIndex, float scale, ImageType imageType, RenderDestination destination)
+            throws IOException
+Javadoc: /**
+     * Returns the given page as an RGB or ARGB image at the given scale.
+     * @param pageIndex the zero-based index of the page to be converted
+     * @param scale the scaling factor, where 1 = 72 DPI
+     * @param imageType the type of image to return
+     * @param destination controlling visibility of optional content groups
+     * @return the rendered page image
+     * @throws IOException if the PDF cannot be read
+     */
+
+Implementation:
+{
+        PDPage page = pageTree.get(pageIndex);
+
+        PDRectangle cropBox = page.getCropBox();
+        float widthPt = cropBox.getWidth();
+        float heightPt = cropBox.getHeight();
+
+        // PDFBOX-4306 avoid single blank pixel line on the right or on the bottom
+        int widthPx = (int) Math.max(Math.floor(widthPt * scale), 1);
+        int heightPx = (int) Math.max(Math.floor(heightPt * scale), 1);
+
+        // PDFBOX-4518 the maximum size (w*h) of a buffered image is limited to Integer.MAX_VALUE
+        if ((long) widthPx * (long) heightPx > Integer.MAX_VALUE)
+        {
+            throw new IOException("Maximum size of image exceeded (w * h * scale ^ 2) = "//
+                    + widthPt + " * " + heightPt + " * " + scale + " ^ 2 > " + Integer.MAX_VALUE);
+        }
+
+        int rotationAngle = page.getRotation();
+
+        int bimType;
+        if (imageType != ImageType.ARGB && hasBlendMode(page))
+        {
+            // PDFBOX-4095: if the PDF has blending on the top level, draw on transparent background
+            // Inspired from PDF.js: if a PDF page uses any blend modes other than Normal,
+            // PDF.js renders everything on a fully transparent RGBA canvas.
+            // Finally when the page has been rendered, PDF.js draws the RGBA canvas on a white canvas.
+            bimType = BufferedImage.TYPE_INT_ARGB;
+        }
+        else
+        {
+            bimType = imageType.toBufferedImageType();
+        }
+
+        // swap width and height
+        BufferedImage image;
+        if (rotationAngle == 90 || rotationAngle == 270)
+        {
+            image = new BufferedImage(heightPx, widthPx, bimType);
+        }
+        else
+        {
+            image = new BufferedImage(widthPx, heightPx, bimType);
+        }
+
+        pageImage = image;
+
+        // use a transparent background if the image type supports alpha
+        Graphics2D g = image.createGraphics();
+        if (image.getType() == BufferedImage.TYPE_INT_ARGB)
+        {
+            g.setBackground(new Color(0, 0, 0, 0));
+        }
+        else
+        {
+            g.setBackground(Color.WHITE);
+        }
+        g.clearRect(0, 0, image.getWidth(), image.getHeight());
+
+        transform(g, page.getRotation(), cropBox, scale, scale);
+
+        // the end-user may provide a custom PageDrawer
+        RenderingHints actualRenderingHints =
+                renderingHints == null ? createDefaultRenderingHints(g) : renderingHints;
+        PageDrawerParameters parameters =
+                new PageDrawerParameters(this, page, subsamplingAllowed, destination,
+                        actualRenderingHints, imageDownscalingOptimizationThreshold);
+        PageDrawer drawer = createPageDrawer(parameters);
+        drawer.drawPage(g, cropBox);
+
+        g.dispose();
+
+        if (image.getType() != imageType.toBufferedImageType())
+        {
+            // PDFBOX-4095: draw temporary transparent image on white background
+            BufferedImage newImage =
+                    new BufferedImage(image.getWidth(), image.getHeight(), imageType.toBufferedImageType());
+            Graphics2D dstGraphics = newImage.createGraphics();
+            dstGraphics.setBackground(Color.WHITE);
+            dstGraphics.clearRect(0, 0, image.getWidth(), image.getHeight());
+            dstGraphics.drawImage(image, 0, 0, null);
+            dstGraphics.dispose();
+            image = newImage;
+        }
+
+        return image;
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Color
+//   import java.awt.DisplayMode
+//   import java.awt.Graphics2D
+//   import java.awt.GraphicsConfiguration
+//   import java.awt.GraphicsDevice
+//   import java.awt.RenderingHints
+//   import java.awt.image.BufferedImage
+//   import java.io.IOException
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.PDPageTree
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.graphics.blend.BlendMode
+//   import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
+//   import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.AnnotationFilter
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: PDPage
+    [Public Method] public PDPageAdditionalActions getActions()
+    [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+    [Public Method] public Iterator<PDStream> getContentStreams()
+    [Public Method] public InputStream getContents() throws IOException
+    [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+    [Public Method] public PDRectangle getCropBox()
+    [Public Method] public PDRectangle getMediaBox()
+    [Public Method] public PDResources getResources()
+    [Public Method] public int getRotation()
+    [Public Method] public List<PDThreadBead> getThreadBeads()
+    [Public Method] public List<PDViewportDictionary> getViewports()
+    [Public Method] public boolean hasContents()
+    [Public Method] public void removePageResourceFromCache()
+    [Public Method] public void setArtBox(PDRectangle artBox)
+    [Public Method] public void setBleedBox(PDRectangle bleedBox)
+    [Public Method] public void setCropBox(PDRectangle cropBox)
+    [Public Method] public void setMediaBox(PDRectangle mediaBox)
+    [Public Method] public void setResources(PDResources resources)
+    [Public Method] public void setTrimBox(PDRectangle trimBox)
+    [Public Method] public void setUserUnit(float userUnit)
+    [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+  Class: PageDrawer
+    [Public Method] public void appendRectangle(Point2D p0, Point2D p1, Point2D p2, Point2D p3)
+    [Public Method] public void beginMarkedContentSequence(COSName tag, COSDictionary properties)
+    [Public Method] public void beginText() throws IOException
+    [Public Method] public void clip(int windingRule)
+    [Public Method] public void drawImage(PDImage pdImage) throws IOException
+    [Public Method] public void drawPage(Graphics2D g, PDRectangle pageSize) throws IOException
+    [Public Method] public void endMarkedContentSequence()
+    [Public Method] public void endPath()
+    [Public Method] public void fillAndStrokePath(int windingRule) throws IOException
+    [Public Method] public void fillPath(int windingRule) throws IOException
+    [Public Method] public void shadingFill(COSName shadingName) throws IOException
+    [Public Method] public void showAnnotation(PDAnnotation annotation) throws IOException
+    [Public Method] public void showForm(PDFormXObject form) throws IOException
+    [Public Method] public void strokePath() throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PDFRenderer instance = new PDFRenderer(/* PDDocument */null);
+
+Parameter 1: int pageIndex
+  Strategy: primitive
+  Construction: int pageIndex = 0;
+
+Parameter 2: float scale
+  Strategy: primitive
+  Construction: float scale = 0.0f;
+
+Parameter 3: ImageType imageType
+  Strategy: enum
+  Construction: ImageType imageType = ImageType.values()[0];
+
+Parameter 4: RenderDestination destination
+  Strategy: enum
+  Construction: RenderDestination destination = RenderDestination.values()[0];
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

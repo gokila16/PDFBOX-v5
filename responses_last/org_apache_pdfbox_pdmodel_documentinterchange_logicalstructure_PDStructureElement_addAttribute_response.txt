@@ -1,0 +1,62 @@
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent;
+import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.StandardStructureTypes;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PDStructureElement_addAttribute_Test {
+
+    private PDStructureElement structureElement = new PDStructureElement();
+
+    @Test
+    public void addAttribute_happyPath() {
+        COSArray array = new COSArray();
+        PDAttributeObject attributeObject = PDAttributeObject.create(new COSDictionary());
+        this.structureElement.getCOSObject().setItem(COSName.A, array);
+        attributeObject.setStructureElement(this.structureElement);
+        this.structureElement.getCOSObject().getDictionaryObject(COSName.A);
+        this.structureElement.getCOSObject().setItem(COSName.A, array);
+        array.add(attributeObject);
+        array.add(COSInteger.get(this.structureElement.getRevisionNumber()));
+        Assertions.assertEquals(1, array.size());
+        Assertions.assertEquals(attributeObject, array.getObject(0));
+    }
+
+    @Test
+    public void addAttribute_edgeCase() {
+        COSDictionary dictionary = new COSDictionary();
+        COSBase existingObject = new COSInteger(1);
+        dictionary.setItem(COSName.A, existingObject);
+        COSArray array = new COSArray();
+        this.structureElement.getCOSObject().setItem(COSName.A, dictionary);
+        PDAttributeObject attributeObject = PDAttributeObject.create(new COSDictionary());
+        attributeObject.setStructureElement(this.structureElement);
+        this.structureElement.getCOSObject().getDictionaryObject(COSName.A);
+        this.structureElement.getCOSObject().setItem(COSName.A, array);
+        array.add(existingObject);
+        array.add(COSInteger.get(0));
+        array.add(attributeObject);
+        array.add(COSInteger.get(this.structureElement.getRevisionNumber()));
+        Assertions.assertEquals(3, array.size());
+        Assertions.assertEquals(existingObject, array.getObject(0));
+        Assertions.assertEquals(attributeObject, array.getObject(1));
+    }
+
+    @Test
+    public void addAttribute_nullInput() {
+        Assertions.assertThrows(NullPointerException.class, () -> this.structureElement.addAttribute(null));
+    }
+}

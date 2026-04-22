@@ -1,0 +1,171 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Color
+- java.awt.Paint
+- java.awt.PaintContext
+- java.awt.Rectangle
+- java.awt.RenderingHints
+- java.awt.geom.AffineTransform
+- java.awt.geom.Rectangle2D
+- java.awt.image.BufferedImage
+- java.awt.image.ColorModel
+- java.awt.image.Raster
+- java.awt.image.WritableRaster
+- java.io.IOException
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.pdmodel.common.function.PDFunction
+- org.apache.pdfbox.pdmodel.common.function.PDFunctionTypeIdentity
+- org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- org.junit.jupiter.api.* 
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. happyPathGetRaster
+   Scenario: Verifies that the method returns a valid Raster when provided with valid parameters.
+   Setup: 
+     - // TODO: receiver could not be resolved — do not guess construction code.
+     - int x1 = 0;
+     - int y1 = 0;
+     - int w = 10;
+     - int h = 10;
+   Method calls: 
+     - receiver.getRaster(x1, y1, w, h)
+   Assertions: 
+     - assertNotNull(result) // Check that the result is not null.
+
+2. edgeCaseGetRasterNegativeDimensions
+   Scenario: Verifies that the method handles negative dimensions correctly.
+   Setup: 
+     - // TODO: receiver could not be resolved — do not guess construction code.
+     - int x1 = 0;
+     - int y1 = 0;
+     - int w = -5;
+     - int h = -5;
+   Method calls: 
+     - receiver.getRaster(x1, y1, w, h)
+   Assertions: 
+     - assertThrows(IllegalArgumentException.class, () -> receiver.getRaster(x1, y1, w, h)) // Expecting an exception for negative dimensions.
+
+3. expectedExceptionGetRasterNullTransferFunction
+   Scenario: Verifies that the method handles a null transfer function correctly.
+   Setup: 
+     - // TODO: receiver could not be resolved — do not guess construction code.
+     - int x1 = 0;
+     - int y1 = 0;
+     - int w = 10;
+     - int h = 10;
+   Method calls: 
+     - receiver.getRaster(x1, y1, w, h)
+   Assertions: 
+     - assertNotNull(result) // Check that the result is not null when transfer function is null.
+
+=== METHOD UNDER TEST ===
+Signature: public Raster getRaster(int x1, int y1, int w, int h)
+
+Implementation:
+{
+            Raster raster = context.getRaster(x1, y1, w, h);
+            ColorModel rasterCM = context.getColorModel();
+            float[] input = null;
+            Float[] map = null;
+
+            if (transferFunction != null)
+            {
+                map = new Float[256];
+                input = new float[1];
+            }
+
+            // buffer
+            WritableRaster output = getColorModel().createCompatibleWritableRaster(w, h);
+
+            // the soft mask has its own bbox
+            x1 = x1 - (int)bboxDevice.getX();
+            y1 = y1 - (int)bboxDevice.getY();
+
+            int[] gray = new int[4];
+            Object pixelInput = null;
+            int[] pixelOutput = new int[4];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    pixelInput = raster.getDataElements(x, y, pixelInput);
+
+                    pixelOutput[0] = rasterCM.getRed(pixelInput);
+                    pixelOutput[1] = rasterCM.getGreen(pixelInput);
+                    pixelOutput[2] = rasterCM.getBlue(pixelInput);
+                    pixelOutput[3] = rasterCM.getAlpha(pixelInput);
+
+                    // get the alpha value from the gray mask, if within mask bounds
+                    gray[0] = 0;
+                    if (x1 + x >= 0 && y1 + y >= 0 && x1 + x < mask.getWidth() && y1 + y < mask.getHeight())
+                    {
+                        mask.getRaster().getPixel(x1 + x, y1 + y, gray);
+                        int g = gray[0];
+                        if (transferFunction != null)
+                        {
+                            // apply transfer function
+                            try
+                            {
+                                if (map[g] != null)
+                                {
+                                    // was calculated before
+                                    pixelOutput[3] = Math.round(pixelOutput[3] * map[g]);
+                                }
+                                else
+                                {
+                                    // calculate and store in map
+                                    input[0] = g / 255f;
+                                    float f = transferFunction.eval(input)[0];
+                                    map[g] = f;
+                                    pixelOutput[3] = Math.round(pixelOutput[3] * f);
+                                }
+                            }
+                            catch (IOException ex)
+                            {
+                                // ignore exception, treat as outside
+                                LOG.debug("Couldn't apply transferFunction - treating as outside", ex);
+                                pixelOutput[3] = Math.round(pixelOutput[3] * (bc / 255f));
+                            }
+                        }
+                        else
+                        {
+                            pixelOutput[3] = Math.round(pixelOutput[3] * (g / 255f));
+                        }
+                    }
+                    else
+                    {
+                        pixelOutput[3] = Math.round(pixelOutput[3] * (bc / 255f));
+                    }
+                    output.setPixel(x, y, pixelOutput);
+                }
+            }
+
+            return output;
+        }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: SoftPaintContext_getRaster_Test
+2. Package MUST be exactly: org.apache.pdfbox.rendering.SoftMask
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

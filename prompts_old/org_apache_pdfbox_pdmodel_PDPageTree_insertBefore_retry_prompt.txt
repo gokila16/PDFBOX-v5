@@ -1,0 +1,98 @@
+The test you generated previously failed to compile with the following error:
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.289 s <<< FAILURE! -- in org.apache.pdfbox.pdmodel.PDPageTree_insertBefore_Test
+[ERROR] org.apache.pdfbox.pdmodel.PDPageTree_insertBefore_Test.testInsertBefore_ValidInsertion -- Time elapsed: 0.265 s <<< ERROR!
+java.lang.NullPointerException: Cannot invoke "org.apache.pdfbox.cos.COSDictionary.setItem(org.apache.pdfbox.cos.COSName, org.apache.pdfbox.cos.COSBase)" because the return value of "org.apache.pdfbox.cos.COSDictionary.getCOSDictionary(org.apache.pdfbox.cos.COSName)" is null
+	at org.apache.pdfbox.pdmodel.PDPageTree_insertBefore_Test.setUp(PDPageTree_insertBefore_Test.java:23)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] org.apache.pdfbox.pdmodel.PDPageTree_insertBefore_Test.testInsertBefore_OrphanPage_ThrowsException -- Time elapsed: 0.002 s <<< ERROR!
+java.lang.NullPointerException: Cannot invoke "org.apache.pdfbox.cos.COSDictionary.setItem(org.apache.pdfbox.cos.COSName, org.apache.pdfbox.cos.COSBase)" because the return value of "org.apache.pdfbox.cos.COSDictionary.getCOSDictionary(org.apache.pdfbox.cos.COSName)" is null
+	at org.apache.pdfbox.pdmodel.PDPageTree_insertBefore_Test.setUp(PDPageTree_insertBefore_Test.java:23)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Errors: 
+[ERROR]   PDPageTree_insertBefore_Test.setUp:23 NullPointer Cannot invoke "org.apache.pdfbox.cos.COSDictionary.setItem(org.apache.pdfbox.cos.COSName, org.apache.pdfbox.cos.COSBase)" because the return value of "org.apache.pdfbox.cos.COSDictionary.getCOSDictionary(org.apache.pdfbox.cos.COSName)" is null
+[ERROR]   PDPageTree_insertBefore_Test.setUp:23 NullPointer Cannot invoke "org.apache.pdfbox.cos.COSDictionary.setItem(org.apache.pdfbox.cos.COSName, org.apache.pdfbox.cos.COSBase)" because the return value of "org.apache.pdfbox.cos.COSDictionary.getCOSDictionary(org.apache.pdfbox.cos.COSName)" is null
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: 
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+Here is the failing test:
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+
+class PDPageTree_insertBefore_Test {
+
+    private PDPageTree pageTree;
+    private PDPage existingPage;
+    private PDPage newPage;
+
+    @BeforeEach
+    void setUp() {
+        pageTree = new PDPageTree();
+        existingPage = new PDPage();
+        newPage = new PDPage();
+        
+        // Simulate adding the existing page to the page tree
+        pageTree.getCOSObject().getCOSDictionary(COSName.PARENT).setItem(COSName.KIDS, new COSArray());
+        pageTree.getCOSObject().getCOSDictionary(COSName.PARENT).getCOSArray(COSName.KIDS).add(existingPage.getCOSObject());
+    }
+
+    @Test
+    void testInsertBefore_ValidInsertion() {
+        // Act: Insert newPage before existingPage
+        pageTree.insertBefore(newPage, existingPage);
+
+        // Assert: Verify that newPage is now in the page tree before existingPage
+        COSArray kids = pageTree.getCOSObject().getCOSDictionary(COSName.PARENT).getCOSArray(COSName.KIDS);
+        assertEquals(2, kids.size(), "The number of pages in the tree should be 2 after insertion.");
+        assertSame(newPage.getCOSObject(), kids.getObject(0), "The new page should be the first page in the kids array.");
+        assertSame(existingPage.getCOSObject(), kids.getObject(1), "The existing page should be the second page in the kids array.");
+    }
+
+    @Test
+    void testInsertBefore_OrphanPage_ThrowsException() {
+        // Arrange: Create a new page that is not part of the page tree
+        PDPage orphanPage = new PDPage();
+
+        // Act & Assert: Attempt to insert the orphan page and expect an exception
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
+            pageTree.insertBefore(orphanPage, existingPage);
+        });
+        assertEquals("attempted to insert before orphan page", exception.getMessage());
+    }
+}
+
+Please fix the test. Follow these strict rules:
+- Class name MUST be: PDPageTree_insertBefore_Test
+- Package MUST be: org.apache.pdfbox.pdmodel
+- Only use standard Java classes or classes visible in the method implementation above
+- Do NOT invent or guess class names
+- If you cannot write a meaningful test, write the simplest possible test that compiles
+- The method signature is: public void insertBefore(PDPage newPage, PDPage nextPage)
+
+// Fixed test:

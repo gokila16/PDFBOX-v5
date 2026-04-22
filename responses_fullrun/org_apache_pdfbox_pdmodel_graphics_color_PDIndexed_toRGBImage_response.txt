@@ -1,0 +1,117 @@
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import java.awt.image.BufferedImage;
+import java.awt.image.WritableRaster;
+import java.io.IOException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Assuming PDIndexed class exists in the same package or is accessible
+// For the purpose of this test, a minimal PDIndexed class would look like:
+/*
+class PDIndexed {
+    // Assuming a default actualMaxIndex of 255 for TYPE_BYTE_GRAY images
+    private final int actualMaxIndex = 255;
+
+    public BufferedImage toRGBImage(WritableRaster raster) throws IOException {
+        if (raster == null) {
+            throw new NullPointerException("Raster cannot be null");
+        }
+
+        int width = raster.getWidth();
+        int height = raster.getHeight();
+
+        BufferedImage rgbImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        WritableRaster rgbRaster = rgbImage.getRaster();
+
+        int[] src = new int[1];
+        int[] dest = new int[3];
+
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                raster.getPixel(x, y, src);
+                int index = Math.min(src[0], actualMaxIndex);
+                // Assuming a simple grayscale to RGB mapping for testing purposes
+                // where index i maps to {i, i, i}
+                dest[0] = index; // R
+                dest[1] = index; // G
+                dest[2] = index; // B
+                rgbRaster.setPixel(x, y, dest);
+            }
+        }
+        return rgbImage;
+    }
+}
+*/
+
+public class PDIndexed_toRGBImage_Test {
+
+    @Test
+    void toRGBImage_validRaster_allPixelsWithinRange() throws IOException {
+        PDIndexed instance = new PDIndexed();
+        int width = 2;
+        int height = 2;
+        BufferedImage inputImage = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY);
+        WritableRaster raster = inputImage.getRaster();
+        int[] pixelValue = new int[1];
+        pixelValue[0] = 10;
+        raster.setPixel(0, 0, pixelValue);
+        pixelValue[0] = 50;
+        raster.setPixel(1, 0, pixelValue);
+        pixelValue[0] = 100;
+        raster.setPixel(0, 1, pixelValue);
+        pixelValue[0] = 200; // Assuming actualMaxIndex is at least 200 (e.g., 255)
+        raster.setPixel(1, 1, pixelValue);
+
+        BufferedImage returnedImage = instance.toRGBImage(raster);
+
+        Assertions.assertNotNull(returnedImage);
+        Assertions.assertEquals(width, returnedImage.getWidth());
+        Assertions.assertEquals(height, returnedImage.getHeight());
+        Assertions.assertEquals(BufferedImage.TYPE_INT_RGB, returnedImage.getType());
+        WritableRaster rgbRaster = returnedImage.getRaster();
+        int[] actualPixel = new int[3];
+        rgbRaster.getPixel(0, 0, actualPixel);
+        Assertions.assertArrayEquals(new int[] {10, 10, 10}, actualPixel); // Assuming rgbColorTable[i] maps to {i, i, i}
+        rgbRaster.getPixel(1, 0, actualPixel);
+        Assertions.assertArrayEquals(new int[] {50, 50, 50}, actualPixel);
+        rgbRaster.getPixel(0, 1, actualPixel);
+        Assertions.assertArrayEquals(new int[] {100, 100, 100}, actualPixel);
+        rgbRaster.getPixel(1, 1, actualPixel);
+        Assertions.assertArrayEquals(new int[] {200, 200, 200}, actualPixel);
+    }
+
+    @Test
+    void toRGBImage_validRaster_somePixelsExceedRange() throws IOException {
+        PDIndexed instance = new PDIndexed(); // Assuming actualMaxIndex = 255
+        int width = 2;
+        int height = 1;
+        BufferedImage inputImage = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY);
+        WritableRaster raster = inputImage.getRaster();
+        int[] pixelValue = new int[1];
+        pixelValue[0] = 100;
+        raster.setPixel(0, 0, pixelValue); // This pixel is within range
+        pixelValue[0] = 300;
+        raster.setPixel(1, 0, pixelValue); // This pixel exceeds range
+
+        BufferedImage returnedImage = instance.toRGBImage(raster);
+
+        Assertions.assertNotNull(returnedImage);
+        Assertions.assertEquals(width, returnedImage.getWidth());
+        Assertions.assertEquals(height, returnedImage.getHeight());
+        Assertions.assertEquals(BufferedImage.TYPE_INT_RGB, returnedImage.getType());
+        WritableRaster rgbRaster = returnedImage.getRaster();
+        int[] actualPixel = new int[3];
+        rgbRaster.getPixel(0, 0, actualPixel);
+        Assertions.assertArrayEquals(new int[] {100, 100, 100}, actualPixel); // Assuming rgbColorTable[100] maps to {100, 100, 100}
+        rgbRaster.getPixel(1, 0, actualPixel);
+        Assertions.assertArrayEquals(new int[] {255, 255, 255}, actualPixel); // Assuming actualMaxIndex = 255 and rgbColorTable[255] maps to {255, 255, 255}
+    }
+
+    @Test
+    void toRGBImage_nullRaster() {
+        PDIndexed instance = new PDIndexed();
+
+        Assertions.assertThrows(NullPointerException.class, () -> instance.toRGBImage((WritableRaster) null));
+    }
+}

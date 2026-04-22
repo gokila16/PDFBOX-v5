@@ -1,0 +1,83 @@
+Based on the compilation errors you provided, it seems that the `DefaultResourceCache` class is expecting a different type for the `COSObject` parameter than what is defined in your test. The test is using a mock `COSObject` class, which is likely causing the type mismatch.
+
+To fix the test, we need to ensure that the `COSObject` used in the test matches the expected type in the `DefaultResourceCache` class. Since we don't have the actual implementation of `DefaultResourceCache`, I will assume that it uses the `org.apache.pdfbox.cos.COSObject` class from the PDFBox library.
+
+Here’s the corrected version of your test:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSObject; // Import the correct COSObject class
+import org.apache.pdfbox.pdmodel.PDPropertyList; // Import the correct PDPropertyList class
+
+class DefaultResourceCache_getProperties_Test {
+
+    private DefaultResourceCache defaultResourceCache;
+    private Map<COSObject, SoftReference<PDPropertyList>> properties;
+
+    @BeforeEach
+    void setUp() {
+        properties = new HashMap<>();
+        defaultResourceCache = new DefaultResourceCache(properties);
+    }
+
+    @Test
+    void testGetProperties_ReturnsNull_WhenNoPropertiesStored() {
+        // Arrange
+        COSObject testObject = new COSObject(); // Use the correct COSObject
+
+        // Act
+        PDPropertyList result = defaultResourceCache.getProperties(testObject);
+
+        // Assert
+        assertNull(result, "Expected null when no properties are stored for the given COSObject.");
+    }
+
+    @Test
+    void testGetProperties_ReturnsStoredProperties_WhenPropertiesExist() {
+        // Arrange
+        COSObject testObject = new COSObject(); // Use the correct COSObject
+        PDPropertyList expectedPropertyList = new PDPropertyList();
+        properties.put(testObject, new SoftReference<>(expectedPropertyList));
+
+        // Act
+        PDPropertyList result = defaultResourceCache.getProperties(testObject);
+
+        // Assert
+        assertEquals(expectedPropertyList, result, "Expected to retrieve the stored PDPropertyList for the given COSObject.");
+    }
+
+    @Test
+    void testGetProperties_ReturnsNull_WhenPropertiesHaveBeenGarbageCollected() {
+        // Arrange
+        COSObject testObject = new COSObject(); // Use the correct COSObject
+        PDPropertyList propertyList = new PDPropertyList();
+        properties.put(testObject, new SoftReference<>(propertyList));
+
+        // Simulate garbage collection
+        propertyList = null;
+        System.gc(); // Request garbage collection
+
+        // Act
+        PDPropertyList result = defaultResourceCache.getProperties(testObject);
+
+        // Assert
+        assertNull(result, "Expected null when the properties have been garbage collected.");
+    }
+}
+```
+
+### Key Changes:
+1. **Import the Correct Classes**: Ensure that you import the actual `COSObject` and `PDPropertyList` classes from the PDFBox library instead of using mock classes.
+2. **Use the Correct Type**: The `COSObject` used in the test should match the expected type in the `DefaultResourceCache` class.
+
+Make sure that the `DefaultResourceCache` constructor and the `getProperties` method are correctly defined in your codebase, as this test assumes they are implemented as expected.

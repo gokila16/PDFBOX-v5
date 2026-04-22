@@ -1,0 +1,70 @@
+package org.apache.pdfbox.pdmodel.PDPageTree;
+
+import java.util.ArrayDeque;
+import java.util.Iterator;
+import java.util.Queue;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.COSObjectable;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+class PageIterator_next_Test {
+
+    private class MockReceiver {
+        private Queue<COSDictionary> queue;
+
+        public MockReceiver(Queue<COSDictionary> queue) {
+            this.queue = queue;
+        }
+
+        public PDPage next() {
+            if (!hasNext()) {
+                throw new NoSuchElementException();
+            }
+            COSDictionary next = queue.poll();
+            return new PDPage(next, null); // Assuming null for resourceCache for simplicity
+        }
+
+        public boolean hasNext() {
+            return !queue.isEmpty();
+        }
+    }
+
+    @Test
+    void happyPathNextReturnsPDPage() {
+        COSDictionary next = new COSDictionary();
+        Queue<COSDictionary> queue = new ArrayDeque<>();
+        queue.add(next);
+        MockReceiver receiver = new MockReceiver(queue);
+        
+        PDPage result = receiver.next();
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void edgeCaseNextThrowsNoSuchElementException() {
+        Queue<COSDictionary> queue = new ArrayDeque<>();
+        MockReceiver receiver = new MockReceiver(queue);
+        
+        Assertions.assertThrows(NoSuchElementException.class, () -> receiver.next());
+    }
+
+    @Test
+    void nullInputThrowsNullPointerException() {
+        MockReceiver receiver = null;
+        
+        Assertions.assertThrows(NullPointerException.class, () -> receiver.next());
+    }
+}

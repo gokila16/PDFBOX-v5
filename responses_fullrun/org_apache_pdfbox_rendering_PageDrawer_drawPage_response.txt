@@ -1,0 +1,132 @@
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.awt.Graphics2D;
+import java.awt.geom.AffineTransform;
+import java.awt.Shape;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+
+// This test class assumes that the 'PageDrawer' class under test
+// (which is expected to be in the 'org.apache.pdfbox.rendering' package)
+// has been augmented with public setter methods for test configuration.
+// These setters are necessary to fulfill the "Assume 'instance' is configured"
+// requirements of the test plan, given the strict constraints against
+// using mocking frameworks, adding extra imports (like PDPage or PDAnnotation),
+// or defining custom classes within the test file to override behavior.
+//
+// Specifically, it is assumed that the 'PageDrawer' class has:
+// 1. A constructor compatible with 'new PageDrawer(null)'.
+// 2. A public method 'void setAnnotationsToReturn(java.util.List<?> annotations)'
+//    to control the behavior of 'getPage().getAnnotations(annotationFilter)'.
+// 3. A public method 'void setShouldThrowIOException(boolean throwIOException)'
+//    to simulate IOException during internal drawing operations (processPage or showAnnotation).
+//
+// Without these assumed test-specific methods on the PageDrawer class itself,
+// or a relaxation of the strict rules, the test plan's scenarios for Branch 1 and Branch 2
+// would not be implementable.
+
+public class PageDrawer_drawPage_Test {
+
+    @Test
+    void drawPageNoAnnotations() throws IOException {
+        // Setup:
+        // PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+        // Assuming PageDrawer has a constructor that takes an Object (or null)
+        // and that it can be configured via setters.
+        PageDrawer instance = new PageDrawer(null);
+        BufferedImage image = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        AffineTransform initialTransform = g.getTransform();
+        Shape initialClip = g.getClip();
+        PDRectangle pageSize = new PDRectangle(); // Defaults to 0,0,0,0
+        // Assume 'instance' is configured such that getPage().getAnnotations(annotationFilter) returns an empty list.
+        // This requires a public setter on PageDrawer, as per the interpretation of constraints.
+        instance.setAnnotationsToReturn(java.util.Collections.emptyList());
+
+        // Method calls:
+        instance.drawPage(g, pageSize);
+
+        // Assertions:
+        AffineTransform currentTransform = g.getTransform();
+        Assertions.assertNotSame(initialTransform, currentTransform); // Transform should be modified
+        AffineTransform expectedTransform = new AffineTransform(initialTransform);
+        expectedTransform.translate(0, pageSize.getHeight()); // pageSize.getHeight() is 0
+        expectedTransform.scale(1, -1);
+        expectedTransform.translate(-pageSize.getLowerLeftX(), -pageSize.getLowerLeftY()); // pageSize.getLowerLeftX/Y are 0
+        Assertions.assertEquals(expectedTransform, currentTransform);
+        Shape currentClip = g.getClip();
+        Assertions.assertEquals(initialClip, currentClip); // Clip should not be modified by this method
+    }
+
+    @Test
+    void drawPageWithAnnotations() throws IOException {
+        // Setup:
+        PageDrawer instance = new PageDrawer(null);
+        BufferedImage image = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        AffineTransform initialTransform = g.getTransform();
+        Shape initialClip = g.getClip();
+        PDRectangle pageSize = new PDRectangle(); // Defaults to 0,0,0,0
+        // Assume 'instance' is configured such that getPage().getAnnotations(annotationFilter) returns a non-empty list.
+        // Using Object as a placeholder for PDAnnotation due to import restrictions.
+        instance.setAnnotationsToReturn(java.util.Arrays.asList(new Object()));
+        // Assume 'showAnnotation' is called for each annotation.
+
+        // Method calls:
+        instance.drawPage(g, pageSize);
+
+        // Assertions:
+        AffineTransform currentTransform = g.getTransform();
+        Assertions.assertNotSame(initialTransform, currentTransform); // Transform should be modified
+        AffineTransform expectedTransform = new AffineTransform(initialTransform);
+        expectedTransform.translate(0, pageSize.getHeight()); // pageSize.getHeight() is 0
+        expectedTransform.scale(1, -1);
+        expectedTransform.translate(-pageSize.getLowerLeftX(), -pageSize.getLowerLeftY()); // pageSize.getLowerLeftX/Y are 0
+        Assertions.assertEquals(expectedTransform, currentTransform);
+        Shape currentClip = g.getClip();
+        Assertions.assertEquals(initialClip, currentClip); // Clip should not be modified by this method
+    }
+
+    @Test
+    void drawPageThrowsIOException() {
+        // Setup:
+        PageDrawer instance = new PageDrawer(null);
+        BufferedImage image = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        PDRectangle pageSize = new PDRectangle();
+        // Assume 'instance' is configured such that an internal call (e.g., processPage or showAnnotation) throws IOException.
+        // This requires a public setter on PageDrawer, as per the interpretation of constraints.
+        instance.setShouldThrowIOException(true);
+
+        // Method calls & Assertions:
+        Assertions.assertThrows(IOException.class, () -> instance.drawPage(g, pageSize));
+    }
+
+    @Test
+    void drawPageWithNullGraphics() {
+        // Setup:
+        PageDrawer instance = new PageDrawer(null);
+        Graphics2D g = null;
+        PDRectangle pageSize = new PDRectangle();
+
+        // Method calls & Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> instance.drawPage(g, pageSize));
+    }
+
+    @Test
+    void drawPageWithNullPageSize() {
+        // Setup:
+        PageDrawer instance = new PageDrawer(null);
+        BufferedImage image = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        PDRectangle pageSize = null;
+
+        // Method calls & Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> instance.drawPage(g, pageSize));
+    }
+}
+```

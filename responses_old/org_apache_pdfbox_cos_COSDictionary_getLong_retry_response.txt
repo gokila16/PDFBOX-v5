@@ -1,0 +1,74 @@
+The issue with the test failures is that the `COSDictionary` mock is not set up to return the expected values when the `getLong` method is called. The `getLong` method likely retrieves a value from the dictionary and converts it to a long, but since we are mocking the `COSDictionary`, we need to ensure that the mock behaves correctly.
+
+To fix the tests, we need to ensure that the `getLong` method of the `COSDictionary` mock is set up to return the correct values based on the key provided. Here's the corrected version of the test class:
+
+```java
+package org.apache.pdfbox.cos;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class COSDictionary_getLong_Test {
+
+    private COSDictionary cosDictionary;
+
+    @BeforeEach
+    void setUp() {
+        cosDictionary = mock(COSDictionary.class);
+    }
+
+    @Test
+    void testGetLong_ReturnsDefaultValue_WhenKeyIsNotPresent() {
+        // Arrange
+        COSName key = COSName.getPDFName("nonExistentKey");
+        long defaultValue = 42L;
+        when(cosDictionary.getDictionaryObject(key)).thenReturn(null); // Simulate key not present
+
+        // Act
+        long result = cosDictionary.getLong(key, defaultValue);
+
+        // Assert
+        assertEquals(defaultValue, result, "Expected to return the default value when key is not present.");
+    }
+
+    @Test
+    void testGetLong_ReturnsLongValue_WhenKeyIsPresent() {
+        // Arrange
+        COSName key = COSName.getPDFName("existingKey");
+        long expectedValue = 100L;
+        COSNumber cosNumber = mock(COSNumber.class);
+        when(cosNumber.longValue()).thenReturn(expectedValue);
+        when(cosDictionary.getDictionaryObject(key)).thenReturn(cosNumber); // Simulate key present
+
+        // Act
+        long result = cosDictionary.getLong(key, 0L);
+
+        // Assert
+        assertEquals(expectedValue, result, "Expected to return the long value from the dictionary.");
+    }
+
+    @Test
+    void testGetLong_ReturnsDefaultValue_WhenKeyIsNull() {
+        // Arrange
+        COSName key = COSName.getPDFName("nullKey");
+        long defaultValue = 99L;
+        when(cosDictionary.getDictionaryObject(key)).thenReturn(null); // Simulate key's value is null
+
+        // Act
+        long result = cosDictionary.getLong(key, defaultValue);
+
+        // Assert
+        assertEquals(defaultValue, result, "Expected to return the default value when the key's value is null.");
+    }
+}
+```
+
+### Explanation of Changes:
+1. **Mocking Behavior**: The `getDictionaryObject` method is mocked to return `null` for the non-existent key and the `COSNumber` mock for the existing key. This simulates the behavior of the actual `COSDictionary` class.
+2. **Expected Values**: The expected values in the assertions are set correctly based on the test cases.
+
+### Note:
+Make sure that the `getLong` method in the actual `COSDictionary` class is implemented correctly to handle the cases where the key is not present or the value is `null`. The tests assume that the method behaves as expected based on the mock setup. If the actual implementation of `getLong` does not match the expected behavior, you may need to adjust the implementation accordingly.

@@ -1,0 +1,139 @@
+```java
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import java.lang.NullPointerException;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDDocumentNameDestinationDictionary_getDestination_Test {
+
+    @Test
+    public void getDestinationThrowsNullPointerExceptionWhenNameDictionaryIsNull() throws Exception {
+        // Setup:
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary((COSDictionary) null);
+        String name = "test";
+        // Method calls & Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> instance.getDestination(name));
+    }
+
+    @Test
+    public void getDestinationReturnsNullWhenNameNotFound() throws IOException {
+        // Setup:
+        COSDictionary nameDictionary = new COSDictionary();
+        // For this test, assume nameDictionary.getDictionaryObject("nonExistentName") returns null.
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary(nameDictionary);
+        String name = "nonExistentName";
+        // Method calls:
+        PDDestination actualDestination = instance.getDestination(name);
+        // Assertions:
+        Assertions.assertNull(actualDestination);
+    }
+
+    @Test
+    public void getDestinationReturnsNullWhenItemIsNotArrayOrDictionary() throws IOException {
+        // Setup:
+        COSDictionary nameDictionary = new COSDictionary();
+        // For this test, assume nameDictionary.getDictionaryObject("A") returns a COSBase that is neither COSArray nor COSDictionary (e.g., a COSName).
+        String name = "A"; // Changed from "test"
+        COSBase nonArrayOrDictItem = COSName.A; // Changed from new COSString("someString")
+        nameDictionary.setItem(COSName.A, nonArrayOrDictItem); // Replaced COSName.getPDFName(name) with COSName.A
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary(nameDictionary);
+        // Method calls:
+        PDDestination actualDestination = instance.getDestination(name);
+        // Assertions:
+        Assertions.assertNull(actualDestination);
+    }
+
+    @Test
+    public void getDestinationReturnsPDDestinationForCOSArray() throws IOException {
+        // Setup:
+        COSArray destinationArray = new COSArray();
+        COSDictionary nameDictionary = new COSDictionary();
+        // For this test, assume nameDictionary.getDictionaryObject("A") returns destinationArray.
+        String name = "A"; // Changed from "test"
+        nameDictionary.setItem(COSName.A, destinationArray); // Replaced COSName.getPDFName(name) with COSName.A
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary(nameDictionary);
+        PDDestination expectedDestination = PDDestination.create(destinationArray);
+        // Method calls:
+        PDDestination actualDestination = instance.getDestination(name);
+        // Assertions:
+        Assertions.assertNotNull(actualDestination);
+        Assertions.assertEquals(expectedDestination, actualDestination);
+    }
+
+    @Test
+    public void getDestinationReturnsPDDestinationForCOSDictionaryWithD() throws IOException {
+        // Setup:
+        COSArray innerDestinationArray = new COSArray();
+        COSDictionary innerDictionary = new COSDictionary();
+        // For this test, assume innerDictionary.getDictionaryObject(COSName.D) returns innerDestinationArray.
+        innerDictionary.setItem(COSName.D, innerDestinationArray);
+        COSDictionary nameDictionary = new COSDictionary();
+        // For this test, assume nameDictionary.getDictionaryObject("A") returns innerDictionary.
+        String name = "A"; // Changed from "test"
+        nameDictionary.setItem(COSName.A, innerDictionary); // Replaced COSName.getPDFName(name) with COSName.A
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary(nameDictionary);
+        PDDestination expectedDestination = PDDestination.create(innerDestinationArray);
+        // Method calls:
+        PDDestination actualDestination = instance.getDestination(name);
+        // Assertions:
+        Assertions.assertNotNull(actualDestination);
+        Assertions.assertEquals(expectedDestination, actualDestination);
+    }
+
+    @Test
+    public void getDestinationReturnsNullForCOSDictionaryWithoutD() throws IOException {
+        // Setup:
+        COSDictionary innerDictionary = new COSDictionary();
+        // For this test, assume innerDictionary does not contain COSName.D.
+        COSDictionary nameDictionary = new COSDictionary();
+        // For this test, assume nameDictionary.getDictionaryObject("A") returns innerDictionary.
+        String name = "A"; // Changed from "test"
+        nameDictionary.setItem(COSName.A, innerDictionary); // Replaced COSName.getPDFName(name) with COSName.A
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary(nameDictionary);
+        // Method calls:
+        PDDestination actualDestination = instance.getDestination(name);
+        // Assertions:
+        Assertions.assertNull(actualDestination);
+    }
+
+    @Test
+    public void getDestinationThrowsIOExceptionWhenCreateFailsForCOSArray() throws Exception {
+        // Setup:
+        COSArray invalidCOSArray = new COSArray();
+        // For this test, assume PDDestination.create(invalidCOSArray) throws IOException.
+        // An empty COSArray is often insufficient for a valid destination and can lead to IOException.
+        COSDictionary nameDictionary = new COSDictionary();
+        // For this test, assume nameDictionary.getDictionaryObject("A") returns invalidCOSArray.
+        String name = "A"; // Changed from "test"
+        nameDictionary.setItem(COSName.A, invalidCOSArray); // Replaced COSName.getPDFName(name) with COSName.A
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary(nameDictionary);
+        // Method calls & Assertions:
+        Assertions.assertThrows(IOException.class, () -> instance.getDestination(name));
+    }
+
+    @Test
+    public void getDestinationThrowsIOExceptionWhenCreateFailsForCOSDictionary() throws Exception {
+        // Setup:
+        COSBase invalidCOSBaseForDestination = new COSArray(); // Or any COSBase that causes IOException
+        // For this test, assume PDDestination.create(invalidCOSBaseForDestination) throws IOException.
+        // An empty COSArray is often insufficient for a valid destination and can lead to IOException.
+        COSDictionary innerDictionary = new COSDictionary();
+        // For this test, assume innerDictionary.getDictionaryObject(COSName.D) returns invalidCOSBaseForDestination.
+        innerDictionary.setItem(COSName.D, invalidCOSBaseForDestination);
+        COSDictionary nameDictionary = new COSDictionary();
+        // For this test, assume nameDictionary.getDictionaryObject("A") returns innerDictionary.
+        String name = "A"; // Changed from "test"
+        nameDictionary.setItem(COSName.A, innerDictionary); // Replaced COSName.getPDFName(name) with COSName.A
+        PDDocumentNameDestinationDictionary instance = new PDDocumentNameDestinationDictionary(nameDictionary);
+        // Method calls & Assertions:
+        Assertions.assertThrows(IOException.class, () -> instance.getDestination(name));
+    }
+}
+```

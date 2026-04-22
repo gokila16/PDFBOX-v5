@@ -1,0 +1,226 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDAnnotationWidget.getAppearance
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.io.IOException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.pdmodel.interactive.form.PDField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
+
+class AppearanceGeneratorHelper_setAppearanceValue_Test {
+
+    @Test
+    void testSetAppearanceValueHappyPath() throws IOException {
+        AppearanceGeneratorHelper receiver = new AppearanceGeneratorHelper();
+        PDAnnotationWidget widget = new PDAnnotationWidget();
+        receiver.setField(widget);
+        String apValue = "Test Value";
+        receiver.setAppearanceValue(apValue);
+        PDAppearanceDictionary appearanceDict = widget.getAppearance();
+        Assertions.assertNotNull(appearanceDict);
+        PDAppearanceEntry appearanceEntry = appearanceDict.getNormalAppearance();
+        Assertions.assertNotNull(appearanceEntry);
+        PDAppearanceStream appearanceStream = appearanceEntry.getAppearanceStream();
+        Assertions.assertNotNull(appearanceStream);
+    }
+
+    @Test
+    void testSetAppearanceValueWithMultilineInput() throws IOException {
+        AppearanceGeneratorHelper receiver = new AppearanceGeneratorHelper();
+        PDTextField field = new PDTextField();
+        receiver.setField(field);
+        receiver.setAppearanceValue("Line1\nLine2");
+        String value = field.getValue();
+        Assertions.assertEquals("Line1 Line2", value);
+    }
+
+    @Test
+    void testSetAppearanceValueThrowsIOException() throws Exception {
+        AppearanceGeneratorHelper receiver = new AppearanceGeneratorHelper();
+        PDAnnotationWidget widget = new PDAnnotationWidget() {
+            @Override
+            public PDAppearanceDictionary getAppearance() {
+                throw new IOException("Simulated IOException");
+            }
+        };
+        receiver.setField(widget);
+        String apValue = "Test Value";
+        Assertions.assertThrows(IOException.class, () -> receiver.setAppearanceValue(apValue));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void setAppearanceValue(String apValue) throws IOException
+
+// Implementation:
+{
+        value = getFormattedValue(apValue);
+
+        // Treat multiline field values in single lines as single lime values.
+        // This is in line with how Adobe Reader behaves when entering text
+        // interactively but NOT how it behaves when the field value has been
+        // set programmatically and Reader is forced to generate the appearance
+        // using PDAcroForm.setNeedAppearances
+        // see PDFBOX-3911
+        if (field instanceof PDTextField && !((PDTextField) field).isMultiline())
+        {
+            value = value.replaceAll("\\u000D\\u000A|[\\u000A\\u000B\\u000C\\u000D\\u0085\\u2028\\u2029]", " ");
+        }
+
+        for (PDAnnotationWidget widget : field.getWidgets())
+        {
+            if (widget.getCOSObject().containsKey("PMD"))
+            {
+                LOG.warn("widget of field " + field.getFullyQualifiedName() + " is a PaperMetaData widget, no appearance stream created");
+                continue;
+            }
+
+            // some fields have the /Da at the widget level if the
+            // widgets differ in layout.
+            PDDefaultAppearanceString acroFormAppearance = defaultAppearance;
+
+            if (widget.getCOSObject().getDictionaryObject(COSName.DA) != null)
+            {
+                defaultAppearance = getWidgetDefaultAppearanceString(widget);
+            }
+
+            PDRectangle rect = widget.getRectangle();
+            if (rect == null)
+            {
+                widget.getCOSObject().removeItem(COSName.AP);
+                LOG.warn("widget of field " + field.getFullyQualifiedName() + " has no rectangle, no appearance stream created");
+                continue;
+            }
+
+            PDAppearanceDictionary appearanceDict = widget.getAppearance();
+            if (appearanceDict == null)
+            {
+                appearanceDict = new PDAppearanceDictionary();
+                widget.setAppearance(appearanceDict);
+            }
+
+            PDAppearanceEntry appearance = appearanceDict.getNormalAppearance();
+            // TODO support appearances other than "normal"
+
+            PDAppearanceStream appearanceStream;
+            if (isValidAppearanceStream(appearance))
+            {
+                appearanceStream = appearance.getAppearanceStream();
+            }
+            else
+            {
+                appearanceStream = prepareNormalAppearanceStream(widget);
+                appearanceDict.setNormalAppearance(appearanceStream);
+                // TODO support appearances other than "normal"
+            }
+            PDAppearanceCharacteristicsDictionary appearanceCharacteristics =
+                    widget.getAppearanceCharacteristics();
+
+            /*
+             * Adobe Acrobat always recreates the complete appearance stream if there is an appearance characteristics
+             * entry (the widget dictionaries MK entry). In addition if there is no content yet also create the appearance
+             * stream from the entries.
+             *
+             */
+            if (appearanceCharacteristics != null || appearanceStream.getContentStream().getLength() == 0)
+            {
+                initializeAppearanceContent(widget, appearanceCharacteristics, appearanceStream);
+            }
+
+            setAppearanceContent(widget, appearanceStream);
+
+
+            // restore the field level appearance
+            defaultAppearance =  acroFormAppearance;
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: AppearanceGeneratorHelper_setAppearanceValue_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.geom.AffineTransform
+//   import java.awt.geom.GeneralPath
+//   import java.awt.geom.Point2D
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.io.OutputStream
+//   import java.util.ArrayList
+//   import java.util.List
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.fontbox.util.BoundingBox
+//   import org.apache.pdfbox.contentstream.operator.Operator
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.pdfparser.PDFStreamParser
+//   import org.apache.pdfbox.pdfwriter.ContentStreamWriter
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.font.PDFont
+//   import org.apache.pdfbox.pdmodel.font.PDSimpleFont
+//   import org.apache.pdfbox.pdmodel.font.PDType3CharProc
+//   import org.apache.pdfbox.pdmodel.font.PDType3Font
+//   import org.apache.pdfbox.pdmodel.font.PDVectorFont
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDAction
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDActionJavaScript
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDFormFieldAdditionalActions
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceCharacteristicsDictionary
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+//   import org.apache.pdfbox.util.Matrix
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: PDAcroForm
+//     [Public Method] public FDFDocument exportFDF() throws IOException
+//     [Public Method] public void flatten() throws IOException
+//     [Public Method] public void flatten(List<PDField> fields, boolean refreshAppearances) throws IOException
+//     [Public Method] public List<PDField> getCalcOrder()
+//     [Public Method] public void importFDF(FDFDocument fdf) throws IOException
+//     [Public Method] public void refreshAppearances() throws IOException
+//     [Public Method] public void refreshAppearances(List<PDField> fields) throws IOException
+//     [Public Method] public void setCacheFields(boolean cache)
+//   Class: PDAnnotationWidget
+//     [Public Method] public void setHighlightingMode(String highlightingMode)
+//     [Public Method] public void setParent(PDTerminalField field)
+//   Class: PDAppearanceEntry
+//     [Public Method] public PDAppearanceStream getAppearanceStream()
+//     [Public Method] public Map<COSName, PDAppearanceStream> getSubDictionary()
+//   Class: PDRectangle
+//     [Public Method] public boolean contains( float x, float y )
+//     [Public Method] public PDRectangle createRetranslatedRectangle()
+//     [Public Method] public GeneralPath toGeneralPath()
+//     [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

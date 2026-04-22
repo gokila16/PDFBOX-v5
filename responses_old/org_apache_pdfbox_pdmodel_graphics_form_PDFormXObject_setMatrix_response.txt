@@ -1,0 +1,70 @@
+Here is a JUnit 5 test class named `PDFormXObject_setMatrix_Test` that tests the `setMatrix` method. The test verifies the functional correctness of the method by checking that the matrix is set correctly in the underlying COS object.
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.form;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.mockito.Mockito.*;
+
+import java.awt.geom.AffineTransform;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObjectable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDFormXObject_setMatrix_Test {
+
+    private PDFormXObject pdFormXObject;
+    private COSObjectable mockCOSObject;
+
+    @BeforeEach
+    void setUp() {
+        pdFormXObject = new PDFormXObject();
+        mockCOSObject = mock(COSObjectable.class);
+        pdFormXObject.setCOSObject(mockCOSObject);
+    }
+
+    @Test
+    void testSetMatrix_SetsCorrectMatrix() {
+        // Arrange
+        AffineTransform transform = new AffineTransform(1.0, 0.0, 0.0, 1.0, 10.0, 20.0);
+        COSArray expectedMatrix = new COSArray();
+        double[] expectedValues = new double[6];
+        transform.getMatrix(expectedValues);
+        for (double value : expectedValues) {
+            expectedMatrix.add(new COSFloat((float) value));
+        }
+
+        // Act
+        pdFormXObject.setMatrix(transform);
+
+        // Assert
+        verify(mockCOSObject).setItem(eq(COSName.MATRIX), argThat(cosArray -> {
+            // Check if the COSArray contains the expected values
+            for (int i = 0; i < expectedMatrix.size(); i++) {
+                if (!((COSFloat) cosArray.get(i)).floatValue() == expectedMatrix.get(i).floatValue()) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+    }
+}
+```
+
+### Explanation:
+1. **Package Declaration**: The test class is declared in the specified package.
+2. **Imports**: Necessary classes from JUnit and Mockito are imported.
+3. **Test Class**: The class is named `PDFormXObject_setMatrix_Test` as required.
+4. **Setup Method**: A `setUp` method initializes the `PDFormXObject` and a mocked `COSObjectable` before each test.
+5. **Test Method**: The `testSetMatrix_SetsCorrectMatrix` method:
+   - Creates an `AffineTransform` with specific values.
+   - Constructs the expected `COSArray` based on the transform.
+   - Calls the `setMatrix` method on the `pdFormXObject`.
+   - Uses Mockito's `verify` to check that the `setItem` method was called with the correct matrix values.
+6. **Assertions**: The test checks that the values in the `COSArray` match the expected values derived from the `AffineTransform`. 
+
+This test covers a typical usage scenario of setting a transformation matrix and verifies that the internal state of the `PDFormXObject` is updated correctly.

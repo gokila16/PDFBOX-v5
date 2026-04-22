@@ -1,0 +1,112 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions
+- java.lang.Float
+- java.lang.IllegalArgumentException
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. testFormatFloatFastHappyPath
+   Scenario: Verifies that a valid float value is formatted correctly with the specified number of fraction digits.
+   Setup: 
+     - float value = 123.45678f;
+     - int maxFractionDigits = 3;
+     - byte[] asciiBuffer = new byte[20];
+   Method calls: 
+     - int byteCount = NumberFormatUtil.formatFloatFast(value, maxFractionDigits, asciiBuffer);
+   Assertions: 
+     - Assertions.assertEquals(8, byteCount);
+     - Assertions.assertArrayEquals("123.457".getBytes(), asciiBuffer);
+
+2. testFormatFloatFastEdgeCase
+   Scenario: Verifies that formatting fails for a float value that exceeds Long.MAX_VALUE.
+   Setup: 
+     - float value = Float.MAX_VALUE;
+     - int maxFractionDigits = 3;
+     - byte[] asciiBuffer = new byte[20];
+   Method calls: 
+     - int byteCount = NumberFormatUtil.formatFloatFast(value, maxFractionDigits, asciiBuffer);
+   Assertions: 
+     - Assertions.assertEquals(-1, byteCount);
+
+3. testFormatFloatFastException
+   Scenario: Verifies that an IllegalArgumentException is thrown for NaN input.
+   Setup: 
+     - float value = Float.NaN;
+     - int maxFractionDigits = 3;
+     - byte[] asciiBuffer = new byte[20];
+   Method calls: 
+     - int byteCount = NumberFormatUtil.formatFloatFast(value, maxFractionDigits, asciiBuffer);
+   Assertions: 
+     - Assertions.assertEquals(-1, byteCount);
+
+=== METHOD UNDER TEST ===
+Signature: public static int formatFloatFast(float value, int maxFractionDigits, byte[] asciiBuffer)
+
+Implementation:
+{
+        if (Float.isNaN(value) ||
+                Float.isInfinite(value) ||
+                value > Long.MAX_VALUE ||
+                value <= Long.MIN_VALUE ||
+                maxFractionDigits > MAX_FRACTION_DIGITS)
+        {
+            return -1;
+        }
+
+        int offset = 0;
+        long integerPart = (long) value;
+
+        //handle sign
+        if (value < 0)
+        {
+            asciiBuffer[offset++] = '-';
+            integerPart = -integerPart;
+        }
+
+        //extract fraction part
+        long fractionPart = (long) ((Math.abs((double)value) - integerPart) * POWER_OF_TENS[maxFractionDigits] + 0.5d);
+
+        //Check for rounding to next integer
+        if (fractionPart >= POWER_OF_TENS[maxFractionDigits]) {
+            integerPart++;
+            fractionPart -= POWER_OF_TENS[maxFractionDigits];
+        }
+
+        //format integer part
+        offset = formatPositiveNumber(integerPart, getExponent(integerPart), false, asciiBuffer, offset);
+
+        if (fractionPart > 0 && maxFractionDigits > 0)
+        {
+            asciiBuffer[offset++] = '.';
+            offset = formatPositiveNumber(fractionPart, maxFractionDigits - 1, true, asciiBuffer, offset);
+        }
+
+        return offset;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: NumberFormatUtil_formatFloatFast_Test
+2. Package MUST be exactly: org.apache.pdfbox.util
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

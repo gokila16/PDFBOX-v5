@@ -1,0 +1,169 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: if (headerVersionFloat >= 1.4f) → headerVersionFloat is 1.4f or greater, check catalog version | headerVersionFloat is less than 1.4f, return headerVersionFloat
+Branch 2: if (catalogVersion != null) → catalogVersion is non-null, attempt parse | catalogVersion is null, catalogVersionFloat remains -1
+Branch 3: try { Float.parseFloat(catalogVersion) } catch (NumberFormatException exception) → parsing succeeds | parsing fails, NumberFormatException caught
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.cos.COSDocument
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.PDDocumentCatalog
+
+TEST METHODS:
+1. getVersionHeaderLessThan1_4
+   Scenario: Verifies that the method returns the header version when it is less than 1.4f, ignoring the catalog.
+   Covers branches: Branch 1 (false)
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     cosDoc.setVersion(1.3f);
+     PDDocumentCatalog catalog = new PDDocumentCatalog(cosDoc);
+     catalog.setVersion("1.5"); // This should be ignored
+     PDDocument document = new PDDocument();
+     document.setDocument(cosDoc);
+     document.setDocumentCatalog(catalog);
+   Method calls:
+     float result = document.getVersion();
+   Assertions:
+     Assertions.assertEquals(1.3f, result, 0.001f);
+
+2. getVersionHeader1_4CatalogNull
+   Scenario: Verifies that the method returns the header version when it is 1.4f and the catalog version is null.
+   Covers branches: Branch 1 (true), Branch 2 (false)
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     cosDoc.setVersion(1.4f);
+     PDDocumentCatalog catalog = new PDDocumentCatalog(cosDoc);
+     catalog.setVersion((String) null);
+     PDDocument document = new PDDocument();
+     document.setDocument(cosDoc);
+     document.setDocumentCatalog(catalog);
+   Method calls:
+     float result = document.getVersion();
+   Assertions:
+     Assertions.assertEquals(1.4f, result, 0.001f);
+
+3. getVersionHeaderGreaterThan1_4CatalogNull
+   Scenario: Verifies that the method returns the header version when it is greater than 1.4f and the catalog version is null.
+   Covers branches: Branch 1 (true), Branch 2 (false)
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     cosDoc.setVersion(1.5f);
+     PDDocumentCatalog catalog = new PDDocumentCatalog(cosDoc);
+     catalog.setVersion((String) null);
+     PDDocument document = new PDDocument();
+     document.setDocument(cosDoc);
+     document.setDocumentCatalog(catalog);
+   Method calls:
+     float result = document.getVersion();
+   Assertions:
+     Assertions.assertEquals(1.5f, result, 0.001f);
+
+4. getVersionCatalogHigherThanHeader
+   Scenario: Verifies that the method returns the catalog version when it is higher than the header version and both are >= 1.4f.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (try)
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     cosDoc.setVersion(1.4f);
+     PDDocumentCatalog catalog = new PDDocumentCatalog(cosDoc);
+     catalog.setVersion("1.5");
+     PDDocument document = new PDDocument();
+     document.setDocument(cosDoc);
+     document.setDocumentCatalog(catalog);
+   Method calls:
+     float result = document.getVersion();
+   Assertions:
+     Assertions.assertEquals(1.5f, result, 0.001f);
+
+5. getVersionHeaderHigherThanCatalog
+   Scenario: Verifies that the method returns the header version when it is higher than the catalog version and both are >= 1.4f.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (try)
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     cosDoc.setVersion(1.6f);
+     PDDocumentCatalog catalog = new PDDocumentCatalog(cosDoc);
+     catalog.setVersion("1.5");
+     PDDocument document = new PDDocument();
+     document.setDocument(cosDoc);
+     document.setDocumentCatalog(catalog);
+   Method calls:
+     float result = document.getVersion();
+   Assertions:
+     Assertions.assertEquals(1.6f, result, 0.001f);
+
+6. getVersionHeaderEqualsCatalog
+   Scenario: Verifies that the method returns the correct version when header and catalog versions are equal and >= 1.4f.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (try)
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     cosDoc.setVersion(1.4f);
+     PDDocumentCatalog catalog = new PDDocumentCatalog(cosDoc);
+     catalog.setVersion("1.4");
+     PDDocument document = new PDDocument();
+     document.setDocument(cosDoc);
+     document.setDocumentCatalog(catalog);
+   Method calls:
+     float result = document.getVersion();
+   Assertions:
+     Assertions.assertEquals(1.4f, result, 0.001f);
+
+7. getVersionCatalogInvalidFormat
+   Scenario: Verifies that the method handles an invalid catalog version string gracefully (logs error) and returns the header version.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (catch)
+   Setup:
+     COSDocument cosDoc = new COSDocument();
+     cosDoc.setVersion(1.5f);
+     PDDocumentCatalog catalog = new PDDocumentCatalog(cosDoc);
+     catalog.setVersion("invalid_version_string");
+     PDDocument document = new PDDocument();
+     document.setDocument(cosDoc);
+     document.setDocumentCatalog(catalog);
+   Method calls:
+     float result = document.getVersion();
+   Assertions:
+     Assertions.assertEquals(1.5f, result, 0.001f);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getVersionHeaderLessThan1_4, getVersionHeader1_4CatalogNull, getVersionHeaderGreaterThan1_4CatalogNull, getVersionCatalogHigherThanHeader, getVersionHeaderHigherThanCatalog, getVersionHeaderEqualsCatalog, getVersionCatalogInvalidFormat
+- Branch 2: covered by test getVersionHeader1_4CatalogNull, getVersionHeaderGreaterThan1_4CatalogNull, getVersionCatalogHigherThanHeader, getVersionHeaderHigherThanCatalog, getVersionHeaderEqualsCatalog, getVersionCatalogInvalidFormat
+- Branch 3: covered by test getVersionCatalogHigherThanHeader, getVersionHeaderHigherThanCatalog, getVersionHeaderEqualsCatalog, getVersionCatalogInvalidFormat
+
+=== METHOD UNDER TEST ===
+Signature: public float getVersion()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDDocument_getVersion_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDDocument_getVersion_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDDocument`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDDocument` (e.g. `PDDocument obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

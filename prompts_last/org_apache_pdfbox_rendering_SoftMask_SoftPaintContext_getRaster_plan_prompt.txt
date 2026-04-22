@@ -1,0 +1,166 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public Raster getRaster(int x1, int y1, int w, int h)
+
+Implementation:
+{
+            Raster raster = context.getRaster(x1, y1, w, h);
+            ColorModel rasterCM = context.getColorModel();
+            float[] input = null;
+            Float[] map = null;
+
+            if (transferFunction != null)
+            {
+                map = new Float[256];
+                input = new float[1];
+            }
+
+            // buffer
+            WritableRaster output = getColorModel().createCompatibleWritableRaster(w, h);
+
+            // the soft mask has its own bbox
+            x1 = x1 - (int)bboxDevice.getX();
+            y1 = y1 - (int)bboxDevice.getY();
+
+            int[] gray = new int[4];
+            Object pixelInput = null;
+            int[] pixelOutput = new int[4];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    pixelInput = raster.getDataElements(x, y, pixelInput);
+
+                    pixelOutput[0] = rasterCM.getRed(pixelInput);
+                    pixelOutput[1] = rasterCM.getGreen(pixelInput);
+                    pixelOutput[2] = rasterCM.getBlue(pixelInput);
+                    pixelOutput[3] = rasterCM.getAlpha(pixelInput);
+
+                    // get the alpha value from the gray mask, if within mask bounds
+                    gray[0] = 0;
+                    if (x1 + x >= 0 && y1 + y >= 0 && x1 + x < mask.getWidth() && y1 + y < mask.getHeight())
+                    {
+                        mask.getRaster().getPixel(x1 + x, y1 + y, gray);
+                        int g = gray[0];
+                        if (transferFunction != null)
+                        {
+                            // apply transfer function
+                            try
+                            {
+                                if (map[g] != null)
+                                {
+                                    // was calculated before
+                                    pixelOutput[3] = Math.round(pixelOutput[3] * map[g]);
+                                }
+                                else
+                                {
+                                    // calculate and store in map
+                                    input[0] = g / 255f;
+                                    float f = transferFunction.eval(input)[0];
+                                    map[g] = f;
+                                    pixelOutput[3] = Math.round(pixelOutput[3] * f);
+                                }
+                            }
+                            catch (IOException ex)
+                            {
+                                // ignore exception, treat as outside
+                                LOG.debug("Couldn't apply transferFunction - treating as outside", ex);
+                                pixelOutput[3] = Math.round(pixelOutput[3] * (bc / 255f));
+                            }
+                        }
+                        else
+                        {
+                            pixelOutput[3] = Math.round(pixelOutput[3] * (g / 255f));
+                        }
+                    }
+                    else
+                    {
+                        pixelOutput[3] = Math.round(pixelOutput[3] * (bc / 255f));
+                    }
+                    output.setPixel(x, y, pixelOutput);
+                }
+            }
+
+            return output;
+        }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Color
+//   import java.awt.Paint
+//   import java.awt.PaintContext
+//   import java.awt.Rectangle
+//   import java.awt.RenderingHints
+//   import java.awt.geom.AffineTransform
+//   import java.awt.geom.Rectangle2D
+//   import java.awt.image.BufferedImage
+//   import java.awt.image.ColorModel
+//   import java.awt.image.Raster
+//   import java.awt.image.WritableRaster
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.pdmodel.common.function.PDFunction
+//   import org.apache.pdfbox.pdmodel.common.function.PDFunctionTypeIdentity
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  // TODO: receiver could not be resolved — do not guess construction code.
+
+Parameter 1: int x1
+  Strategy: primitive
+  Construction: int x1 = 0;
+
+Parameter 2: int y1
+  Strategy: primitive
+  Construction: int y1 = 0;
+
+Parameter 3: int w
+  Strategy: primitive
+  Construction: int w = 0;
+
+Parameter 4: int h
+  Strategy: primitive
+  Construction: int h = 0;
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

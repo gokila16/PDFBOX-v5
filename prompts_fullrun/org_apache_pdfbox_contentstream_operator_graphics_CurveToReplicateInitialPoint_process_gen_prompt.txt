@@ -1,0 +1,198 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (operands.size() < 4)` → `throw new MissingOperandException(operator, operands);` | Execution continues to `if (!checkArrayTypesClass(...))`
+Branch 2: `if (!checkArrayTypesClass(operands, COSNumber.class))` → `return;` | Execution continues to `COSNumber x2 = (COSNumber)operands.get(0);`
+Branch 3: `if (currentPoint == null)` → `LOG.warn(...)` and `context.moveTo(...)` | `context.curveTo(...)`
+
+PLANNED IMPORTS:
+- import java.awt.geom.Point2D
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.commons.logging.Log
+- import org.apache.commons.logging.LogFactory
+- import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine
+- import org.apache.pdfbox.contentstream.operator.MissingOperandException
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSNumber
+- import org.apache.pdfbox.contentstream.operator.Operator
+- import org.apache.pdfbox.contentstream.operator.OperatorName
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. processThrowsMissingOperandExceptionWhenTooFewOperands
+   Scenario: The `operands` list contains fewer than 4 elements, leading to a `MissingOperandException`.
+   Covers branches: Branch 1 (taken)
+   Setup:
+     PDFGraphicsStreamEngine mockGraphicsEngine = (PDFGraphicsStreamEngine) null; // Mock/stub for PDFGraphicsStreamEngine
+     CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine);
+     Operator operator = Operator.getOperator("test");
+     List operands = new ArrayList<>();
+     operands.add(COSNumber.get("1"));
+     operands.add(COSNumber.get("2"));
+     operands.add(COSNumber.get("3"));
+   Method calls:
+     instance.process(operator, operands);
+   Assertions:
+     Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+
+2. processReturnsWhenOperandsAreNotNumbers
+   Scenario: The `operands` list has enough elements, but `checkArrayTypesClass` indicates they are not all `COSNumber` instances, causing the method to return early.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken)
+   Setup:
+     PDFGraphicsStreamEngine mockGraphicsEngine = (PDFGraphicsStreamEngine) null; // Mock/stub for PDFGraphicsStreamEngine
+     CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine) {
+       // Override checkArrayTypesClass to return false
+       protected boolean checkArrayTypesClass(List<COSBase> operands, Class<?> type) {
+         return false;
+       }
+     };
+     Operator operator = Operator.getOperator("test");
+     List operands = new ArrayList<>();
+     operands.add(COSNumber.get("10"));
+     operands.add(COSNumber.get("20"));
+     operands.add(COSNumber.get("30"));
+     operands.add(COSNumber.get("40"));
+   Method calls:
+     instance.process(operator, operands);
+   Assertions:
+     // Verify that no exception was thrown and the method returned normally.
+     // This implies that mockGraphicsEngine.getCurrentPoint() and other context methods were not called.
+     // (Verification of mockGraphicsEngine interactions would be done with a mocking framework,
+     // but without it, we assert the absence of exceptions for early return path).
+
+3. processCallsMoveToWhenCurrentPointIsNull
+   Scenario: The `operands` are valid `COSNumber`s, and the graphics context's `currentPoint` is `null`, leading to a `moveTo` call.
+   Covers branches: Branch 1 (not taken), Branch 2 (not taken), Branch 3 (taken)
+   Setup:
+     Point2D.Float transformedPoint2 = new Point2D.Float(10.0f, 20.0f);
+     Point2D.Float transformedPoint3 = new Point2D.Float(30.0f, 40.0f);
+     // Mock/stub for PDFGraphicsStreamEngine that records calls and returns predefined values
+     PDFGraphicsStreamEngine mockGraphicsEngine = new PDFGraphicsStreamEngine(null) { // Assuming a constructor for PDFGraphicsStreamEngine
+       private Point2D currentPoint = null;
+       private float movedToX = Float.NaN;
+       private float movedToY = Float.NaN;
+       public Point2D getCurrentPoint() { return currentPoint; }
+       public Point2D.Float transformedPoint(float x, float y) {
+         if (x == 10.0f && y == 20.0f) return transformedPoint2;
+         if (x == 30.0f && y == 40.0f) return transformedPoint3;
+         return new Point2D.Float(x, y);
+       }
+       public void moveTo(float x, float y) { this.movedToX = x; this.movedToY = y; }
+       public void curveTo(float x1, float y1, float x2, float y2, float x3, float y3) { /* record call */ }
+     };
+     CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine) {
+       // Override checkArrayTypesClass to return true
+       protected boolean checkArrayTypesClass(List<COSBase> operands, Class<?> type) {
+         return true;
+       }
+     };
+     Operator operator = Operator.getOperator("test");
+     List operands = new ArrayList<>();
+     operands.add(COSNumber.get("10")); // x2
+     operands.add(COSNumber.get("20")); // y2
+     operands.add(COSNumber.get("30")); // x3
+     operands.add(COSNumber.get("40")); // y3
+   Method calls:
+     instance.process(operator, operands);
+   Assertions:
+     Assertions.assertEquals(transformedPoint3.x, ((PDFGraphicsStreamEngine)mockGraphicsEngine).movedToX, 0.001f, "moveTo X coordinate should match point3.x");
+     Assertions.assertEquals(transformedPoint3.y, ((PDFGraphicsStreamEngine)mockGraphicsEngine).movedToY, 0.001f, "moveTo Y coordinate should match point3.y");
+     // Assert that curveTo was not called (implicitly by checking moveTo)
+
+4. processCallsCurveToWhenCurrentPointIsNotNull
+   Scenario: The `operands` are valid `COSNumber`s, and the graphics context's `currentPoint` is not `null`, leading to a `curveTo` call.
+   Covers branches: Branch 1 (not taken), Branch 2 (not taken), Branch 3 (not taken)
+   Setup:
+     Point2D.Float initialCurrentPoint = new Point2D.Float(5.0f, 5.0f);
+     Point2D.Float transformedPoint2 = new Point2D.Float(10.0f, 20.0f);
+     Point2D.Float transformedPoint3 = new Point2D.Float(30.0f, 40.0f);
+     // Mock/stub for PDFGraphicsStreamEngine that records calls and returns predefined values
+     PDFGraphicsStreamEngine mockGraphicsEngine = new PDFGraphicsStreamEngine(null) { // Assuming a constructor for PDFGraphicsStreamEngine
+       private Point2D currentPoint = initialCurrentPoint;
+       private float curvedToX1 = Float.NaN;
+       private float curvedToY1 = Float.NaN;
+       private float curvedToX2 = Float.NaN;
+       private float curvedToY2 = Float.NaN;
+       private float curvedToX3 = Float.NaN;
+       private float curvedToY3 = Float.NaN;
+       public Point2D getCurrentPoint() { return currentPoint; }
+       public Point2D.Float transformedPoint(float x, float y) {
+         if (x == 10.0f && y == 20.0f) return transformedPoint2;
+         if (x == 30.0f && y == 40.0f) return transformedPoint3;
+         return new Point2D.Float(x, y);
+       }
+       public void moveTo(float x, float y) { /* record call */ }
+       public void curveTo(float x1, float y1, float x2, float y2, float x3, float y3) {
+         this.curvedToX1 = x1; this.curvedToY1 = y1;
+         this.curvedToX2 = x2; this.curvedToY2 = y2;
+         this.curvedToX3 = x3; this.curvedToY3 = y3;
+       }
+     };
+     CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine) {
+       // Override checkArrayTypesClass to return true
+       protected boolean checkArrayTypesClass(List<COSBase> operands, Class<?> type) {
+         return true;
+       }
+     };
+     Operator operator = Operator.getOperator("test");
+     List operands = new ArrayList<>();
+     operands.add(COSNumber.get("10")); // x2
+     operands.add(COSNumber.get("20")); // y2
+     operands.add(COSNumber.get("30")); // x3
+     operands.add(COSNumber.get("40")); // y3
+   Method calls:
+     instance.process(operator, operands);
+   Assertions:
+     Assertions.assertEquals(initialCurrentPoint.getX(), ((PDFGraphicsStreamEngine)mockGraphicsEngine).curvedToX1, 0.001f, "curveTo X1 coordinate should match currentPoint.x");
+     Assertions.assertEquals(initialCurrentPoint.getY(), ((PDFGraphicsStreamEngine)mockGraphicsEngine).curvedToY1, 0.001f, "curveTo Y1 coordinate should match currentPoint.y");
+     Assertions.assertEquals(transformedPoint2.x, ((PDFGraphicsStreamEngine)mockGraphicsEngine).curvedToX2, 0.001f, "curveTo X2 coordinate should match point2.x");
+     Assertions.assertEquals(transformedPoint2.y, ((PDFGraphicsStreamEngine)mockGraphicsEngine).curvedToY2, 0.001f, "curveTo Y2 coordinate should match point2.y");
+     Assertions.assertEquals(transformedPoint3.x, ((PDFGraphicsStreamEngine)mockGraphicsEngine).curvedToX3, 0.001f, "curveTo X3 coordinate should match point3.x");
+     Assertions.assertEquals(transformedPoint3.y, ((PDFGraphicsStreamEngine)mockGraphicsEngine).curvedToY3, 0.001f, "curveTo Y3 coordinate should match point3.y");
+     // Assert that moveTo was not called (implicitly by checking curveTo)
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test processThrowsMissingOperandExceptionWhenTooFewOperands, processReturnsWhenOperandsAreNotNumbers, processCallsMoveToWhenCurrentPointIsNull, processCallsCurveToWhenCurrentPointIsNotNull
+- Branch 2: covered by test processReturnsWhenOperandsAreNotNumbers, processCallsMoveToWhenCurrentPointIsNull, processCallsCurveToWhenCurrentPointIsNotNull
+- Branch 3: covered by test processCallsMoveToWhenCurrentPointIsNull, processCallsCurveToWhenCurrentPointIsNotNull
+
+=== METHOD UNDER TEST ===
+Signature: public void process(Operator operator, List<COSBase> operands) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: CurveToReplicateInitialPoint_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator.graphics
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `CurveToReplicateInitialPoint_process_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `CurveToReplicateInitialPoint`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `CurveToReplicateInitialPoint` (e.g. `CurveToReplicateInitialPoint obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,68 @@
+Here is a JUnit 5 test class named `PDStructureElement_attributeChanged_Test` that tests the `attributeChanged` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class PDStructureElement_attributeChanged_Test {
+
+    private PDStructureElement pdStructureElement;
+    private PDAttributeObject mockAttributeObject;
+
+    @BeforeEach
+    void setUp() {
+        pdStructureElement = new PDStructureElement();
+        mockAttributeObject = mock(PDAttributeObject.class);
+    }
+
+    @Test
+    void testAttributeChanged_WhenAttributeExists_UpdatesRevisionNumber() {
+        // Arrange
+        COSName attributeKey = COSName.A;
+        COSArray existingArray = new COSArray();
+        existingArray.add(mockAttributeObject.getCOSObject());
+        existingArray.add(COSInteger.get(1)); // Initial revision number
+        pdStructureElement.getCOSObject().setItem(attributeKey, existingArray);
+        when(mockAttributeObject.getCOSObject()).thenReturn(COSName.A);
+
+        // Act
+        pdStructureElement.attributeChanged(mockAttributeObject);
+
+        // Assert
+        COSArray updatedArray = (COSArray) pdStructureElement.getCOSObject().getDictionaryObject(attributeKey);
+        assertEquals(2, ((COSInteger) updatedArray.get(1)).intValue(), "The revision number should be updated to the current revision number.");
+    }
+
+    @Test
+    void testAttributeChanged_WhenAttributeDoesNotExist_CreatesNewArray() {
+        // Arrange
+        COSName attributeKey = COSName.A;
+        when(mockAttributeObject.getCOSObject()).thenReturn(COSName.A);
+
+        // Act
+        pdStructureElement.attributeChanged(mockAttributeObject);
+
+        // Assert
+        COSArray newArray = (COSArray) pdStructureElement.getCOSObject().getDictionaryObject(attributeKey);
+        assertEquals(2, newArray.size(), "The new array should contain two elements.");
+        assertEquals(mockAttributeObject.getCOSObject(), newArray.get(0), "The first element should be the attribute object.");
+        assertEquals(1, ((COSInteger) newArray.get(1)).intValue(), "The second element should be the initial revision number.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDStructureElement` and a mock `PDAttributeObject` before each test.
+2. **Test Cases**:
+   - **testAttributeChanged_WhenAttributeExists_UpdatesRevisionNumber**: This test verifies that if the attribute already exists in the array, the revision number is updated correctly.
+   - **testAttributeChanged_WhenAttributeDoesNotExist_CreatesNewArray**: This test checks that if the attribute does not exist, a new array is created with the attribute object and an initial revision number.
+3. **Assertions**: The assertions check the expected outcomes, ensuring that the method behaves as intended under different scenarios.

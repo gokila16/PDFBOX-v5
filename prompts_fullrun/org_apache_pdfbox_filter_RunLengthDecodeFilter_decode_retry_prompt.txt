@@ -1,0 +1,382 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] Tests run: 10, Failures: 1, Errors: 1, Skipped: 0, Time elapsed: 0.300 s <<< FAILURE! -- in org.apache.pdfbox.filter.RunLengthDecodeFilter_decode_Test
+[ERROR] org.apache.pdfbox.filter.RunLengthDecodeFilter_decode_Test.testMixedSequencesWithResource -- Time elapsed: 0.004 s <<< ERROR!
+java.lang.NullPointerException: Cannot invoke "java.io.InputStream.read()" because "encoded" is null
+	at org.apache.pdfbox.filter.RunLengthDecodeFilter.decode(RunLengthDecodeFilter.java:42)
+	at org.apache.pdfbox.filter.RunLengthDecodeFilter_decode_Test.testMixedSequencesWithResource(RunLengthDecodeFilter_decode_Test.java:162)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] org.apache.pdfbox.filter.RunLengthDecodeFilter_decode_Test.testIOExceptionOnOutputStreamWrite -- Time elapsed: 0.004 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: Expected java.io.IOException to be thrown, but nothing was thrown.
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:73)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3128)
+	at org.apache.pdfbox.filter.RunLengthDecodeFilter_decode_Test.testIOExceptionOnOutputStreamWrite(RunLengthDecodeFilter_decode_Test.java:225)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Failures: 
+[ERROR]   RunLengthDecodeFilter_decode_Test.testIOExceptionOnOutputStreamWrite:225 Expected java.io.IOException to be thrown, but nothing was thrown.
+[ERROR] Errors: 
+[ERROR]   RunLengthDecodeFilter_decode_Test.testMixedSequencesWithResource:162 » NullPointer Cannot invoke "java.io.InputStream.read()" because "encoded" is null
+[ERROR] Tests run: 10, Failures: 1, Errors: 1, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: There are test failures.
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.filter;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.filter.DecodeResult;
+import org.apache.pdfbox.filter.RunLengthDecodeFilter;
+import java.net.URISyntaxException; // Required for getResource().toURI()
+
+public class RunLengthDecodeFilter_decode_Test {
+
+    @Test
+    void testEmptyInputStream() throws IOException {
+        // Scenario: Verifies that decoding an empty input stream results in an empty output stream and a DecodeResult.
+        // Covers branches: 1a (false, `encoded.read()` returns -1), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        InputStream encoded = new ByteArrayInputStream(new byte[] {});
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertEquals(0, ((ByteArrayOutputStream) decoded).size());
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testEODMarkerOnly() throws IOException {
+        // Scenario: Verifies that an input stream containing only the EOD marker terminates decoding correctly.
+        // Covers branches: 1a (false, `dupAmount == RUN_LENGTH_EOD`), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        // Assuming RUN_LENGTH_EOD is 128 based on PDF spec
+        InputStream encoded = new ByteArrayInputStream(new byte[] { (byte) 128 });
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertEquals(0, ((ByteArrayOutputStream) decoded).size());
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testLiteralSequenceSingleRead() throws IOException {
+        // Scenario: Verifies decoding of a literal sequence that fits entirely within the buffer and is read in one go.
+        // Covers branches: 1a (true), 2a (true), 3a (true), 3b (false), 4b (false), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        // Literal length 3 (dupAmount = 2), followed by 'A', 'B', 'C', then EOD (128)
+        InputStream encoded = new ByteArrayInputStream(new byte[] { (byte) 2, 'A', 'B', 'C', (byte) 128 });
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertEquals("ABC", ((ByteArrayOutputStream) decoded).toString());
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testLiteralSequenceMultipleReads() throws IOException {
+        // Scenario: Verifies decoding of a literal sequence larger than the internal buffer, requiring multiple reads.
+        // Covers branches: 1a (true), 2a (true), 3a (true, multiple times), 3b (false), 4b (false), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        byte[] literalData = new byte[128];
+        for (int i = 0; i < 128; i++) { literalData[i] = (byte) ('a' + (i % 26)); }
+        byte[] inputBytes = new byte[1 + 128 + 1]; // dupAmount + data + EOD
+        inputBytes[0] = (byte) 127; // dupAmount = 127 means 128 literal bytes
+        System.arraycopy(literalData, 0, inputBytes, 1, 128);
+        inputBytes[129] = (byte) 128; // EOD
+        InputStream encoded = new ByteArrayInputStream(inputBytes);
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertEquals(new String(literalData), ((ByteArrayOutputStream) decoded).toString());
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testLiteralSequenceEOFDuringRead() throws IOException {
+        // Scenario: Verifies handling of EOF occurring mid-way through reading a literal sequence.
+        // Covers branches: 1a (true), 2a (true), 3a (true), 4a (true), 5a (true), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        // Literal length 6 (dupAmount = 5), but only 3 bytes provided after length byte
+        InputStream encoded = new ByteArrayInputStream(new byte[] { (byte) 5, 'X', 'Y', 'Z' });
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertEquals("XYZ", ((ByteArrayOutputStream) decoded).toString());
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testDuplicateSequence() throws IOException {
+        // Scenario: Verifies decoding of a duplicate sequence.
+        // Covers branches: 1a (true), 2b (false), 6b (false), 8a (true, multiple times), 8b (false), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        // dupAmount = 250 means 257 - 250 = 7 repetitions of the next byte 'Q'
+        InputStream encoded = new ByteArrayInputStream(new byte[] { (byte) 250, 'Q', (byte) 128 });
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertEquals("QQQQQQQ", ((ByteArrayOutputStream) decoded).toString());
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testDuplicateSequenceEOFDuringDupByteRead() throws IOException {
+        // Scenario: Verifies handling of EOF occurring when trying to read the byte to be duplicated.
+        // Covers branches: 1a (true), 2b (false), 6a (true), 7a (true), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        // dupAmount = 250, but no byte follows to be duplicated
+        InputStream encoded = new ByteArrayInputStream(new byte[] { (byte) 250 });
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertEquals(0, ((ByteArrayOutputStream) decoded).size());
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testMixedSequencesWithResource() throws IOException {
+        // Scenario: Verifies decoding of a complex stream with mixed literal and duplicate sequences, using a real resource file.
+        // Covers branches: 1a (true), 1c (false), 2a (true), 2b (false), 3a (true), 3b (false), 4b (false), 6b (false), 8a (true), 8b (false), 9a
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        // The 'cweb.pdf' file is not a RunLength encoded stream, so this test will
+        // verify the general flow with a non-trivial InputStream, but the output
+        // content will not be a meaningful "decoded" stream in the RLE sense.
+        // This primarily covers the loop execution and stream reading.
+        InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        DecodeResult result = instance.decode(encoded, decoded, parameters, index);
+        // Assertions:
+        Assertions.assertTrue(((ByteArrayOutputStream) decoded).size() > 0); // Expect some output
+        Assertions.assertNotNull(result);
+        // Specific content assertion is difficult without knowing the RLE of cweb.pdf
+        // and is not the primary goal here, but rather general stream processing.
+        if (encoded != null) {
+            encoded.close(); // Close the resource stream
+        }
+    }
+
+    @Test
+    void testIOExceptionOnInputStreamRead() throws Exception {
+        // Scenario: Verifies that an IOException thrown by the InputStream's read() method is propagated.
+        // Covers branches: 1a (true, then exception), 9a (implicitly, method exits)
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        InputStream encoded = new InputStream() {
+            private int count = 0;
+            @Override
+            public int read() throws IOException {
+                if (count++ == 0) return 1; // First byte is a valid dupAmount
+                throw new IOException("Simulated InputStream read error");
+            }
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                throw new IOException("Simulated InputStream read(byte[], int, int) error");
+            }
+        };
+        OutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        Assertions.assertThrows(IOException.class, () -> instance.decode(encoded, decoded, parameters, index));
+        // Assertions:
+        // Exception is asserted by assertThrows
+    }
+
+    @Test
+    void testIOExceptionOnOutputStreamWrite() throws Exception {
+        // Scenario: Verifies that an IOException thrown by the OutputStream's write() method is propagated.
+        // Covers branches: 1a (true), 2a (true), 3a (true), 4b (false), 9a (implicitly, method exits)
+        // Setup:
+        RunLengthDecodeFilter instance = new RunLengthDecodeFilter();
+        InputStream encoded = new ByteArrayInputStream(new byte[] { (byte) 2, 'A', 'B', 'C', (byte) 128 });
+        OutputStream decoded = new OutputStream() {
+            private int writeCount = 0;
+            @Override
+            public void write(int b) throws IOException {
+                if (writeCount++ > 0) { // Allow first write, then throw
+                    throw new IOException("Simulated OutputStream write error");
+                }
+            }
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                if (writeCount++ > 0) { // Allow first write, then throw
+                    throw new IOException("Simulated OutputStream write(byte[], int, int) error");
+                }
+            }
+        };
+        COSDictionary parameters = new COSDictionary();
+        int index = 0;
+        // Method calls:
+        Assertions.assertThrows(IOException.class, () -> instance.decode(encoded, decoded, parameters, index));
+        // Assertions:
+        // Exception is asserted by assertThrows
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public DecodeResult decode(InputStream encoded, OutputStream decoded,
+                                         COSDictionary parameters, int index) throws IOException
+
+// Implementation:
+{
+        int dupAmount;
+        byte[] buffer = new byte[128];
+        while ((dupAmount = encoded.read()) != -1 && dupAmount != RUN_LENGTH_EOD)
+        {
+            if (dupAmount <= 127)
+            {
+                int amountToCopy = dupAmount + 1;
+                int compressedRead;
+                while (amountToCopy > 0)
+                {
+                    compressedRead = encoded.read(buffer, 0, amountToCopy);
+                    // EOF reached?
+                    if (compressedRead == -1)
+                    {
+                        break;
+                    }
+                    decoded.write(buffer, 0, compressedRead);
+                    amountToCopy -= compressedRead;
+                }
+            }
+            else
+            {
+                int dupByte = encoded.read();
+                // EOF reached?
+                if (dupByte == -1)
+                {
+                    break;
+                }
+                for (int i = 0; i < 257 - dupAmount; i++)
+                {
+                    decoded.write(dupByte);
+                }
+            }
+        }
+        return new DecodeResult(parameters);
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: RunLengthDecodeFilter_decode_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.io.OutputStream
+//   import org.apache.pdfbox.cos.COSDictionary
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: COSDictionary
+    [Public Method] public void clear()
+    [Public Method] public boolean containsValue(Object value)
+    [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+    [Public Method] public COSArray getCOSArray(COSName key)
+    [Public Method] public COSName getCOSName(COSName key)
+    [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+    [Public Method] public COSObject getCOSObject(COSName key)
+    [Public Method] public COSStream getCOSStream(COSName key)
+    [Public Method] public Calendar getDate(COSName key)
+    [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+    [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+    [Public Method] public float getFloat(COSName key, float defaultValue)
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public COSName getKeyForValue(Object value)
+    [Public Method] public long getLong(COSName key, long defaultValue)
+    [Public Method] public String getNameAsString(COSName key)
+    [Public Method] public String getNameAsString(COSName key, String defaultValue)
+    [Public Method] public COSBase getObjectFromPath(String objPath)
+    [Public Method] public String getString(COSName key)
+    [Public Method] public void removeItem(COSName key)
+    [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+    [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+    [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+    [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+    [Public Method] public void setItem(COSName key, COSBase value)
+    [Public Method] public void setItem(COSName key, COSObjectable value)
+    [Public Method] public void setName(COSName key, String value)
+    [Public Method] public void setString(COSName key, String value)
+
+
+Generate the corrected test class now:

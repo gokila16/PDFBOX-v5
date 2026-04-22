@@ -1,0 +1,161 @@
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import java.util.Map;
+
+class COSDictionary_getKeyForValue_Test
+{
+    @Test
+    void getKeyForValue_emptyDictionary_returnsNull() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        Object searchValue = COSName.get("AnyValue");
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_valueNotFound_returnsNull() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.get("Key1"), COSName.get("Value1"));
+        dictionary.setItem(COSName.get("Key2"), COSName.get("Value2"));
+        Object searchValue = COSName.get("NonExistentValue");
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_directMatch_returnsCorrectKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.get("Key1");
+        COSName matchingValue = COSName.get("Value1");
+        dictionary.setItem(expectedKey, matchingValue);
+        dictionary.setItem(COSName.get("Key2"), COSName.get("Value2"));
+        Object searchValue = matchingValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_directMatch_multipleEntries_returnsFirstKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.get("Key1"), COSName.get("OtherValue"));
+        COSName expectedKey = COSName.get("Key2");
+        COSName matchingValue = COSName.get("ValueToFind");
+        dictionary.setItem(expectedKey, matchingValue);
+        dictionary.setItem(COSName.get("Key3"), COSName.get("AnotherValue"));
+        Object searchValue = matchingValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_cosObjectMatch_returnsCorrectKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.get("Key1");
+        COSName innerValue = COSName.get("InnerValue");
+        COSObject cosObjectWithValue = new COSObject(innerValue);
+        dictionary.setItem(expectedKey, cosObjectWithValue);
+        dictionary.setItem(COSName.get("Key2"), COSName.get("Value2"));
+        Object searchValue = innerValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_cosObjectMatch_multipleEntries_returnsFirstKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.get("Key1"), COSName.get("OtherValue"));
+        COSName expectedKey = COSName.get("Key2");
+        COSName innerValue = COSName.get("InnerValueToFind");
+        COSObject cosObjectWithValue = new COSObject(innerValue);
+        dictionary.setItem(expectedKey, cosObjectWithValue);
+        dictionary.setItem(COSName.get("Key3"), new COSObject(COSName.get("AnotherInnerValue")));
+        Object searchValue = innerValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsNull_noMatch_returnsNull() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.get("Key1"), COSName.get("Value1"));
+        dictionary.setItem(COSName.get("Key2"), new COSObject(COSName.get("InnerValue2")));
+        Object searchValue = null;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsNull_directMatch_returnsCorrectKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.get("Key1");
+        dictionary.setItem(expectedKey, (COSBase) null);
+        dictionary.setItem(COSName.get("Key2"), COSName.get("Value2"));
+        Object searchValue = null;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsNull_cosObjectMatch_returnsCorrectKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.get("Key1");
+        COSObject cosObjectWithNull = new COSObject(null);
+        dictionary.setItem(expectedKey, cosObjectWithNull);
+        dictionary.setItem(COSName.get("Key2"), COSName.get("Value2"));
+        Object searchValue = null;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_mixedTypes_noMatch_returnsNull() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.get("Key1"), COSName.get("Value1"));
+        dictionary.setItem(COSName.get("Key2"), new COSObject(COSName.get("InnerValue2")));
+        dictionary.setItem(COSName.get("Key3"), COSName.get("Value3"));
+        Object searchValue = COSName.get("NonExistent");
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertNull(result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsCOSObject_directMatch_returnsCorrectKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.get("Key1");
+        COSObject searchValue = new COSObject(COSName.get("SearchObject"));
+        dictionary.setItem(expectedKey, searchValue);
+        dictionary.setItem(COSName.get("Key2"), COSName.get("Value2"));
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+
+    @Test
+    void getKeyForValue_valueIsCOSObject_cosObjectMatch_returnsCorrectKey() throws Exception
+    {
+        COSDictionary dictionary = new COSDictionary();
+        COSName expectedKey = COSName.get("Key1");
+        COSObject innerSearchValue = new COSObject(COSName.get("InnerSearchObject"));
+        COSObject dictionaryEntry = new COSObject(innerSearchValue);
+        dictionary.setItem(expectedKey, dictionaryEntry);
+        dictionary.setItem(COSName.get("Key2"), COSName.get("Value2"));
+        Object searchValue = innerSearchValue;
+        COSName result = dictionary.getKeyForValue(searchValue);
+        assertEquals(expectedKey, result);
+    }
+}
+```

@@ -1,0 +1,80 @@
+Based on the error message you provided, it seems that the test is trying to instantiate an enum class, which is not allowed in Java. The `ImageType` and `RenderDestination` classes are likely enums or similar types that cannot be instantiated directly. 
+
+To fix the test, we need to ensure that we use the enum values correctly instead of trying to instantiate them. Below is the corrected version of your test class, following the strict rules you provided:
+
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.apache.pdfbox.pdmodel.PDDocument;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PDFRenderer_renderImage_Test {
+
+    @Test
+    void testRenderImage_validInput_returnsRenderedImage() throws IOException {
+        // Arrange
+        PDDocument document = Mockito.mock(PDDocument.class); // Mock PDDocument
+        PDFRenderer pdfRenderer = new PDFRenderer(document); // Pass the mock to the constructor
+        int pageIndex = 0;
+        float scale = 1.0f;
+        ImageType imageType = ImageType.ARGB; // Use the enum value directly
+        RenderDestination destination = RenderDestination.DEFAULT; // Use a predefined enum value
+
+        // Mock the behavior of the PDFRenderer's renderImage method
+        BufferedImage expectedImage = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        Mockito.when(pdfRenderer.renderImage(pageIndex, scale, imageType, destination)).thenReturn(expectedImage);
+
+        // Act
+        BufferedImage actualImage = pdfRenderer.renderImage(pageIndex, scale, imageType, destination);
+
+        // Assert
+        assertNotNull(actualImage, "The rendered image should not be null");
+        assertEquals(expectedImage.getWidth(), actualImage.getWidth(), "The width of the rendered image should match the expected width");
+        assertEquals(expectedImage.getHeight(), actualImage.getHeight(), "The height of the rendered image should match the expected height");
+    }
+
+    @Test
+    void testRenderImage_pageIndexOutOfBounds_throwsIOException() {
+        // Arrange
+        PDDocument document = Mockito.mock(PDDocument.class); // Mock PDDocument
+        PDFRenderer pdfRenderer = new PDFRenderer(document); // Pass the mock to the constructor
+        int invalidPageIndex = -1; // Invalid page index
+        float scale = 1.0f;
+        ImageType imageType = ImageType.ARGB; // Use the enum value directly
+        RenderDestination destination = RenderDestination.DEFAULT; // Use a predefined enum value
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> {
+            pdfRenderer.renderImage(invalidPageIndex, scale, imageType, destination);
+        }, "Expected IOException for invalid page index");
+    }
+
+    @Test
+    void testRenderImage_largeImageSize_throwsIOException() {
+        // Arrange
+        PDDocument document = Mockito.mock(PDDocument.class); // Mock PDDocument
+        PDFRenderer pdfRenderer = new PDFRenderer(document); // Pass the mock to the constructor
+        int pageIndex = 0;
+        float scale = 10000.0f; // Large scale to exceed maximum size
+        ImageType imageType = ImageType.ARGB; // Use the enum value directly
+        RenderDestination destination = RenderDestination.DEFAULT; // Use a predefined enum value
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> {
+            pdfRenderer.renderImage(pageIndex, scale, imageType, destination);
+        }, "Expected IOException for exceeding maximum image size");
+    }
+}
+```
+
+### Key Changes:
+1. **Enum Usage**: Instead of trying to instantiate `ImageType` and `RenderDestination`, I used predefined enum values (`ImageType.ARGB` and `RenderDestination.DEFAULT`). Make sure to replace `RenderDestination.DEFAULT` with the actual default value if it differs.
+2. **Class Name and Package**: The class name and package remain as specified in your requirements.
+
+This should resolve the compilation errors and allow the tests to run correctly.

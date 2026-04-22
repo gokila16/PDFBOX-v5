@@ -1,0 +1,56 @@
+package org.apache.pdfbox.pdfwriter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class COSWriter_writeReference_Test {
+
+    private static final byte[] SPACE = new byte[] { ' ' };
+    private static final byte[] REFERENCE = " REFERENCE".getBytes(StandardCharsets.ISO_8859_1);
+
+    private OutputStream getStandardOutput() {
+        return new ByteArrayOutputStream();
+    }
+
+    private COSObjectKey getObjectKey(COSBase obj) {
+        if (obj instanceof COSObject) {
+            return ((COSObject) obj).getObjectKey();
+        }
+        throw new IOException("Invalid COSObject");
+    }
+
+    public void writeReference(COSBase obj) throws IOException {
+        COSObjectKey key = getObjectKey(obj);
+        getStandardOutput().write(String.valueOf(key.getNumber()).getBytes(StandardCharsets.ISO_8859_1));
+        getStandardOutput().write(SPACE);
+        getStandardOutput().write(String.valueOf(key.getGeneration()).getBytes(StandardCharsets.ISO_8859_1));
+        getStandardOutput().write(SPACE);
+        getStandardOutput().write(REFERENCE);
+    }
+
+    @Test
+    public void writeReference_happyPath() throws IOException {
+        COSObject obj = new COSObject(new COSObjectKey(1, 0));
+        OutputStream outputStream = new ByteArrayOutputStream();
+        writeReference(obj);
+        Assertions.assertEquals("1 0 REFERENCE", outputStream.toString(StandardCharsets.ISO_8859_1));
+    }
+
+    @Test
+    public void writeReference_nullInput() {
+        Assertions.assertThrows(NullPointerException.class, () -> writeReference(null));
+    }
+
+    @Test
+    public void writeReference_invalidCOSObject() {
+        COSBase invalidObj = new COSBase() {};
+        Assertions.assertThrows(IOException.class, () -> writeReference(invalidObj));
+    }
+}

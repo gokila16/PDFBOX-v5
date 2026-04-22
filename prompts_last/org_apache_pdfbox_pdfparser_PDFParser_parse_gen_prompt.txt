@@ -1,0 +1,118 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.File
+- java.io.IOException
+- java.io.InputStream
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.Loader
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.io.IOUtils
+- org.apache.pdfbox.io.RandomAccessRead
+- org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. parseValidPdfDocument
+   Scenario: Verifies that a valid PDF document is parsed correctly.
+   Setup: 
+     - InputStream inputStream = getClass().getClassLoader().getResource("valid-document.pdf").openStream();
+     - boolean lenient = false;
+   Method calls: 
+     - PDDocument pdDocument = Loader.loadPDF(inputStream);
+   Assertions: 
+     - Assertions.assertNotNull(pdDocument);
+     - Assertions.assertEquals(expectedVersion, pdDocument.getVersion());
+
+2. parseInvalidPdfDocument
+   Scenario: Verifies that an IOException is thrown when parsing an invalid PDF document.
+   Setup: 
+     - InputStream inputStream = getClass().getClassLoader().getResource("invalid-document.pdf").openStream();
+     - boolean lenient = false;
+   Method calls: 
+     - assertThrows(IOException.class, () -> Loader.loadPDF(inputStream));
+   Assertions: 
+     - Assertions.assertThrows(IOException.class, () -> Loader.loadPDF(inputStream));
+
+3. parseWithInvalidPassword
+   Scenario: Verifies that an InvalidPasswordException is thrown when an incorrect password is provided.
+   Setup: 
+     - InputStream inputStream = getClass().getClassLoader().getResource("encrypted-document.pdf").openStream();
+     - String password = "wrongPassword";
+     - boolean lenient = false;
+   Method calls: 
+     - assertThrows(InvalidPasswordException.class, () -> Loader.loadPDF(inputStream, password));
+   Assertions: 
+     - Assertions.assertThrows(InvalidPasswordException.class, () -> Loader.loadPDF(inputStream, password));
+
+=== METHOD UNDER TEST ===
+Signature: public PDDocument parse(boolean lenient) throws IOException
+
+Implementation:
+{
+        setLenient(lenient);
+        // set to false if all is processed
+        boolean exceptionOccurred = true;
+        try
+        {
+            // PDFBOX-1922 read the version header and rewind
+            if (!parsePDFHeader() && !parseFDFHeader())
+            {
+                if (lenient)
+                {
+                    LOG.warn("Error: Header doesn't contain versioninfo");
+                }
+                else
+                {
+                    throw new IOException("Error: Header doesn't contain versioninfo");
+                }
+            }
+
+            if (!initialParseDone)
+            {
+                initialParse();
+            }
+            exceptionOccurred = false;
+            PDDocument pdDocument = createDocument();
+            pdDocument.setEncryptionDictionary(getEncryption());
+            return pdDocument;
+        }
+        finally
+        {
+            if (exceptionOccurred && document != null)
+            {
+                IOUtils.closeQuietly(document);
+                document = null;
+            }
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFParser_parse_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

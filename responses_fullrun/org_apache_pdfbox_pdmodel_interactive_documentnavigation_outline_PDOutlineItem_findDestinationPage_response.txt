@@ -1,0 +1,320 @@
+package org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.interactive.action.PDAction;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionFactory;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
+
+public class PDOutlineItem_findDestinationPage_Test {
+
+    @Test
+    void findDestinationPage_nullDestinationAndNullAction_returnsNull() throws IOException {
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return null;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return null;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_nullDestinationAndNonGoToAction_returnsNull() throws IOException {
+        PDAction nonGoToAction = PDActionFactory.create(new COSDictionary()); // Creates a generic PDAction
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return null;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return nonGoToAction;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_nullDestinationAndGoToActionWithNullDestination_returnsNull() throws IOException {
+        PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+        goTo.setDestination(null);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return null;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return goTo;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_directPageDestinationWithValidPage_returnsPage() throws IOException {
+        PDPage expectedPage = new PDPage();
+        PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+            @Override
+            public PDPage getPage() {
+                return expectedPage;
+            }
+
+            @Override
+            public int getPageNumber() {
+                return 0;
+            } // Not used in this path
+        };
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return pageDest;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return null;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_directPageDestinationWithNullPageAndValidPageNumber_returnsPageFromDoc() throws IOException {
+        PDPage expectedPage = new PDPage();
+        int pageNum = 5;
+        PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+            @Override
+            public PDPage getPage() {
+                return null;
+            }
+
+            @Override
+            public int getPageNumber() {
+                return pageNum;
+            }
+        };
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return pageDest;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return null;
+            }
+        };
+        PDDocument doc = new PDDocument() {
+            private List<PDPage> pages = new ArrayList<>();
+            {
+                for (int i = 0; i <= pageNum; i++) {
+                    pages.add(new PDPage());
+                } // Populate pages
+                pages.set(pageNum, expectedPage); // Set the expected page at the correct index
+            }
+
+            @Override
+            public PDPage getPage(int number) {
+                return (number >= 0 && number < pages.size()) ? pages.get(number) : null;
+            }
+        };
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_directPageDestinationWithNullPageAndInvalidPageNumber_returnsNull() throws IOException {
+        PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+            @Override
+            public PDPage getPage() {
+                return null;
+            }
+
+            @Override
+            public int getPageNumber() {
+                return -1;
+            }
+        };
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return pageDest;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return null;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_unknownDestinationType_throwsIOException() {
+        PDDestination unknownDest = PDDestination.create(new COSDictionary()); // Creates a generic PDDestination
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return unknownDest;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return null;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        Assertions.assertThrows(IOException.class, () -> outlineItem.findDestinationPage(doc));
+        try {
+            doc.close();
+        } catch (IOException e) {
+            // ignore
+        }
+    }
+
+    @Test
+    void findDestinationPage_goToActionWithValidPageDestination_returnsPage() throws IOException {
+        PDPage expectedPage = new PDPage();
+        PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+            @Override
+            public PDPage getPage() {
+                return expectedPage;
+            }
+
+            @Override
+            public int getPageNumber() {
+                return 0;
+            }
+        };
+        PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+        goTo.setDestination(pageDest);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return null;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return goTo;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_goToActionWithNullPageAndValidPageNumber_returnsPageFromDoc() throws IOException {
+        PDPage expectedPage = new PDPage();
+        int pageNum = 3;
+        PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+            @Override
+            public PDPage getPage() {
+                return null;
+            }
+
+            @Override
+            public int getPageNumber() {
+                return pageNum;
+            }
+        };
+        PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+        goTo.setDestination(pageDest);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return null;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return goTo;
+            }
+        };
+        PDDocument doc = new PDDocument() {
+            private List<PDPage> pages = new ArrayList<>();
+            {
+                for (int i = 0; i <= pageNum; i++) {
+                    pages.add(new PDPage());
+                }
+                pages.set(pageNum, expectedPage);
+            }
+
+            @Override
+            public PDPage getPage(int number) {
+                return (number >= 0 && number < pages.size()) ? pages.get(number) : null;
+            }
+        };
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertSame(expectedPage, actualPage);
+        doc.close();
+    }
+
+    @Test
+    void findDestinationPage_goToActionWithNullPageAndInvalidPageNumber_returnsNull() throws IOException {
+        PDPageDestination pageDest = new PDPageDestination(new COSDictionary()) {
+            @Override
+            public PDPage getPage() {
+                return null;
+            }
+
+            @Override
+            public int getPageNumber() {
+                return -1;
+            }
+        };
+        PDActionGoTo goTo = (PDActionGoTo) PDActionFactory.create(new COSDictionary());
+        goTo.setDestination(pageDest);
+        PDOutlineItem outlineItem = new PDOutlineItem(new COSDictionary()) {
+            @Override
+            public PDDestination getDestination() {
+                return null;
+            }
+
+            @Override
+            public PDAction getAction() {
+                return goTo;
+            }
+        };
+        PDDocument doc = new PDDocument();
+        PDPage actualPage = outlineItem.findDestinationPage(doc);
+        Assertions.assertNull(actualPage);
+        doc.close();
+    }
+}

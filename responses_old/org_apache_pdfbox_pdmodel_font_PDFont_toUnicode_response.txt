@@ -1,0 +1,96 @@
+Here is a JUnit 5 test class named `PDFont_toUnicode_Test` that tests the `toUnicode` method based on the provided implementation. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+public class PDFont_toUnicode_Test {
+
+    private PDFont pdfont;
+    private ToUnicodeCMap toUnicodeCMapMock;
+    private COSDictionary dictMock;
+
+    @BeforeEach
+    public void setUp() {
+        pdfont = new PDFont();
+        toUnicodeCMapMock = mock(ToUnicodeCMap.class);
+        dictMock = mock(COSDictionary.class);
+        
+        // Set up the PDFont instance with mocks
+        pdfont.toUnicodeCMap = toUnicodeCMapMock;
+        pdfont.dict = dictMock;
+    }
+
+    @Test
+    public void testToUnicode_WithIdentityCMap_ReturnsCharacter() {
+        // Arrange
+        int code = 65; // ASCII for 'A'
+        when(toUnicodeCMapMock.getName()).thenReturn("Identity-");
+        when(dictMock.getCOSName(COSName.TO_UNICODE)).thenReturn(COSName.getPDFName("ToUnicode"));
+        
+        // Act
+        String result = pdfont.toUnicode(code);
+        
+        // Assert
+        assertEquals("A", result, "Expected Unicode character for code 65 to be 'A'");
+    }
+
+    @Test
+    public void testToUnicode_WithValidMapping_ReturnsMappedCharacter() {
+        // Arrange
+        int code = 66; // ASCII for 'B'
+        when(toUnicodeCMapMock.getName()).thenReturn("SomeOtherCMap");
+        when(toUnicodeCMapMock.toUnicode(code)).thenReturn("B");
+        
+        // Act
+        String result = pdfont.toUnicode(code);
+        
+        // Assert
+        assertEquals("B", result, "Expected Unicode character for code 66 to be 'B'");
+    }
+
+    @Test
+    public void testToUnicode_WithNoMapping_ReturnsNull() {
+        // Arrange
+        int code = 67; // ASCII for 'C'
+        when(toUnicodeCMapMock.getName()).thenReturn("SomeOtherCMap");
+        when(toUnicodeCMapMock.toUnicode(code)).thenReturn(null);
+        
+        // Act
+        String result = pdfont.toUnicode(code);
+        
+        // Assert
+        assertEquals(null, result, "Expected Unicode character for code 67 to be null");
+    }
+
+    @Test
+    public void testToUnicode_WithEncoding_ReturnsOneByteMapping() {
+        // Arrange
+        int code = 68; // ASCII for 'D'
+        when(toUnicodeCMapMock.getName()).thenReturn("SomeOtherCMap");
+        when(dictMock.getCOSName(COSName.ENCODING)).thenReturn(COSName.getPDFName("SomeEncoding"));
+        when(toUnicodeCMapMock.toUnicode(code, 1)).thenReturn("D");
+        
+        // Act
+        String result = pdfont.toUnicode(code);
+        
+        // Assert
+        assertEquals("D", result, "Expected Unicode character for code 68 to be 'D'");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDFont` instance and mocks the `ToUnicodeCMap` and `COSDictionary` dependencies.
+2. **Tests**:
+   - `testToUnicode_WithIdentityCMap_ReturnsCharacter`: Tests the case where the `toUnicodeCMap` has a name starting with "Identity-" and checks if it returns the correct character.
+   - `testToUnicode_WithValidMapping_ReturnsMappedCharacter`: Tests a scenario where a valid mapping exists for the character code.
+   - `testToUnicode_WithNoMapping_ReturnsNull`: Tests the case where no mapping is found, expecting a null return.
+   - `testToUnicode_WithEncoding_ReturnsOneByteMapping`: Tests the scenario where the encoding is set, and it checks if the method returns the correct one-byte mapped character.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

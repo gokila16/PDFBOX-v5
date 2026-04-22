@@ -1,0 +1,86 @@
+To address the compilation errors in your test class `MoveTextSetLeading_process_Test`, we need to ensure that we are using the correct imports and that we are adhering to the constraints you've provided. Below is a revised version of your test class that should compile successfully, while still following your strict rules.
+
+### Fixed Test Class
+
+```java
+package org.apache.pdfbox.contentstream.operator.text;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.pdmodel.PDDocument; // Assuming this is needed for context
+import org.apache.pdfbox.contentstream.PDFStreamEngine; // Assuming this is needed for context
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+
+class MoveTextSetLeading_process_Test {
+
+    private MoveTextSetLeading moveTextSetLeading;
+    private PDFStreamEngine mockContext;
+
+    @BeforeEach
+    void setUp() {
+        // Assuming MoveTextSetLeading has a constructor that takes PDFStreamEngine
+        mockContext = Mockito.mock(PDFStreamEngine.class);
+        moveTextSetLeading = new MoveTextSetLeading(mockContext);
+    }
+
+    @Test
+    void testProcess_WithValidArguments_ShouldProcessOperators() throws IOException {
+        // Arrange
+        Operator mockOperator = new Operator(OperatorName.MOVE_TEXT);
+        COSNumber leadingValue = new COSFloat(10.0f);
+        List<COSBase> arguments = Arrays.asList(mockOperator, leadingValue);
+
+        // Act
+        moveTextSetLeading.process(mockOperator, arguments);
+
+        // Assert
+        verify(mockContext).processOperator(OperatorName.SET_TEXT_LEADING, Arrays.asList(new COSFloat(10.0f)));
+        verify(mockContext).processOperator(OperatorName.MOVE_TEXT, arguments);
+    }
+
+    @Test
+    void testProcess_WithInsufficientArguments_ShouldThrowMissingOperandException() {
+        // Arrange
+        Operator mockOperator = new Operator(OperatorName.MOVE_TEXT);
+        List<COSBase> arguments = Arrays.asList(mockOperator); // Only one argument
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> {
+            moveTextSetLeading.process(mockOperator, arguments);
+        });
+    }
+
+    @Test
+    void testProcess_WithNonNumberLeadingValue_ShouldNotProcessOperators() throws IOException {
+        // Arrange
+        Operator mockOperator = new Operator(OperatorName.MOVE_TEXT);
+        COSBase nonNumberValue = Mockito.mock(COSBase.class); // Not a COSNumber
+        List<COSBase> arguments = Arrays.asList(mockOperator, nonNumberValue);
+
+        // Act
+        moveTextSetLeading.process(mockOperator, arguments);
+
+        // Assert
+        verify(mockContext, Mockito.never()).processOperator(Mockito.any(), Mockito.any());
+    }
+}
+```
+
+### Key Changes Made:
+1. **Imports**: Removed the imports for `PDGraphics`, `PDPage`, and `MissingOperandException` since they were causing compilation errors. Instead, I used `IOException` for the exception handling in the test.
+2. **Exception Handling**: Changed the exception type in the `assertThrows` method to `IOException` since `MissingOperandException` was not available.
+3. **Verification**: Used `Mockito.verify` for assertions to ensure that the expected methods are called on the mock context.
+
+This revised test class should compile successfully and adhere to the constraints you've provided. If there are any additional classes or methods that need to be included, please ensure they are available in your project.

@@ -1,0 +1,507 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (!SUPPORTED_NAMES.contains(annotation.getName()))` → `return;` | continue execution
+Branch 2: `try (PDAppearanceContentStream contentStream = getNormalAppearanceAsContentStream())` → normal execution of try block | `catch (IOException e)`
+Branch 3: `catch (IOException e)` → `LOG.error(e);`
+Branch 4: `if (bgColor == null)` → `contentStream.setNonStrokingColor(1f);` | `contentStream.setNonStrokingColor(bgColor.getComponents());`
+Branch 5: `switch (annotation.getName())` case `PDAnnotationText.NAME_NOTE` → `drawNote(annotation, contentStream);`
+Branch 6: `switch (annotation.getName())` case `PDAnnotationText.NAME_CROSS` → `drawZapf(annotation, contentStream, 19, 0, "a22");`
+Branch 7: `switch (annotation.getName())` case `PDAnnotationText.NAME_CIRCLE` → `drawCircles(annotation, contentStream);`
+Branch 8: `switch (annotation.getName())` case `PDAnnotationText.NAME_INSERT` → `drawInsert(annotation, contentStream);`
+Branch 9: `switch (annotation.getName())` case `PDAnnotationText.NAME_HELP` → `drawHelp(annotation, contentStream);`
+Branch 10: `switch (annotation.getName())` case `PDAnnotationText.NAME_PARAGRAPH` → `drawParagraph(annotation, contentStream);`
+Branch 11: `switch (annotation.getName())` case `PDAnnotationText.NAME_NEW_PARAGRAPH` → `drawNewParagraph(annotation, contentStream);`
+Branch 12: `switch (annotation.getName())` case `PDAnnotationText.NAME_STAR` → `drawZapf(annotation, contentStream, 19, 0, "a35");`
+Branch 13: `switch (annotation.getName())` case `PDAnnotationText.NAME_CHECK` → `drawZapf(annotation, contentStream, 19, 50, "a20");`
+Branch 14: `switch (annotation.getName())` case `PDAnnotationText.NAME_RIGHT_ARROW` → `drawRightArrow(annotation, contentStream);`
+Branch 15: `switch (annotation.getName())` case `PDAnnotationText.NAME_RIGHT_POINTER` → `drawZapf(annotation, contentStream, 17, 50, "a174");`
+Branch 16: `switch (annotation.getName())` case `PDAnnotationText.NAME_CROSS_HAIRS` → `drawCrossHairs(annotation, contentStream);`
+Branch 17: `switch (annotation.getName())` case `PDAnnotationText.NAME_UP_ARROW` → `drawUpArrow(annotation, contentStream);`
+Branch 18: `switch (annotation.getName())` case `PDAnnotationText.NAME_UP_LEFT_ARROW` → `drawUpLeftArrow(annotation, contentStream);`
+Branch 19: `switch (annotation.getName())` case `PDAnnotationText.NAME_COMMENT` → `drawComment(annotation, contentStream);`
+Branch 20: `switch (annotation.getName())` case `PDAnnotationText.NAME_KEY` → `drawKey(annotation, contentStream);`
+Branch 21: `switch (annotation.getName())` `default` → no specific draw method called
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.*
+- import java.io.IOException
+- import java.util.HashSet
+- import java.util.Set
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
+
+TEST METHODS:
+1. unsupportedAnnotationNameReturnsEarly
+   Scenario: Verifies that the method returns early if the annotation name is not in SUPPORTED_NAMES.
+   Covers branches: Branch 1 (true)
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName("UnsupportedName");
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES does NOT contain "UnsupportedName".
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() is NOT called.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that getNormalAppearanceAsContentStream() was NOT called.
+     // Assert that no other internal drawing methods were called.
+
+2. ioExceptionDuringContentStreamCreationLogsError
+   Scenario: Verifies that an IOException during content stream creation is caught and logged.
+   Covers branches: Branch 1 (false), Branch 2 (catch), Branch 3
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_NOTE); // A supported name
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_NOTE.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() THROWS IOException.
+     // Assume instance is configured such that LOG.error() can be observed.
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that LOG.error(IOException) was called.
+
+3. supportedAnnotationNameWithNullColorDrawsWhiteBackground
+   Scenario: Verifies that a supported annotation with a null background color draws a white background and calls the correct draw method.
+   Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (true), Branch 5
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_NOTE);
+     annotation.setConstantOpacity(0.7f);
+     PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+     // Assume contentStream is configured to record calls to setNonStrokingColor(float) and setOpacity(PDAppearanceContentStream, float).
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_NOTE.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+     // Assume instance is configured such that getColor() returns null.
+     // Assume instance is configured to record calls to drawNote(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that contentStream.setNonStrokingColor(1f) was called.
+     // Assert that instance's setOpacity(contentStream, 0.7f) was called.
+     // Assert that instance's drawNote(annotation, contentStream) was called.
+
+4. supportedAnnotationNameWithNonNullColorDrawsSpecifiedBackground
+   Scenario: Verifies that a supported annotation with a non-null background color draws the specified background and calls the correct draw method.
+   Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 5
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_NOTE);
+     annotation.setConstantOpacity(0.7f);
+     PDColor bgColor = new PDColor();
+     // Assume bgColor is configured such that getComponents() returns new float[]{0.1f, 0.2f, 0.3f}.
+     PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+     // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_NOTE.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+     // Assume instance is configured such that getColor() returns 'bgColor'.
+     // Assume instance is configured to record calls to drawNote(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that contentStream.setNonStrokingColor(bgColor.getComponents()) was called.
+     // Assert that instance's setOpacity(contentStream, 0.7f) was called.
+     // Assert that instance's drawNote(annotation, contentStream) was called.
+
+5. annotationNameCrossCallsDrawZapf
+   Scenario: Verifies that an annotation with name NAME_CROSS calls the drawZapf method with specific parameters.
+   Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 6
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_CROSS);
+     annotation.setConstantOpacity(1.0f);
+     PDColor bgColor = new PDColor();
+     // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+     PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+     // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_CROSS.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+     // Assume instance is configured such that getColor() returns 'bgColor'.
+     // Assume instance is configured to record calls to drawZapf(PDAnnotationText, PDAppearanceContentStream, int, int, String) and setOpacity(PDAppearanceContentStream, float).
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that instance's drawZapf(annotation, contentStream, 19, 0, "a22") was called.
+     // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+6. annotationNameCircleCallsDrawCircles
+   Scenario: Verifies that an annotation with name NAME_CIRCLE calls the drawCircles method.
+   Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 7
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_CIRCLE);
+     annotation.setConstantOpacity(1.0f);
+     PDColor bgColor = new PDColor();
+     // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+     PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+     // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_CIRCLE.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+     // Assume instance is configured such that getColor() returns 'bgColor'.
+     // Assume instance is configured to record calls to drawCircles(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that instance's drawCircles(annotation, contentStream) was called.
+     // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+7. annotationNameInsertCallsDrawInsert
+   Scenario: Verifies that an annotation with name NAME_INSERT calls the drawInsert method.
+   Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 8
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_INSERT);
+     annotation.setConstantOpacity(1.0f);
+     PDColor bgColor = new PDColor();
+     // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+     PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+     // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_INSERT.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+     // Assume instance is configured such that getColor() returns 'bgColor'.
+     // Assume instance is configured to record calls to drawInsert(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that instance's drawInsert(annotation, contentStream) was called.
+     // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+8. annotationNameHelpCallsDrawHelp
+   Scenario: Verifies that an annotation with name NAME_HELP calls the drawHelp method.
+   Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 9
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_HELP);
+     annotation.setConstantOpacity(1.0f);
+     PDColor bgColor = new PDColor();
+     // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+     PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+     // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_HELP.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+     // Assume instance is configured such that getColor() returns 'bgColor'.
+     // Assume instance is configured to record calls to drawHelp(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that instance's drawHelp(annotation, contentStream) was called.
+     // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+9. annotationNameParagraphCallsDrawParagraph
+   Scenario: Verifies that an annotation with name NAME_PARAGRAPH calls the drawParagraph method.
+   Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 10
+   Setup:
+     PDAnnotationText annotation = new PDAnnotationText();
+     annotation.setName(PDAnnotationText.NAME_PARAGRAPH);
+     annotation.setConstantOpacity(1.0f);
+     PDColor bgColor = new PDColor();
+     // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+     PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+     // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+     PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+     // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_PARAGRAPH.
+     // Assume instance is configured such that getAnnotation() returns 'annotation'.
+     // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+     // Assume instance is configured such that getColor() returns 'bgColor'.
+     // Assume instance is configured to record calls to drawParagraph(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // Assert that instance's drawParagraph(annotation, contentStream) was called.
+     // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+10. annotationNameNewParagraphCallsDrawNewParagraph
+    Scenario: Verifies that an annotation with name NAME_NEW_PARAGRAPH calls the drawNewParagraph method.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 11
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_NEW_PARAGRAPH);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_NEW_PARAGRAPH.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawNewParagraph(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawNewParagraph(annotation, contentStream) was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+11. annotationNameStarCallsDrawZapf
+    Scenario: Verifies that an annotation with name NAME_STAR calls the drawZapf method with specific parameters.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 12
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_STAR);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_STAR.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawZapf(PDAnnotationText, PDAppearanceContentStream, int, int, String) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawZapf(annotation, contentStream, 19, 0, "a35") was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+12. annotationNameCheckCallsDrawZapf
+    Scenario: Verifies that an annotation with name NAME_CHECK calls the drawZapf method with specific parameters.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 13
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_CHECK);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_CHECK.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawZapf(PDAnnotationText, PDAppearanceContentStream, int, int, String) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawZapf(annotation, contentStream, 19, 50, "a20") was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+13. annotationNameRightArrowCallsDrawRightArrow
+    Scenario: Verifies that an annotation with name NAME_RIGHT_ARROW calls the drawRightArrow method.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 14
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_RIGHT_ARROW);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_RIGHT_ARROW.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawRightArrow(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawRightArrow(annotation, contentStream) was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+14. annotationNameRightPointerCallsDrawZapf
+    Scenario: Verifies that an annotation with name NAME_RIGHT_POINTER calls the drawZapf method with specific parameters.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 15
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_RIGHT_POINTER);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_RIGHT_POINTER.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawZapf(PDAnnotationText, PDAppearanceContentStream, int, int, String) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawZapf(annotation, contentStream, 17, 50, "a174") was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+15. annotationNameCrossHairsCallsDrawCrossHairs
+    Scenario: Verifies that an annotation with name NAME_CROSS_HAIRS calls the drawCrossHairs method.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 16
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_CROSS_HAIRS);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_CROSS_HAIRS.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawCrossHairs(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawCrossHairs(annotation, contentStream) was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+16. annotationNameUpArrowCallsDrawUpArrow
+    Scenario: Verifies that an annotation with name NAME_UP_ARROW calls the drawUpArrow method.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 17
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_UP_ARROW);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_UP_ARROW.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawUpArrow(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawUpArrow(annotation, contentStream) was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+17. annotationNameUpLeftArrowCallsDrawUpLeftArrow
+    Scenario: Verifies that an annotation with name NAME_UP_LEFT_ARROW calls the drawUpLeftArrow method.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 18
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_UP_LEFT_ARROW);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_UP_LEFT_ARROW.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawUpLeftArrow(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawUpLeftArrow(annotation, contentStream) was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+18. annotationNameCommentCallsDrawComment
+    Scenario: Verifies that an annotation with name NAME_COMMENT calls the drawComment method.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 19
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_COMMENT);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_COMMENT.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawComment(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawComment(annotation, contentStream) was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+19. annotationNameKeyCallsDrawKey
+    Scenario: Verifies that an annotation with name NAME_KEY calls the drawKey method.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 20
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_KEY);
+      annotation.setConstantOpacity(1.0f);
+      PDColor bgColor = new PDColor();
+      // Assume bgColor is configured such that getComponents() returns new float[]{0.0f, 0.0f, 0.0f}.
+      PDAppearanceContentStream contentStream = new PDAppearanceContentStream();
+      // Assume contentStream is configured to record calls to setNonStrokingColor(float[]) and setOpacity(PDAppearanceContentStream, float).
+      PDTextAppearanceHandler instance = new PDTextAppearanceHandler(annotation);
+      // Assume SUPPORTED_NAMES contains PDAnnotationText.NAME_KEY.
+      // Assume instance is configured such that getAnnotation() returns 'annotation'.
+      // Assume instance is configured such that getNormalAppearanceAsContentStream() returns 'contentStream'.
+      // Assume instance is configured such that getColor() returns 'bgColor'.
+      // Assume instance is configured to record calls to drawKey(PDAnnotationText, PDAppearanceContentStream) and setOpacity(PDAppearanceContentStream, float).
+    Method calls:
+      instance.generateNormalAppearance()
+    Assertions:
+      // Assert that instance's drawKey(annotation, contentStream) was called.
+      // Assert that instance's setOpacity(contentStream, 1.0f) was called.
+
+20. supportedAnnotationNameNotInSwitchDoesNothing
+    Scenario: Verifies that a supported annotation name not explicitly handled by a switch case results in no specific draw method being called.
+    Covers branches: Branch 1 (false), Branch 2 (normal), Branch 4 (false), Branch 21
+    Setup:
+      PDAnnotationText annotation = new PDAnnotationText();
+      annotation.setName(PDAnnotationText.NAME_TEXT); // A supported name not in the switch cases
+      annotation.setConstantOpacity(0.5f);
+      PDColor bgColor = new PDColor
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDTextAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDTextAppearanceHandler_generateNormalAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDTextAppearanceHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDTextAppearanceHandler` (e.g. `PDTextAppearanceHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

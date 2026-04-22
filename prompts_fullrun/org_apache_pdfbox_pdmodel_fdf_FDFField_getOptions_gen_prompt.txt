@@ -1,0 +1,174 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (array != null)` → `array` is not null (execution proceeds to loop) | `array` is null (execution returns null)
+Branch 2: `for (int i = 0; i < array.size(); i++)` → loop body executes (array is not empty) | loop body does not execute (array is empty)
+Branch 3: `if (next instanceof COSString)` → `next` is a `COSString` (add string to list) | `next` is not a `COSString` (attempt to cast to COSArray)
+
+PLANNED IMPORTS:
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSString
+- import org.apache.pdfbox.pdmodel.common.COSArrayList
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.function.Executable
+
+TEST METHODS:
+1. getOptionsReturnsNullWhenNoOptionsArray
+   Scenario: Verifies that `getOptions()` returns `null` when the underlying `COSDictionary` does not contain the `COSName.OPT` key.
+   Covers branches: Branch 1 (false)
+   Setup:
+     COSDictionary dictionary = new COSDictionary(); // Assumption: COSDictionary public methods are callable for setup.
+     FDFField field = new FDFField(dictionary);
+   Method calls:
+     List<Object> result = field.getOptions();
+   Assertions:
+     Assertions.assertNull(result);
+
+2. getOptionsReturnsEmptyListWhenOptionsArrayIsEmpty
+   Scenario: Verifies that `getOptions()` returns an empty `COSArrayList` when the `COSName.OPT` key maps to an empty `COSArray`.
+   Covers branches: Branch 1 (true), Branch 2 (false)
+   Setup:
+     COSDictionary dictionary = new COSDictionary(); // Assumption: COSDictionary public methods are callable for setup.
+     COSArray emptyArray = new COSArray();
+     dictionary.setItem(COSName.OPT, emptyArray); // Assumption: COSDictionary.setItem is callable.
+     FDFField field = new FDFField(dictionary);
+   Method calls:
+     List<Object> result = field.getOptions();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result.isEmpty());
+     Assertions.assertTrue(result instanceof COSArrayList);
+
+3. getOptionsReturnsListOfStringsWhenAllElementsAreStrings
+   Scenario: Verifies that `getOptions()` correctly extracts and returns a list of `String` objects when all elements in the `COSArray` are `COSString`s.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true)
+   Setup:
+     COSDictionary dictionary = new COSDictionary(); // Assumption: COSDictionary public methods are callable for setup.
+     COSArray stringArray = new COSArray();
+     stringArray.add(new COSString("Option1")); // Assumption: COSString constructor is callable.
+     stringArray.add(new COSString("Option2")); // Assumption: COSString constructor is callable.
+     dictionary.setItem(COSName.OPT, stringArray); // Assumption: COSDictionary.setItem is callable.
+     FDFField field = new FDFField(dictionary);
+   Method calls:
+     List<Object> result = field.getOptions();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.size());
+     Assertions.assertTrue(result instanceof COSArrayList);
+     Assertions.assertEquals("Option1", result.get(0));
+     Assertions.assertEquals("Option2", result.get(1));
+     Assertions.assertTrue(result.get(0) instanceof String);
+     Assertions.assertTrue(result.get(1) instanceof String);
+
+4. getOptionsReturnsListOfFDFOptionElementsWhenAllElementsAreArrays
+   Scenario: Verifies that `getOptions()` correctly extracts and returns a list of `FDFOptionElement` objects when all elements in the `COSArray` are `COSArray`s.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false)
+   Setup:
+     COSDictionary dictionary = new COSDictionary(); // Assumption: COSDictionary public methods are callable for setup.
+     COSArray optionElementArray1 = new COSArray();
+     optionElementArray1.add(new COSString("Display1")); // Assumption: COSString constructor is callable.
+     optionElementArray1.add(new COSString("Value1")); // Assumption: COSString constructor is callable.
+     COSArray optionElementArray2 = new COSArray();
+     optionElementArray2.add(new COSString("Display2")); // Assumption: COSString constructor is callable.
+     optionElementArray2.add(new COSString("Value2")); // Assumption: COSString constructor is callable.
+     COSArray parentArray = new COSArray();
+     parentArray.add(optionElementArray1);
+     parentArray.add(optionElementArray2);
+     dictionary.setItem(COSName.OPT, parentArray); // Assumption: COSDictionary.setItem is callable.
+     FDFField field = new FDFField(dictionary);
+   Method calls:
+     List<Object> result = field.getOptions();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.size());
+     Assertions.assertTrue(result instanceof COSArrayList);
+     Assertions.assertTrue(result.get(0) instanceof FDFOptionElement);
+     Assertions.assertTrue(result.get(1) instanceof FDFOptionElement);
+
+5. getOptionsReturnsMixedListWhenElementsAreMixed
+   Scenario: Verifies that `getOptions()` correctly extracts and returns a mixed list of `String` and `FDFOptionElement` objects.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true, false)
+   Setup:
+     COSDictionary dictionary = new COSDictionary(); // Assumption: COSDictionary public methods are callable for setup.
+     COSArray optionElementArray = new COSArray();
+     optionElementArray.add(new COSString("Display")); // Assumption: COSString constructor is callable.
+     optionElementArray.add(new COSString("Value")); // Assumption: COSString constructor is callable.
+     COSArray parentArray = new COSArray();
+     parentArray.add(new COSString("SimpleOption")); // Assumption: COSString constructor is callable.
+     parentArray.add(optionElementArray);
+     dictionary.setItem(COSName.OPT, parentArray); // Assumption: COSDictionary.setItem is callable.
+     FDFField field = new FDFField(dictionary);
+   Method calls:
+     List<Object> result = field.getOptions();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(2, result.size());
+     Assertions.assertTrue(result instanceof COSArrayList);
+     Assertions.assertEquals("SimpleOption", result.get(0));
+     Assertions.assertTrue(result.get(0) instanceof String);
+     Assertions.assertTrue(result.get(1) instanceof FDFOptionElement);
+
+6. getOptionsThrowsClassCastExceptionWhenInvalidElementType
+   Scenario: Verifies that `getOptions()` throws a `ClassCastException` when an element in the `COSArray` is neither a `COSString` nor a `COSArray`.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false)
+   Setup:
+     COSDictionary dictionary = new COSDictionary(); // Assumption: COSDictionary public methods are callable for setup.
+     COSArray invalidArray = new COSArray();
+     invalidArray.add(COSInteger.get(123)); // Assumption: COSInteger.get is callable for setup.
+     dictionary.setItem(COSName.OPT, invalidArray); // Assumption: COSDictionary.setItem is callable.
+     FDFField field = new FDFField(dictionary);
+     Executable executable = () -> field.getOptions();
+   Method calls:
+     // No direct method call, wrapped in Executable for assertThrows
+   Assertions:
+     Assertions.assertThrows(ClassCastException.class, executable);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getOptionsReturnsNullWhenNoOptionsArray, getOptionsReturnsEmptyListWhenOptionsArrayIsEmpty, getOptionsReturnsListOfStringsWhenAllElementsAreStrings, getOptionsReturnsListOfFDFOptionElementsWhenAllElementsAreArrays, getOptionsReturnsMixedListWhenElementsAreMixed, getOptionsThrowsClassCastExceptionWhenInvalidElementType
+- Branch 2: covered by test getOptionsReturnsEmptyListWhenOptionsArrayIsEmpty, getOptionsReturnsListOfStringsWhenAllElementsAreStrings, getOptionsReturnsListOfFDFOptionElementsWhenAllElementsAreArrays, getOptionsReturnsMixedListWhenElementsAreMixed, getOptionsThrowsClassCastExceptionWhenInvalidElementType
+- Branch 3: covered by test getOptionsReturnsListOfStringsWhenAllElementsAreStrings, getOptionsReturnsListOfFDFOptionElementsWhenAllElementsAreArrays, getOptionsReturnsMixedListWhenElementsAreMixed, getOptionsThrowsClassCastExceptionWhenInvalidElementType
+
+=== METHOD UNDER TEST ===
+Signature: public List<Object> getOptions()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: FDFField_getOptions_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.fdf
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `FDFField_getOptions_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `FDFField`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `FDFField` (e.g. `FDFField obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

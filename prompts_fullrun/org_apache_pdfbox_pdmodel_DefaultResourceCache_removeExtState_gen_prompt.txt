@@ -1,0 +1,250 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `stableCacheEnabled && indirect.getKey() != null` → `objectKey` is `indirect.getKey().getInternalHash()` | `objectKey` is `null`
+Branch 2: `objectKey != null` → enter `if` block | skip `if` block
+Branch 3: `stableExtGStates.contains(objectKey)` → `return null` | continue
+Branch 4: `return null` (from Branch 3)
+Branch 5: `removedExtGStates.computeIfAbsent(objectKey, v -> 1)` → key exists, get value | key doesn't exist, put 1
+Branch 6: `counter < maxRemovals` → `removedExtGStates.put(objectKey, ++counter)` | enter `else` block
+Branch 7: `removedExtGStates.put(objectKey, ++counter)`
+Branch 8: `else` block (for `counter >= maxRemovals`)
+Branch 9: `stableExtGStates.add(objectKey)`
+Branch 10: `removedExtGStates.remove(objectKey)`
+Branch 11: `return null` (from Branch 8 `else` block)
+Branch 12: `extGStates.remove(indirect)`
+Branch 13: `extGState != null` → `extGState.get()` | `null`
+
+PLANNED IMPORTS:
+- import java.lang.ref.SoftReference
+- import java.util.HashMap
+- import java.util.HashSet
+- import java.util.Map
+- import java.util.Set
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertFalse
+- import org.junit.jupiter.api.Assertions.assertNull
+- import org.junit.jupiter.api.Assertions.assertSame
+- import org.junit.jupiter.api.Assertions.assertTrue
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. removeExtStateWhenObjectKeyIsNullAndExtGStatesContainsIndirect
+   Scenario: Verifies that when `stableCacheEnabled` is false (making `objectKey` null), and `extGStates` contains the `indirect` object, the method removes it and returns the associated `PDExtendedGraphicsState`.
+   Covers branches: 1, 2, 12, 13
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled is a public field or can be set via a constructor/setter.
+     instance.stableCacheEnabled = false;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     PDExtendedGraphicsState expectedExtGState = new PDExtendedGraphicsState();
+     // Assumption: extGStates is a public field or accessible for test setup.
+     instance.extGStates.put(indirect, new SoftReference<>(expectedExtGState));
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertSame(expectedExtGState, result);
+     assertFalse(instance.extGStates.containsKey(indirect));
+
+2. removeExtStateWhenObjectKeyIsNullAndExtGStatesDoesNotContainIndirect
+   Scenario: Verifies that when `stableCacheEnabled` is false (making `objectKey` null), and `extGStates` does not contain the `indirect` object, the method returns null.
+   Covers branches: 1, 2, 12, 13
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled is a public field or can be set via a constructor/setter.
+     instance.stableCacheEnabled = false;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // Assumption: extGStates is a public field or accessible for test setup.
+     instance.extGStates.clear();
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertNull(result);
+     assertFalse(instance.extGStates.containsKey(indirect));
+
+3. removeExtStateWhenObjectKeyIsNotNullAndStableExtGStatesContainsObjectKey
+   Scenario: Verifies that when `stableCacheEnabled` is true and the `objectKey` derived from `indirect` is already in `stableExtGStates`, the method immediately returns null.
+   Covers branches: 1, 2, 3, 4
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled is a public field or can be set via a constructor/setter.
+     instance.stableCacheEnabled = true;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // Assumption: indirect is configured to return a specific non-null COSObjectKey with getInternalHash() = 123L,
+     // even though COSObject construction and dependency signatures do not explicitly allow setting this in test code.
+     Long objectKey = 123L;
+     // Assumption: stableExtGStates is a public field or accessible for test setup.
+     instance.stableExtGStates.add(objectKey);
+     // Ensure extGStates does not contain indirect to avoid side effects on that map.
+     instance.extGStates.clear();
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertNull(result);
+     assertTrue(instance.stableExtGStates.contains(objectKey));
+
+4. removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals
+   Scenario: Verifies that when `stableCacheEnabled` is true, `objectKey` is not in `stableExtGStates` or `removedExtGStates`, and `maxRemovals` is greater than 1, the key is added to `removedExtGStates` with a count of 1.
+   Covers branches: 1, 2, 3, 5, 6, 7, 12, 13
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled and maxRemovals are public fields or can be set via a constructor/setter.
+     instance.stableCacheEnabled = true;
+     instance.maxRemovals = 2;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // Assumption: indirect is configured to return a specific non-null COSObjectKey with getInternalHash() = 456L.
+     Long objectKey = 456L;
+     // Assumption: stableExtGStates and removedExtGStates are public fields or accessible for test setup.
+     instance.stableExtGStates.clear();
+     instance.removedExtGStates.clear();
+     // Ensure extGStates does not contain indirect to verify null return from Branch 13.
+     instance.extGStates.clear();
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertNull(result);
+     assertTrue(instance.removedExtGStates.containsKey(objectKey));
+     assertEquals(Integer.valueOf(1), instance.removedExtGStates.get(objectKey));
+     assertFalse(instance.stableExtGStates.contains(objectKey));
+
+5. removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals
+   Scenario: Verifies that when `stableCacheEnabled` is true, `objectKey` is not in `stableExtGStates` or `removedExtGStates`, and `maxRemovals` is 1, the key is immediately moved to `stableExtGStates`.
+   Covers branches: 1, 2, 3, 5, 6, 8, 9, 10, 11
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled and maxRemovals are public fields or can be set via a constructor/setter.
+     instance.stableCacheEnabled = true;
+     instance.maxRemovals = 1;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // Assumption: indirect is configured to return a specific non-null COSObjectKey with getInternalHash() = 789L.
+     Long objectKey = 789L;
+     // Assumption: stableExtGStates and removedExtGStates are public fields or accessible for test setup.
+     instance.stableExtGStates.clear();
+     instance.removedExtGStates.clear();
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertNull(result);
+     assertTrue(instance.stableExtGStates.contains(objectKey));
+     assertFalse(instance.removedExtGStates.containsKey(objectKey));
+
+6. removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals
+   Scenario: Verifies that when `stableCacheEnabled` is true, `objectKey` is in `removedExtGStates` with a count less than `maxRemovals`, the counter is incremented.
+   Covers branches: 1, 2, 3, 5, 6, 7, 12, 13
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled and maxRemovals are public fields or can be set via a constructor/setter.
+     instance.stableCacheEnabled = true;
+     instance.maxRemovals = 3;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // Assumption: indirect is configured to return a specific non-null COSObjectKey with getInternalHash() = 101L.
+     Long objectKey = 101L;
+     // Assumption: stableExtGStates and removedExtGStates are public fields or accessible for test setup.
+     instance.stableExtGStates.clear();
+     instance.removedExtGStates.put(objectKey, 1);
+     // Ensure extGStates does not contain indirect to verify null return from Branch 13.
+     instance.extGStates.clear();
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertNull(result);
+     assertTrue(instance.removedExtGStates.containsKey(objectKey));
+     assertEquals(Integer.valueOf(2), instance.removedExtGStates.get(objectKey));
+     assertFalse(instance.stableExtGStates.contains(objectKey));
+
+7. removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals
+   Scenario: Verifies that when `stableCacheEnabled` is true, `objectKey` is in `removedExtGStates` with a count that, after incrementing, reaches `maxRemovals`, the key is moved to `stableExtGStates`.
+   Covers branches: 1, 2, 3, 5, 6, 8, 9, 10, 11
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled and maxRemovals are public fields or can be set via a constructor/setter.
+     instance.stableCacheEnabled = true;
+     instance.maxRemovals = 2;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // Assumption: indirect is configured to return a specific non-null COSObjectKey with getInternalHash() = 112L.
+     Long objectKey = 112L;
+     // Assumption: stableExtGStates and removedExtGStates are public fields or accessible for test setup.
+     instance.stableExtGStates.clear();
+     instance.removedExtGStates.put(objectKey, 1);
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertNull(result);
+     assertTrue(instance.stableExtGStates.contains(objectKey));
+     assertFalse(instance.removedExtGStates.containsKey(objectKey));
+
+8. removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+   Scenario: Verifies that when `stableCacheEnabled` is true, `objectKey` is in `removedExtGStates` with a count already equal to `maxRemovals`, the key is moved to `stableExtGStates`.
+   Covers branches: 1, 2, 3, 5, 6, 8, 9, 10, 11
+   Setup:
+     DefaultResourceCache instance = new DefaultResourceCache();
+     // Assumption: stableCacheEnabled and maxRemovals are public fields or can be set via a constructor/setter.
+     instance.stableCacheEnabled = true;
+     instance.maxRemovals = 2;
+     COSObject indirect = new COSObject(/* COSBase */null);
+     // Assumption: indirect is configured to return a specific non-null COSObjectKey with getInternalHash() = 131L.
+     Long objectKey = 131L;
+     // Assumption: stableExtGStates and removedExtGStates are public fields or accessible for test setup.
+     instance.stableExtGStates.clear();
+     instance.removedExtGStates.put(objectKey, 2);
+   Method calls:
+     PDExtendedGraphicsState result = instance.removeExtState(indirect);
+   Assertions:
+     assertNull(result);
+     assertTrue(instance.stableExtGStates.contains(objectKey));
+     assertFalse(instance.removedExtGStates.containsKey(objectKey));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test removeExtStateWhenObjectKeyIsNullAndExtGStatesContainsIndirect, removeExtStateWhenObjectKeyIsNullAndExtGStatesDoesNotContainIndirect, removeExtStateWhenObjectKeyIsNotNullAndStableExtGStatesContainsObjectKey, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 2: covered by test removeExtStateWhenObjectKeyIsNullAndExtGStatesContainsIndirect, removeExtStateWhenObjectKeyIsNullAndExtGStatesDoesNotContainIndirect, removeExtStateWhenObjectKeyIsNotNullAndStableExtGStatesContainsObjectKey, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 3: covered by test removeExtStateWhenObjectKeyIsNotNullAndStableExtGStatesContainsObjectKey, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 4: covered by test removeExtStateWhenObjectKeyIsNotNullAndStableExtGStatesContainsObjectKey
+- Branch 5: covered by test removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 6: covered by test removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 7: covered by test removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals
+- Branch 8: covered by test removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 9: covered by test removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 10: covered by test removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 11: covered by test removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterEqualsMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterBecomesMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterAlreadyAtMaxRemovals
+- Branch 12: covered by test removeExtStateWhenObjectKeyIsNullAndExtGStatesContainsIndirect, removeExtStateWhenObjectKeyIsNullAndExtGStatesDoesNotContainIndirect, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals
+- Branch 13: covered by test removeExtStateWhenObjectKeyIsNullAndExtGStatesContainsIndirect, removeExtStateWhenObjectKeyIsNullAndExtGStatesDoesNotContainIndirect, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesDoesNotContainKeyAndCounterLessThanMaxRemovals, removeExtStateWhenObjectKeyIsNotNullAndRemovedExtGStatesContainsKeyAndCounterLessThanMaxRemovals
+
+=== METHOD UNDER TEST ===
+Signature: public PDExtendedGraphicsState removeExtState(COSObject indirect)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: DefaultResourceCache_removeExtState_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `DefaultResourceCache_removeExtState_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `DefaultResourceCache`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `DefaultResourceCache` (e.g. `DefaultResourceCache obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,217 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+1.  `if (shouldSkipAnnotation(annotation))` → `return;` | continue execution
+2.  `if (appearance == null || appearance.getNormalAppearance() == null)` → `annotation.constructAppearances(renderer.document);` | continue execution
+3.  `if (annotation.isNoRotate() && getCurrentPage().getRotation() != 0)` → execute rotation logic | `super.showAnnotation(annotation);`
+4.  `if (appearance != null && appearance.getNormalAppearance() != null && appearance.getNormalAppearance().isStream() && hasTransparency(appearance.getNormalAppearance().getAppearanceStream()))` (nested within Branch 3 taken path) → `annotation.constructAppearances();` | skip `annotation.constructAppearances();`
+
+PLANNED IMPORTS:
+- import java.awt.geom.AffineTransform
+- import java.io.IOException
+- import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. shouldSkipAnnotationReturnsEarly
+   Scenario: Verifies that the method returns early when `shouldSkipAnnotation` is true.
+   Covers branches: 1 (taken)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `true`.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Verify no further methods on `annotation` or `graphics` are called.
+
+2. appearanceIsNullConstructsAppearances
+   Scenario: Verifies that appearances are constructed when `annotation.getAppearance()` returns null.
+   Covers branches: 1 (not taken), 2 (taken)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `false`.
+     `annotation` is configured such that its `getAppearance()` method returns `null`.
+     Receiver's internal `renderer.document` is a valid `PDDocument` instance.
+     Receiver's internal `super.showAnnotation(PDAnnotation)` is configured to complete successfully.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Verify `annotation.constructAppearances(PDDocument)` was called.
+     Verify `PDFStreamEngine.showAnnotation(PDAnnotation)` was called with `annotation`.
+
+3. normalAppearanceIsNullConstructsAppearances
+   Scenario: Verifies that appearances are constructed when `appearance.getNormalAppearance()` returns null.
+   Covers branches: 1 (not taken), 2 (taken)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `false`.
+     `annotation` is configured such that its `getAppearance()` method returns a non-null `PDAppearanceDictionary`.
+     The `PDAppearanceDictionary` is configured such that its `getNormalAppearance()` method returns `null`.
+     Receiver's internal `renderer.document` is a valid `PDDocument` instance.
+     Receiver's internal `super.showAnnotation(PDAnnotation)` is configured to complete successfully.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Verify `annotation.constructAppearances(PDDocument)` was called.
+     Verify `PDFStreamEngine.showAnnotation(PDAnnotation)` was called with `annotation`.
+
+4. noRotationCallsSuperShowAnnotation
+   Scenario: Verifies that `super.showAnnotation` is called directly when `annotation.isNoRotate()` is false.
+   Covers branches: 1 (not taken), 2 (not taken), 3 (not taken)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `false`.
+     `annotation` is configured such that its `getAppearance()` method returns a non-null `PDAppearanceDictionary`.
+     The `PDAppearanceDictionary` is configured such that its `getNormalAppearance()` method returns a non-null `PDAppearanceStream`.
+     `annotation` is configured such that its `isNoRotate()` method returns `false`.
+     Receiver's internal `super.showAnnotation(PDAnnotation)` is configured to complete successfully.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Verify `annotation.constructAppearances(PDDocument)` was NOT called.
+     Verify `PDFStreamEngine.showAnnotation(PDAnnotation)` was called with `annotation`.
+     Verify `graphics.getTransform()` was NOT called.
+     Verify `graphics.rotate(double, float, float)` was NOT called.
+
+5. noRotateTruePageRotationZeroCallsSuperShowAnnotation
+   Scenario: Verifies that `super.showAnnotation` is called directly when `annotation.isNoRotate()` is true but page rotation is zero.
+   Covers branches: 1 (not taken), 2 (not taken), 3 (not taken)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `false`.
+     `annotation` is configured such that its `getAppearance()` method returns a non-null `PDAppearanceDictionary`.
+     The `PDAppearanceDictionary` is configured such that its `getNormalAppearance()` method returns a non-null `PDAppearanceStream`.
+     `annotation` is configured such that its `isNoRotate()` method returns `true`.
+     Receiver's internal `getCurrentPage().getRotation()` method is configured to return `0`.
+     Receiver's internal `super.showAnnotation(PDAnnotation)` is configured to complete successfully.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Verify `annotation.constructAppearances(PDDocument)` was NOT called.
+     Verify `PDFStreamEngine.showAnnotation(PDAnnotation)` was called with `annotation`.
+     Verify `graphics.getTransform()` was NOT called.
+     Verify `graphics.rotate(double, float, float)` was NOT called.
+
+6. noRotateTruePageRotationNonZeroNoTransparency
+   Scenario: Verifies rotation logic is applied when `isNoRotate` is true and page is rotated, but transparency conditions are not met.
+   Covers branches: 1 (not taken), 2 (not taken), 3 (taken), 4 (not taken)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `false`.
+     `annotation` is configured such that its `getAppearance()` method returns a non-null `PDAppearanceDictionary` (e.g., `initialAppearance`).
+     The `PDAppearanceDictionary` (`initialAppearance`) is configured such that its `getNormalAppearance()` method returns a non-null `PDAppearanceStream`.
+     `annotation` is configured such that its `isNoRotate()` method returns `true`.
+     Receiver's internal `getCurrentPage().getRotation()` method is configured to return `90`.
+     `annotation` is configured such that its `getRectangle()` method returns a `PDRectangle` (e.g., with `lowerLeftX=10f`, `upperRightY=20f`).
+     The `PDAppearanceStream` is configured such that its `isStream()` method returns `false`.
+     Receiver's internal `hasTransparency(PDAppearanceStream)` method is configured to return `false`.
+     Receiver's internal `graphics` object is configured to record calls and return a dummy `AffineTransform` for `getTransform()`.
+     Receiver's internal `super.showAnnotation(PDAnnotation)` is configured to complete successfully.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Verify `annotation.constructAppearances(PDDocument)` was NOT called.
+     Verify `annotation.constructAppearances()` was NOT called.
+     Verify `graphics.getTransform()` was called.
+     Verify `graphics.rotate(double, float, float)` was called with `Math.toRadians(90)`, `10f`, `20f`.
+     Verify `PDFStreamEngine.showAnnotation(PDAnnotation)` was called with `annotation`.
+     Verify `graphics.setTransform(AffineTransform)` was called with the `AffineTransform` returned by `getTransform()`.
+     Verify `annotation.setAppearance(PDAppearanceDictionary)` was called with `initialAppearance`.
+
+7. noRotateTruePageRotationNonZeroWithTransparency
+   Scenario: Verifies rotation logic and `constructAppearances()` call when `isNoRotate` is true, page is rotated, and transparency conditions are met.
+   Covers branches: 1 (not taken), 2 (not taken), 3 (taken), 4 (taken)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `false`.
+     `annotation` is configured such that its `getAppearance()` method returns a non-null `PDAppearanceDictionary` (e.g., `initialAppearance`).
+     The `PDAppearanceDictionary` (`initialAppearance`) is configured such that its `getNormalAppearance()` method returns a non-null `PDAppearanceStream` (e.g., `normalAppearanceStream`).
+     `annotation` is configured such that its `isNoRotate()` method returns `true`.
+     Receiver's internal `getCurrentPage().getRotation()` method is configured to return `90`.
+     `annotation` is configured such that its `getRectangle()` method returns a `PDRectangle` (e.g., with `lowerLeftX=10f`, `upperRightY=20f`).
+     The `PDAppearanceStream` (`normalAppearanceStream`) is configured such that its `isStream()` method returns `true`.
+     Receiver's internal `hasTransparency(PDAppearanceStream)` method is configured to return `true` when called with `normalAppearanceStream`.
+     Receiver's internal `graphics` object is configured to record calls and return a dummy `AffineTransform` for `getTransform()`.
+     Receiver's internal `super.showAnnotation(PDAnnotation)` is configured to complete successfully.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Verify `annotation.constructAppearances(PDDocument)` was NOT called.
+     Verify `annotation.constructAppearances()` was called.
+     Verify `graphics.getTransform()` was called.
+     Verify `graphics.rotate(double, float, float)` was called with `Math.toRadians(90)`, `10f`, `20f`.
+     Verify `PDFStreamEngine.showAnnotation(PDAnnotation)` was called with `annotation`.
+     Verify `graphics.setTransform(AffineTransform)` was called with the `AffineTransform` returned by `getTransform()`.
+     Verify `annotation.setAppearance(PDAppearanceDictionary)` was called with `initialAppearance`.
+
+8. superShowAnnotationThrowsIOException
+   Scenario: Verifies that `IOException` thrown by `super.showAnnotation` is propagated.
+   Covers branches: 1 (not taken), 2 (not taken), 3 (not taken or taken, as long as super is called)
+   Setup:
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     PDAnnotation annotation = new PDAnnotationCaret();
+     Receiver's internal `shouldSkipAnnotation(PDAnnotation)` method is configured to return `false`.
+     `annotation` is configured such that its `getAppearance()` method returns a non-null `PDAppearanceDictionary`.
+     The `PDAppearanceDictionary` is configured such that its `getNormalAppearance()` method returns a non-null `PDAppearanceStream`.
+     `annotation` is configured such that its `isNoRotate()` method returns `false` (to take a simpler path to `super.showAnnotation`).
+     Receiver's internal `super.showAnnotation(PDAnnotation)` is configured to throw `IOException`.
+   Method calls:
+     instance.showAnnotation(annotation)
+   Assertions:
+     Assertions.assertThrows(IOException.class, () -> instance.showAnnotation(annotation));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test shouldSkipAnnotationReturnsEarly, appearanceIsNullConstructsAppearances, normalAppearanceIsNullConstructsAppearances, noRotationCallsSuperShowAnnotation, noRotateTruePageRotationZeroCallsSuperShowAnnotation, noRotateTruePageRotationNonZeroNoTransparency, noRotateTruePageRotationNonZeroWithTransparency, superShowAnnotationThrowsIOException
+- Branch 2: covered by test appearanceIsNullConstructsAppearances, normalAppearanceIsNullConstructsAppearances, noRotationCallsSuperShowAnnotation, noRotateTruePageRotationZeroCallsSuperShowAnnotation, noRotateTruePageRotationNonZeroNoTransparency, noRotateTruePageRotationNonZeroWithTransparency, superShowAnnotationThrowsIOException
+- Branch 3: covered by test noRotationCallsSuperShowAnnotation, noRotateTruePageRotationZeroCallsSuperShowAnnotation, noRotateTruePageRotationNonZeroNoTransparency, noRotateTruePageRotationNonZeroWithTransparency, superShowAnnotationThrowsIOException
+- Branch 4: covered by test noRotateTruePageRotationNonZeroNoTransparency, noRotateTruePageRotationNonZeroWithTransparency
+
+=== METHOD UNDER TEST ===
+Signature: public void showAnnotation(PDAnnotation annotation) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PageDrawer_showAnnotation_Test
+2. Package MUST be exactly: org.apache.pdfbox.rendering
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PageDrawer_showAnnotation_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PageDrawer`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PageDrawer` (e.g. `PageDrawer obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,86 @@
+Here is a JUnit 5 test class named `DefaultResourceCache_removeShading_Test` that tests the `removeShading` method. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+class DefaultResourceCache_removeShading_Test {
+
+    private DefaultResourceCache defaultResourceCache;
+    private COSObject mockIndirect;
+    private PDShading mockShading;
+    private Long objectKey;
+
+    @BeforeEach
+    void setUp() {
+        defaultResourceCache = new DefaultResourceCache();
+        mockIndirect = mock(COSObject.class);
+        mockShading = mock(PDShading.class);
+        objectKey = 12345L;
+
+        // Set up the mock behavior
+        when(mockIndirect.getKey()).thenReturn(new COSObjectKey(objectKey));
+        defaultResourceCache.stableCacheEnabled = true;
+        defaultResourceCache.maxRemovals = 3;
+        defaultResourceCache.removedShadings = new HashMap<>();
+        defaultResourceCache.stableShadings = new HashSet<>();
+        defaultResourceCache.shadings = new HashMap<>();
+        defaultResourceCache.shadings.put(mockIndirect, new SoftReference<>(mockShading));
+    }
+
+    @Test
+    void testRemoveShading_WhenShadingExists_ShouldReturnShading() {
+        PDShading result = defaultResourceCache.removeShading(mockIndirect);
+        
+        assertNotNull(result, "Expected to retrieve the shading object.");
+        assertSame(mockShading, result, "The returned shading should be the same as the mock shading.");
+    }
+
+    @Test
+    void testRemoveShading_WhenShadingRemovedMaxTimes_ShouldReturnNull() {
+        // Simulate removing the shading multiple times
+        for (int i = 0; i < 3; i++) {
+            defaultResourceCache.removeShading(mockIndirect);
+        }
+
+        // Now the next removal should add the objectKey to stableShadings
+        PDShading result = defaultResourceCache.removeShading(mockIndirect);
+        
+        assertNull(result, "Expected to return null after reaching max removals.");
+        assertTrue(defaultResourceCache.stableShadings.contains(objectKey), "The object key should be in stable shadings.");
+    }
+
+    @Test
+    void testRemoveShading_WhenShadingDoesNotExist_ShouldReturnNull() {
+        // Create a new COSObject that does not exist in the cache
+        COSObject newIndirect = mock(COSObject.class);
+        when(newIndirect.getKey()).thenReturn(new COSObjectKey(67890L));
+
+        PDShading result = defaultResourceCache.removeShading(newIndirect);
+        
+        assertNull(result, "Expected to return null when the shading does not exist.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DefaultResourceCache` and mocks necessary objects. It sets up the cache with a shading object.
+2. **Test Cases**:
+   - **testRemoveShading_WhenShadingExists_ShouldReturnShading**: Tests that when a shading exists in the cache, it is returned correctly.
+   - **testRemoveShading_WhenShadingRemovedMaxTimes_ShouldReturnNull**: Tests that after removing a shading the maximum number of times, the method returns null and adds the object key to `stableShadings`.
+   - **testRemoveShading_WhenShadingDoesNotExist_ShouldReturnNull**: Tests that when a shading does not exist in the cache, the method returns null.
+
+### Note:
+- The `COSObjectKey` class is assumed to exist and is used to create a key for the `COSObject`. You may need to adjust this based on your actual implementation.
+- The `DefaultResourceCache` class is assumed to have the necessary fields and methods as per the provided method signature. Adjust the test as necessary to fit your actual class structure.

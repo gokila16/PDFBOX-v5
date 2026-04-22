@@ -1,0 +1,143 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (startingItem == null)` → `startingItem` is null, returns `false` | `startingItem` is not null, proceeds to Branch 2
+Branch 2: `if (currentItem == null)` → `currentItem` is null, returns `true` | `currentItem` is not null, proceeds to evaluate `currentItem.getNextSibling()`
+Branch 3: `sibling != null` (where `sibling = currentItem.getNextSibling()`) → `sibling` is null, returns `false` | `sibling` is not null, proceeds to evaluate `!startingItem.equals(sibling)`
+Branch 4: `!startingItem.equals(sibling)` → `!startingItem.equals(sibling)` is true, returns `true` | `!startingItem.equals(sibling)` is false, returns `false`
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test;
+- import org.junit.jupiter.api.Assertions.assertFalse;
+- import org.junit.jupiter.api.Assertions.assertTrue;
+- import java.util.Iterator;
+- import java.util.NoSuchElementException;
+
+TEST METHODS:
+1. hasNextReturnsFalseWhenStartingItemIsNull
+   Scenario: Verifies that hasNext returns false when the startingItem is null, indicating an empty or invalid iterator.
+   Covers branches: Branch 1, Path 1.1
+   Setup:
+     // Assume PDOutlineItemIterator has a constructor PDOutlineItemIterator(PDOutlineItem startingItem)
+     // and that currentItem is initialized to null internally.
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem startingItem = (org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem) null;
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator iterator = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator(startingItem);
+   Method calls:
+     boolean result = iterator.hasNext();
+   Assertions:
+     assertFalse(result);
+
+2. hasNextReturnsTrueWhenCurrentItemIsNullAndStartingItemIsNotNull
+   Scenario: Verifies that hasNext returns true when startingItem is not null but currentItem is null, indicating the first element is available.
+   Covers branches: Branch 1, Path 1.2, Branch 2, Path 2.1
+   Setup:
+     // Assume PDOutlineItem has a default constructor PDOutlineItem()
+     // Assume PDOutlineItemIterator has a constructor PDOutlineItemIterator(PDOutlineItem startingItem)
+     // and that currentItem is initialized to null internally.
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem startingItem = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator iterator = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator(startingItem);
+   Method calls:
+     boolean result = iterator.hasNext();
+   Assertions:
+     assertTrue(result);
+
+3. hasNextReturnsFalseWhenCurrentItemIsLastSibling
+   Scenario: Verifies that hasNext returns false when currentItem is not null and its next sibling is null, indicating the end of the sibling chain.
+   Covers branches: Branch 1, Path 1.2, Branch 2, Path 2.2, Branch 3, Path 3.1
+   Setup:
+     // Assume PDOutlineItem has a default constructor PDOutlineItem()
+     // Assume PDOutlineItemIterator has a constructor PDOutlineItemIterator(PDOutlineItem startingItem)
+     // and that currentItem is initialized to null internally.
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem itemA = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem itemB = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     itemA.insertSiblingAfter(itemB); // itemA -> itemB (itemB has no next sibling)
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator iterator = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator(itemA);
+     iterator.next(); // currentItem becomes itemA
+     iterator.next(); // currentItem becomes itemB
+   Method calls:
+     boolean result = iterator.hasNext();
+   Assertions:
+     assertFalse(result);
+
+4. hasNextReturnsFalseWhenNextSiblingIsStartingItem
+   Scenario: Verifies that hasNext returns false when currentItem's next sibling is the startingItem, indicating the end of the iteration (e.g., a circular list completed).
+   Covers branches: Branch 1, Path 1.2, Branch 2, Path 2.2, Branch 3, Path 3.2, Branch 4, Path 4.2
+   Setup:
+     // Assume PDOutlineItem has a default constructor PDOutlineItem()
+     // Assume PDOutlineItemIterator has a constructor PDOutlineItemIterator(PDOutlineItem startingItem)
+     // and that currentItem is initialized to null internally.
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem itemA = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem itemB = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     itemA.insertSiblingAfter(itemB); // itemA -> itemB
+     itemB.insertSiblingAfter(itemA); // itemB -> itemA (creates a cycle)
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator iterator = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator(itemA);
+     iterator.next(); // currentItem becomes itemA
+     iterator.next(); // currentItem becomes itemB
+   Method calls:
+     boolean result = iterator.hasNext();
+   Assertions:
+     assertFalse(result);
+
+5. hasNextReturnsTrueWhenNextSiblingIsDifferentItem
+   Scenario: Verifies that hasNext returns true when currentItem's next sibling is a different item and not the startingItem, indicating more elements are available.
+   Covers branches: Branch 1, Path 1.2, Branch 2, Path 2.2, Branch 3, Path 3.2, Branch 4, Path 4.1
+   Setup:
+     // Assume PDOutlineItem has a default constructor PDOutlineItem()
+     // Assume PDOutlineItemIterator has a constructor PDOutlineItemIterator(PDOutlineItem startingItem)
+     // and that currentItem is initialized to null internally.
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem itemA = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem itemB = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem itemC = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem();
+     itemA.insertSiblingAfter(itemB); // itemA -> itemB
+     itemB.insertSiblingAfter(itemC); // itemB -> itemC
+     org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator iterator = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItemIterator(itemA);
+     iterator.next(); // currentItem becomes itemA
+     iterator.next(); // currentItem becomes itemB
+   Method calls:
+     boolean result = iterator.hasNext();
+   Assertions:
+     assertTrue(result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test hasNextReturnsFalseWhenStartingItemIsNull, hasNextReturnsTrueWhenCurrentItemIsNullAndStartingItemIsNotNull, hasNextReturnsFalseWhenCurrentItemIsLastSibling, hasNextReturnsFalseWhenNextSiblingIsStartingItem, hasNextReturnsTrueWhenNextSiblingIsDifferentItem
+- Branch 2: covered by test hasNextReturnsTrueWhenCurrentItemIsNullAndStartingItemIsNotNull, hasNextReturnsFalseWhenCurrentItemIsLastSibling, hasNextReturnsFalseWhenNextSiblingIsStartingItem, hasNextReturnsTrueWhenNextSiblingIsDifferentItem
+- Branch 3: covered by test hasNextReturnsFalseWhenCurrentItemIsLastSibling, hasNextReturnsFalseWhenNextSiblingIsStartingItem, hasNextReturnsTrueWhenNextSiblingIsDifferentItem
+- Branch 4: covered by test hasNextReturnsFalseWhenNextSiblingIsStartingItem, hasNextReturnsTrueWhenNextSiblingIsDifferentItem
+
+=== METHOD UNDER TEST ===
+Signature: public boolean hasNext()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDOutlineItemIterator_hasNext_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDOutlineItemIterator_hasNext_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDOutlineItemIterator`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDOutlineItemIterator` (e.g. `PDOutlineItemIterator obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

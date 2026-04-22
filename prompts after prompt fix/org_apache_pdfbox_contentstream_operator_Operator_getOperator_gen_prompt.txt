@@ -1,0 +1,183 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `operator.equals(OperatorName.BEGIN_INLINE_IMAGE_DATA) || OperatorName.BEGIN_INLINE_IMAGE.equals(operator)` → `operation = new Operator(operator)` (special operator, no caching) | `else` block (regular operator, caching logic)
+Branch 2: `else` block (from Branch 1) → `operation = operators.get( operator );` (attempt to retrieve from cache)
+Branch 3: `operation == null` (operator not found in cache) → `operators.putIfAbsent(...)` is called | `operation != null` (operator found in cache) → return existing operator
+Branch 4: `operation != null` (from Branch 3) → return existing operator | `if (operation == null)` (operator not found in cache, `putIfAbsent` was called)
+Branch 5: `operation == null` (after `putIfAbsent`, meaning new operator was added) → `operation = operators.get( operator );` (retrieve newly added operator) | `else` (after `putIfAbsent`, meaning another thread added it)
+Branch 6: `operation != null` (after `putIfAbsent`, meaning another thread added it) → use the operator returned by `putIfAbsent` | `if (operation == null)` (new operator was added by current thread)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.cos.COSDictionary
+- java.util.concurrent.ConcurrentHashMap
+- java.util.concurrent.ConcurrentMap
+- java.lang.NullPointerException
+
+TEST METHODS:
+1. getOperator_beginInlineImageData_returnsNewInstance
+   Scenario: Verifies that calling `getOperator` with `OperatorName.BEGIN_INLINE_IMAGE_DATA` always returns a new `Operator` instance and does not use the cache.
+   Covers branches: Branch 1
+   Setup:
+     String operatorName = "BI"; // Represents OperatorName.BEGIN_INLINE_IMAGE_DATA
+     The static `operators` map is empty.
+   Method calls:
+     Operator firstOperator = Operator.getOperator(operatorName);
+     Operator secondOperator = Operator.getOperator(operatorName);
+   Assertions:
+     Assertions.assertNotNull(firstOperator);
+     Assertions.assertNotNull(secondOperator);
+     Assertions.assertNotSame(firstOperator, secondOperator); // Should be different instances
+     Assertions.assertEquals(operatorName, firstOperator.getName()); // Assuming Operator has getName()
+     Assertions.assertFalse(operators.containsKey(operatorName)); // Should not be cached
+
+2. getOperator_beginInlineImage_returnsNewInstance
+   Scenario: Verifies that calling `getOperator` with `OperatorName.BEGIN_INLINE_IMAGE` always returns a new `Operator` instance and does not use the cache.
+   Covers branches: Branch 1
+   Setup:
+     String operatorName = "ID"; // Represents OperatorName.BEGIN_INLINE_IMAGE
+     The static `operators` map is empty.
+   Method calls:
+     Operator firstOperator = Operator.getOperator(operatorName);
+     Operator secondOperator = Operator.getOperator(operatorName);
+   Assertions:
+     Assertions.assertNotNull(firstOperator);
+     Assertions.assertNotNull(secondOperator);
+     Assertions.assertNotSame(firstOperator, secondOperator); // Should be different instances
+     Assertions.assertEquals(operatorName, firstOperator.getName());
+     Assertions.assertFalse(operators.containsKey(operatorName)); // Should not be cached
+
+3. getOperator_nonCachedOperator_addsToCacheAndReturns
+   Scenario: Verifies that a regular operator, when requested for the first time, is added to the cache and the same instance is returned on subsequent requests.
+   Covers branches: Branch 2, Branch 3, Branch 5
+   Setup:
+     String operatorName = "q";
+     The static `operators` map is empty.
+   Method calls:
+     Operator firstOperator = Operator.getOperator(operatorName);
+     Operator secondOperator = Operator.getOperator(operatorName);
+   Assertions:
+     Assertions.assertNotNull(firstOperator);
+     Assertions.assertNotNull(secondOperator);
+     Assertions.assertSame(firstOperator, secondOperator); // Should be the same instance due to caching
+     Assertions.assertEquals(operatorName, firstOperator.getName());
+     Assertions.assertTrue(operators.containsKey(operatorName));
+     Assertions.assertSame(firstOperator, operators.get(operatorName));
+
+4. getOperator_cachedOperator_returnsExistingInstance
+   Scenario: Verifies that if a regular operator is already in the cache, the existing instance is returned without creating a new one.
+   Covers branches: Branch 2, Branch 4
+   Setup:
+     String operatorName = "Q";
+     Operator preExistingOperator = new Operator(operatorName); // Assuming Operator has a constructor Operator(String name)
+     The static `operators` map contains `operatorName` mapped to `preExistingOperator`.
+   Method calls:
+     Operator result = Operator.getOperator(operatorName);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(preExistingOperator, result); // Should return the pre-existing instance
+     Assertions.assertEquals(operatorName, result.getName());
+     Assertions.assertTrue(operators.containsKey(operatorName));
+
+5. getOperator_nullInput_throwsNullPointerException
+   Scenario: Verifies that passing a null string as the operator name throws a NullPointerException.
+   Covers branches: (Implicitly, `operator.equals` will throw NPE)
+   Setup: none
+   Method calls: none
+   Assertions:
+     Assertions.assertThrows(NullPointerException.class, () -> Operator.getOperator((String) null));
+
+6. getOperator_emptyString_addsToCacheAndReturns
+   Scenario: Verifies that an empty string operator is treated as a regular operator, added to the cache, and the same instance is returned on subsequent requests.
+   Covers branches: Branch 2, Branch 3, Branch 5
+   Setup:
+     String operatorName = "";
+     The static `operators` map is empty.
+   Method calls:
+     Operator firstOperator = Operator.getOperator(operatorName);
+     Operator secondOperator = Operator.getOperator(operatorName);
+   Assertions:
+     Assertions.assertNotNull(firstOperator);
+     Assertions.assertNotNull(secondOperator);
+     Assertions.assertSame(firstOperator, secondOperator); // Should be the same instance due to caching
+     Assertions.assertEquals(operatorName, firstOperator.getName());
+     Assertions.assertTrue(operators.containsKey(operatorName));
+     Assertions.assertSame(firstOperator, operators.get(operatorName));
+
+7. getOperator_concurrentlyAddedOperator_returnsExisting
+   Scenario: Verifies that if an operator is concurrently added between the initial `get` and `putIfAbsent` calls, the method correctly returns the concurrently added instance.
+   Covers branches: Branch 2, Branch 3, Branch 6
+   Setup:
+     String operatorName = "BT";
+     Operator preExistingOperator = new Operator(operatorName);
+     The static `operators` map is initially empty.
+     For the purpose of this test, assume that when `operators.putIfAbsent(operatorName, new Operator(operatorName))` is invoked, it returns `preExistingOperator` (simulating a concurrent insertion by another thread).
+   Method calls:
+     Operator result = Operator.getOperator(operatorName);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertSame(preExistingOperator, result); // Should return the instance that was "concurrently added"
+     Assertions.assertEquals(operatorName, result.getName());
+     Assertions.assertTrue(operators.containsKey(operatorName));
+     Assertions.assertSame(preExistingOperator, operators.get(operatorName));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getOperator_beginInlineImageData_returnsNewInstance,
+
+=== METHOD UNDER TEST ===
+Signature: public static Operator getOperator( String operator )
+
+Implementation:
+{
+        Operator operation;
+        if (operator.equals(OperatorName.BEGIN_INLINE_IMAGE_DATA)
+                || OperatorName.BEGIN_INLINE_IMAGE.equals(operator))
+        {
+            //we can't cache the ID operators.
+            operation = new Operator( operator );
+        }
+        else
+        {
+            operation = operators.get( operator );
+            if( operation == null )
+            {
+                // another thread may has already added an operator of this kind
+                // make sure that we get the same operator
+                operation = operators.putIfAbsent( operator, new Operator( operator ) );
+                if ( operation == null )
+                {
+                    operation = operators.get( operator );
+                }
+            }
+        }
+
+        return operation;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: Operator_getOperator_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required — use the appropriate wrapper class as indicated by the method signature.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+16. The plan contains a BRANCH COVERAGE SUMMARY listing every branch in the method. You MUST implement one test method for every branch listed there. Do not skip or merge branches unless the plan explicitly says they are covered by the same test.
+17. If AVAILABLE TEST RESOURCE FILES is present above, every test method that exercises a file-input code path MUST load a file from that list using getClass().getClassLoader().getResource("FILENAME").toURI(). Never use a filename that does not appear in that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

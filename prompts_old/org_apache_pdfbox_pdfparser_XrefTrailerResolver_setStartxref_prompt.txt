@@ -1,0 +1,100 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: XrefTrailerResolver_setStartxref_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdfparser
+
+// Method Signature:
+public void setStartxref( long startxrefBytePosValue )
+
+// Method Implementation:
+{
+        if ( resolvedXrefTrailer != null )
+        {
+            LOG.warn( "Method must be called only ones with last startxref value." );
+            return;
+        }
+
+        resolvedXrefTrailer = new XrefTrailerObj();
+        resolvedXrefTrailer.trailer = new COSDictionary();
+
+        XrefTrailerObj curObj = bytePosToXrefMap.get( startxrefBytePosValue );
+        List<Long>  xrefSeqBytePos = new ArrayList<>();
+
+        if ( curObj == null )
+        {
+            // no XRef at given position
+            LOG.warn( "Did not found XRef object at specified startxref position " + startxrefBytePosValue );
+
+            // use all objects in byte position order (last entries overwrite previous ones)
+            xrefSeqBytePos.addAll( bytePosToXrefMap.keySet() );
+            Collections.sort( xrefSeqBytePos );
+        }
+        else
+        {
+            // copy xref type
+            resolvedXrefTrailer.xrefType = curObj.xrefType;
+            // found starting Xref object
+            // add this and follow chain defined by 'Prev' keys
+            xrefSeqBytePos.add( startxrefBytePosValue );
+            while ( curObj.trailer != null )
+            {
+                long prevBytePos = curObj.trailer.getLong( COSName.PREV, -1L );
+                if ( prevBytePos == -1 )
+                {
+                    break;
+                }
+
+                curObj = bytePosToXrefMap.get( prevBytePos );
+                if ( curObj == null )
+                {
+                    LOG.warn( "Did not found XRef object pointed to by 'Prev' key at position " + prevBytePos );
+                    break;
+                }
+                xrefSeqBytePos.add( prevBytePos );
+
+                // prevent infinite loops
+                if ( xrefSeqBytePos.size() >= bytePosToXrefMap.size() )
+                {
+                    break;
+                }
+            }
+            // have to reverse order so that later XRefs will overwrite previous ones
+            Collections.reverse( xrefSeqBytePos );
+        }
+
+        // merge used and sorted XRef/trailer
+        for ( Long bPos : xrefSeqBytePos )
+        {
+            curObj = bytePosToXrefMap.get( bPos );
+            if ( curObj.trailer != null )
+            {
+                resolvedXrefTrailer.trailer.addAll( curObj.trailer );
+            }
+            resolvedXrefTrailer.xrefTable.putAll( curObj.xrefTable );
+        }
+
+    }
+
+// Documentation Comment:
+/**
+     * Sets the byte position of the first XRef
+     * (has to be called after very last startxref was read).
+     * This is used to resolve chain of active XRef/trailer.
+     *
+     * In case startxref position is not found we output a
+     * warning and use all XRef/trailer objects combined
+     * in byte position order.
+     * Thus for incomplete PDF documents with missing
+     * startxref one could call this method with parameter value -1.
+     *
+     * @param startxrefBytePosValue starting position of the first XRef
+     *
+     */
+
+Now generate the JUnit 5 test:

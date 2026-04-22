@@ -1,0 +1,199 @@
+```java
+package org.apache.pdfbox.pdmodel.encryption;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.PDEncryption;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy;
+import org.apache.pdfbox.pdmodel.encryption.Permissions;
+
+class StandardSecurityHandler_prepareDocumentForEncryption_Test {
+
+    // Constants used in plan (conceptual)
+    private static final COSName FILTER_STANDARD = COSName.getPDFName("Standard");
+    private static final int REVISION_2 = 2;
+    private static final int REVISION_4 = 4;
+    private static final int REVISION_5 = 5;
+    private static final int REVISION_6 = 6;
+
+    /**
+     * A testable subclass of StandardSecurityHandler to allow controlling its internal state
+     * for testing purposes, as per the "Assumptions for Test Plan Feasibility".
+     * This allows us to simulate different return values for internal methods like
+     * computeVersionNumber(), computeRevisionNumber(), getKeyLength(), and the ProtectionPolicy's
+     * password and permission getters without using a mocking framework.
+     */
+    private static class TestableStandardSecurityHandler extends StandardSecurityHandler {
+        private int mockVersionNumber;
+        private int mockRevisionNumber;
+        private int mockKeyLength;
+        private String mockOwnerPassword;
+        private String mockUserPassword;
+        private int mockPermissionBytes;
+
+        public TestableStandardSecurityHandler(int version, int revision, int keyLength,
+                                               String ownerPassword, String userPassword, int permissionBytes) {
+            this.mockVersionNumber = version;
+            this.mockRevisionNumber = revision;
+            this.mockKeyLength = keyLength;
+            this.mockOwnerPassword = ownerPassword;
+            this.mockUserPassword = userPassword;
+            this.mockPermissionBytes = permissionBytes;
+        }
+
+        @Override
+        protected int computeVersionNumber() {
+            return mockVersionNumber;
+        }
+
+        @Override
+        protected int computeRevisionNumber(int version) {
+            // For the purpose of these tests, we return a pre-configured mockRevisionNumber
+            // as specified in the setup for each test case.
+            return mockRevisionNumber;
+        }
+
+        @Override
+        protected int getKeyLength() {
+            return mockKeyLength;
+        }
+
+        @Override
+        public ProtectionPolicy getProtectionPolicy() {
+            // Return an anonymous ProtectionPolicy instance that provides the mocked values
+            return new ProtectionPolicy() {
+                @Override
+                public String getOwnerPassword() {
+                    return mockOwnerPassword;
+                }
+
+                @Override
+                public String getUserPassword() {
+                    return mockUserPassword;
+                }
+
+                @Override
+                public Permissions getPermissions() {
+                    // Return an anonymous Permissions instance that provides the mocked permission bytes
+                    return new Permissions() {
+                        @Override
+                        public int getPermissionBytes() {
+                            return mockPermissionBytes;
+                        }
+                        // Other methods of Permissions are not relevant for this test plan.
+                    };
+                }
+                // Other methods of ProtectionPolicy are not relevant for this test plan.
+            };
+        }
+    }
+
+    @Test
+    void prepareDocumentForEncryption_noExistingEncryption_versionNotR4R5_ownerEmpty_userNonEmpty_revisionNotR6() throws IOException {
+        // Setup:
+        // - computeVersionNumber() returns REVISION_2
+        // - computeRevisionNumber(REVISION_2) returns REVISION_2
+        // - getKeyLength() returns 128
+        // - getProtectionPolicy().getOwnerPassword() returns ""
+        // - getProtectionPolicy().getUserPassword() returns "userPass"
+        // - getProtectionPolicy().getPermissions().getPermissionBytes() returns 1024
+        StandardSecurityHandler instance = new TestableStandardSecurityHandler(
+            REVISION_2,     // mockVersionNumber
+            REVISION_2,     // mockRevisionNumber (for computeRevisionNumber(REVISION_2))
+            128,            // mockKeyLength
+            "",             // mockOwnerPassword
+            "userPass",     // mockUserPassword
+            1024            // mockPermissionBytes
+        );
+        PDDocument document = new PDDocument();
+
+        // Method calls:
+        instance.prepareDocumentForEncryption(document);
+
+        // Assertions:
+        PDEncryption encryptionDictionary = document.getEncryption();
+        Assertions.assertNotNull(encryptionDictionary);
+        Assertions.assertEquals(FILTER_STANDARD, encryptionDictionary.getFilter());
+        Assertions.assertEquals(REVISION_2, encryptionDictionary.getVersion());
+        Assertions.assertEquals(REVISION_2, encryptionDictionary.getRevision());
+        Assertions.assertEquals(128, encryptionDictionary.getLength());
+        // As per assumption in the test plan: PDEncryption has getPermissions() returning int
+        Assertions.assertEquals(1024, encryptionDictionary.getPermissions());
+    }
+
+    @Test
+    void prepareDocumentForEncryption_existingEncryption_versionR4_ownerNonEmpty_userNull_revisionR6() throws IOException {
+        // Setup:
+        // - computeVersionNumber() returns REVISION_4
+        // - computeRevisionNumber(REVISION_4) returns REVISION_6
+        // - getKeyLength() returns 256
+        // - getProtectionPolicy().getOwnerPassword() returns "ownerPass"
+        // - getProtectionPolicy().getUserPassword() returns (String) null
+        // - getProtectionPolicy().getPermissions().getPermissionBytes() returns 2048
+        StandardSecurityHandler instance = new TestableStandardSecurityHandler(
+            REVISION_4,     // mockVersionNumber
+            REVISION_6,     // mockRevisionNumber (for computeRevisionNumber(REVISION_4))
+            256,            // mockKeyLength
+            "ownerPass",    // mockOwnerPassword
+            (String) null,  // mockUserPassword
+            2048            // mockPermissionBytes
+        );
+        PDDocument document = new PDDocument();
+        PDEncryption existingEncryption = new PDEncryption();
+        document.setEncryptionDictionary(existingEncryption);
+
+        // Method calls:
+        instance.prepareDocumentForEncryption(document);
+
+        // Assertions:
+        PDEncryption encryptionDictionary = document.getEncryption();
+        Assertions.assertNotNull(encryptionDictionary);
+        Assertions.assertEquals(existingEncryption, encryptionDictionary); // Should be the same instance
+        Assertions.assertEquals(FILTER_STANDARD, encryptionDictionary.getFilter());
+        Assertions.assertEquals(REVISION_4, encryptionDictionary.getVersion());
+        Assertions.assertEquals(REVISION_6, encryptionDictionary.getRevision());
+        Assertions.assertEquals(256, encryptionDictionary.getLength());
+        // As per assumption in the test plan: PDEncryption has getPermissions() returning int
+        Assertions.assertEquals(2048, encryptionDictionary.getPermissions());
+    }
+
+    @Test
+    void prepareDocumentForEncryption_existingEncryption_versionR5_ownerNull_userEmpty_revisionNotR6() throws IOException {
+        // Setup:
+        // - computeVersionNumber() returns REVISION_5
+        // - computeRevisionNumber(REVISION_5) returns REVISION_2
+        // - getKeyLength() returns 128
+        // - getProtectionPolicy().getOwnerPassword() returns (String) null
+        // - getProtectionPolicy().getUserPassword() returns ""
+        // - getProtectionPolicy().getPermissions().getPermissionBytes() returns 4096
+        StandardSecurityHandler instance = new TestableStandardSecurityHandler(
+            REVISION_5,     // mockVersionNumber
+            REVISION_2,     // mockRevisionNumber (for computeRevisionNumber(REVISION_5))
+            128,            // mockKeyLength
+            (String) null,  // mockOwnerPassword
+            "",             // mockUserPassword
+            4096            // mockPermissionBytes
+        );
+        PDDocument document = new PDDocument();
+        PDEncryption existingEncryption = new PDEncryption();
+        document.setEncryptionDictionary(existingEncryption);
+
+        // Method calls:
+        instance.prepareDocumentForEncryption(document);
+
+        // Assertions:
+        PDEncryption encryptionDictionary = document.getEncryption();
+        Assertions.assertNotNull(encryptionDictionary);
+        Assertions.assertEquals(existingEncryption, encryptionDictionary); // Should be the same instance
+        Assertions.assertEquals(FILTER_STANDARD, encryptionDictionary.getFilter());
+        Assertions.assertEquals(REVISION_5, encryptionDictionary.getVersion());
+        Assertions.assertEquals(REVISION_2, encryptionDictionary.getRevision());
+        Assertions.assertEquals(128, encryptionDictionary.getLength());
+        // As per assumption in the test plan: PDEncryption has getPermissions() returning int
+        Assertions.assertEquals(4096, encryptionDictionary.getPermissions());
+    }
+}
+```

@@ -1,0 +1,350 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (region == null && subsampling == cachedImageSubsampling && cachedImage != null)` → Cache hit, check if cached image is valid | Cache miss or conditions not met
+Branch 2: `if (cached != null)` (nested within Branch 1 true path) → Cached image is valid, return it | Cached image is null (e.g., garbage collected), proceed to re-render
+Branch 3: `if (jpxSMask != null)` → Apply mask using `jpxSMask` | `jpxSMask` is null, check for `softMask`
+Branch 4: `else if (softMask != null)` → Apply mask using `softMask` | `softMask` is null, check for explicit `mask`
+Branch 5: `else if (mask != null && mask.isStencil())` → Apply mask using explicit `mask` | `mask` is null or not a stencil, proceed to no-mask rendering
+Branch 6: `else` (final path) → Render image without any mask application
+Branch 7: `if (region == null && subsampling <= cachedImageSubsampling)` → Cache the newly rendered image | Do not cache the newly rendered image
+
+PLANNED IMPORTS:
+- import java.awt.Rectangle
+- import java.awt.image.BufferedImage
+- import java.io.IOException
+- import java.lang.ref.SoftReference
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.common.PDStream
+- import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. testCacheHitReturnsCachedImage
+   Scenario: Verifies that if a full-image render with matching subsampling is cached and still valid, the cached image is returned.
+   Covers branches: Branch 1 (True), Branch 2 (True)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     BufferedImage cachedBufferedImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+     SoftReference<BufferedImage> softReference = new SoftReference<>(cachedBufferedImage);
+     // Assume public setters exist for testability
+     imageXObject.setCachedImage(softReference);
+     imageXObject.setCachedImageSubsampling(1);
+     Rectangle region = (Rectangle) null; // Ensure region is null
+     int subsampling = 1;
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertSame(cachedBufferedImage, resultImage);
+
+2. testCacheMissCachedImageGarbageCollected
+   Scenario: Verifies that if a full-image render with matching subsampling is cached but the SoftReference has been cleared (simulating garbage collection), a new image is rendered.
+   Covers branches: Branch 1 (True), Branch 2 (False)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     SoftReference<BufferedImage> softReference = new SoftReference<>((BufferedImage) null); // Simulate GC
+     // Assume public setters exist for testability
+     imageXObject.setCachedImage(softReference);
+     imageXObject.setCachedImageSubsampling(1);
+     Rectangle region = (Rectangle) null;
+     int subsampling = 1;
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertNotSame(softReference.get(), resultImage); // Should be a newly rendered image
+
+3. testCacheMissRegionNotNull
+   Scenario: Verifies that the cache is not used if a region is specified.
+   Covers branches: Branch 1 (False)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     BufferedImage cachedBufferedImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+     SoftReference<BufferedImage> softReference = new SoftReference<>(cachedBufferedImage);
+     // Assume public setters exist for testability
+     imageXObject.setCachedImage(softReference);
+     imageXObject.setCachedImageSubsampling(1);
+     Rectangle region = new Rectangle(0, 0, 5, 5); // Region is not null
+     int subsampling = 1;
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertNotSame(cachedBufferedImage, resultImage); // Cache should not have been used
+
+4. testCacheMissSubsamplingMismatch
+   Scenario: Verifies that the cache is not used if the requested subsampling does not match the cached subsampling.
+   Covers branches: Branch 1 (False)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     BufferedImage cachedBufferedImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+     SoftReference<BufferedImage> softReference = new SoftReference<>(cachedBufferedImage);
+     // Assume public setters exist for testability
+     imageXObject.setCachedImage(softReference);
+     imageXObject.setCachedImageSubsampling(2); // Cached at subsampling 2
+     Rectangle region = (Rectangle) null;
+     int subsampling = 1; // Requesting subsampling 1
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertNotSame(cachedBufferedImage, resultImage); // Cache should not have been used
+
+5. testJpxSMaskPath
+   Scenario: Verifies that the `jpxSMask` branch is taken when `jpxSMask` is present.
+   Covers branches: Branch 3 (True)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     PDImageXObject jpxSMaskImage = new PDImageXObject(stream, dictionary); // A dummy mask object
+     // Assume public setters exist for testability
+     imageXObject.setJpxSMask(jpxSMaskImage); // Set jpxSMask
+     imageXObject.setSoftMask((PDImageXObject) null); // Ensure softMask is null
+     imageXObject.setMask((PDImageXObject) null); // Ensure mask is null
+     Rectangle region = (Rectangle) null;
+     int subsampling = 1;
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     // Cannot directly assert applyMask was called with jpxSMask without mocks/reflection.
+     // The presence of jpxSMaskImage in setup ensures this branch is taken.
+
+6. testSoftMaskPath
+   Scenario: Verifies that the `softMask` branch is taken when `jpxSMask` is null but `softMask` is present.
+   Covers branches: Branch 3 (False), Branch 4 (True)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     PDImageXObject softMaskImage = new PDImageXObject(stream, dictionary); // A dummy mask object
+     // Assume public setters exist for testability
+     imageXObject.setJpxSMask((PDImageXObject) null); // Ensure jpxSMask is null
+     imageXObject.setSoftMask(softMaskImage); // Set softMask
+     imageXObject.setMask((PDImageXObject) null); // Ensure mask is null
+     Rectangle region = (Rectangle) null;
+     int subsampling = 1;
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     // Cannot directly assert applyMask was called with softMask without mocks/reflection.
+     // The setup ensures this branch is taken.
+
+7. testExplicitMaskPath
+   Scenario: Verifies that the explicit `mask` branch is taken when `jpxSMask` and `softMask` are null, but an explicit stencil mask is present.
+   Covers branches: Branch 3 (False), Branch 4 (False), Branch 5 (True)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     PDImageXObject explicitMaskImage = new PDImageXObject(stream, dictionary); // A dummy mask object
+     // Assume public setters exist for testability
+     imageXObject.setJpxSMask((PDImageXObject) null); // Ensure jpxSMask is null
+     imageXObject.setSoftMask((PDImageXObject) null); // Ensure softMask is null
+     imageXObject.setMask(explicitMaskImage); // Set explicit mask
+     explicitMaskImage.setStencil(true); // Assume setStencil method exists on PDImageXObject
+     Rectangle region = (Rectangle) null;
+     int subsampling = 1;
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     // Cannot directly assert applyMask was called with explicitMask without mocks/reflection.
+     // The setup ensures this branch is taken.
+
+8. testNoMaskPath
+   Scenario: Verifies that the no-mask rendering path is taken when no masks are present or applicable.
+   Covers branches: Branch 3 (False), Branch 4 (False), Branch 5 (False), Branch 6
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     PDImageXObject nonStencilMask = new PDImageXObject(stream, dictionary);
+     // Assume public setters exist for testability
+     imageXObject.setJpxSMask((PDImageXObject) null); // Ensure jpxSMask is null
+     imageXObject.setSoftMask((PDImageXObject) null); // Ensure softMask is null
+     imageXObject.setMask(nonStencilMask); // Set a mask that is not a stencil
+     nonStencilMask.setStencil(false); // Assume setStencil method exists on PDImageXObject
+     Rectangle region = (Rectangle) null;
+     int subsampling = 1;
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     // The setup ensures this branch is taken.
+
+9. testCacheUpdateOnFullImageRenderLowerSubsampling
+   Scenario: Verifies that the cache is updated when a full image is rendered with a subsampling equal to or lower than the current cached subsampling.
+   Covers branches: Branch 7 (True)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSDictionary dictionary = new COSDictionary();
+     PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+     // Assume public setters exist for testability
+     imageXObject.setCachedImage((SoftReference<BufferedImage>) null); // No initial cache
+     imageXObject.setCachedImageSubsampling(2); // Initial cached subsampling (higher means lower quality)
+     Rectangle region = (Rectangle) null;
+     int subsampling = 1; // Requesting lower subsampling (higher quality)
+     // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+   Method calls:
+     BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+     SoftReference<BufferedImage> updatedCachedImage = imageXObject.getCachedImage(); // Assume getter exists
+     int updatedCachedSubsampling = imageXObject.getCachedImageSubsampling(); // Assume getter exists
+   Assertions:
+     Assertions.assertNotNull(resultImage);
+     Assertions.assertNotNull(updatedCachedImage);
+     Assertions.assertSame(resultImage, updatedCachedImage.get());
+     Assertions.assertEquals(subsampling, updatedCachedSubsampling);
+
+10. testCacheNotUpdatedOnRegionRender
+    Scenario: Verifies that the cache is not updated when only a region of the image is rendered.
+    Covers branches: Branch 7 (False)
+    Setup:
+      PDDocument document = new PDDocument();
+      PDStream stream = new PDStream(document);
+      COSDictionary dictionary = new COSDictionary();
+      PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+      BufferedImage initialCachedImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+      SoftReference<BufferedImage> initialSoftReference = new SoftReference<>(initialCachedImage);
+      // Assume public setters exist for testability
+      imageXObject.setCachedImage(initialSoftReference);
+      imageXObject.setCachedImageSubsampling(1);
+      Rectangle region = new Rectangle(0, 0, 5, 5); // Region is not null
+      int subsampling = 1;
+      // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+    Method calls:
+      BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+      SoftReference<BufferedImage> currentCachedImage = imageXObject.getCachedImage(); // Assume getter exists
+      int currentCachedSubsampling = imageXObject.getCachedImageSubsampling(); // Assume getter exists
+    Assertions:
+      Assertions.assertNotNull(resultImage);
+      Assertions.assertSame(initialSoftReference, currentCachedImage);
+      Assertions.assertSame(initialCachedImage, currentCachedImage.get());
+      Assertions.assertEquals(1, currentCachedSubsampling);
+
+11. testCacheNotUpdatedOnHigherSubsampling
+    Scenario: Verifies that the cache is not updated when a full image is rendered with a subsampling higher than the current cached subsampling (meaning lower quality).
+    Covers branches: Branch 7 (False)
+    Setup:
+      PDDocument document = new PDDocument();
+      PDStream stream = new PDStream(document);
+      COSDictionary dictionary = new COSDictionary();
+      PDImageXObject imageXObject = new PDImageXObject(stream, dictionary);
+      BufferedImage initialCachedImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+      SoftReference<BufferedImage> initialSoftReference = new SoftReference<>(initialCachedImage);
+      // Assume public setters exist for testability
+      imageXObject.setCachedImage(initialSoftReference);
+      imageXObject.setCachedImageSubsampling(1); // Initial cached subsampling (higher quality)
+      Rectangle region = (Rectangle) null;
+      int subsampling = 2; // Requesting higher subsampling (lower quality)
+      // Assume SampledImageReader.getRGBImage returns a valid image for this setup
+    Method calls:
+      BufferedImage resultImage = imageXObject.getImage(region, subsampling);
+      SoftReference<BufferedImage> currentCachedImage = imageXObject.getCachedImage(); // Assume getter exists
+      int currentCachedSubsampling = imageXObject.getCachedImageSubsampling(); // Assume getter exists
+    Assertions:
+      Assertions.assertNotNull(resultImage);
+      Assertions.assertSame(initialSoftReference, currentCachedImage);
+      Assertions.assertSame(initialCachedImage, currentCachedImage.get());
+      Assertions.assertEquals(1, currentCachedSubsampling);
+
+12. testIOExceptionFromImageReader
+    Scenario: Verifies that an IOException thrown by `SampledImageReader.getRGBImage` is propagated.
+    Covers branches: (Implicitly covers the path where `SampledImageReader.getRGBImage` is called, and it throws an exception, which can happen in any of the non-cache-hit branches)
+    Setup:
+      PDDocument document = new PDDocument();
+      // Create a PDStream that will cause SampledImageReader.getRGBImage to throw IOException
+      // This typically involves providing invalid or corrupted image data in the stream.
+      // For the purpose of this plan, we assume such a stream can be constructed.
+      PDStream corruptedStream = new PDStream(document); // Assume this stream is configured to be invalid
+      COSDictionary dictionary = new COSDictionary();
+      PDImageXObject imageXObject = new PDImageXObject(corruptedStream, dictionary);
+      // Ensure no cache hit and no masks are active to reach SampledImageReader.getRGBImage directly
+      // Assume public setters exist for testability
+      imageXObject.setCachedImage((SoftReference<BufferedImage>) null);
+      imageXObject.setJpxSMask((PDImageXObject) null);
+      imageXObject.setSoftMask((PDImageXObject) null);
+      imageXObject.setMask((PDImageXObject) null);
+      Rectangle region = (Rectangle) null;
+      int subsampling = 1;
+    Method calls:
+      // No direct method call, assertThrows handles the call
+    Assertions:
+      Assertions.assertThrows(IOException.class, () -> imageXObject.getImage(region, subsampling));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testCacheHitReturnsCachedImage, testCacheMissCachedImageGarbageCollected, testCacheMissRegionNotNull, testCacheMissSubsamplingMismatch
+- Branch 2: covered by test testCacheHitReturnsCachedImage, testCacheMissCachedImageGarbageCollected
+- Branch 3: covered by test testJpxSMaskPath, testSoftMaskPath, testExplicitMaskPath, testNoMaskPath
+- Branch 4: covered by test testSoftMaskPath, testExplicitMaskPath, testNoMaskPath
+- Branch 5: covered by test testExplicitMaskPath, testNoMaskPath
+- Branch 6: covered by test testNoMaskPath
+- Branch 7: covered by test testCacheUpdateOnFullImageRenderLowerSubsampling, testCacheNotUpdatedOnRegionRender, testCacheNotUpdatedOnHigherSubsampling
+
+=== METHOD UNDER TEST ===
+Signature: public BufferedImage getImage(Rectangle region, int subsampling) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDImageXObject_getImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDImageXObject_getImage_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDImageXObject`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDImageXObject` (e.g. `PDImageXObject obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

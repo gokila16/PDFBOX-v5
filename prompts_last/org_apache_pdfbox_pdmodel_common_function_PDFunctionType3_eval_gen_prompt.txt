@@ -1,0 +1,138 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.common.PDRange
+- java.io.IOException
+- org.junit.jupiter.api.Assertions.*
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathSingleFunction
+   Scenario: Verifies the output when a single function is available and input is within the domain.
+   Setup: 
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     float[] input = new float[]{5.0f}; // Assuming 5.0f is within the domain
+   Method calls: 
+     PDRange domain = instance.getDomainForInput(0);
+     float[] result = instance.eval(input);
+   Assertions: 
+     assertNotNull(result);
+     assertEquals(expectedValue, result[0]); // Replace expectedValue with the expected output based on the function logic
+
+2. edgeCaseBoundaryInput
+   Scenario: Verifies the output when input is exactly at the boundary of the domain.
+   Setup: 
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     float[] input = new float[]{domain.getMin()}; // Assuming domain.getMin() is the minimum value of the domain
+   Method calls: 
+     PDRange domain = instance.getDomainForInput(0);
+     float[] result = instance.eval(input);
+   Assertions: 
+     assertNotNull(result);
+     assertEquals(expectedBoundaryValue, result[0]); // Replace expectedBoundaryValue with the expected output based on the function logic
+
+3. exceptionPartitionNotFound
+   Scenario: Verifies that an IOException is thrown when the input does not fall within any defined partition.
+   Setup: 
+     PDFunctionType3 instance = new PDFunctionType3(/* COSBase */null);
+     float[] input = new float[]{Float.MAX_VALUE}; // Assuming this value is outside the defined partitions
+   Method calls: 
+     assertThrows(IOException.class, () -> instance.eval(input));
+   Assertions: 
+     // No additional assertions needed as we are only checking for the exception.
+
+=== METHOD UNDER TEST ===
+Signature: public float[] eval(float[] input) throws IOException
+
+Implementation:
+{
+        //This function is known as a "stitching" function. Based on the input, it decides which child function to call.
+        // All functions in the array are 1-value-input functions
+        //See PDF Reference section 3.9.3.
+        PDFunction function = null;
+        float x = input[0];
+        PDRange domain = getDomainForInput(0);
+        // clip input value to domain
+        x = clipToRange(x, domain.getMin(), domain.getMax());
+
+        if (functionsArray == null)
+        {
+            COSArray ar = getFunctions();
+            functionsArray = new PDFunction[ar.size()];
+            for (int i = 0; i < ar.size(); ++i)
+            {
+                functionsArray[i] = PDFunction.create(ar.getObject(i));
+            }
+        }
+
+        if (functionsArray.length == 1)
+        {
+            // This doesn't make sense but it may happen ...
+            function = functionsArray[0];
+            PDRange encRange = getEncodeForParameter(0);
+            x = interpolate(x, domain.getMin(), domain.getMax(), encRange.getMin(), encRange.getMax());
+        }
+        else
+        {
+            if (boundsValues == null)
+            {
+                boundsValues = getBounds().toFloatArray();
+            }
+            int boundsSize = boundsValues.length;
+            // create a combined array containing the domain and the bounds values
+            // domain.min, bounds[0], bounds[1], ...., bounds[boundsSize-1], domain.max
+            float[] partitionValues = new float[boundsSize+2];
+            int partitionValuesSize = partitionValues.length;
+            partitionValues[0] = domain.getMin();
+            partitionValues[partitionValuesSize-1] = domain.getMax();
+            System.arraycopy(boundsValues, 0, partitionValues, 1, boundsSize);
+            // find the partition
+            for (int i=0; i < partitionValuesSize-1; i++)
+            {
+                if ( x >= partitionValues[i] &&
+                        (x < partitionValues[i+1] || (i == partitionValuesSize - 2 && Float.compare(x,partitionValues[i+1]) == 0)))
+                {
+                    function = functionsArray[i];
+                    PDRange encRange = getEncodeForParameter(i);
+                    x = interpolate(x, partitionValues[i], partitionValues[i+1], encRange.getMin(), encRange.getMax());
+                    break;
+                }
+            }
+        }
+        if (function == null)
+        {
+            throw new IOException("partition not found in type 3 function");
+        }
+        float[] functionValues = new float[]{x};
+        // calculate the output values using the chosen function
+        float[] functionResult = function.eval(functionValues);
+        // clip to range if available
+        return clipToRange(functionResult);
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFunctionType3_eval_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common.function
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

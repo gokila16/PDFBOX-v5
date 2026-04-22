@@ -1,0 +1,110 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.File
+- java.io.FileOutputStream
+- java.io.IOException
+- java.io.OutputStream
+- java.net.URISyntaxException
+- org.apache.pdfbox.pdmodel.interactive.digitalsignature.ExternalSigningSupport
+- org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. saveIncrementalForExternalSigning_happyPath
+   Scenario: Verifies that the method successfully returns an instance of ExternalSigningSupport when provided with a valid OutputStream.
+   Setup: 
+     - PDDocument pdDocument = new PDDocument(); // Assuming a valid PDDocument is created
+     - PDSignature pdSignature = new PDSignature(); // Assuming a valid PDSignature is created
+     - SignatureOptions signatureOptions = new SignatureOptions(); // Assuming default options are used
+     - pdDocument.addSignature(pdSignature, signatureOptions);
+     - OutputStream outputStream = new FileOutputStream(new File(getClass().getClassLoader().getResource("input/PDFBOX-3025.pdf").toURI()));
+   Method calls: 
+     - pdDocument.saveIncrementalForExternalSigning(outputStream)
+   Assertions: 
+     - Assertions.assertNotNull(result); // Check that the result is not null
+     - Assertions.assertTrue(result instanceof ExternalSigningSupport); // Check that the result is an instance of ExternalSigningSupport
+
+2. saveIncrementalForExternalSigning_illegalStateExceptionWhenDocumentNotLoaded
+   Scenario: Verifies that the method throws IllegalStateException when the document is not loaded from a file or stream.
+   Setup: 
+     - PDDocument pdDocument = new PDDocument(); // Create a new PDDocument without loading a file
+     - OutputStream outputStream = new FileOutputStream(new File(getClass().getClassLoader().getResource("input/PDFBOX-3025.pdf").toURI()));
+   Method calls: 
+     - Assertions.assertThrows(IllegalStateException.class, () -> pdDocument.saveIncrementalForExternalSigning(outputStream));
+   Assertions: 
+     - Assertions.assertThrows(IllegalStateException.class, () -> pdDocument.saveIncrementalForExternalSigning(outputStream)); // Check that the exception is thrown
+
+3. saveIncrementalForExternalSigning_illegalStateExceptionWhenNoSignatureFields
+   Scenario: Verifies that the method throws IllegalStateException when there are no signature fields in the document.
+   Setup: 
+     - PDDocument pdDocument = new PDDocument(); // Create a new PDDocument without any signature fields
+     - OutputStream outputStream = new FileOutputStream(new File(getClass().getClassLoader().getResource("input/PDFBOX-3025.pdf").toURI()));
+   Method calls: 
+     - Assertions.assertThrows(IllegalStateException.class, () -> pdDocument.saveIncrementalForExternalSigning(outputStream));
+   Assertions: 
+     - Assertions.assertThrows(IllegalStateException.class, () -> pdDocument.saveIncrementalForExternalSigning(outputStream)); // Check that the exception is thrown
+
+=== METHOD UNDER TEST ===
+Signature: public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+
+Implementation:
+{
+        subsetDesignatedFonts();
+        if (pdfSource == null)
+        {
+            throw new IllegalStateException("document was not loaded from a file or a stream");
+        }
+        // PDFBOX-3978: getLastSignatureDictionary() not helpful if signing into a template
+        // that is not the last signature. So give higher priority to signature with update flag.
+        PDSignature foundSignature = null;
+        for (PDSignature sig : getSignatureDictionaries())
+        {
+            foundSignature = sig;
+            if (sig.getCOSObject().isNeedToBeUpdated())
+            {
+                break;
+            }
+        }
+
+        if (foundSignature == null)
+        {
+            throw new IllegalStateException("document does not contain signature fields");
+        }
+
+        int[] byteRange = foundSignature.getByteRange();
+        if (!Arrays.equals(byteRange, RESERVE_BYTE_RANGE))
+        {
+            throw new IllegalStateException("signature reserve byte range has been changed "
+                    + "after addSignature(), please set the byte range that existed after addSignature()");
+        }
+        COSWriter writer = new COSWriter(output, pdfSource);
+        writer.write(this);
+        signingSupport = new SigningSupport(writer);
+        return signingSupport;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDDocument_saveIncrementalForExternalSigning_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

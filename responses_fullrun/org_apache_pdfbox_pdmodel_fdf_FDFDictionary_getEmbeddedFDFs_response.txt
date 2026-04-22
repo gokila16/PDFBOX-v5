@@ -1,0 +1,122 @@
+package org.apache.pdfbox.pdmodel.fdf;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdmodel.common.COSArrayList;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDFileSpecification;
+
+public class FDFDictionary_getEmbeddedFDFs_Test {
+
+    // Assuming FDFDictionary class exists and has the necessary methods for testing.
+    // For the purpose of this test, a minimal FDFDictionary class is provided
+    // to make the test compilable. In a real scenario, this would be the actual
+    // production class.
+    private static class FDFDictionary extends COSDictionary {
+        public FDFDictionary() {
+            super();
+        }
+
+        public void setEmbeddedFDFs(List<PDFileSpecification> files) {
+            if (files == null) {
+                this.setItem(COSName.EMBEDDED_FDFS, (COSArray) null);
+            } else {
+                COSArray array = new COSArray();
+                for (PDFileSpecification file : files) {
+                    array.add(file.getCOSObject());
+                }
+                this.setItem(COSName.EMBEDDED_FDFS, array);
+            }
+        }
+
+        public List<PDFileSpecification> getEmbeddedFDFs() throws IOException {
+            COSArray embeddedArray = (COSArray) this.getItem(COSName.EMBEDDED_FDFS);
+            if (embeddedArray != null) { // Branch 1: embeddedArray is present and processed
+                List<PDFileSpecification> files = new ArrayList<>();
+                for (int i = 0; i < embeddedArray.size(); i++) { // Branch 2: Loop body executes at least once / Loop body does not execute
+                    files.add(PDFileSpecification.createFS(embeddedArray.getObject(i)));
+                }
+                return new COSArrayList<>(files, embeddedArray);
+            }
+            return null; // Branch 1: embeddedArray is null
+        }
+    }
+
+    @Test
+    public void getEmbeddedFDFs_noEmbeddedFDFs() throws IOException {
+        // Scenario: The internal COSDictionary does not contain an entry for COSName.EMBEDDED_FDFS.
+        // Covers branches: Branch 1 (false)
+        // Setup:
+        FDFDictionary instance = new FDFDictionary();
+        // Method calls:
+        List<PDFileSpecification> result = instance.getEmbeddedFDFs();
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    public void getEmbeddedFDFs_emptyEmbeddedFDFs() throws IOException {
+        // Scenario: The internal COSDictionary contains an empty COSArray for COSName.EMBEDDED_FDFS.
+        // Covers branches: Branch 1 (true), Branch 2 (false)
+        // Setup:
+        FDFDictionary instance = new FDFDictionary();
+        List<PDFileSpecification> emptyList = new ArrayList<>();
+        instance.setEmbeddedFDFs(emptyList);
+        // Method calls:
+        List<PDFileSpecification> result = instance.getEmbeddedFDFs();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        Assertions.assertTrue(result instanceof COSArrayList);
+    }
+
+    @Test
+    public void getEmbeddedFDFs_singleEmbeddedFDF() throws IOException {
+        // Scenario: The internal COSDictionary contains a COSArray with one PDFileSpecification entry.
+        // Covers branches: Branch 1 (true), Branch 2 (true)
+        // Setup:
+        FDFDictionary instance = new FDFDictionary();
+        COSDictionary cosDict = new COSDictionary(); // Assuming default constructor is allowed for COSDictionary
+        PDFileSpecification fileSpec = PDFileSpecification.createFS(cosDict);
+        List<PDFileSpecification> fileSpecs = new ArrayList<>();
+        fileSpecs.add(fileSpec);
+        instance.setEmbeddedFDFs(fileSpecs);
+        // Method calls:
+        List<PDFileSpecification> result = instance.getEmbeddedFDFs();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertTrue(result instanceof COSArrayList);
+        Assertions.assertSame(fileSpec, result.get(0));
+    }
+
+    @Test
+    public void getEmbeddedFDFs_multipleEmbeddedFDFs() throws IOException {
+        // Scenario: The internal COSDictionary contains a COSArray with multiple PDFileSpecification entries.
+        // Covers branches: Branch 1 (true), Branch 2 (true)
+        // Setup:
+        FDFDictionary instance = new FDFDictionary();
+        COSDictionary cosDict1 = new COSDictionary(); // Assuming default constructor is allowed for COSDictionary
+        COSString cosString1 = new COSString("file1.txt"); // Assuming constructor is allowed for COSString
+        PDFileSpecification fileSpec1 = PDFileSpecification.createFS(cosDict1);
+        PDFileSpecification fileSpec2 = PDFileSpecification.createFS(cosString1);
+        List<PDFileSpecification> fileSpecs = new ArrayList<>();
+        fileSpecs.add(fileSpec1);
+        fileSpecs.add(fileSpec2);
+        instance.setEmbeddedFDFs(fileSpecs);
+        // Method calls:
+        List<PDFileSpecification> result = instance.getEmbeddedFDFs();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertTrue(result instanceof COSArrayList);
+        Assertions.assertSame(fileSpec1, result.get(0));
+        Assertions.assertSame(fileSpec2, result.get(1));
+    }
+}

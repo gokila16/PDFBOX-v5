@@ -1,0 +1,130 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (markedContent == null)` → `markedContent` is null (true) | `markedContent` is not null (false)
+Branch 2: `return;` → Execution path when `markedContent` is null.
+Branch 3: `int mcid = markedContent.getMCID();` → Execution path when `markedContent` is not null.
+Branch 4: `if (mcid < 0)` → `mcid` is negative (true) | `mcid` is non-negative (false)
+Branch 5: `throw new IllegalArgumentException(...)` → Execution path when `mcid` is negative.
+Branch 6: `this.appendKid(COSInteger.get(mcid));` → Execution path when `mcid` is non-negative.
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.*
+- import java.lang.IllegalArgumentException
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent
+
+TEST METHODS:
+1. appendKidWithNullMarkedContent
+   Scenario: Verifies that calling appendKid with a null PDMarkedContent object results in an early return without throwing an exception.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     // Assumption: PDStructureElement can be constructed with a COSDictionary.
+     // If not, a specific constructor from AVAILABLE PROJECT CLASSES or RECEIVER CONSTRUCTION NOTE would be needed.
+     COSDictionary structureDict = new COSDictionary();
+     PDStructureElement structureElement = new PDStructureElement(structureDict);
+   Method calls:
+     structureElement.appendKid((PDMarkedContent) null);
+   Assertions:
+     // No exception should be thrown. The method is void and returns early.
+     // No direct state change is expected for the null case that can be observed externally.
+     // The primary assertion is the absence of an exception.
+     // If the internal state (e.g., kids array) were accessible and guaranteed to be empty, that could be asserted.
+     // For now, we assume no exception implies correct behavior for this branch.
+
+2. appendKidWithNegativeMCID
+   Scenario: Verifies that calling appendKid with a PDMarkedContent object whose MCID is negative throws an IllegalArgumentException.
+   Covers branches: Branch 1, Branch 3, Branch 4, Branch 5
+   Setup:
+     // Assumption: COSDictionary has a public constructor.
+     COSDictionary properties = new COSDictionary();
+     // Assumption: COSName has a public constructor and COSDictionary.put(COSName, COSBase) is available.
+     // Assumption: COSInteger.get(int) is available.
+     properties.put(new COSName("MCID"), COSInteger.get(-1));
+     // Assumption: PDMarkedContent.create(COSName, COSDictionary) is available as per DEPENDENCY SIGNATURES.
+     // Assumption: PDMarkedContent.getMCID() (called by SUT) will return the value set in the properties dictionary.
+     PDMarkedContent markedContent = PDMarkedContent.create(new COSName("P"), properties);
+     // Assumption: PDStructureElement can be constructed with a COSDictionary.
+     COSDictionary structureDict = new COSDictionary();
+     PDStructureElement structureElement = new PDStructureElement(structureDict);
+   Method calls:
+     // The call is wrapped in a lambda for assertThrows.
+   Assertions:
+     assertThrows(IllegalArgumentException.class, () -> structureElement.appendKid(markedContent));
+
+3. appendKidWithPositiveMCID
+   Scenario: Verifies that calling appendKid with a PDMarkedContent object whose MCID is positive successfully appends the corresponding COSInteger to the structure element's kids.
+   Covers branches: Branch 1, Branch 3, Branch 4, Branch 6
+   Setup:
+     // Assumption: COSDictionary has a public constructor.
+     COSDictionary properties = new COSDictionary();
+     // Assumption: COSName has a public constructor and COSDictionary.put(COSName, COSBase) is available.
+     // Assumption: COSInteger.get(int) is available.
+     properties.put(new COSName("MCID"), COSInteger.get(10));
+     // Assumption: PDMarkedContent.create(COSName, COSDictionary) is available as per DEPENDENCY SIGNATURES.
+     // Assumption: PDMarkedContent.getMCID() (called by SUT) will return the value set in the properties dictionary.
+     PDMarkedContent markedContent = PDMarkedContent.create(new COSName("P"), properties);
+     // Assumption: PDStructureElement can be constructed with a COSDictionary.
+     COSDictionary structureDict = new COSDictionary();
+     PDStructureElement structureElement = new PDStructureElement(structureDict);
+   Method calls:
+     structureElement.appendKid(markedContent);
+   Assertions:
+     // Assumption: PDStructureElement.getCOSObject() returns the underlying COSDictionary.
+     // Assumption: COSDictionary.getDictionaryObject(COSName) is available.
+     // Assumption: COSName.K is a static constant or can be represented by new COSName("K").
+     // Assumption: The kid is added to the /K entry of the underlying dictionary as a COSArray.
+     COSArray kidsArray = (COSArray) structureDict.getDictionaryObject(new COSName("K"));
+     assertNotNull(kidsArray);
+     // Assumption: COSArray.size() and COSArray.get(int) are available.
+     assertEquals(1, kidsArray.size());
+     assertEquals(COSInteger.get(10), kidsArray.get(0));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test appendKidWithNullMarkedContent, appendKidWithNegativeMCID, appendKidWithPositiveMCID
+- Branch 2: covered by test appendKidWithNullMarkedContent
+- Branch 3: covered by test appendKidWithNegativeMCID, appendKidWithPositiveMCID
+- Branch 4: covered by test appendKidWithNegativeMCID, appendKidWithPositiveMCID
+- Branch 5: covered by test appendKidWithNegativeMCID
+- Branch 6: covered by test appendKidWithPositiveMCID
+
+=== METHOD UNDER TEST ===
+Signature: public void appendKid(PDMarkedContent markedContent)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDStructureElement_appendKid_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDStructureElement_appendKid_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDStructureElement`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDStructureElement` (e.g. `PDStructureElement obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

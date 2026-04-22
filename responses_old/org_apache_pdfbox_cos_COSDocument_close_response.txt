@@ -1,0 +1,94 @@
+Here is a JUnit 5 test class named `COSDocument_close_Test` that tests the `close` method of the class containing the provided implementation. The test covers typical usage scenarios and verifies the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class COSDocument_close_Test {
+
+    private COSDocument cosDocument;
+    private Map<Integer, COSObject> mockObjectPool;
+    private COSStream mockStream;
+    private COSStreamCache mockStreamCache;
+
+    @BeforeEach
+    void setUp() {
+        mockObjectPool = new HashMap<>();
+        mockStream = mock(COSStream.class);
+        mockStreamCache = mock(COSStreamCache.class);
+        cosDocument = new COSDocument(mockObjectPool, mockStreamCache);
+    }
+
+    @Test
+    void testCloseSuccessfully() throws IOException {
+        // Arrange
+        COSObject mockCOSObject = mock(COSObject.class);
+        when(mockCOSObject.isObjectNull()).thenReturn(false);
+        when(mockCOSObject.getObject()).thenReturn(mockStream);
+        mockObjectPool.put(1, mockCOSObject);
+
+        // Act
+        cosDocument.close();
+
+        // Assert
+        verify(mockStream, times(1)).close();
+        verify(mockStreamCache, times(1)).close();
+    }
+
+    @Test
+    void testCloseHandlesIOException() throws IOException {
+        // Arrange
+        IOException mockIOException = new IOException("Stream close error");
+        COSObject mockCOSObject = mock(COSObject.class);
+        when(mockCOSObject.isObjectNull()).thenReturn(false);
+        when(mockCOSObject.getObject()).thenReturn(mockStream);
+        when(mockStream.close()).thenThrow(mockIOException);
+        mockObjectPool.put(1, mockCOSObject);
+
+        // Act & Assert
+        IOException thrownException = assertThrows(IOException.class, () -> {
+            cosDocument.close();
+        });
+
+        // Verify that the exception message is as expected
+        assertEquals("Stream close error", thrownException.getMessage());
+        verify(mockStream, times(1)).close();
+        verify(mockStreamCache, times(1)).close();
+    }
+
+    @Test
+    void testCloseDoesNotCloseAlreadyClosedDocument() throws IOException {
+        // Arrange
+        cosDocument.close(); // Close once
+
+        // Act
+        cosDocument.close(); // Close again
+
+        // Assert
+        // No exception should be thrown, and close should not be called again
+        verify(mockStream, never()).close();
+        verify(mockStreamCache, never()).close();
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `COSDocument` instance and mocks necessary dependencies.
+2. **Test Cases**:
+   - `testCloseSuccessfully`: Verifies that the `close` method successfully closes the streams and the stream cache without throwing exceptions.
+   - `testCloseHandlesIOException`: Tests that the `close` method correctly handles an `IOException` thrown by a stream and verifies that the exception message is as expected.
+   - `testCloseDoesNotCloseAlreadyClosedDocument`: Ensures that calling `close` on an already closed document does not attempt to close the streams again.
+
+### Note:
+- The `COSDocument` class and its dependencies (`COSObject`, `COSStream`, `COSStreamCache`, etc.) are assumed to be defined elsewhere in your codebase.
+- The `mock` and `verify` methods from Mockito are used to create mock objects and verify interactions, respectively. Make sure to include Mockito in your project dependencies to run this test.

@@ -1,0 +1,90 @@
+Here is a JUnit 5 test class named `MoveTextSetLeading_process_Test` that tests the `process` method of the specified class. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.contentstream.operator.text;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.exceptions.MissingOperandException;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.graphics.PDGraphics;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MoveTextSetLeading_process_Test {
+
+    private MoveTextSetLeading moveTextSetLeading;
+    private PDFStreamEngine mockContext;
+
+    @BeforeEach
+    void setUp() {
+        moveTextSetLeading = new MoveTextSetLeading();
+        mockContext = Mockito.mock(PDFStreamEngine.class);
+        moveTextSetLeading.setContext(mockContext); // Assuming there's a method to set context
+    }
+
+    @Test
+    void testProcess_WithValidArguments_ShouldProcessOperators() throws IOException {
+        // Arrange
+        Operator mockOperator = new Operator(OperatorName.MOVE_TEXT);
+        COSNumber leadingValue = new COSFloat(10.0f);
+        List<COSBase> arguments = Arrays.asList(mockOperator, leadingValue);
+
+        // Act
+        moveTextSetLeading.process(mockOperator, arguments);
+
+        // Assert
+        Mockito.verify(mockContext).processOperator(OperatorName.SET_TEXT_LEADING, Arrays.asList(new COSFloat(-10.0f)));
+        Mockito.verify(mockContext).processOperator(OperatorName.MOVE_TEXT, arguments);
+    }
+
+    @Test
+    void testProcess_WithInsufficientArguments_ShouldThrowMissingOperandException() {
+        // Arrange
+        Operator mockOperator = new Operator(OperatorName.MOVE_TEXT);
+        List<COSBase> arguments = Arrays.asList(mockOperator); // Only one argument
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            moveTextSetLeading.process(mockOperator, arguments);
+        });
+    }
+
+    @Test
+    void testProcess_WithNonNumberLeadingValue_ShouldNotProcessOperators() throws IOException {
+        // Arrange
+        Operator mockOperator = new Operator(OperatorName.MOVE_TEXT);
+        COSBase nonNumberValue = Mockito.mock(COSBase.class); // Not a COSNumber
+        List<COSBase> arguments = Arrays.asList(mockOperator, nonNumberValue);
+
+        // Act
+        moveTextSetLeading.process(mockOperator, arguments);
+
+        // Assert
+        Mockito.verify(mockContext, Mockito.never()).processOperator(Mockito.any(), Mockito.any());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `MoveTextSetLeading` instance and mocks the `PDFStreamEngine` context.
+2. **Test Cases**:
+   - **testProcess_WithValidArguments_ShouldProcessOperators**: Tests that the method correctly processes the operators when valid arguments are provided.
+   - **testProcess_WithInsufficientArguments_ShouldThrowMissingOperandException**: Tests that the method throws a `MissingOperandException` when there are not enough arguments.
+   - **testProcess_WithNonNumberLeadingValue_ShouldNotProcessOperators**: Tests that if the leading value is not a `COSNumber`, no operators are processed.
+
+### Note:
+- The `setContext` method is assumed to exist for setting the context in the `MoveTextSetLeading` class. You may need to adjust this based on the actual implementation.
+- The test uses Mockito to mock the behavior of the `PDFStreamEngine` to verify interactions without needing a full PDF context.

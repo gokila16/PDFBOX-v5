@@ -1,0 +1,75 @@
+The error you're encountering is due to the fact that the `getCOSObject()` method is being called on a real instance of `PDRectlinearMeasureDictionary`, which cannot be mocked directly. To resolve this, you need to mock the `PDRectlinearMeasureDictionary` itself and ensure that the `getCOSObject()` method returns a mock object that can be further stubbed.
+
+Here's the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.measurement;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class PDRectlinearMeasureDictionary_getAngles_Test {
+
+    private PDRectlinearMeasureDictionary pdRectlinearMeasureDictionary;
+    private COSDictionary mockCOSDictionary1;
+    private COSDictionary mockCOSDictionary2;
+    private COSArray mockCOSArray;
+
+    @BeforeEach
+    void setUp() {
+        pdRectlinearMeasureDictionary = mock(PDRectlinearMeasureDictionary.class);
+        mockCOSArray = mock(COSArray.class);
+        mockCOSDictionary1 = mock(COSDictionary.class);
+        mockCOSDictionary2 = mock(COSDictionary.class);
+    }
+
+    @Test
+    void testGetAngles_ReturnsCorrectAngles_WhenCOSArrayIsNotNull() {
+        // Arrange
+        when(mockCOSArray.size()).thenReturn(2);
+        when(mockCOSArray.get(0)).thenReturn(mockCOSDictionary1);
+        when(mockCOSArray.get(1)).thenReturn(mockCOSDictionary2);
+        
+        // Mock the getCOSObject method to return a mock COSArray
+        when(pdRectlinearMeasureDictionary.getCOSObject().getCOSArray(COSName.T)).thenReturn(mockCOSArray);
+        
+        // Act
+        PDNumberFormatDictionary[] result = pdRectlinearMeasureDictionary.getAngles();
+
+        // Assert
+        PDNumberFormatDictionary[] expected = {
+            new PDNumberFormatDictionary(mockCOSDictionary1),
+            new PDNumberFormatDictionary(mockCOSDictionary2)
+        };
+        assertArrayEquals(expected, result);
+    }
+
+    @Test
+    void testGetAngles_ReturnsNull_WhenCOSArrayIsNull() {
+        // Arrange
+        when(pdRectlinearMeasureDictionary.getCOSObject().getCOSArray(COSName.T)).thenReturn(null);
+        
+        // Act
+        PDNumberFormatDictionary[] result = pdRectlinearMeasureDictionary.getAngles();
+
+        // Assert
+        assertNull(result);
+    }
+}
+```
+
+### Key Changes Made:
+1. **Mocking `PDRectlinearMeasureDictionary`:** The `pdRectlinearMeasureDictionary` is now a mock object. This allows you to control its behavior without invoking real methods that may not be mockable.
+2. **Mocking `COSArray`:** The `COSArray` is mocked to return the expected values when its methods are called.
+3. **Stubbing `getCOSObject()`:** Ensure that the `getCOSObject()` method returns a mock object that can be further stubbed.
+
+### Note:
+Make sure that the `getCOSObject()` method in your `PDRectlinearMeasureDictionary` class is also mockable. If it's a final or private method, you may need to adjust your design or use a different approach to test it.

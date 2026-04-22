@@ -1,14 +1,145 @@
-The test you generated previously failed with the following error:
-[ERROR] Failed to execute goal org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check (check) on project pdfbox: Failed during checkstyle execution: There is 1 error reported by Checkstyle 9.3 with checkstyle.xml ruleset. -> [Help 1]
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: No tests matching pattern "org.apache.pdfbox.Loader_loadFDF_1_Test" were executed! (Set -Dsurefire.failIfNoSpecifiedTests=false to ignore this error.) -> [Help 1]
 [ERROR] 
 [ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
 [ERROR] Re-run Maven using the -X switch to enable full debug logging.
 [ERROR] 
 [ERROR] For more information about the errors and possible solutions, please read the following articles:
-[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoExecutionException
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
 
 
-Here is the failing test:
-import org.apache.pdfbox.pdmodel.fdf.FDFDocument; // Adjust the package as necessary
+=== FAILING TEST ===
+package org.apache.pdfbox;
 
-// Fixed test:
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import org.apache.pdfbox.pdmodel.fdf.FDFDocument;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class Loader_loadFDF_1_Test {
+
+    @Test
+    void loadFDF_validFDFWithCatalog() throws IOException {
+        InputStream input = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/pdfparser/withcatalog.fdf");
+        FDFDocument result = Loader.loadFDF(input);
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getCatalog());
+    }
+
+    @Test
+    void loadFDF_validFDFNoCatalog() throws IOException {
+        InputStream input = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/pdfparser/nocatalog.fdf");
+        FDFDocument result = Loader.loadFDF(input);
+        Assertions.assertNotNull(result);
+        Assertions.assertNull(result.getCatalog());
+    }
+
+    @Test
+    void loadFDF_nullInputStreamThrowsNPE() throws Exception {
+        Assertions.assertThrows(NullPointerException.class, () -> Loader.loadFDF((InputStream) null));
+    }
+
+    @Test
+    void loadFDF_emptyInputStreamThrowsIOException() throws Exception {
+        InputStream input = new ByteArrayInputStream(new byte[0]);
+        Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(input));
+    }
+
+    @Test
+    void loadFDF_nonFDFContentThrowsIOException() throws Exception {
+        InputStream input = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(input));
+    }
+
+    @Test
+    void loadFDF_closedInputStreamThrowsIOException() throws Exception {
+        ByteArrayInputStream closedInputStream = new ByteArrayInputStream("some data".getBytes());
+        closedInputStream.close();
+        Assertions.assertThrows(IOException.class, () -> Loader.loadFDF(closedInputStream));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public static FDFDocument loadFDF(InputStream input) throws IOException
+
+// Implementation:
+{
+        try (RandomAccessRead readBuffer = new RandomAccessReadBuffer(input))
+        {
+            FDFParser parser = new FDFParser(readBuffer);
+            return parser.parse();
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: Loader_loadFDF_Test
+2. Package MUST be exactly: org.apache.pdfbox
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+11. The file must contain exactly one TOP-LEVEL type: `Loader_loadFDF_Test`. Helper types may be `static` nested classes INSIDE `Loader_loadFDF_Test` but must not share a name with any production class. Do NOT add extra top-level classes.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.BufferedInputStream
+//   import java.io.File
+//   import java.io.FileInputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.io.RandomAccessReadBufferedFile
+//   import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction
+//   import org.apache.pdfbox.io.RandomAccessReadBuffer
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.pdfparser.FDFParser
+//   import org.apache.pdfbox.pdfparser.PDFParser
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
+//   import org.apache.pdfbox.pdmodel.fdf.FDFDocument
+//   import org.apache.pdfbox.util.XMLUtil
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: FDFDocument
+    [Public Method] public void close() throws IOException
+    [Public Method] public FDFCatalog getCatalog()
+    [Public Method] public void save(File fileName) throws IOException
+    [Public Method] public void save(OutputStream output) throws IOException
+    [Public Method] public void saveXFDF(File fileName) throws IOException
+    [Public Method] public void saveXFDF(Writer output) throws IOException
+    [Public Method] public void writeXML(Writer output) throws IOException
+  Class: FDFParser
+    [Public Method] public FDFDocument parse() throws IOException
+
+=== HOW TO CONSTRUCT EACH INPUT ===
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Parameter 1: InputStream input
+  Strategy: resource
+  Construction: InputStream input = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+
+
+
+Generate the corrected test class now:

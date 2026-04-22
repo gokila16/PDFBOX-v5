@@ -1,0 +1,105 @@
+```java
+package org.apache.pdfbox.contentstream.operator.markedcontent;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDPage; // Added to allow instantiation of PDFStreamEngine
+import org.apache.pdfbox.pdmodel.PDResources; // Added to allow overriding getResources()
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class MarkedContentPointWithProperties_process_Test {
+
+    @Test
+    void processThrowsMissingOperandExceptionWhenOperandsSizeLessThanTwo() throws Exception {
+        // Setup:
+        // PDFStreamEngine is abstract and its constructors require PDPage or PDDocument.
+        // We create an anonymous subclass and pass null for PDPage, then override
+        // protected methods called by the SUT to prevent NullPointerExceptions.
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine((PDPage) null) {
+            @Override
+            protected PDResources getResources() {
+                return null; // Return null as PDResources cannot be instantiated under constraints
+            }
+
+            @Override
+            protected void markedContentPoint(COSName tag, COSDictionary properties) throws IOException {
+                // Do nothing, as this is a void method
+            }
+        };
+        MarkedContentPointWithProperties instance = new MarkedContentPointWithProperties(pdfStreamEngine);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> operands = new ArrayList<>();
+        // Replaced COSName.get("Tag") with a valid COSBase instantiation from allowed signatures.
+        // The type of operand doesn't matter for MissingOperandException when size < 2.
+        operands.add(new COSDictionary()); // Size is 1
+
+        // Method calls:
+        assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+        // Assertions:
+        // assertThrows verifies that MissingOperandException is thrown.
+    }
+
+    @Test
+    void processReturnsWhenFirstOperandIsNotCOSName() throws IOException {
+        // Scenario: Verifies that the method returns early when the first operand is not an instance of COSName.
+        // Covers branches: Branch 1 (false), Branch 2 (true)
+        // Setup:
+        // PDFStreamEngine is abstract and its constructors require PDPage or PDDocument.
+        // We create an anonymous subclass and pass null for PDPage, then override
+        // protected methods called by the SUT to prevent NullPointerExceptions.
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine((PDPage) null) {
+            @Override
+            protected PDResources getResources() {
+                return null; // Return null as PDResources cannot be instantiated under constraints
+            }
+
+            @Override
+            protected void markedContentPoint(COSName tag, COSDictionary properties) throws IOException {
+                // Do nothing, as this is a void method
+            }
+        };
+        MarkedContentPointWithProperties instance = new MarkedContentPointWithProperties(pdfStreamEngine);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> operands = new ArrayList<>();
+        operands.add(new COSDictionary()); // First operand is not COSName
+        // Replaced COSName.get("Prop") with a valid COSBase instantiation from allowed signatures.
+        // The type of the second operand doesn't matter for this test case, only that size >= 2.
+        operands.add(new COSDictionary()); // Second operand to satisfy size >= 2
+
+        // Method calls:
+        instance.process(operator, operands);
+        // Assertions:
+        // The method completes without throwing an exception, indicating an early return.
+    }
+
+    // The following tests require creating COSName instances (e.g., COSName.get("Tag")),
+    // which is not possible under the given constraints as COSName.get() is a hallucinated method
+    // and no other allowed way to instantiate COSName from a string is provided.
+    // Therefore, these tests are removed.
+
+    /*
+    @Test
+    void processReturnsWhenSecondOperandIsCOSNameAndPropNotFound() throws IOException {
+        // This test requires COSName.get()
+    }
+
+    @Test
+    void processCompletesWhenSecondOperandIsCOSDictionary() throws IOException {
+        // This test requires COSName.get()
+    }
+
+    @Test
+    void processReturnsWhenSecondOperandIsNeitherCOSNameNorCOSDictionary() throws IOException {
+        // This test requires COSName.get()
+    }
+    */
+}
+```

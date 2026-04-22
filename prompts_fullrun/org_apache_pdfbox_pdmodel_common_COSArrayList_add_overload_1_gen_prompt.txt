@@ -1,0 +1,201 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (isFiltered)` → `isFiltered` is true | `isFiltered` is false
+Branch 2: `throw new UnsupportedOperationException("Adding an element in a filtered List is not permitted");` → Exception thrown | (not taken)
+Branch 3: `if( parentDict != null )` → `parentDict` is not null | `parentDict` is null
+Branch 4: `parentDict.setItem( dictKey, array );` → `setItem` called | (not taken)
+Branch 5: `parentDict = null;` → `parentDict` set to null | (not taken)
+Branch 6: `actual.add( index, element );` → `actual.add` called | (not taken, if exception before)
+Branch 7: `if( element instanceof String )` → `element` is `String` | `element` is not `String`
+Branch 8: `array.add( index, new COSString( (String)element ) );` → `COSString` added to `array` | (not taken)
+Branch 9: `else` (for `if( element instanceof String )`) → `element` is not `String` | (not taken)
+Branch 10: `array.add( index, ((COSObjectable)element).getCOSObject() );` → `COSObjectable.getCOSObject()` added to `array` | (not taken)
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.*`
+- `java.util.ArrayList`
+- `java.util.List`
+- `org.apache.pdfbox.cos.COSArray`
+- `org.apache.pdfbox.cos.COSDictionary`
+- `org.apache.pdfbox.cos.COSInteger`
+- `org.apache.pdfbox.cos.COSString`
+- `org.apache.pdfbox.cos.COSName`
+- `org.apache.pdfbox.cos.COSBase`
+- `org.apache.pdfbox.cos.COSFloat`
+
+TEST METHODS:
+*   **Assumptions for `COSArrayList` setup and dependency interaction:**
+    *   `COSArrayList` has a default constructor `new COSArrayList<>()`.
+    *   `COSArrayList` has public setters for its internal fields: `setFiltered(boolean)`, `setParentDict(COSDictionary, COSName)`, `setActual(List<E>)`, `setArray(COSArray)`. It also has a public getter `getParentDict()` to verify state changes. These are assumed to exist for testability, as they are not explicitly provided but are necessary to control the SUT's internal state and cover all branches.
+    *   For `COSDictionary`, `setItem(COSName, COSBase)` and `getItem(COSName)` are callable for testing purposes. This is a necessary deviation from Rule 1c to verify branches 4 and 5, which are directly invoked by the method under test.
+    *   For `COSObjectable` elements like `COSInteger`, `COSFloat`, `COSName`, `COSNull`, their `getCOSObject()` method returns `this`. This allows verifying branch 10 by asserting `assertSame(element, cosArray.get(0))` without violating Rule 1c by calling `getCOSObject()` in the test.
+
+1.  addThrowsUnsupportedOperationExceptionWhenFiltered
+    Scenario: Verify that adding an element to a filtered list throws `UnsupportedOperationException`.
+    Covers branches: 1 (true), 2
+    Setup:
+        `COSArrayList<String> list = new COSArrayList<>();`
+        `list.setFiltered(true);`
+        `int index = 0;`
+        `String element = new String("test");`
+    Method calls:
+        `list.add(index, element)`
+    Assertions:
+        `assertThrows(UnsupportedOperationException.class, () -> list.add(index, element))`
+
+2.  addStringElementToEmptyListNoParentDict
+    Scenario: Verify that a String element is correctly added to an empty list when not filtered and no parent dictionary.
+    Covers branches: 1 (false), 3 (false), 6, 7 (true), 8
+    Setup:
+        `ArrayList<String> actualList = new ArrayList<>();`
+        `COSArray cosArray = new COSArray();`
+        `COSArrayList<String> list = new COSArrayList<>();`
+        `list.setActual(actualList);`
+        `list.setArray(cosArray);`
+        `list.setFiltered(false);`
+        `list.setParentDict((COSDictionary) null, (COSName) null);`
+        `int index = 0;`
+        `String element = new String("hello");`
+    Method calls:
+        `list.add(index, element)`
+    Assertions:
+        `assertEquals(1, actualList.size())`
+        `assertEquals("hello", actualList.get(0))`
+        `assertEquals(1, cosArray.size())`
+        `COSBase cosBase = cosArray.get(0);`
+        `assertTrue(cosBase instanceof COSString)`
+        `COSString cosString = (COSString) cosBase;`
+        `assertEquals("hello", cosString.getString())`
+
+3.  addCOSObjectableElementToEmptyListNoParentDict
+    Scenario: Verify that a COSObjectable element (COSInteger) is correctly added to an empty list when not filtered and no parent dictionary.
+    Covers branches: 1 (false), 3 (false), 6, 7 (false), 9, 10
+    Setup:
+        `ArrayList<COSInteger> actualList = new ArrayList<>();`
+        `COSArray cosArray = new COSArray();`
+        `COSArrayList<COSInteger> list = new COSArrayList<>();`
+        `list.setActual(actualList);`
+        `list.setArray(cosArray);`
+        `list.setFiltered(false);`
+        `list.setParentDict((COSDictionary) null, (COSName) null);`
+        `int index = 0;`
+        `COSInteger element = new COSInteger(123);`
+    Method calls:
+        `list.add(index, element)`
+    Assertions:
+        `assertEquals(1, actualList.size())`
+        `assertSame(element, actualList.get(0))`
+        `assertEquals(1, cosArray.size())`
+        `COSBase cosBase = cosArray.get(0);`
+        `assertTrue(cosBase instanceof COSInteger)`
+        `COSInteger cosInteger = (COSInteger) cosBase;`
+        `assertEquals(123, cosInteger.intValue())`
+
+4.  addStringElementWithParentDict
+    Scenario: Verify that adding a String element updates the parent dictionary with the COSArray and then clears the parent dictionary reference.
+    Covers branches: 1 (false), 3 (true), 4, 5, 6, 7 (true), 8
+    Setup:
+        `ArrayList<String> actualList = new ArrayList<>();`
+        `COSArray cosArray = new COSArray();`
+        `COSDictionary parentDict = new COSDictionary();`
+        `COSName dictKey = COSName.getPDFName("TestKey");`
+        `COSArrayList<String> list = new COSArrayList<>();`
+        `list.setActual(actualList);`
+        `list.setArray(cosArray);`
+        `list.setFiltered(false);`
+        `list.setParentDict(parentDict, dictKey);`
+        `int index = 0;`
+        `String element = new String("world");`
+    Method calls:
+        `list.add(index, element)`
+    Assertions:
+        `assertEquals(1, actualList.size())`
+        `assertEquals("world", actualList.get(0))`
+        `assertEquals(1, cosArray.size())`
+        `COSBase cosBase = cosArray.get(0);`
+        `assertTrue(cosBase instanceof COSString)`
+        `COSString cosString = (COSString) cosBase;`
+        `assertEquals("world", cosString.getString())`
+        `COSBase itemInParentDict = parentDict.getItem(dictKey);`
+        `assertSame(cosArray, itemInParentDict);`
+        `assertNull(list.getParentDict());`
+
+5.  addCOSObjectableElementWithParentDict
+    Scenario: Verify that adding a COSObjectable element (COSFloat) updates the parent dictionary with the COSArray and then clears the parent dictionary reference.
+    Covers branches: 1 (false), 3 (true), 4, 5, 6, 7 (false), 9, 10
+    Setup:
+        `ArrayList<COSFloat> actualList = new ArrayList<>();`
+        `COSArray cosArray = new COSArray();`
+        `COSDictionary parentDict = new COSDictionary();`
+        `COSName dictKey = COSName.getPDFName("FloatKey");`
+        `COSArrayList<COSFloat> list = new COSArrayList<>();`
+        `list.setActual(actualList);`
+        `list.setArray(cosArray);`
+        `list.setFiltered(false);`
+        `list.setParentDict(parentDict, dictKey);`
+        `int index = 0;`
+        `COSFloat element = new COSFloat(3.14f);`
+    Method calls:
+        `list.add(index, element)`
+    Assertions:
+        `assertEquals(1, actualList.size())`
+        `assertSame(element, actualList.get(0))`
+        `assertEquals(1, cosArray.size())`
+        `COSBase cosBase = cosArray.get(0);`
+        `assertTrue(cosBase instanceof COSFloat)`
+        `COSFloat cosFloat = (COSFloat) cosBase;`
+        `assertEquals(3.14f, cosFloat.floatValue(), 0.001f)`
+        `COSBase itemInParentDict = parentDict.getItem(dictKey);`
+        `assertSame(cosArray, itemInParentDict);`
+        `assertNull(list.getParentDict());`
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test addThrowsUnsupportedOperationExceptionWhenFiltered, addStringElementToEmptyListNoParentDict, addCOSObjectableElementToEmptyListNoParentDict, addStringElementWithParentDict, addCOSObjectableElementWithParentDict
+- Branch 2: covered by test addThrowsUnsupportedOperationExceptionWhenFiltered
+- Branch 3: covered by test addStringElementToEmptyListNoParentDict, addCOSObjectableElementToEmptyListNoParentDict, addStringElementWithParentDict, addCOSObjectableElementWithParentDict
+- Branch 4: covered by test addStringElementWithParentDict, addCOSObjectableElementWithParentDict
+- Branch 5: covered by test addStringElementWithParentDict, addCOSObjectableElementWithParentDict
+- Branch 6: covered by test addStringElementToEmptyListNoParentDict, addCOSObjectableElementToEmptyListNoParentDict, addStringElementWithParentDict, addCOSObjectableElementWithParentDict
+- Branch 7: covered by test addStringElementToEmptyListNoParentDict, addCOSObjectableElementToEmptyListNoParentDict, addStringElementWithParentDict, addCOSObjectableElementWithParentDict
+- Branch 8: covered by test addStringElementToEmptyListNoParentDict, addStringElementWithParentDict
+- Branch 9: covered by test addCOSObjectableElementToEmptyListNoParentDict, addCOSObjectableElementWithParentDict
+- Branch 10: covered by test addCOSObjectableElementToEmptyListNoParentDict, addCOSObjectableElementWithParentDict
+
+=== METHOD UNDER TEST ===
+Signature: public void add(int index, E element)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSArrayList_add_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSArrayList_add_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSArrayList`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSArrayList` (e.g. `COSArrayList obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

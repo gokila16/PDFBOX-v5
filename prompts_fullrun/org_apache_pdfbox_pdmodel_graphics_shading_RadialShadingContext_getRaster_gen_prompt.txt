@@ -1,0 +1,174 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `getColorModel()` returns `null` → `NullPointerException` | `getColorModel()` returns non-null `ColorModel`
+Branch 2: `h > 0` (outer loop executes) | `h <= 0` (outer loop does not execute)
+Branch 3: `w > 0` (inner loop executes) | `w <= 0` (inner loop does not execute)
+Branch 4: `Float.isNaN(inputValues[0]) && Float.isNaN(inputValues[1])` → true | false
+Branch 5: `getBackground() == null` (inside Branch 4 true) → `continue` | `useBackground = true`
+Branch 6: `inputValues[0] >= 0 && inputValues[0] <= 1` (inside Branch 4 false) → true | false
+Branch 7: `inputValues[1] >= 0 && inputValues[1] <= 1` (inside Branch 6 true) → `inputValue = Math.max(...)` | `inputValue = inputValues[0]`
+Branch 8: `inputValues[1] >= 0 && inputValues[1] <= 1` (inside Branch 6 false) → `inputValue = inputValues[1]` | false
+Branch 9: `extend[0] && extend[1]` (inside Branch 8 false) → `inputValue = Math.max(...)` | false
+Branch 10: `extend[0]` (inside Branch 9 false) → `inputValue = inputValues[0]` | false
+Branch 11: `extend[1]` (inside Branch 10 false) → `inputValue = inputValues[1]` | false
+Branch 12: `getBackground() != null` (inside Branch 11 false) → `useBackground = true` | `continue`
+Branch 13: `inputValue > 1` → true | false
+Branch 14: `extend[1] && coords[5] > 0` (inside Branch 13 true) → `inputValue = 1` | false
+Branch 15: `getBackground() == null` (inside Branch 14 false) → `continue` | `useBackground = true`
+Branch 16: `inputValue < 0` (inside Branch 13 false) → true | false
+Branch 17: `extend[0] && coords[2] > 0` (inside Branch 16 true) → `inputValue = 0` | false
+Branch 18: `getBackground() == null` (inside Branch 17 false) → `continue` | `useBackground = true`
+Branch 19: `useBackground` → `value = getRgbBackground()` | `value = colorTable[key]`
+
+PLANNED IMPORTS:
+- `import java.awt.Rectangle;`
+- `import java.awt.geom.AffineTransform;`
+- `import java.awt.image.Raster;`
+- `import org.junit.jupiter.api.Assertions;`
+- `import org.junit.jupiter.api.Test;`
+
+TEST METHODS:
+1. getRasterThrowsNPEWhenColorModelIsNull
+   Scenario: Verifies that calling getRaster with a null ColorModel (as per constructor) results in a NullPointerException.
+   Covers branches: Branch 1 (true)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+   Method calls: `instance.getRaster(0, 0, 1, 1)`
+   Assertions: `Assertions.assertThrows(NullPointerException.class, () -> instance.getRaster(0, 0, 1, 1));`
+
+2. getRasterReturnsEmptyRasterForZeroWidthAndHeight
+   Scenario: Verifies that an empty raster is returned when width and height are zero, and loops do not execute.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster` (e.g., a 0x0 raster).
+   Method calls: `Raster result = instance.getRaster(0, 0, 0, 0);`
+   Assertions: `Assertions.assertNotNull(result);`
+               `Assertions.assertEquals(0, result.getWidth());`
+               `Assertions.assertEquals(0, result.getHeight());`
+
+3. getRasterWithNaNInputValuesAndNullBackgroundContinues
+   Scenario: Verifies that pixels are skipped (default raster data remains) when `calculateInputValues` returns `NaN`s and `getBackground()` is `null`.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (true)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster` (e.g., a 1x1 raster initialized to all zeros).
+            Assume `instance.calculateInputValues(any, any)` returns `{Float.NaN, Float.NaN}` for all pixels.
+            Assume `instance.getBackground()` returns `null`.
+   Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+   Assertions: `Assertions.assertNotNull(result);`
+               `Assertions.assertEquals(1, result.getWidth());`
+               `Assertions.assertEquals(1, result.getHeight());`
+               `int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);`
+               `Assertions.assertArrayEquals(new int[]{0, 0, 0, 0}, pixelData);`
+
+4. getRasterWithNaNInputValuesAndNonNullBackgroundUsesBackground
+   Scenario: Verifies that background color is used when `calculateInputValues` returns `NaN`s and `getBackground()` is not `null`.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (false), Branch 19 (true)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+            Assume `instance.calculateInputValues(any, any)` returns `{Float.NaN, Float.NaN}` for all pixels.
+            Assume `instance.getBackground()` returns a non-null `Color`.
+            Assume `instance.getRgbBackground()` returns `0xFF0000` (red).
+   Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+   Assertions: `Assertions.assertNotNull(result);`
+               `int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);`
+               `Assertions.assertArrayEquals(new int[]{0, 0, 255, 255}, pixelData);`
+
+5. getRasterWithBothInputValuesInRangeChoosesMax
+   Scenario: Verifies that `inputValue` is `Math.max(inputValues[0], inputValues[1])` when both are in `[0, 1]`.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 6 (true), Branch 7 (true), Branch 13 (false), Branch 16 (false), Branch 19 (false)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+            Assume `instance.calculateInputValues(any, any)` returns `{0.3f, 0.7f}` for all pixels.
+            Assume `instance.factor = 100;` and `instance.colorTable = new int[101]; instance.colorTable[70] = 0x00FF00;` (green for 0.7).
+            Assume `instance.getBackground()` returns `null`.
+   Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+   Assertions: `Assertions.assertNotNull(result);`
+               `int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);`
+               `Assertions.assertArrayEquals(new int[]{0, 255, 0, 255}, pixelData);`
+
+6. getRasterWithFirstInputValueInRangeChoosesFirst
+   Scenario: Verifies that `inputValue` is `inputValues[0]` when only the first is in `[0, 1]` and the second is out.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 6 (true), Branch 7 (false), Branch 13 (false), Branch 16 (false), Branch 19 (false)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+            Assume `instance.calculateInputValues(any, any)` returns `{0.5f, 1.5f}` for all pixels.
+            Assume `instance.factor = 100;` and `instance.colorTable = new int[101]; instance.colorTable[50] = 0x0000FF;` (blue for 0.5).
+            Assume `instance.getBackground()` returns `null`.
+   Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+   Assertions: `Assertions.assertNotNull(result);`
+               `int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);`
+               `Assertions.assertArrayEquals(new int[]{255, 0, 0, 255}, pixelData);`
+
+7. getRasterWithSecondInputValueInRangeChoosesSecond
+   Scenario: Verifies that `inputValue` is `inputValues[1]` when only the second is in `[0, 1]` and the first is out.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 6 (false), Branch 8 (true), Branch 13 (false), Branch 16 (false), Branch 19 (false)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+            Assume `instance.calculateInputValues(any, any)` returns `{1.5f, 0.5f}` for all pixels.
+            Assume `instance.factor = 100;` and `instance.colorTable = new int[101]; instance.colorTable[50] = 0xFFFF00;` (yellow for 0.5).
+            Assume `instance.getBackground()` returns `null`.
+   Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+   Assertions: `Assertions.assertNotNull(result);`
+               `int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);`
+               `Assertions.assertArrayEquals(new int[]{0, 255, 255, 255}, pixelData);`
+
+8. getRasterWithBothInputValuesOutOfRangeAndBothExtendTrueChoosesMax
+   Scenario: Verifies `inputValue` is `Math.max(inputValues[0], inputValues[1])` when both are out of `[0, 1]` and `extend[0]` and `extend[1]` are true, leading to `inputValue = 1` if `coords[5] > 0`.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 6 (false), Branch 8 (false), Branch 9 (true), Branch 13 (true), Branch 14 (true), Branch 19 (false)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+            Assume `instance.calculateInputValues(any, any)` returns `{1.5f, 2.0f}` for all pixels.
+            Assume `instance.extend = {true, true};`
+            Assume `instance.coords = {0, 0, 1, 0, 0, 1};` (ensures `coords[5] > 0`).
+            Assume `instance.factor = 100;` and `instance.colorTable = new int[101]; instance.colorTable[100] = 0xFF00FF;` (magenta for 1.0).
+            Assume `instance.getBackground()` returns `null`.
+   Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+   Assertions: `Assertions.assertNotNull(result);`
+               `int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);`
+               `Assertions.assertArrayEquals(new int[]{255, 0, 255, 255}, pixelData);`
+
+9. getRasterWithBothInputValuesOutOfRangeAndExtend0TrueChoosesInput0
+   Scenario: Verifies `inputValue` is `inputValues[0]` when both are out of `[0, 1]`, `extend[0]` is true, `extend[1]` is false, leading to `inputValue = 0` if `coords[2] > 0`.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 6 (false), Branch 8 (false), Branch 9 (false), Branch 10 (true), Branch 13 (false), Branch 16 (true), Branch 17 (true), Branch 19 (false)
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+            Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+            Assume `instance.calculateInputValues(any, any)` returns `{-0.5f, 1.5f}` for all pixels.
+            Assume `instance.extend =
+
+=== METHOD UNDER TEST ===
+Signature: public Raster getRaster(int x, int y, int w, int h)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: RadialShadingContext_getRaster_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.shading
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `RadialShadingContext_getRaster_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `RadialShadingContext`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `RadialShadingContext` (e.g. `RadialShadingContext obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

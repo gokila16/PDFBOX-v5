@@ -1,0 +1,137 @@
+package org.apache.pdfbox.pdmodel.graphics.state;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.pdmodel.graphics.PDLineDashPattern;
+import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
+
+public class PDExtendedGraphicsState_getLineDashPattern_Test {
+
+    @Test
+    void getLineDashPattern_dictDoesNotContainDEntry_returnsNull() {
+        // Setup
+        COSDictionary dict = new COSDictionary();
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNull(result);
+    }
+
+    @Test
+    void getLineDashPattern_dEntryIsNotCOSArray_returnsNull() {
+        // Setup
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.D, COSNumber.get("10"));
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNull(result);
+    }
+
+    @Test
+    void getLineDashPattern_dEntryCOSArraySizeZero_returnsNull() {
+        // Setup
+        COSArray dpArray = new COSArray();
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.D, dpArray);
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNull(result);
+    }
+
+    @Test
+    void getLineDashPattern_dEntryCOSArraySizeOne_returnsNull() {
+        // Setup
+        COSArray dpArray = new COSArray();
+        dpArray.add(new COSArray()); // Add a dummy COSArray as the first element
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.D, dpArray);
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNull(result);
+    }
+
+    @Test
+    void getLineDashPattern_dEntryCOSArraySizeThree_returnsNull() {
+        // Setup
+        COSArray dpArray = new COSArray();
+        dpArray.add(new COSArray()); // dashArray
+        dpArray.add(COSNumber.get("0")); // phase
+        dpArray.add(COSNumber.get("1")); // extra element
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.D, dpArray);
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNull(result);
+    }
+
+    @Test
+    void getLineDashPattern_dashArrayIsNotCOSArray_returnsNull() {
+        // Setup
+        COSArray dpArray = new COSArray();
+        dpArray.add(COSNumber.get("10")); // Not a COSArray
+        dpArray.add(COSNumber.get("0")); // Valid phase
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.D, dpArray);
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNull(result);
+    }
+
+    @Test
+    void getLineDashPattern_phaseIsNotCOSNumber_returnsNull() {
+        // Setup
+        COSArray dashArray = new COSArray();
+        dashArray.add(COSNumber.get("1"));
+        dashArray.add(COSNumber.get("2"));
+        COSArray dpArray = new COSArray();
+        dpArray.add(dashArray); // Valid dashArray
+        dpArray.add(COSName.get("Phase")); // Not a COSNumber
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.D, dpArray);
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNull(result);
+    }
+
+    @Test
+    void getLineDashPattern_validDashPattern_returnsPDLineDashPattern() {
+        // Setup
+        COSArray expectedDashArray = new COSArray();
+        expectedDashArray.add(COSNumber.get("1"));
+        expectedDashArray.add(COSNumber.get("2"));
+        int expectedPhase = 0;
+        COSArray dpArray = new COSArray();
+        dpArray.add(expectedDashArray);
+        dpArray.add(COSNumber.get(String.valueOf(expectedPhase)));
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.D, dpArray);
+        PDExtendedGraphicsState instance = new PDExtendedGraphicsState(dict);
+        // Method calls
+        PDLineDashPattern result = instance.getLineDashPattern();
+        // Assertions
+        assertNotNull(result);
+        assertEquals(expectedPhase, result.getPhase());
+        COSArray actualDashArray = result.getDashArray();
+        assertNotNull(actualDashArray);
+        assertEquals(expectedDashArray.getObject(0), actualDashArray.getObject(0));
+        assertEquals(expectedDashArray.getObject(1), actualDashArray.getObject(1));
+    }
+}

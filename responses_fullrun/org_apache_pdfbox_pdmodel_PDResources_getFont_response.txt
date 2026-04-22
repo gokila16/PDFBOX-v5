@@ -1,0 +1,168 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import java.lang.ref.SoftReference;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDFontFactory;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+public class PDResources_getFont_Test
+{
+    // TestPDResources (inner class)
+    // Scenario: Helper class to extend PDResources and override protected methods for testing.
+    // Covers branches: none (helper class)
+    // Setup: none
+    // Method calls: none
+    // Assertions: none
+    class TestPDResources extends PDResources
+    {
+        private COSObject indirectToReturn;
+        private COSBase baseToReturn;
+        private boolean throwIOExceptionOnGetIndirect = false;
+        private boolean throwIOExceptionOnGet = false;
+
+        public TestPDResources()
+        {
+            super(new COSDictionary()); // PDResources constructor requires a dictionary
+        }
+
+        public void setIndirectToReturn(COSObject indirectToReturn)
+        {
+            this.indirectToReturn = indirectToReturn;
+        }
+
+        public void setBaseToReturn(COSBase baseToReturn)
+        {
+            this.baseToReturn = baseToReturn;
+        }
+
+        public void setThrowIOExceptionOnGetIndirect(boolean throwIOExceptionOnGetIndirect)
+        {
+            this.throwIOExceptionOnGetIndirect = throwIOExceptionOnGetIndirect;
+        }
+
+        public void setThrowIOExceptionOnGet(boolean throwIOExceptionOnGet)
+        {
+            this.throwIOExceptionOnGet = throwIOExceptionOnGet;
+        }
+
+        @Override
+        protected COSObject getIndirect(COSName name) throws IOException
+        {
+            if (throwIOExceptionOnGetIndirect)
+            {
+                throw new IOException("Simulated IOException from getIndirect");
+            }
+            return indirectToReturn;
+        }
+
+        @Override
+        protected COSBase get(COSName name) throws IOException
+        {
+            if (throwIOExceptionOnGet)
+            {
+                throw new IOException("Simulated IOException from get");
+            }
+            return baseToReturn;
+        }
+    }
+
+    // getFont_indirectNull_directCacheMiss_createsAndCachesFont
+    // Scenario: Verifies that when the indirect cache is not used (cache is null) and the direct cache misses, a font is created from a COSDictionary and stored in the direct cache.
+    // Covers branches: Branch 1 (false), Branch 3 (true), Branch 4 (false), Branch 6 (true), Branch 8 (true)
+    @Test
+    void getFont_indirectNull_directCacheMiss_createsAndCachesFont() throws IOException
+    {
+        // Setup:
+        COSName name = COSName.getPDFName("test");
+        TestPDResources instance = new TestPDResources();
+        COSDictionary fontDictionary = new COSDictionary();
+        instance.setIndirectToReturn(null);
+        instance.setBaseToReturn(fontDictionary);
+
+        // Method calls:
+        PDFont returnedFont = instance.getFont(name);
+
+        // Assertions:
+        Assertions.assertNotNull(returnedFont);
+    }
+
+    // getFont_indirectNull_directCacheMiss_baseNotDictionary_returnsNull
+    // Scenario: Verifies that when the indirect cache is not used (cache is null) and the direct cache misses, if the base object is not a COSDictionary, no font is created and null is returned.
+    // Covers branches: Branch 1 (false), Branch 3 (true), Branch 4 (false), Branch 6 (false), Branch 8 (true)
+    @Test
+    void getFont_indirectNull_directCacheMiss_baseNotDictionary_returnsNull() throws IOException
+    {
+        // Setup:
+        COSName name = COSName.getPDFName("test");
+        TestPDResources instance = new TestPDResources();
+        COSName nonFontBase = COSName.getPDFName("NonFont");
+        instance.setIndirectToReturn(null);
+        instance.setBaseToReturn(nonFontBase);
+
+        // Method calls:
+        PDFont returnedFont = instance.getFont(name);
+
+        // Assertions:
+        Assertions.assertNull(returnedFont);
+    }
+
+    // getFont_indirectNotNull_createsFontNoCache
+    // Scenario: Verifies that when the indirect object is present but the cache is null, a font is created from a COSDictionary but not stored in any cache.
+    // Covers branches: Branch 1 (false), Branch 3 (false), Branch 6 (true), Branch 8 (false)
+    @Test
+    void getFont_indirectNotNull_createsFontNoCache() throws IOException
+    {
+        // Setup:
+        COSName name = COSName.getPDFName("test");
+        TestPDResources instance = new TestPDResources();
+        COSObject indirectObject = new COSObject(new COSDictionary());
+        COSDictionary fontDictionary = new COSDictionary(); // This dictionary is inside indirectObject
+        instance.setIndirectToReturn(indirectObject);
+        instance.setBaseToReturn(fontDictionary); // This is not directly used when indirect is not null, but set as per plan.
+
+        // Method calls:
+        PDFont returnedFont = instance.getFont(name);
+
+        // Assertions:
+        Assertions.assertNotNull(returnedFont);
+    }
+
+    // getFont_getIndirectThrowsIOException_throwsIOException
+    // Scenario: Verifies that an IOException thrown by the internal `getIndirect` method is propagated.
+    // Covers branches: (exception path from line 1)
+    @Test
+    void getFont_getIndirectThrowsIOException_throwsIOException()
+    {
+        // Setup:
+        COSName name = COSName.getPDFName("test");
+        TestPDResources instance = new TestPDResources();
+        instance.setThrowIOExceptionOnGetIndirect(true);
+
+        // Method calls & Assertions:
+        Assertions.assertThrows(IOException.class, () -> instance.getFont(name));
+    }
+
+    // getFont_getThrowsIOException_throwsIOException
+    // Scenario: Verifies that an IOException thrown by the internal `get` method is propagated.
+    // Covers branches: (exception path from line 23)
+    @Test
+    void getFont_getThrowsIOException_throwsIOException()
+    {
+        // Setup:
+        COSName name = COSName.getPDFName("test");
+        TestPDResources instance = new TestPDResources();
+        instance.setIndirectToReturn(null); // Ensure we reach the 'get' call
+        instance.setThrowIOExceptionOnGet(true);
+
+        // Method calls & Assertions:
+        Assertions.assertThrows(IOException.class, () -> instance.getFont(name));
+    }
+}

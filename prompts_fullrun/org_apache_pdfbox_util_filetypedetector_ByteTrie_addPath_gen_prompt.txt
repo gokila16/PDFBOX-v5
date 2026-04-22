@@ -1,0 +1,175 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `for (byte[] part : parts)` → `parts` is empty (loop not entered) | `parts` is not empty (loop entered)
+Branch 2: `for (byte b : part)` → `part` is empty (inner loop not entered) | `part` is not empty (inner loop entered)
+Branch 3: `if (child == null)` → `child == null` (new node created) | `child != null` (existing node used)
+Branch 4: `maxDepth = Math.max(maxDepth, depth)` → `depth > maxDepth` | `depth <= maxDepth`
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import static org.junit.jupiter.api.Assertions.*
+- import java.util.Objects
+
+TEST METHODS:
+Note: The `ByteTrie` class, as provided, does not expose public methods to retrieve stored values or its `maxDepth` field. To fulfill the requirement for "meaningful assertions", this test plan assumes the existence of `public T getValue(byte[]... parts)` and `public int getMaxDepth()` methods on the `ByteTrie` class. Without these, meaningful assertions for a `void` method modifying internal state are not possible under the given constraints.
+
+1. addPathWithEmptyPartsArray
+   Scenario: Verifies that adding a path with an empty `parts` array correctly sets the value on the root node and updates `maxDepth` if applicable.
+   Covers branches: Branch 1 (parts is empty), Branch 4 (depth <= maxDepth, as depth is 0)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+   Method calls:
+     instance.addPath((Integer) 100);
+   Assertions:
+     assertEquals(Integer.valueOf(100), instance.getValue()); // Assumes getValue() for root
+     assertEquals(0, instance.getMaxDepth()); // Assumes getMaxDepth()
+
+2. addPathWithSingleBytePart
+   Scenario: Verifies that adding a path with a single `byte[]` containing a single byte correctly creates the node and sets the value.
+   Covers branches: Branch 1 (parts is not empty), Branch 2 (part is not empty), Branch 3 (child == null), Branch 4 (depth > maxDepth)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+     byte[] part1 = new byte[]{1};
+   Method calls:
+     instance.addPath((Integer) 1, part1);
+   Assertions:
+     assertEquals(Integer.valueOf(1), instance.getValue(new byte[]{1}));
+     assertEquals(1, instance.getMaxDepth());
+
+3. addPathWithEmptyBytePart
+   Scenario: Verifies that adding a path containing an empty `byte[]` element correctly processes the path, skipping the inner loop for the empty part.
+   Covers branches: Branch 1 (parts is not empty), Branch 2 (part is empty), Branch 2 (part is not empty), Branch 3 (child == null), Branch 4 (depth > maxDepth)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+     byte[] emptyPart = new byte[0];
+     byte[] part2 = new byte[]{2};
+   Method calls:
+     instance.addPath((Integer) 2, emptyPart, part2);
+   Assertions:
+     assertEquals(Integer.valueOf(2), instance.getValue(new byte[]{2}));
+     assertEquals(1, instance.getMaxDepth());
+
+4. addPathWithMultipleBytePartsCreatingNewNodes
+   Scenario: Verifies that adding a path with multiple `byte[]` elements creates all necessary new nodes.
+   Covers branches: Branch 1 (parts is not empty), Branch 2 (part is not empty), Branch 3 (child == null), Branch 4 (depth > maxDepth)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+     byte[] part1 = new byte[]{1};
+     byte[] part2 = new byte[]{2};
+   Method calls:
+     instance.addPath((Integer) 12, part1, part2);
+   Assertions:
+     assertEquals(Integer.valueOf(12), instance.getValue(new byte[]{1, 2}));
+     assertEquals(2, instance.getMaxDepth());
+
+5. addPathOverlappingExistingPrefix
+   Scenario: Verifies that adding a path that shares a prefix with an existing path reuses existing nodes and creates new ones for the divergent part.
+   Covers branches: Branch 1 (parts is not empty), Branch 2 (part is not empty), Branch 3 (child != null for shared prefix), Branch 3 (child == null for new part), Branch 4 (depth > maxDepth)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+     byte[] path1_part1 = new byte[]{1};
+     byte[] path1_part2 = new byte[]{2};
+     byte[] path2_part2 = new byte[]{3};
+     instance.addPath((Integer) 12, path1_part1, path1_part2);
+   Method calls:
+     instance.addPath((Integer) 13, path1_part1, path2_part2);
+   Assertions:
+     assertEquals(Integer.valueOf(12), instance.getValue(new byte[]{1, 2}));
+     assertEquals(Integer.valueOf(13), instance.getValue(new byte[]{1, 3}));
+     assertEquals(2, instance.getMaxDepth());
+
+6. addPathOverwritingExistingPathValue
+   Scenario: Verifies that adding a path identical to an existing path overwrites the value at the end of that path.
+   Covers branches: Branch 1 (parts is not empty), Branch 2 (part is not empty), Branch 3 (child != null for all bytes), Branch 4 (depth <= maxDepth)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+     byte[] path = new byte[]{1, 2};
+     instance.addPath((Integer) 12, path);
+   Method calls:
+     instance.addPath((Integer) 12_new, path);
+   Assertions:
+     assertEquals(Integer.valueOf(12_new), instance.getValue(new byte[]{1, 2}));
+     assertEquals(2, instance.getMaxDepth());
+
+7. addPathExtendingExistingPath
+   Scenario: Verifies that adding a path that extends an existing path correctly reuses the prefix and creates new nodes for the extension.
+   Covers branches: Branch 1 (parts is not empty), Branch 2 (part is not empty), Branch 3 (child != null for prefix), Branch 3 (child == null for extension), Branch 4 (depth > maxDepth)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+     byte[] prefix = new byte[]{1, 2};
+     byte[] extension = new byte[]{3};
+     instance.addPath((Integer) 12, prefix);
+   Method calls:
+     instance.addPath((Integer) 123, prefix, extension);
+   Assertions:
+     assertEquals(Integer.valueOf(12), instance.getValue(new byte[]{1, 2}));
+     assertEquals(Integer.valueOf(123), instance.getValue(new byte[]{1, 2, 3}));
+     assertEquals(3, instance.getMaxDepth());
+
+8. addPathWithShorterPathAfterLongerPath
+   Scenario: Verifies that adding a shorter path after a longer path correctly sets the value at the shorter path's end and `maxDepth` remains unchanged.
+   Covers branches: Branch 1 (parts is not empty), Branch 2 (part is not empty), Branch 3 (child != null), Branch 4 (depth <= maxDepth)
+   Setup:
+     ByteTrie<Integer> instance = new ByteTrie<>();
+     // TODO: parameter could not be resolved — do not invent construction code for it.
+     byte[] longPath = new byte[]{1, 2, 3};
+     byte[] shortPath = new byte[]{1, 2};
+     instance.addPath((Integer) 123, longPath);
+   Method calls:
+     instance.addPath((Integer) 12, shortPath);
+   Assertions:
+     assertEquals(Integer.valueOf(123), instance.getValue(new byte[]{1, 2, 3}));
+     assertEquals(Integer.valueOf(12), instance.getValue(new byte[]{1, 2}));
+     assertEquals(3, instance.getMaxDepth());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test addPathWithEmptyPartsArray, addPathWithSingleBytePart, addPathWithEmptyBytePart, addPathWithMultipleBytePartsCreatingNewNodes, addPathOverlappingExistingPrefix, addPathOverwritingExistingPathValue, addPathExtendingExistingPath, addPathWithShorterPathAfterLongerPath
+- Branch 2: covered by test addPathWithEmptyBytePart, addPathWithSingleBytePart, addPathWithMultipleBytePartsCreatingNewNodes, addPathOverlappingExistingPrefix, addPathOverwritingExistingPathValue, addPathExtendingExistingPath, addPathWithShorterPathAfterLongerPath
+- Branch 3: covered by test addPathWithSingleBytePart, addPathOverlappingExistingPrefix, addPathOverwritingExistingPathValue, addPathExtendingExistingPath
+- Branch 4: covered by test addPathWithEmptyPartsArray, addPathWithSingleBytePart, addPathWithMultipleBytePartsCreatingNewNodes, addPathOverlappingExistingPrefix, addPathOverwritingExistingPathValue, addPathExtendingExistingPath, addPathWithShorterPathAfterLongerPath
+
+=== METHOD UNDER TEST ===
+Signature: public void addPath(T value, byte[]... parts)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: ByteTrie_addPath_Test
+2. Package MUST be exactly: org.apache.pdfbox.util.filetypedetector
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `ByteTrie_addPath_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `ByteTrie`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `ByteTrie` (e.g. `ByteTrie obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

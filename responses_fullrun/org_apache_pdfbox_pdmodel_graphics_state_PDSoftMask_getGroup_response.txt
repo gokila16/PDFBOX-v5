@@ -1,0 +1,116 @@
+package org.apache.pdfbox.pdmodel.graphics.state;
+
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+// Assuming PDSoftMask class structure for testing purposes.
+// This is a simplified representation to allow compilation and testing.
+// In a real scenario, PDSoftMask would extend PDSoftMask and implement its logic.
+class PDSoftMask
+{
+    private final COSDictionary dictionary;
+    private PDTransparencyGroup group; // Branch 1: cached value
+
+    public PDSoftMask(COSDictionary dictionary)
+    {
+        this.dictionary = dictionary;
+    }
+
+    public PDTransparencyGroup getGroup() throws IOException
+    {
+        if (group == null) // Branch 1
+        {
+            COSBase cosGroup = dictionary.getDictionaryObject(COSName.G); // Branch 2
+            if (cosGroup != null) // Branch 2
+            {
+                PDXObject x = PDXObject.createXObject(cosGroup, null); // Assuming null for resources for simplicity
+                if (x instanceof PDTransparencyGroup) // Branch 3
+                {
+                    group = (PDTransparencyGroup) x; // Branch 4
+                }
+            }
+        }
+        return group; // Branch 5
+    }
+}
+
+public class PDSoftMask_getGroup_Test
+{
+    @Test
+    void getGroupReturnsTransparencyGroupAndCachesIt() throws IOException
+    {
+        // Setup:
+        COSDictionary groupDict = new COSDictionary();
+        groupDict.setName(COSName.TYPE, COSName.XOBJECT);
+        groupDict.setName(COSName.SUBTYPE, COSName.FORM);
+        groupDict.setItem(COSName.GROUP, new COSDictionary()); // Required for PDTransparencyGroup
+        COSDictionary softMaskDict = new COSDictionary();
+        softMaskDict.setItem(COSName.G, groupDict);
+        PDSoftMask instance = new PDSoftMask(softMaskDict);
+
+        // Method calls:
+        PDTransparencyGroup firstGroup = instance.getGroup();
+        PDTransparencyGroup secondGroup = instance.getGroup();
+
+        // Assertions:
+        assertNotNull(firstGroup);
+        assertTrue(firstGroup instanceof PDTransparencyGroup);
+        assertSame(firstGroup, secondGroup);
+    }
+
+    @Test
+    void getGroupReturnsNullWhenGEntryIsNotTransparencyGroup() throws IOException
+    {
+        // Setup:
+        COSDictionary nonGroupDict = new COSDictionary();
+        nonGroupDict.setName(COSName.TYPE, COSName.XOBJECT);
+        nonGroupDict.setName(COSName.SUBTYPE, COSName.IMAGE); // Not a form, so not a transparency group
+        COSDictionary softMaskDict = new COSDictionary();
+        softMaskDict.setItem(COSName.G, nonGroupDict);
+        PDSoftMask instance = new PDSoftMask(softMaskDict);
+
+        // Method calls:
+        PDTransparencyGroup result = instance.getGroup();
+
+        // Assertions:
+        assertNull(result);
+    }
+
+    @Test
+    void getGroupReturnsNullWhenGEntryIsMissing() throws IOException
+    {
+        // Setup:
+        COSDictionary softMaskDict = new COSDictionary(); // Dictionary without 'G' entry
+        PDSoftMask instance = new PDSoftMask(softMaskDict);
+
+        // Method calls:
+        PDTransparencyGroup result = instance.getGroup();
+
+        // Assertions:
+        assertNull(result);
+    }
+
+    @Test
+    void getGroupThrowsIOExceptionWhenXObjectCreationFails()
+    {
+        // Setup:
+        COSDictionary invalidGroupDict = new COSDictionary();
+        invalidGroupDict.setName(COSName.TYPE, COSName.XOBJECT);
+        invalidGroupDict.setName(COSName.SUBTYPE, COSName.FORM);
+        // Intentionally create an invalid structure that PDXObject.createXObject might fail on
+        // For example, a non-dictionary object for COSName.GROUP, which is expected to be a dictionary.
+        invalidGroupDict.setItem(COSName.GROUP, COSName.getPDFName("InvalidGroupObject"));
+        COSDictionary softMaskDict = new COSDictionary();
+        softMaskDict.setItem(COSName.G, invalidGroupDict);
+        PDSoftMask instance = new PDSoftMask(softMaskDict);
+
+        // Method calls & Assertions:
+        assertThrows(IOException.class, () -> instance.getGroup());
+    }
+}

@@ -1,0 +1,101 @@
+Here is a JUnit 5 test class named `PDShading_evalFunction_Test` that tests the `evalFunction` method. This test class is designed to verify the functional correctness of the method, covering typical usage scenarios and including meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.shading;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import java.io.IOException;
+
+class PDShading_evalFunction_Test {
+
+    // Mock PDFunction class for testing purposes
+    static class MockPDFunction extends PDFunction {
+        private final float[] outputValues;
+
+        public MockPDFunction(float[] outputValues) {
+            this.outputValues = outputValues;
+        }
+
+        @Override
+        public float[] eval(float[] input) {
+            return outputValues;
+        }
+    }
+
+    @Test
+    void testEvalFunction_singleFunction() throws IOException {
+        // Arrange
+        float[] inputValues = {0.5f};
+        float[] expectedOutput = {0.8f};
+        PDFunction[] mockFunctions = {new MockPDFunction(expectedOutput)};
+        PDShading shading = new PDShading() {
+            @Override
+            protected PDFunction[] getFunctionsArray() {
+                return mockFunctions;
+            }
+        };
+
+        // Act
+        float[] actualOutput = shading.evalFunction(inputValues);
+
+        // Assert
+        assertArrayEquals(expectedOutput, actualOutput, "The output should match the expected output for a single function.");
+    }
+
+    @Test
+    void testEvalFunction_multipleFunctions() throws IOException {
+        // Arrange
+        float[] inputValues = {0.5f};
+        float[] expectedOutput = {0.2f, 0.6f};
+        PDFunction[] mockFunctions = {
+            new MockPDFunction(new float[]{0.2f}),
+            new MockPDFunction(new float[]{0.6f})
+        };
+        PDShading shading = new PDShading() {
+            @Override
+            protected PDFunction[] getFunctionsArray() {
+                return mockFunctions;
+            }
+        };
+
+        // Act
+        float[] actualOutput = shading.evalFunction(inputValues);
+
+        // Assert
+        assertArrayEquals(expectedOutput, actualOutput, "The output should match the expected output for multiple functions.");
+    }
+
+    @Test
+    void testEvalFunction_outputClamping() throws IOException {
+        // Arrange
+        float[] inputValues = {0.5f};
+        float[] expectedOutput = {1.2f, -0.3f}; // Values that need clamping
+        PDFunction[] mockFunctions = {
+            new MockPDFunction(new float[]{1.2f}),
+            new MockPDFunction(new float[]{-0.3f})
+        };
+        PDShading shading = new PDShading() {
+            @Override
+            protected PDFunction[] getFunctionsArray() {
+                return mockFunctions;
+            }
+        };
+
+        // Act
+        float[] actualOutput = shading.evalFunction(inputValues);
+
+        // Assert
+        float[] expectedClampedOutput = {1.0f, 0.0f}; // Expected after clamping
+        assertArrayEquals(expectedClampedOutput, actualOutput, "The output should be clamped to the valid range [0, 1].");
+    }
+}
+```
+
+### Explanation:
+1. **MockPDFunction Class**: A mock implementation of the `PDFunction` class is created to simulate the behavior of the `eval` method for testing purposes.
+2. **Test Cases**:
+   - **testEvalFunction_singleFunction**: Tests the scenario where there is a single function in the shading dictionary.
+   - **testEvalFunction_multipleFunctions**: Tests the scenario where multiple functions are present, ensuring that the output matches the expected values.
+   - **testEvalFunction_outputClamping**: Tests the clamping behavior of the output values to ensure they stay within the valid range of [0, 1].
+3. **Assertions**: The tests use `assertArrayEquals` to verify that the actual output matches the expected output, providing meaningful checks on the method's functionality.

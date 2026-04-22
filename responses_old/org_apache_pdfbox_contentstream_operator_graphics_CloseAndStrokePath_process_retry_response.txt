@@ -1,0 +1,54 @@
+To fix the test, we need to avoid mocking the `Operator` class since it is a final class and cannot be mocked using Mockito. Instead, we can create a real instance of the `Operator` class using its constructor. However, since the `Operator` class is likely to have a private constructor or is not directly instantiable, we can use a different approach by creating a simple test that verifies the behavior of the `CloseAndStrokePath` class without mocking the `Operator`.
+
+Here’s a revised version of the test that adheres to your requirements:
+
+```java
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+class CloseAndStrokePath_process_Test {
+
+    private PDFGraphicsStreamEngine mockContext;
+    private CloseAndStrokePath closeAndStrokePath;
+
+    @BeforeEach
+    void setUp() {
+        mockContext = mock(PDFGraphicsStreamEngine.class);
+        closeAndStrokePath = new CloseAndStrokePath(mockContext);
+    }
+
+    @Test
+    void testProcessCallsCloseAndStrokePath() throws IOException {
+        // Arrange
+        // Create a real Operator instance with a valid name
+        Operator operator = new Operator(OperatorName.CLOSE_PATH.getName());
+        List<COSBase> mockArguments = Arrays.asList(mock(COSBase.class), mock(COSBase.class));
+
+        // Act
+        closeAndStrokePath.process(operator, mockArguments);
+
+        // Assert
+        verify(mockContext, times(1)).processOperator(OperatorName.CLOSE_PATH, mockArguments);
+        verify(mockContext, times(1)).processOperator(OperatorName.STROKE_PATH, mockArguments);
+    }
+}
+```
+
+### Key Changes:
+1. **Operator Instantiation**: Instead of mocking the `Operator` class, we create a real instance of it using its constructor. This assumes that the `Operator` class has a constructor that takes a string (the operator name).
+2. **Verification**: The verification steps remain the same, ensuring that the `processOperator` method is called with the expected arguments.
+
+### Note:
+If the `Operator` class does not have a public constructor or if it requires specific parameters that are not provided in this example, you may need to adjust the instantiation accordingly. If you cannot instantiate `Operator` directly, you may need to create a minimal implementation or use a different approach to test the `CloseAndStrokePath` class.

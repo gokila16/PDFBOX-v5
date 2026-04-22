@@ -1,0 +1,205 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.358 s <<< FAILURE! -- in org.apache.pdfbox.text.PDFTextStripperByArea_extractRegions_Test
+[ERROR] org.apache.pdfbox.text.PDFTextStripperByArea_extractRegions_Test.extractRegions_pageHasContents_processPageThrowsIOException -- Time elapsed: 0.006 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: Expected java.io.IOException to be thrown, but nothing was thrown.
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:73)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3128)
+	at org.apache.pdfbox.text.PDFTextStripperByArea_extractRegions_Test.extractRegions_pageHasContents_processPageThrowsIOException(PDFTextStripperByArea_extractRegions_Test.java:78)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Failures: 
+[ERROR]   PDFTextStripperByArea_extractRegions_Test.extractRegions_pageHasContents_processPageThrowsIOException:78 Expected java.io.IOException to be thrown, but nothing was thrown.
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: There are test failures.
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.text;
+
+import java.awt.geom.Rectangle2D;
+import java.io.IOException;
+import java.io.InputStream;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDFTextStripperByArea_extractRegions_Test {
+
+    @Test
+    void extractRegions_pageHasNoContents() throws Exception {
+        // Define a test-specific PDPage subclass to control hasContents()
+        class TestPDPage extends PDPage {
+            private boolean hasContentsValue;
+            public TestPDPage(boolean hasContentsValue) {
+                this.hasContentsValue = hasContentsValue;
+            }
+            @Override
+            public boolean hasContents() {
+                return hasContentsValue;
+            }
+        }
+        PDFTextStripperByArea stripper = new PDFTextStripperByArea();
+        PDPage page = new TestPDPage(false);
+
+        Assertions.assertDoesNotThrow(() -> stripper.extractRegions(page));
+    }
+
+    @Test
+    void extractRegions_pageHasContents_processPageSucceeds() throws Exception {
+        // Define a test-specific PDPage subclass to control hasContents()
+        class TestPDPage extends PDPage {
+            private boolean hasContentsValue;
+            public TestPDPage(boolean hasContentsValue) {
+                this.hasContentsValue = hasContentsValue;
+            }
+            @Override
+            public boolean hasContents() {
+                return hasContentsValue;
+            }
+            // For processPage to succeed, getContents() should not throw IOException.
+            // Default implementation of PDPage.getContents() is assumed to be sufficient
+            // or processPage handles an empty stream gracefully if no content is set.
+        }
+        PDFTextStripperByArea stripper = new PDFTextStripperByArea();
+        // Add a region to ensure processPage is called
+        stripper.addRegion("testRegion", new Rectangle2D.Float(0, 0, 100, 100));
+        PDPage page = new TestPDPage(true);
+
+        Assertions.assertDoesNotThrow(() -> stripper.extractRegions(page));
+    }
+
+    @Test
+    void extractRegions_pageHasContents_processPageThrowsIOException() throws Exception {
+        // Define a test-specific PDPage subclass to force IOException from getContents()
+        class ThrowingIOExceptionPDPage extends PDPage {
+            @Override
+            public boolean hasContents() {
+                return true; // Ensure processPage is called
+            }
+            @Override
+            public InputStream getContents() throws IOException {
+                throw new IOException("Simulated IOException from getContents()");
+            }
+            // If processPage uses getContentsForStreamParsing(), that would also need to be overridden.
+            // Assuming getContents() is the relevant method for this test.
+        }
+        PDFTextStripperByArea stripper = new PDFTextStripperByArea();
+        // The root cause of the failure was that no regions were added to the stripper.
+        // Without any regions, the extractRegions method's internal loop does not execute,
+        // and thus processPage(page) is never called, preventing the IOException from being thrown.
+        // Adding a region ensures that processPage is invoked.
+        stripper.addRegion("testRegion", new Rectangle2D.Float(0, 0, 100, 100));
+        PDPage page = new ThrowingIOExceptionPDPage();
+
+        Assertions.assertThrows(IOException.class, () -> stripper.extractRegions(page));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void extractRegions( PDPage page ) throws IOException
+
+// Implementation:
+{
+        for (String regionName : regions)
+        {
+            setStartPage(getCurrentPageNo());
+            setEndPage(getCurrentPageNo());
+            // reset the stored text for the region so this class can be reused.
+            ArrayList<List<TextPosition>> regionCharactersByArticle = new ArrayList<>();
+            regionCharactersByArticle.add(new ArrayList<>());
+            regionCharacterList.put( regionName, regionCharactersByArticle );
+            regionText.put( regionName, new StringWriter() );
+        }
+
+        if( page.hasContents() )
+        {
+            processPage( page );
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFTextStripperByArea_extractRegions_Test
+2. Package MUST be exactly: org.apache.pdfbox.text
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.geom.Rectangle2D
+//   import java.io.IOException
+//   import java.io.StringWriter
+//   import java.util.ArrayList
+//   import java.util.HashMap
+//   import java.util.List
+//   import java.util.Map
+//   import org.apache.pdfbox.pdmodel.PDPage
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: PDPage
+    [Public Method] public PDPageAdditionalActions getActions()
+    [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+    [Public Method] public Iterator<PDStream> getContentStreams()
+    [Public Method] public InputStream getContents() throws IOException
+    [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+    [Public Method] public PDRectangle getCropBox()
+    [Public Method] public PDRectangle getMediaBox()
+    [Public Method] public PDResources getResources()
+    [Public Method] public int getRotation()
+    [Public Method] public List<PDThreadBead> getThreadBeads()
+    [Public Method] public List<PDViewportDictionary> getViewports()
+    [Public Method] public boolean hasContents()
+    [Public Method] public void removePageResourceFromCache()
+    [Public Method] public void setArtBox(PDRectangle artBox)
+    [Public Method] public void setBleedBox(PDRectangle bleedBox)
+    [Public Method] public void setCropBox(PDRectangle cropBox)
+    [Public Method] public void setMediaBox(PDRectangle mediaBox)
+    [Public Method] public void setResources(PDResources resources)
+    [Public Method] public void setTrimBox(PDRectangle trimBox)
+    [Public Method] public void setUserUnit(float userUnit)
+    [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+  Class: TextPosition
+    [Public Method] public boolean completelyContains(TextPosition tp2)
+    [Public Method] public boolean contains(TextPosition tp2)
+    [Public Method] public float getDir()
+    [Public Method] public String getVisuallyOrderedUnicode()
+    [Public Method] public float getYDirAdj()
+    [Public Method] public boolean isDiacritic()
+    [Public Method] public void mergeDiacritic(TextPosition diacritic)
+
+
+Generate the corrected test class now:

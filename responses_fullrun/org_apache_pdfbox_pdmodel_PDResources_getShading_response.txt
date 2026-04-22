@@ -1,0 +1,209 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import org.junit.jupiter.api.*;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.ResourceCache;
+import org.apache.pdfbox.pdmodel.graphics.shading.PDShading;
+import org.junit.jupiter.api.function.Executable;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class PDResources_getShading_Test {
+
+    // Mock ResourceCache to control its behavior for testing
+    private static class MockResourceCache extends ResourceCache {
+        private PDShading nextCachedShading;
+        private boolean putCalled = false;
+        private COSObject lastPutIndirect = null;
+        private PDShading lastPutShading = null;
+
+        public MockResourceCache() {
+            // PDDocument is not needed for these tests, pass null
+            super(null);
+        }
+
+        public void setNextCachedShading(PDShading shading) {
+            this.nextCachedShading = shading;
+        }
+
+        @Override
+        public PDShading getShading(COSObject indirect) {
+            return nextCachedShading;
+        }
+
+        @Override
+        public void put(COSObject indirect, PDShading shading) {
+            this.putCalled = true;
+            this.lastPutIndirect = indirect;
+            this.lastPutShading = shading;
+        }
+
+        public boolean isPutCalled() {
+            return putCalled;
+        }
+
+        public COSObject getLastPutIndirect() {
+            return lastPutIndirect;
+        }
+
+        public PDShading getLastPutShading() {
+            return lastPutShading;
+        }
+    }
+
+    @Test
+    void getShadingReturnsCachedShading() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        COSName name = COSName.getPDFName("test");
+        COSObject indirectObject = new COSObject(new COSDictionary());
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        PDShading expectedShading = PDShading.create(new COSDictionary());
+        mockCache.setNextCachedShading(expectedShading);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertSame(expectedShading, result);
+        assertFalse(mockCache.isPutCalled());
+    }
+
+    @Test
+    void getShadingCreatesNewShadingWhenNotInCacheAndBaseIsDictionary() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        COSName name = COSName.getPDFName("test");
+        COSObject indirectObject = new COSObject(new COSDictionary());
+        COSDictionary shadingDefinitionDict = new COSDictionary();
+        shadingDefinitionDict.setItem(COSName.SHADING_TYPE, COSName.getPDFName("1")); // Minimal valid shading type
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject); // For getIndirect
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        // The actual object for 'get' should be the shadingDefinitionDict
+        // PDResources.get() will return the object wrapped by COSObject if it's indirect, or the object itself.
+        // So, the COSObject should wrap shadingDefinitionDict.
+        indirectObject.setObject(shadingDefinitionDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNotNull(result);
+        assertTrue(mockCache.isPutCalled());
+        assertSame(indirectObject, mockCache.getLastPutIndirect());
+        assertSame(result, mockCache.getLastPutShading());
+    }
+
+    @Test
+    void getShadingReturnsNullWhenNotInCacheAndBaseIsNull() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        COSName name = COSName.getPDFName("test");
+        COSObject indirectObject = new COSObject(new COSDictionary());
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        indirectObject.setObject(null); // Simulate get returning null
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNull(result);
+        assertTrue(mockCache.isPutCalled());
+        assertSame(indirectObject, mockCache.getLastPutIndirect());
+        assertNull(mockCache.getLastPutShading());
+    }
+
+    @Test
+    void getShadingReturnsNullWhenNotInCacheAndBaseIsNotDictionary() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        COSName name = COSName.getPDFName("test");
+        COSObject indirectObject = new COSObject(new COSDictionary());
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        indirectObject.setObject(new COSArray()); // Simulate get returning a COSArray
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNull(result);
+        assertTrue(mockCache.isPutCalled());
+        assertSame(indirectObject, mockCache.getLastPutIndirect());
+        assertNull(mockCache.getLastPutShading());
+    }
+
+    @Test
+    void getShadingCreatesNewShadingWhenIndirectIsNull() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        COSName name = COSName.getPDFName("test");
+        COSDictionary shadingDefinitionDict = new COSDictionary();
+        shadingDefinitionDict.setItem(COSName.SHADING_TYPE, COSName.getPDFName("1")); // Minimal valid shading type
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, shadingDefinitionDict); // For get, but not wrapped in COSObject for getIndirect
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null); // Cache is bypassed anyway
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNotNull(result);
+        assertFalse(mockCache.isPutCalled());
+    }
+
+    @Test
+    void getShadingReturnsNullWhenIndirectIsNullAndBaseIsNull() throws IOException {
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        COSName name = COSName.getPDFName("test");
+        COSDictionary shadingsDict = new COSDictionary();
+        // No entry for 'name' under COSName.SHADING, so getIndirect and get will return null
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        PDShading result = instance.getShading(name);
+        // Assertions:
+        assertNull(result);
+        assertFalse(mockCache.isPutCalled());
+    }
+
+    @Test
+    void getShadingThrowsIOExceptionWhenPDShadingCreateFails() { // No throws IOException here because assertThrows handles it
+        // Setup:
+        COSDictionary resourcesDict = new COSDictionary();
+        MockResourceCache mockCache = new MockResourceCache();
+        PDResources instance = new PDResources(resourcesDict, mockCache);
+        COSName name = COSName.getPDFName("test");
+        COSObject indirectObject = new COSObject(new COSDictionary());
+        COSDictionary badShadingDefinitionDict = new COSDictionary();
+        badShadingDefinitionDict.setItem(COSName.SHADING_TYPE, COSName.getPDFName("InvalidType")); // Malformed for PDShading.create
+        COSDictionary shadingsDict = new COSDictionary();
+        shadingsDict.setItem(name, indirectObject);
+        resourcesDict.setItem(COSName.SHADING, shadingsDict);
+        indirectObject.setObject(badShadingDefinitionDict);
+        mockCache.setNextCachedShading(null);
+        // Method calls:
+        Executable call = () -> instance.getShading(name);
+        // Assertions:
+        assertThrows(IOException.class, call);
+        assertFalse(mockCache.isPutCalled());
+    }
+}

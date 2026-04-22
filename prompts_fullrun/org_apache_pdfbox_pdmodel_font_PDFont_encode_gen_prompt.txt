@@ -1,0 +1,114 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(32, text.length()));` → `text.length() <= 32` (initial capacity 32) | `text.length() > 32` (initial capacity `text.length()`)
+Branch 2: `while (offset < text.length())` → `text.length() == 0` (loop does not execute) | `text.length() > 0` (loop executes at least once)
+Branch 3: `byte[] bytes = encode(codePoint);` → `encode(codePoint)` returns `byte[]` successfully (character supported) | `encode(codePoint)` throws `IllegalArgumentException` (character not supported)
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import java.io.IOException
+- import java.lang.IllegalArgumentException
+
+TEST METHODS:
+1. encodeEmptyString
+   Scenario: Verifies that an empty string is encoded to an empty byte array.
+   Covers branches: Branch 2 (`text.length() == 0`)
+   Setup: PDFont font = new ConcretePDFont(); // TODO: Replace with actual concrete PDFont instantiation
+   Method calls: byte[] result = font.encode("")
+   Assertions: assertEquals(new byte[0], result)
+
+2. encodeSingleAsciiCharacter
+   Scenario: Verifies encoding of a single ASCII character.
+   Covers branches: Branch 1 (`text.length() <= 32`), Branch 2 (`text.length() > 0`), Branch 3 (`encode(codePoint)` returns `byte[]`)
+   Setup: PDFont font = new ConcretePDFont(); // TODO: Replace with actual concrete PDFont instantiation
+   Method calls: byte[] result = font.encode("A")
+   Assertions: assertEquals(new byte[]{(byte) 'A'}, result) // Assuming simple ASCII encoding for 'A'
+
+3. encodeMultipleAsciiCharactersShortString
+   Scenario: Verifies encoding of multiple ASCII characters where string length is less than or equal to 32.
+   Covers branches: Branch 1 (`text.length() <= 32`), Branch 2 (`text.length() > 0`), Branch 3 (`encode(codePoint)` returns `byte[]`)
+   Setup: PDFont font = new ConcretePDFont(); // TODO: Replace with actual concrete PDFont instantiation
+   Method calls: byte[] result = font.encode("Hello")
+   Assertions: assertEquals(new byte[]{(byte) 'H', (byte) 'e', (byte) 'l', (byte) 'l', (byte) 'o'}, result)
+
+4. encodeMultipleAsciiCharactersLongString
+   Scenario: Verifies encoding of multiple ASCII characters where string length is greater than 32, testing initial buffer capacity.
+   Covers branches: Branch 1 (`text.length() > 32`), Branch 2 (`text.length() > 0`), Branch 3 (`encode(codePoint)` returns `byte[]`)
+   Setup: PDFont font = new ConcretePDFont(); // TODO: Replace with actual concrete PDFont instantiation
+   Method calls: String longText = "This is a very long string that is definitely longer than thirty-two characters.";
+                 byte[] expectedBytes = new byte[longText.length()]; // TODO: Populate with expected byte values for each char
+                 for (int i = 0; i < longText.length(); i++) { expectedBytes[i] = (byte) longText.charAt(i); } // Assuming simple ASCII encoding
+                 byte[] result = font.encode(longText)
+   Assertions: assertEquals(expectedBytes, result)
+
+5. encodeStringWithMultiCodePointCharacter
+   Scenario: Verifies encoding of a string containing a multi-code point Unicode character (e.g., an emoji or supplementary character).
+   Covers branches: Branch 1 (`text.length() <= 32`), Branch 2 (`text.length() > 0`), Branch 3 (`encode(codePoint)` returns `byte[]`)
+   Setup: PDFont font = new ConcretePDFont(); // TODO: Replace with actual concrete PDFont instantiation
+   Method calls: String emojiString = "😊"; // U+1F60A, represented by two Java chars
+                 byte[] expectedBytesForEmoji = new byte[]{(byte) 0xF0, (byte) 0x9F, (byte) 0x98, (byte) 0x8A}; // Example UTF-8 encoding, actual depends on font's internal encode(int)
+                 byte[] result = font.encode(emojiString)
+   Assertions: assertEquals(expectedBytesForEmoji, result)
+
+6. encodeStringWithUnsupportedCharacter
+   Scenario: Verifies that `IllegalArgumentException` is thrown when the input string contains a character not supported by the font.
+   Covers branches: Branch 2 (`text.length() > 0`), Branch 3 (`encode(codePoint)` throws `IllegalArgumentException`)
+   Setup: PDFont font = new ConcretePDFont(); // TODO: Replace with actual concrete PDFont instantiation
+   Method calls: assertThrows(IllegalArgumentException.class, () -> font.encode("Supported\uFFFFChar")) // Assuming \uFFFF is an unsupported character
+   Assertions: assertThrows(IllegalArgumentException.class, () -> font.encode("Supported\uFFFFChar"))
+
+7. encodeStringStartingWithUnsupportedCharacter
+   Scenario: Verifies that `IllegalArgumentException` is thrown immediately if the first character in the string is unsupported.
+   Covers branches: Branch 2 (`text.length() > 0`), Branch 3 (`encode(codePoint)` throws `IllegalArgumentException`)
+   Setup: PDFont font = new ConcretePDFont(); // TODO: Replace with actual concrete PDFont instantiation
+   Method calls: assertThrows(IllegalArgumentException.class, () -> font.encode("\uFFFFUnsupported")) // Assuming \uFFFF is an unsupported character
+   Assertions: assertThrows(IllegalArgumentException.class, () -> font.encode("\uFFFFUnsupported"))
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: `text.length() <= 32` covered by test `encodeSingleAsciiCharacter`, `encodeMultipleAsciiCharactersShortString`, `encodeStringWithMultiCodePointCharacter`, `encodeStringWithUnsupportedCharacter`, `encodeStringStartingWithUnsupportedCharacter`
+- Branch 1: `text.length() > 32` covered by test `encodeMultipleAsciiCharactersLongString`
+- Branch 2: `text.length() == 0` covered by test `encodeEmptyString`
+- Branch 2: `text.length() > 0` covered by test `encodeSingleAsciiCharacter`, `encodeMultipleAsciiCharactersShortString`, `encodeMultipleAsciiCharactersLongString`, `encodeStringWithMultiCodePointCharacter`, `encodeStringWithUnsupportedCharacter`, `encodeStringStartingWithUnsupportedCharacter`
+- Branch 3: `encode(codePoint)` returns `byte[]` successfully covered by test `encodeSingleAsciiCharacter`, `encodeMultipleAsciiCharactersShortString`, `encodeMultipleAsciiCharactersLongString`, `encodeStringWithMultiCodePointCharacter`
+- Branch 3: `encode(codePoint)` throws `IllegalArgumentException` covered by test `encodeStringWithUnsupportedCharacter`, `encodeStringStartingWithUnsupportedCharacter`
+
+=== METHOD UNDER TEST ===
+Signature: public final byte[] encode(String text) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFont_encode_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFont_encode_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFont`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFont` (e.g. `PDFont obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

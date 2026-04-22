@@ -1,0 +1,214 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `(mapArr == null) || (mapArr.length == 0)` → `mapArr` is initially empty or null, new array created and populated | `mapArr` is initially non-empty, new array created by copying and then updated
+Branch 2: `for (Entry<? extends K, ? extends V> entry : otherMap.entrySet())` (inside Branch 1 true path) → `otherMap` is not empty, loop executes | `otherMap` is empty, loop does not execute
+Branch 3: `(entry.getKey() == null) || (entry.getValue() == null)` (inside Branch 2 loop) → Key or value is null, `NullPointerException` thrown | Key and value are not null, entry added
+Branch 4: `throw new NullPointerException(...)` (inside Branch 3 true path) → `NullPointerException` is thrown
+Branch 5: `for (Entry<? extends K, ? extends V> entry : otherMap.entrySet())` (inside Branch 1 false path) → `otherMap` is not empty, loop executes | `otherMap` is empty, loop does not execute
+Branch 6: `(entry.getKey() == null) || (entry.getValue() == null)` (inside Branch 5 loop) → Key or value is null, `NullPointerException` thrown | Key and value are not null, proceeds to check for existing key
+Branch 7: `throw new NullPointerException(...)` (inside Branch 6 true path) → `NullPointerException` is thrown
+Branch 8: `if (existKeyIdx >= 0)` (inside Branch 5 loop, after Branch 6 false path) → Key exists, value is updated | Key does not exist, new key-value pair is added
+Branch 9: `if (newIdx < newMapArr.length)` (after Branch 5 loop) → `newMapArr` has unused capacity, array is reduced | `newMapArr` is fully utilized or `otherMap` is empty, no reduction needed
+
+PLANNED IMPORTS:
+- import java.util.HashMap
+- import java.util.Map
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. putAllWithEmptyInitialMapAndEmptyOtherMap
+   Scenario: Verifies that `putAll` correctly handles an empty `otherMap` when the initial `SmallMap` is empty.
+   Covers branches: Branch 1 (true), Branch 2 (false)
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     Map<String, String> otherMap = new HashMap<>();
+   Method calls:
+     instance.putAll(otherMap);
+   Assertions:
+     Assertions.assertEquals(0, instance.size());
+
+2. putAllWithEmptyInitialMapAndNewEntries
+   Scenario: Verifies that `putAll` adds new entries correctly when the initial `SmallMap` is empty.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false)
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     Map<String, String> otherMap = new HashMap<>();
+     otherMap.put("key1", "value1");
+     otherMap.put("key2", "value2");
+   Method calls:
+     instance.putAll(otherMap);
+   Assertions:
+     Assertions.assertEquals(2, instance.size());
+     Assertions.assertEquals("value1", instance.get("key1"));
+     Assertions.assertEquals("value2", instance.get("key2"));
+
+3. putAllWithEmptyInitialMapAndNullKey
+   Scenario: Verifies that `putAll` throws `NullPointerException` when `otherMap` contains a null key and the initial `SmallMap` is empty.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     Map<String, String> otherMap = new HashMap<>();
+     otherMap.put(null, "value1");
+   Method calls:
+     Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+   Assertions:
+     Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+     Assertions.assertEquals(0, instance.size());
+
+4. putAllWithEmptyInitialMapAndNullValue
+   Scenario: Verifies that `putAll` throws `NullPointerException` when `otherMap` contains a null value and the initial `SmallMap` is empty.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     Map<String, String> otherMap = new HashMap<>();
+     otherMap.put("key1", null);
+   Method calls:
+     Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+   Assertions:
+     Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+     Assertions.assertEquals(0, instance.size());
+
+5. putAllWithNonEmptyInitialMapAndEmptyOtherMap
+   Scenario: Verifies that `putAll` leaves the `SmallMap` unchanged when `otherMap` is empty and the initial `SmallMap` is non-empty.
+   Covers branches: Branch 1 (false), Branch 5 (false), Branch 9 (false)
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     instance.putAll(Map.of("keyA", "valueA", "keyB", "valueB")); // Assuming putAll works for initial setup
+     Map<String, String> otherMap = new HashMap<>();
+   Method calls:
+     instance.putAll(otherMap);
+   Assertions:
+     Assertions.assertEquals(2, instance.size());
+     Assertions.assertEquals("valueA", instance.get("keyA"));
+     Assertions.assertEquals("valueB", instance.get("keyB"));
+
+6. putAllWithNonEmptyInitialMapAndAllNewEntries
+   Scenario: Verifies that `putAll` adds only new entries correctly when the initial `SmallMap` is non-empty and `otherMap` contains no existing keys.
+   Covers branches: Branch 1 (false), Branch 5 (true), Branch 6 (false), Branch 8 (false), Branch 9 (false)
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     instance.putAll(Map.of("keyA", "valueA"));
+     Map<String, String> otherMap = new HashMap<>();
+     otherMap.put("keyC", "valueC");
+     otherMap.put("keyD", "valueD");
+   Method calls:
+     instance.putAll(otherMap);
+   Assertions:
+     Assertions.assertEquals(3, instance.size());
+     Assertions.assertEquals("valueA", instance.get("keyA"));
+     Assertions.assertEquals("valueC", instance.get("keyC"));
+     Assertions.assertEquals("valueD", instance.get("keyD"));
+
+7. putAllWithNonEmptyInitialMapAndAllExistingEntries
+   Scenario: Verifies that `putAll` updates values for existing keys correctly when the initial `SmallMap` is non-empty and `otherMap` contains only existing keys.
+   Covers branches: Branch 1 (false), Branch 5 (true), Branch 6 (false), Branch 8 (true), Branch 9 (true)
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     instance.putAll(Map.of("keyA", "valueA", "keyB", "valueB"));
+     Map<String, String> otherMap = new HashMap<>();
+     otherMap.put("keyA", "newValueA");
+     otherMap.put("keyB", "newValueB");
+   Method calls:
+     instance.putAll(otherMap);
+   Assertions:
+     Assertions.assertEquals(2, instance.size());
+     Assertions.assertEquals("newValueA", instance.get("keyA"));
+     Assertions.assertEquals("newValueB", instance.get("keyB"));
+
+8. putAllWithNonEmptyInitialMapAndMixedEntries
+   Scenario: Verifies that `putAll` correctly updates existing entries and adds new entries when `otherMap` contains a mix of both.
+   Covers branches: Branch 1 (false), Branch 5 (true), Branch 6 (false), Branch 8 (true), Branch 8 (false), Branch 9 (true)
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     instance.putAll(Map.of("keyA", "valueA", "keyB", "valueB"));
+     Map<String, String> otherMap = new HashMap<>();
+     otherMap.put("keyA", "newValueA");
+     otherMap.put("keyC", "valueC");
+   Method calls:
+     instance.putAll(otherMap);
+   Assertions:
+     Assertions.assertEquals(3, instance.size());
+     Assertions.assertEquals("newValueA", instance.get("keyA"));
+     Assertions.assertEquals("valueB", instance.get("keyB"));
+     Assertions.assertEquals("valueC", instance.get("keyC"));
+
+9. putAllWithNonEmptyInitialMapAndNullKeyInOtherMap
+   Scenario: Verifies that `putAll` throws `NullPointerException` when `otherMap` contains a null key and the initial `SmallMap` is non-empty.
+   Covers branches: Branch 1 (false), Branch 5 (true), Branch 6 (true), Branch 7
+   Setup:
+     SmallMap<String, String> instance = new SmallMap<>();
+     instance.putAll(Map.of("keyA", "valueA"));
+     Map<String, String> otherMap = new HashMap<>();
+     otherMap.put(null, "value1");
+   Method calls:
+     Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+   Assertions:
+     Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+     Assertions.assertEquals(1, instance.size());
+     Assertions.assertEquals("valueA", instance.get("keyA"));
+
+10. putAllWithNonEmptyInitialMapAndNullValueInOtherMap
+    Scenario: Verifies that `putAll` throws `NullPointerException` when `otherMap` contains a null value and the initial `SmallMap` is non-empty.
+    Covers branches: Branch 1 (false), Branch 5 (true), Branch 6 (true), Branch 7
+    Setup:
+      SmallMap<String, String> instance = new SmallMap<>();
+      instance.putAll(Map.of("keyA", "valueA"));
+      Map<String, String> otherMap = new HashMap<>();
+      otherMap.put("key1", null);
+    Method calls:
+      Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+    Assertions:
+      Assertions.assertThrows(NullPointerException.class, () -> instance.putAll(otherMap));
+      Assertions.assertEquals(1, instance.size());
+      Assertions.assertEquals("valueA", instance.get("keyA"));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test putAllWithEmptyInitialMapAndEmptyOtherMap, putAllWithNonEmptyInitialMapAndEmptyOtherMap
+- Branch 2: covered by test putAllWithEmptyInitialMapAndEmptyOtherMap, putAllWithEmptyInitialMapAndNewEntries
+- Branch 3: covered by test putAllWithEmptyInitialMapAndNewEntries, putAllWithEmptyInitialMapAndNullKey
+- Branch 4: covered by test putAllWithEmptyInitialMapAndNullKey
+- Branch 5: covered by test putAllWithNonEmptyInitialMapAndEmptyOtherMap, putAllWithNonEmptyInitialMapAndAllNewEntries
+- Branch 6: covered by test putAllWithNonEmptyInitialMapAndAllNewEntries, putAllWithNonEmptyInitialMapAndNullKeyInOtherMap
+- Branch 7: covered by test putAllWithNonEmptyInitialMapAndNullKeyInOtherMap
+- Branch 8: covered by test putAllWithNonEmptyInitialMapAndAllExistingEntries, putAllWithNonEmptyInitialMapAndAllNewEntries
+- Branch 9: covered by test putAllWithNonEmptyInitialMapAndAllExistingEntries, putAllWithNonEmptyInitialMapAndEmptyOtherMap
+
+=== METHOD UNDER TEST ===
+Signature: public final void putAll(Map<? extends K, ? extends V> otherMap)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: SmallMap_putAll_Test
+2. Package MUST be exactly: org.apache.pdfbox.util
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `SmallMap_putAll_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `SmallMap`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `SmallMap` (e.g. `SmallMap obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

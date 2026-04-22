@@ -1,0 +1,99 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+
+public class PDPage_getCropBox_Test {
+
+    @Test
+    void getCropBox_cropBoxDefinedAndWithinMediaBox() {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        COSArray cropBoxArray = new COSArray();
+        cropBoxArray.add(new COSFloat(50));
+        cropBoxArray.add(new COSFloat(50));
+        cropBoxArray.add(new COSFloat(500)); // urx
+        cropBoxArray.add(new COSFloat(700)); // ury
+        pageDictionary.setItem(COSName.CROP_BOX, cropBoxArray);
+        COSArray mediaBoxArray = new COSArray();
+        mediaBoxArray.add(new COSFloat(0));
+        mediaBoxArray.add(new COSFloat(0));
+        mediaBoxArray.add(new COSFloat(612)); // urx
+        mediaBoxArray.add(new COSFloat(792)); // ury
+        pageDictionary.setItem(COSName.MEDIA_BOX, mediaBoxArray);
+        PDPage page = new PDPage(pageDictionary);
+        PDRectangle expectedCropBox = new PDRectangle(50, 50, 450, 650); // llx, lly, width, height
+
+        // Method calls:
+        PDRectangle actualCropBox = page.getCropBox();
+
+        // Assertions:
+        assertNotNull(actualCropBox);
+        assertEquals(expectedCropBox.getLowerLeftX(), actualCropBox.getLowerLeftX(), 0.0f);
+        assertEquals(expectedCropBox.getLowerLeftY(), actualCropBox.getLowerLeftY(), 0.0f);
+        assertEquals(expectedCropBox.getWidth(), actualCropBox.getWidth(), 0.0f);
+        assertEquals(expectedCropBox.getHeight(), actualCropBox.getHeight(), 0.0f);
+    }
+
+    @Test
+    void getCropBox_cropBoxDefinedAndPartiallyOutsideMediaBox() {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        COSArray cropBoxArray = new COSArray();
+        cropBoxArray.add(new COSFloat(-10));
+        cropBoxArray.add(new COSFloat(-10));
+        cropBoxArray.add(new COSFloat(100)); // urx
+        cropBoxArray.add(new COSFloat(100)); // ury
+        pageDictionary.setItem(COSName.CROP_BOX, cropBoxArray);
+        COSArray mediaBoxArray = new COSArray();
+        mediaBoxArray.add(new COSFloat(0));
+        mediaBoxArray.add(new COSFloat(0));
+        mediaBoxArray.add(new COSFloat(612)); // urx
+        mediaBoxArray.add(new COSFloat(792)); // ury
+        pageDictionary.setItem(COSName.MEDIA_BOX, mediaBoxArray);
+        PDPage page = new PDPage(pageDictionary);
+        PDRectangle expectedClippedBox = new PDRectangle(0, 0, 100, 100); // llx, lly, width, height
+
+        // Method calls:
+        PDRectangle actualCropBox = page.getCropBox();
+
+        // Assertions:
+        assertNotNull(actualCropBox);
+        assertEquals(expectedClippedBox.getLowerLeftX(), actualCropBox.getLowerLeftX(), 0.0f);
+        assertEquals(expectedClippedBox.getLowerLeftY(), actualCropBox.getLowerLeftY(), 0.0f);
+        assertEquals(expectedClippedBox.getWidth(), actualCropBox.getWidth(), 0.0f);
+        assertEquals(expectedClippedBox.getHeight(), actualCropBox.getHeight(), 0.0f);
+    }
+
+    @Test
+    void getCropBox_cropBoxNotDefined() {
+        // Setup:
+        COSDictionary pageDictionary = new COSDictionary();
+        // COSName.CROP_BOX is intentionally not set, so getInheritableAttribute returns null
+        COSArray mediaBoxArray = new COSArray();
+        mediaBoxArray.add(new COSFloat(0));
+        mediaBoxArray.add(new COSFloat(0));
+        mediaBoxArray.add(new COSFloat(612)); // urx
+        mediaBoxArray.add(new COSFloat(792)); // ury
+        pageDictionary.setItem(COSName.MEDIA_BOX, mediaBoxArray);
+        PDPage page = new PDPage(pageDictionary);
+        PDRectangle expectedMediaBox = new PDRectangle(0, 0, 612, 792); // llx, lly, width, height
+
+        // Method calls:
+        PDRectangle actualCropBox = page.getCropBox();
+
+        // Assertions:
+        assertNotNull(actualCropBox);
+        assertEquals(expectedMediaBox.getLowerLeftX(), actualCropBox.getLowerLeftX(), 0.0f);
+        assertEquals(expectedMediaBox.getLowerLeftY(), actualCropBox.getLowerLeftY(), 0.0f);
+        assertEquals(expectedMediaBox.getWidth(), actualCropBox.getWidth(), 0.0f);
+        assertEquals(expectedMediaBox.getHeight(), actualCropBox.getHeight(), 0.0f);
+    }
+}

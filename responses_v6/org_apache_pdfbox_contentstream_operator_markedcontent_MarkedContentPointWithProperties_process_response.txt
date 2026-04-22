@@ -1,0 +1,109 @@
+package org.apache.pdfbox.contentstream.operator.markedcontent;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// This class is a minimal representation of MarkedContentPointWithProperties
+// to allow the test to compile. In a real PDFBox environment, this class
+// would extend OperatorProcessor and have the actual implementation.
+// The 'process' method implementation is copied directly from the test plan.
+class MarkedContentPointWithProperties extends org.apache.pdfbox.contentstream.operator.OperatorProcessor {
+
+    // Constructor to match the test setup: new MarkedContentPointWithProperties(/* PDFStreamEngine */null);
+    public MarkedContentPointWithProperties(org.apache.pdfbox.contentstream.PDFStreamEngine context) {
+        super(context);
+    }
+
+    @Override
+    public void process(Operator operator, List<COSBase> operands) throws IOException {
+        if (operands.size() < 2) {
+            throw new MissingOperandException(operator, operands);
+        }
+        if (!(operands.get(0) instanceof COSName)) {
+            return;
+        }
+        org.apache.pdfbox.contentstream.PDFStreamEngine context = getContext();
+        COSName tag = (COSName) operands.get(0);
+        COSBase op1 = operands.get(1);
+        COSDictionary propDict = null;
+        if (op1 instanceof COSName) {
+            // This line will cause NPE if context is null and logic proceeds
+            org.apache.pdfbox.pdmodel.graphics.PDPropertyList prop = context.getResources().getProperties((COSName) op1);
+            if (prop != null) {
+                propDict = prop.getCOSObject();
+            }
+        } else if (op1 instanceof COSDictionary) {
+            propDict = (COSDictionary) op1;
+        }
+        if (propDict == null) {
+            // wrong type or property not found
+            return;
+        }
+        // This line will cause NPE if context is null and logic proceeds
+        context.markedContentPoint(tag, propDict);
+    }
+
+    @Override
+    public String getName() {
+        return "DP"; // Not relevant for these tests
+    }
+}
+
+class MarkedContentPointWithProperties_process_Test {
+
+    @Test
+    void processThrowsMissingOperandExceptionWhenOperandsSizeLessThanTwo() {
+        // Setup:
+        MarkedContentPointWithProperties instance = new MarkedContentPointWithProperties(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+
+        // Method calls:
+        operands.add(new COSName("tag")); // Add one operand, making size 1 (less than 2)
+
+        // Assertions:
+        Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+    }
+
+    @Test
+    void processReturnsEarlyWhenFirstOperandIsNotCOSName() {
+        // Setup:
+        MarkedContentPointWithProperties instance = new MarkedContentPointWithProperties(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSDictionary nonCOSNameOperand = new COSDictionary();
+        COSName secondOperand = new COSName("Value");
+
+        // Method calls:
+        operands.add(nonCOSNameOperand); // First operand is COSDictionary, not COSName
+        operands.add(secondOperand); // Second operand to satisfy size > 2
+
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands)); // Verify no exception is thrown, indicating early return
+    }
+
+    @Test
+    void processThrowsNullPointerExceptionWhenPDFStreamEngineIsNullAndLogicProceeds() {
+        // Setup:
+        MarkedContentPointWithProperties instance = new MarkedContentPointWithProperties(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSName tag = new COSName("Tag");
+        COSDictionary propDict = new COSDictionary();
+
+        // Method calls:
+        operands.add(tag); // First operand is COSName
+        operands.add(propDict); // Second operand is COSDictionary
+
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> instance.process(operator, operands));
+    }
+}

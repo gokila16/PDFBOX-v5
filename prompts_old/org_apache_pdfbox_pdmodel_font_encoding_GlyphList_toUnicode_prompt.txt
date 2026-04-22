@@ -1,0 +1,100 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: GlyphList_toUnicode_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.font.encoding
+
+// Method Signature:
+public String toUnicode(String name)
+
+// Method Implementation:
+{
+        if (name == null)
+        {
+            return null;
+        }
+
+        String unicode = nameToUnicode.get(name);
+        if (unicode != null)
+        {
+            return unicode;
+        }
+
+        // separate read/write cache for thread safety
+        unicode = uniNameToUnicodeCache.get(name);
+        if (unicode == null)
+        {
+            // test if we have a suffix and if so remove it
+            if (name.indexOf('.') > 0)
+            {
+                unicode = toUnicode(name.substring(0, name.indexOf('.')));
+            }
+            else if (name.startsWith("uni") && name.length() == 7)
+            {
+                // test for Unicode name in the format uniXXXX where X is hex
+                int nameLength = name.length();
+                StringBuilder uniStr = new StringBuilder();
+                try
+                {
+                    for (int chPos = 3; chPos + 4 <= nameLength; chPos += 4)
+                    {
+                        int codePoint = Integer.parseInt(name.substring(chPos, chPos + 4), 16);
+                        if (codePoint > 0xD7FF && codePoint < 0xE000)
+                        {
+                            LOG.warn("Unicode character name with disallowed code area: " + name);
+                        }
+                        else
+                        {
+                            uniStr.append((char) codePoint);
+                        }
+                    }
+                    unicode = uniStr.toString();
+                }
+                catch (NumberFormatException nfe)
+                {
+                    LOG.warn("Not a number in Unicode character name: " + name);
+                }
+            }
+            else if (name.startsWith("u") && name.length() == 5)
+            {
+                // test for an alternate Unicode name representation uXXXX
+                try
+                {
+                    int codePoint = Integer.parseInt(name.substring(1), 16);
+                    if (codePoint > 0xD7FF && codePoint < 0xE000)
+                    {
+                        LOG.warn("Unicode character name with disallowed code area: " + name);
+                    }
+                    else
+                    {
+                        unicode = String.valueOf((char) codePoint);
+                    }
+                }
+                catch (NumberFormatException nfe)
+                {
+                    LOG.warn("Not a number in Unicode character name: " + name);
+                }
+            }
+            if (unicode != null)
+            {
+                // null value not allowed in ConcurrentHashMap
+                uniNameToUnicodeCache.put(name, unicode);
+            }
+        }
+        return unicode;
+    }
+
+// Documentation Comment:
+/**
+     * Returns the Unicode character sequence for the given glyph name, or null if there isn't any.
+     *
+     * @param name PostScript glyph name
+     * @return Unicode character(s), or null.
+     */
+
+Now generate the JUnit 5 test:

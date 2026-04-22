@@ -1,0 +1,127 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Graphics2D
+- java.awt.Paint
+- java.awt.image.BufferedImage
+- java.io.IOException
+- java.io.InputStream
+- org.apache.pdfbox.pdmodel.graphics.image.PDImage
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathTest
+   Scenario: Verifies that a valid stencil image is correctly filled with the specified paint.
+   Setup: 
+     - PDImage pdImage = // TODO: parameter could not be resolved
+     - Paint paint = Color.BLACK;
+   Method calls: 
+     - SampledImageReader.getStencilImage(pdImage, paint)
+   Assertions: 
+     - Assertions.assertNotNull(result);
+     - Assertions.assertEquals(expectedWidth, result.getWidth());
+     - Assertions.assertEquals(expectedHeight, result.getHeight());
+
+2. illegalStateExceptionTest
+   Scenario: Verifies that an IllegalStateException is thrown when the image is not a stencil.
+   Setup: 
+     - PDImage pdImage = // TODO: parameter could not be resolved
+     - Paint paint = Color.BLACK;
+   Method calls: 
+     - SampledImageReader.getStencilImage(pdImage, paint)
+   Assertions: 
+     - Assertions.assertThrows(IllegalStateException.class, () -> SampledImageReader.getStencilImage(pdImage, paint));
+
+=== METHOD UNDER TEST ===
+Signature: public static BufferedImage getStencilImage(PDImage pdImage, Paint paint) throws IOException
+
+Implementation:
+{
+        int width = pdImage.getWidth();
+        int height = pdImage.getHeight();
+
+        // compose to ARGB
+        BufferedImage masked = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = masked.createGraphics();
+        g.setPaint(paint);
+        g.fillRect(0, 0, width, height);
+        g.dispose();
+
+        // set the alpha
+        WritableRaster raster = masked.getRaster();
+
+        final int[] transparent = new int[4];
+
+        // avoid getting a BufferedImage for the mask to lessen memory footprint.
+        // Such masks are always bpc=1 and have no colorspace, but have a decode.
+        // (see 8.9.6.2 Stencil Masking)
+        try (InputStream iis = pdImage.createInputStream())
+        {
+            final float[] decode = getDecodeArray(pdImage);
+            int value = decode[0] < decode[1] ? 1 : 0;
+            int rowLen = width / 8;
+            if (width % 8 > 0)
+            {
+                rowLen++;
+            }
+            byte[] buff = new byte[rowLen];
+            for (int y = 0; y < height; y++)
+            {
+                int x = 0;
+                int readLen = (int) IOUtils.populateBuffer(iis, buff);
+                for (int r = 0; r < rowLen && r < readLen; r++)
+                {
+                    int byteValue = buff[r];
+                    int mask = 128;
+                    int shift = 7;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        int bit = (byteValue & mask) >> shift;
+                        mask >>= 1;
+                        --shift;
+                        if (bit == value)
+                        {
+                            raster.setPixel(x, y, transparent);
+                        }
+                        x++;
+                        if (x == width)
+                        {
+                            break;
+                        }
+                    }
+                }
+                if (readLen != rowLen)
+                {
+                    LOG.warn("premature EOF, image will be incomplete");
+                    break;
+                }
+            }
+        }
+
+        return masked;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: SampledImageReader_getStencilImage_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

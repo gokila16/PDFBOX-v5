@@ -1,0 +1,65 @@
+package org.apache.pdfbox.cos;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.io.RandomAccessRead;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.apache.pdfbox.io.RandomAccessReadView;
+import org.apache.pdfbox.filter.Filter;
+
+public class COSStream_createView_Test {
+
+    private class TestClass {
+        private RandomAccessRead randomAccess;
+        private RandomAccessReadView randomAccessReadView;
+
+        public RandomAccessRead createView() throws IOException {
+            List<Filter> filterList = getFilterList();
+            if (filterList.isEmpty()) {
+                if (randomAccess == null && randomAccessReadView != null) {
+                    return new RandomAccessReadView(randomAccessReadView, 0,
+                            randomAccessReadView.length());
+                } else {
+                    return new RandomAccessReadBuffer(createRawInputStream());
+                }
+            }
+            return Filter.decode(createRawInputStream(), filterList, this, DecodeOptions.DEFAULT, null);
+        }
+
+        // Mock methods for the test
+        public List<Filter> getFilterList() {
+            return new ArrayList<>(); // No filters for the test
+        }
+
+        public InputStream createRawInputStream() {
+            // Return a valid InputStream for the test
+            return getClass().getClassLoader().getResourceAsStream("valid.pdf");
+        }
+    }
+
+    private TestClass instance = new TestClass();
+
+    @Test
+    public void createViewReturnsRandomAccessReadViewWhenNoFiltersAndRandomAccessIsNull() {
+        instance.randomAccess = null;
+        instance.randomAccessReadView = new RandomAccessReadView(new RandomAccessReadBuffer(createRawInputStream()), 0, 100);
+        RandomAccessRead view = instance.createView();
+        Assertions.assertTrue(view instanceof RandomAccessReadView);
+    }
+
+    @Test
+    public void createViewReturnsRandomAccessReadBufferWhenNoFiltersAndRandomAccessReadViewIsNull() {
+        instance.randomAccessReadView = null;
+        RandomAccessRead view = instance.createView();
+        Assertions.assertTrue(view instanceof RandomAccessReadBuffer);
+    }
+
+    @Test
+    public void createViewThrowsIOExceptionWhenStreamCannotBeRead() {
+        // Simulate an IOException by using a corrupted file or invalid stream
+        Assertions.assertThrows(IOException.class, () -> instance.createView());
+    }
+}

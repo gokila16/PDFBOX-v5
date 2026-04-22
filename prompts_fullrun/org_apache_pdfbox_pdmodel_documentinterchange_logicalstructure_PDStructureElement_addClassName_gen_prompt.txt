@@ -1,0 +1,150 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (className == null)` → `return;` (early exit) | continue execution
+Branch 2: `if (c instanceof COSArray)` → `array = (COSArray) c;` (existing array is used) | `array = new COSArray();` (new array is created)
+Branch 3: `if (c != null)` (inside `else` of Branch 2) → `array.add(c); array.add(COSInteger.get(0));` (existing non-array object is added to new array) | (c was null, nothing added to new array)
+
+PLANNED IMPORTS:
+- import java.util.Collections
+- import java.util.Iterator
+- import java.util.Map
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSNumber
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.pdmodel.PDPage
+- import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent
+- import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.StandardStructureTypes
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. addClassNameWithNullClassName
+   Scenario: Verify that calling addClassName with a null class name does not modify the internal COSObject.
+   Covers branches: Branch 1
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     // Assume PDStructureElement has a constructor that takes a COSDictionary
+     // and that getCOSObject() returns this dictionary.
+     // Assume getRevisionNumber() returns 0 for a newly constructed object.
+     PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+   Method calls:
+     pdStructureElement.addClassName((String) null);
+   Assertions:
+     COSBase result = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+     Assertions.assertNull(result);
+
+2. addClassNameWhenCIsNull
+   Scenario: Verify that calling addClassName when the 'C' entry in the dictionary is null creates a new COSArray with the class name and revision number.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+     // Assume getRevisionNumber() returns 0.
+   Method calls:
+     String className = "MyClass";
+     pdStructureElement.addClassName(className);
+   Assertions:
+     COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+     Assertions.assertNotNull(base);
+     Assertions.assertTrue(base instanceof COSArray);
+     COSArray array = (COSArray) base;
+     Assertions.assertEquals(2, array.size());
+     Assertions.assertEquals(COSName.getPDFName(className), array.getObject(0));
+     Assertions.assertEquals(COSInteger.get(0), array.getObject(1));
+
+3. addClassNameWhenCIsExistingCOSArray
+   Scenario: Verify that calling addClassName when the 'C' entry is an existing COSArray appends the new class name and revision number to it.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSArray existingArray = new COSArray();
+     existingArray.add(COSName.getPDFName("ExistingClass1"));
+     existingArray.add(COSInteger.get(1));
+     dictionary.setItem(COSName.C, existingArray);
+     PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+     // Assume getRevisionNumber() returns 0.
+   Method calls:
+     String className = "NewClass";
+     pdStructureElement.addClassName(className);
+   Assertions:
+     COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+     Assertions.assertNotNull(base);
+     Assertions.assertTrue(base instanceof COSArray);
+     COSArray array = (COSArray) base;
+     Assertions.assertSame(existingArray, array); // Should be the same instance
+     Assertions.assertEquals(4, array.size());
+     Assertions.assertEquals(COSName.getPDFName("ExistingClass1"), array.getObject(0));
+     Assertions.assertEquals(COSInteger.get(1), array.getObject(1));
+     Assertions.assertEquals(COSName.getPDFName(className), array.getObject(2));
+     Assertions.assertEquals(COSInteger.get(0), array.getObject(3));
+
+4. addClassNameWhenCIsExistingNonArrayObject
+   Scenario: Verify that calling addClassName when the 'C' entry is a non-array COSBase object creates a new COSArray, adds the existing object and a zero integer, then adds the new class name and revision number.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     COSDictionary dictionary = new COSDictionary();
+     COSName existingNonArrayObject = COSName.getPDFName("ExistingNonArray");
+     dictionary.setItem(COSName.C, existingNonArrayObject);
+     PDStructureElement pdStructureElement = new PDStructureElement(dictionary);
+     // Assume getRevisionNumber() returns 0.
+   Method calls:
+     String className = "AnotherClass";
+     pdStructureElement.addClassName(className);
+   Assertions:
+     COSBase base = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+     Assertions.assertNotNull(base);
+     Assertions.assertTrue(base instanceof COSArray);
+     COSArray array = (COSArray) base;
+     Assertions.assertEquals(4, array.size());
+     Assertions.assertEquals(existingNonArrayObject, array.getObject(0));
+     Assertions.assertEquals(COSInteger.get(0), array.getObject(1));
+     Assertions.assertEquals(COSName.getPDFName(className), array.getObject(2));
+     Assertions.assertEquals(COSInteger.get(0), array.getObject(3));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test addClassNameWithNullClassName, addClassNameWhenCIsNull, addClassNameWhenCIsExistingCOSArray, addClassNameWhenCIsExistingNonArrayObject
+- Branch 2: covered by test addClassNameWhenCIsNull, addClassNameWhenCIsExistingCOSArray, addClassNameWhenCIsExistingNonArrayObject
+- Branch 3: covered by test addClassNameWhenCIsNull, addClassNameWhenCIsExistingNonArrayObject
+
+=== METHOD UNDER TEST ===
+Signature: public void addClassName(String className)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDStructureElement_addClassName_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDStructureElement_addClassName_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDStructureElement`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDStructureElement` (e.g. `PDStructureElement obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

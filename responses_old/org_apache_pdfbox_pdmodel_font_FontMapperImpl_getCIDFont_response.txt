@@ -1,0 +1,111 @@
+Here is a JUnit 5 test class named `FontMapperImpl_getCIDFont_Test` that tests the `getCIDFont` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import org.mockito.Mockito;
+
+public class FontMapperImpl_getCIDFont_Test {
+
+    private FontMapperImpl fontMapper;
+    private PDFontDescriptor mockFontDescriptor;
+    private PDCIDSystemInfo mockCIDSystemInfo;
+
+    @BeforeEach
+    public void setUp() {
+        fontMapper = new FontMapperImpl();
+        mockFontDescriptor = Mockito.mock(PDFontDescriptor.class);
+        mockCIDSystemInfo = Mockito.mock(PDCIDSystemInfo.class);
+    }
+
+    @Test
+    public void testGetCIDFont_WithValidOTFFont() {
+        // Arrange
+        String baseFont = "ValidOTFFont";
+        OpenTypeFont mockOTFFont = Mockito.mock(OpenTypeFont.class);
+        Mockito.when(fontMapper.findFont(FontFormat.OTF, baseFont)).thenReturn(mockOTFFont);
+
+        // Act
+        CIDFontMapping result = fontMapper.getCIDFont(baseFont, mockFontDescriptor, null);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(mockOTFFont, result.getOpenTypeFont());
+        assertNull(result.getTrueTypeFont());
+        assertFalse(result.isSubstituted());
+    }
+
+    @Test
+    public void testGetCIDFont_WithValidTTFFont() {
+        // Arrange
+        String baseFont = "ValidTTFFont";
+        TrueTypeFont mockTTFFont = Mockito.mock(TrueTypeFont.class);
+        Mockito.when(fontMapper.findFont(FontFormat.TTF, baseFont)).thenReturn(mockTTFFont);
+
+        // Act
+        CIDFontMapping result = fontMapper.getCIDFont(baseFont, mockFontDescriptor, null);
+
+        // Assert
+        assertNotNull(result);
+        assertNull(result.getOpenTypeFont());
+        assertEquals(mockTTFFont, result.getTrueTypeFont());
+        assertFalse(result.isSubstituted());
+    }
+
+    @Test
+    public void testGetCIDFont_WithCIDSystemInfoAndBestMatch() {
+        // Arrange
+        String baseFont = "SomeFont";
+        Mockito.when(mockCIDSystemInfo.getRegistry()).thenReturn("Adobe");
+        Mockito.when(mockCIDSystemInfo.getOrdering()).thenReturn("Japan1");
+        Mockito.when(fontMapper.getFontMatches(mockFontDescriptor, mockCIDSystemInfo))
+                .thenReturn(createMockFontMatchQueue());
+
+        // Act
+        CIDFontMapping result = fontMapper.getCIDFont(baseFont, mockFontDescriptor, mockCIDSystemInfo);
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isSubstituted());
+        assertNotNull(result.getOpenTypeFont()); // Assuming the best match is an OpenTypeFont
+    }
+
+    @Test
+    public void testGetCIDFont_WithNoMatchingFonts() {
+        // Arrange
+        String baseFont = "NonExistentFont";
+        Mockito.when(fontMapper.findFont(FontFormat.OTF, baseFont)).thenReturn(null);
+        Mockito.when(fontMapper.findFont(FontFormat.TTF, baseFont)).thenReturn(null);
+
+        // Act
+        CIDFontMapping result = fontMapper.getCIDFont(baseFont, mockFontDescriptor, null);
+
+        // Assert
+        assertNotNull(result);
+        assertNull(result.getOpenTypeFont());
+        assertNull(result.getTrueTypeFont());
+        assertTrue(result.isSubstituted()); // Fallback should be used
+    }
+
+    private PriorityQueue<FontMatch> createMockFontMatchQueue() {
+        PriorityQueue<FontMatch> queue = new PriorityQueue<>();
+        OpenTypeFont mockBestMatchFont = Mockito.mock(OpenTypeFont.class);
+        FontMatch mockFontMatch = Mockito.mock(FontMatch.class);
+        Mockito.when(mockFontMatch.info.getFont()).thenReturn(mockBestMatchFont);
+        queue.add(mockFontMatch);
+        return queue;
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `FontMapperImpl` instance and mocks the `PDFontDescriptor` and `PDCIDSystemInfo` classes.
+2. **Tests**:
+   - `testGetCIDFont_WithValidOTFFont`: Tests the scenario where a valid OpenType font is found.
+   - `testGetCIDFont_WithValidTTFFont`: Tests the scenario where a valid TrueType font is found.
+   - `testGetCIDFont_WithCIDSystemInfoAndBestMatch`: Tests the scenario where a CID system info is provided and a best match is found.
+   - `testGetCIDFont_WithNoMatchingFonts`: Tests the fallback scenario when no fonts are found.
+3. **Assertions**: Each test includes assertions to verify that the returned `CIDFontMapping` object has the expected properties based on the input conditions.

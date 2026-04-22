@@ -1,0 +1,302 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.ByteArrayOutputStream
+- java.io.IOException
+- java.util.ArrayList
+- java.util.List
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.contentstream.operator.Operator
+- org.apache.pdfbox.contentstream.operator.OperatorName
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSBoolean
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSNull
+- org.apache.pdfbox.cos.COSNumber
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. parseNextTokenReturnsCOSDictionary
+   Scenario: Verifies that parseNextToken returns a COSDictionary when the next token is a valid dictionary.
+   Setup: 
+   - Create a mock source that simulates a stream containing a valid dictionary token.
+   - Instantiate the class containing parseNextToken with the mock source.
+   Method calls: 
+   - Object token = parseNextToken()
+   Assertions: 
+   - Assertions.assertTrue(token instanceof COSDictionary, "Expected a COSDictionary token");
+
+2. parseNextTokenReturnsCOSString
+   Scenario: Verifies that parseNextToken returns a COSString when the next token is a valid string.
+   Setup: 
+   - Create a mock source that simulates a stream containing a valid string token.
+   - Instantiate the class containing parseNextToken with the mock source.
+   Method calls: 
+   - Object token = parseNextToken()
+   Assertions: 
+   - Assertions.assertTrue(token instanceof COSString, "Expected a COSString token");
+
+3. parseNextTokenThrowsIOException
+   Scenario: Verifies that parseNextToken throws an IOException when an IO error occurs while parsing.
+   Setup: 
+   - Create a mock source that simulates an IO error.
+   - Instantiate the class containing parseNextToken with the mock source.
+   Method calls: 
+   - assertThrows(IOException.class, () -> parseNextToken())
+   Assertions: 
+   - Assertions.assertThrows(IOException.class, () -> parseNextToken(), "Expected IOException to be thrown");
+
+=== METHOD UNDER TEST ===
+Signature: public Object parseNextToken() throws IOException
+
+Implementation:
+{
+        if (source.isClosed())
+        {
+            return null;
+        }
+        skipSpaces();
+        if (source.isEOF())
+        {
+            close();
+            return null;
+        }
+        char c = (char) source.peek();
+        switch (c)
+        {
+            case '<':
+                // pull off first left bracket
+                source.read();
+
+                // check for second left bracket
+                c = (char) source.peek();
+
+                // put back first bracket
+                source.rewind(1);
+
+                if (c == '<')
+                {
+                    try
+                    {
+                        return parseCOSDictionary(true);
+                    }
+                    catch (IOException exception)
+                    {
+                        LOG.warn("Stop reading invalid dictionary from content stream at offset "
+                                + source.getPosition());
+                        close();
+                        return null;
+                    }
+                }
+                else
+                {
+                    return parseCOSString();
+                }
+            case '[':
+                // array
+                try
+                {
+                    return parseCOSArray();
+                }
+                catch (IOException exception)
+                {
+                    LOG.warn("Stop reading invalid array from content stream at offset "
+                            + source.getPosition());
+                    close();
+                    return null;
+                }
+            case '(':
+                // string
+                return parseCOSString();
+            case '/':
+                // name
+                return parseCOSName();
+            case 'n':
+                // null
+                String nullString = readString();
+                if( nullString.equals( "null") )
+                {
+                    return COSNull.NULL;
+                }
+                else
+                {
+                    return Operator.getOperator(nullString);
+                }
+            case 't':
+            case 'f':
+                String next = readString();
+                if( next.equals( "true" ) )
+                {
+                    return COSBoolean.TRUE;
+                }
+                else if( next.equals( "false" ) )
+                {
+                    return COSBoolean.FALSE;
+                }
+                else
+                {
+                    return Operator.getOperator(next);
+                }
+            case '0':
+            case '1':
+            case '2':
+            case '3':
+            case '4':
+            case '5':
+            case '6':
+            case '7':
+            case '8':
+            case '9':
+            case '-':
+            case '+':
+            case '.':
+                /* We will be filling buf with the rest of the number.  Only
+                 * allow 1 "." and "-" and "+" at start of number. */
+                StringBuilder buf = new StringBuilder();
+                buf.append( c );
+                source.read();
+
+                // Ignore double negative (this is consistent with Adobe Reader)
+                if (c == '-' && source.peek() == c)
+                {
+                    source.read();
+                }
+
+                boolean dotNotRead = c != '.';
+                while (Character.isDigit(c = (char) source.peek()) || dotNotRead && c == '.'
+                        || c == '-')
+                {
+                    if (c != '-')
+                    {
+                        // PDFBOX-4064: ignore "-" in the middle of a number
+                        buf.append(c);
+                    }
+                    source.read();
+
+                    if (dotNotRead && c == '.')
+                    {
+                        dotNotRead = false;
+                    }
+                }
+                String s = buf.toString();
+                if ("+".equals(s))
+                {
+                    // PDFBOX-5906
+                    LOG.warn("isolated '+' is ignored");
+                    return COSNull.NULL;
+                }
+                return COSNumber.get(s);
+            case 'B':
+                String nextOperator = readString();
+                Operator beginImageOP = Operator.getOperator(nextOperator);
+                if (nextOperator.equals(OperatorName.BEGIN_INLINE_IMAGE))
+                {
+                    COSDictionary imageParams = new COSDictionary();
+                    beginImageOP.setImageParameters( imageParams );
+                    Object nextToken = null;
+                    while( (nextToken = parseNextToken()) instanceof COSName )
+                    {
+                        Object value = parseNextToken();
+                        if (!(value instanceof COSBase))
+                        {
+                            LOG.warn("Unexpected token in inline image dictionary at offset " +
+                                    (source.isClosed() ? "EOF" : source.getPosition()));
+                            break;
+                        }
+                        imageParams.setItem( (COSName)nextToken, (COSBase)value );
+                    }
+                    //final token will be the image data, maybe??
+                    if (nextToken instanceof Operator)
+                    {
+                        Operator imageData = (Operator) nextToken;
+                        if (imageData.getImageData() == null || imageData.getImageData().length == 0)
+                        {
+                            LOG.warn("empty inline image at stream offset " + source.getPosition());
+                        }
+                        beginImageOP.setImageData(imageData.getImageData());
+                    }
+                }
+                return beginImageOP;
+            case 'I':
+                //Special case for ID operator
+                String id = Character.toString((char) source.read()) + (char) source.read();
+                if (!id.equals(OperatorName.BEGIN_INLINE_IMAGE_DATA))
+                {
+                    long currentPosition = source.getPosition();
+                    close();
+                    throw new IOException( "Error: Expected operator 'ID' actual='" + id +
+                            "' at stream offset " + currentPosition);
+                }
+                ByteArrayOutputStream imageData = new ByteArrayOutputStream();
+                if( isWhitespace() )
+                {
+                    //pull off the whitespace character
+                    source.read();
+                }
+                int lastByte = source.read();
+                int currentByte = source.read();
+                // PDF spec is kinda unclear about this. Should a whitespace
+                // always appear before EI? Not sure, so that we just read
+                // until EI<whitespace>.
+                // Be aware not all kind of whitespaces are allowed here. see PDFBOX-1561
+                while( !(lastByte == 'E' &&
+                         currentByte == 'I' &&
+                         hasNextSpaceOrReturn() &&
+                    hasNoFollowingBinData()) &&
+                    !isEOF())
+                {
+                    imageData.write( lastByte );
+                    lastByte = currentByte;
+                    currentByte = source.read();
+                }
+                // the EI operator isn't unread, as it won't be processed anyway
+                Operator beginImageDataOP = Operator
+                        .getOperator(OperatorName.BEGIN_INLINE_IMAGE_DATA);
+                // save the image data to the operator, so that it can be accessed later
+                beginImageDataOP.setImageData(imageData.toByteArray());
+                return beginImageDataOP;
+            case ']':
+                // some ']' around without its previous '['
+                // this means a PDF is somewhat corrupt but we will continue to parse.
+                source.read();
+
+                // must be a better solution than null...
+                return COSNull.NULL;
+            default:
+                // we must be an operator
+                String operator = readOperator().trim();
+                if (operator.length() > 0)
+                {
+                    return Operator.getOperator(operator);
+                }
+        }
+        return null;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFStreamParser_parseNextToken_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

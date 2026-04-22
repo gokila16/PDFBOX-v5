@@ -1,0 +1,826 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDResources.hasColorSpace
+  - COSArray.size
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNull;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.MissingResourceException;
+
+import java.io.IOException;
+
+public class PDColorSpace_create_Test
+{
+    // Helper method to create a basic PDResources instance that satisfies the constraint
+    // that hasColorSpace() will always return false.
+    private PDResources createEmptyPDResources()
+    {
+        return new PDResources(); // Default PDResources has an empty dictionary, so hasColorSpace returns false.
+    }
+
+    // Branch 1: `if (colorSpace instanceof COSObject)` -> True
+    @Test
+    void testCreateFromCOSObject_COSName() throws IOException
+    {
+        COSName name = COSName.DEVICERGB;
+        COSObject cosObject = new COSObject(name);
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(cosObject, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceRGB);
+        assertSame(PDDeviceRGB.INSTANCE, result);
+    }
+
+    // Branch 1: `if (colorSpace instanceof COSObject)` -> True
+    // Covering a COSArray wrapped in COSObject
+    @Test
+    void testCreateFromCOSObject_COSArray() throws IOException
+    {
+        COSArray indexedArray = new COSArray();
+        indexedArray.add(COSName.INDEXED);
+        indexedArray.add(COSName.DEVICERGB); // Base color space
+        indexedArray.add(COSInteger.get(255)); // hival
+        indexedArray.add(new COSString("lookup_table_data")); // lookup
+
+        COSObject cosObject = new COSObject(indexedArray);
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(cosObject, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDIndexed);
+        assertEquals(COSName.INDEXED, result.getName());
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> True
+    // Branches 4, 5, 6: False (due to constraint: resources.hasColorSpace always false)
+    // Branch 8: `name == COSName.DEVICECMYK` -> True (falls through to built-in)
+    @Test
+    void testCreate_COSName_DeviceCMYK_WithResources_NoDefault() throws IOException
+    {
+        COSName name = COSName.DEVICECMYK;
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceCMYK);
+        assertSame(PDDeviceCMYK.INSTANCE, result);
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> True
+    // Branches 4, 5, 6: False (due to constraint: resources.hasColorSpace always false)
+    // Branch 9: `name == COSName.DEVICERGB` -> True (falls through to built-in)
+    @Test
+    void testCreate_COSName_DeviceRGB_WithResources_NoDefault() throws IOException
+    {
+        COSName name = COSName.DEVICERGB;
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceRGB);
+        assertSame(PDDeviceRGB.INSTANCE, result);
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> True
+    // Branches 4, 5, 6: False (due to constraint: resources.hasColorSpace always false)
+    // Branch 10: `name == COSName.DEVICEGRAY` -> True (falls through to built-in)
+    @Test
+    void testCreate_COSName_DeviceGray_WithResources_NoDefault() throws IOException
+    {
+        COSName name = COSName.DEVICEGRAY;
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceGray);
+        assertSame(PDDeviceGray.INSTANCE, result);
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> True
+    // Branch 11: `name == COSName.PATTERN` -> True
+    @Test
+    void testCreate_COSName_Pattern_WithResources() throws IOException
+    {
+        COSName name = COSName.PATTERN;
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDPattern);
+        assertEquals(COSName.PATTERN, result.getName());
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> True
+    // Branch 12: `else if (resources != null)` -> True
+    // Branch 13: `if (!resources.hasColorSpace(name))` -> True (due to constraint: resources.hasColorSpace always false)
+    @Test
+    void testCreate_COSName_Custom_WithResources_MissingResourceException() throws Exception
+    {
+        COSName name = new COSName("MyCustomColorSpace"); // Replaced COSName.getPDFName
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        assertThrows(MissingResourceException.class, () -> {
+            PDColorSpace.create(name, resources, wasDefault);
+        }, "Expected MissingResourceException for custom color space not in resources");
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> False (`resources == null`)
+    // Branch 8: `name == COSName.DEVICECMYK` -> True
+    @Test
+    void testCreate_COSName_DeviceCMYK_NoResources() throws IOException
+    {
+        COSName name = COSName.DEVICECMYK;
+        PDResources resources = null;
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceCMYK);
+        assertSame(PDDeviceCMYK.INSTANCE, result);
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> False (`resources == null`)
+    // Branch 9: `name == COSName.DEVICERGB` -> True
+    @Test
+    void testCreate_COSName_DeviceRGB_NoResources() throws IOException
+    {
+        COSName name = COSName.DEVICERGB;
+        PDResources resources = null;
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceRGB);
+        assertSame(PDDeviceRGB.INSTANCE, result);
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> False (`resources == null`)
+    // Branch 10: `name == COSName.DEVICEGRAY` -> True
+    @Test
+    void testCreate_COSName_DeviceGray_NoResources() throws IOException
+    {
+        COSName name = COSName.DEVICEGRAY;
+        PDResources resources = null;
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceGray);
+        assertSame(PDDeviceGray.INSTANCE, result);
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> False (`resources == null`)
+    // Branch 11: `name == COSName.PATTERN` -> True
+    @Test
+    void testCreate_COSName_Pattern_NoResources() throws IOException
+    {
+        COSName name = COSName.PATTERN;
+        PDResources resources = null; // PDPattern constructor can handle null resources
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(name, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDPattern);
+        assertEquals(COSName.PATTERN, result.getName());
+    }
+
+    // Branch 2: `else if (colorSpace instanceof COSName)` -> True
+    // Branch 3: `if (resources != null)` -> False (`resources == null`)
+    // Branch 14: `else` (custom name, resources == null) -> True
+    @Test
+    void testCreate_COSName_Custom_NoResources_MissingResourceException() throws Exception
+    {
+        COSName name = new COSName("MyCustomColorSpace"); // Replaced COSName.getPDFName
+        PDResources resources = null;
+        boolean wasDefault = false;
+
+        assertThrows(MissingResourceException.class, () -> {
+            PDColorSpace.create(name, resources, wasDefault);
+        }, "Expected MissingResourceException for custom color space with null resources");
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 16: `if (array.size() == 0)` -> True
+    @Test
+    void testCreate_COSArray_Empty_IOException() throws Exception
+    {
+        COSArray array = new COSArray();
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        assertThrows(IOException.class, () -> {
+            PDColorSpace.create(array, resources, wasDefault);
+        }, "Expected IOException for empty COSArray");
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 16: `if (array.size() == 0)` -> False
+    // Branch 17: `if (!(base instanceof COSName))` -> True
+    @Test
+    void testCreate_COSArray_FirstElementNotCOSName_IOException() throws Exception
+    {
+        COSArray array = new COSArray();
+        array.add(COSInteger.get(123)); // Not a COSName
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        assertThrows(IOException.class, () -> {
+            PDColorSpace.create(array, resources, wasDefault);
+        }, "Expected IOException when first element of COSArray is not a COSName");
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 17: `if (!(base instanceof COSName))` -> False
+    // Branch 18: `if (name == COSName.CALGRAY)` -> True
+    @Test
+    void testCreate_COSArray_CalGray() throws IOException
+    {
+        COSArray calGrayArray = new COSArray();
+        calGrayArray.add(COSName.CALGRAY);
+        COSDictionary whitePointDict = new COSDictionary();
+        COSArray whitePoint = new COSArray();
+        whitePoint.add(new COSFloat(0.9505f));
+        whitePoint.add(new COSFloat(1.0f));
+        whitePoint.add(new COSFloat(1.0890f));
+        whitePointDict.setItem(COSName.WHITE_POINT, whitePoint);
+        calGrayArray.add(whitePointDict);
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(calGrayArray, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDCalGray);
+        assertEquals(COSName.CALGRAY, result.getName());
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 17: `if (!(base instanceof COSName))` -> False
+    // Branch 19: `else if (name == COSName.CALRGB)` -> True
+    @Test
+    void testCreate_COSArray_CalRGB() throws IOException
+    {
+        COSArray calRGBArray = new COSArray();
+        calRGBArray.add(COSName.CALRGB);
+        COSDictionary dict = new COSDictionary();
+        COSArray whitePoint = new COSArray();
+        whitePoint.add(new COSFloat(0.9505f));
+        whitePoint.add(new COSFloat(1.0f));
+        whitePoint.add(new COSFloat(1.0890f));
+        dict.setItem(COSName.WHITE_POINT, whitePoint);
+        COSArray matrix = new COSArray();
+        matrix.add(new COSFloat(1.0f)); matrix.add(new COSFloat(0.0f)); matrix.add(new COSFloat(0.0f));
+        matrix.add(new COSFloat(0.0f)); matrix.add(new COSFloat(1.0f)); matrix.add(new COSFloat(0.0f));
+        matrix.add(new COSFloat(0.0f)); matrix.add(new COSFloat(0.0f)); matrix.add(new COSFloat(1.0f));
+        dict.setItem(COSName.MATRIX, matrix);
+        calRGBArray.add(dict);
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(calRGBArray, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDCalRGB);
+        assertEquals(COSName.CALRGB, result.getName());
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 17: `if (!(base instanceof COSName))` -> False
+    // Branch 20: `else if (name == COSName.DEVICEN)` -> True
+    @Test
+    void testCreate_COSArray_DeviceN() throws IOException
+    {
+        COSArray deviceNArray = new COSArray();
+        deviceNArray.add(COSName.DEVICEN);
+        COSArray names = new COSArray();
+        names.add(new COSName("SpotColor1")); // Replaced COSName.getPDFName
+        names.add(new COSName("SpotColor2")); // Replaced COSName.getPDFName
+        deviceNArray.add(names);
+        deviceNArray.add(COSName.DEVICERGB); // Alternate color space
+        deviceNArray.add(new COSStream()); // Tint transform function
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(deviceNArray, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDDeviceN);
+        assertEquals(COSName.DEVICEN, result.getName());
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 17: `if (!(base instanceof COSName))` -> False
+    // Branch 21: `else if (name == COSName.INDEXED)` -> True
+    @Test
+    void testCreate_COSArray_Indexed() throws IOException
+    {
+        COSArray indexedArray = new COSArray();
+        indexedArray.add(COSName.INDEXED);
+        indexedArray.add(COSName.DEVICERGB); // Base color space
+        indexedArray.add(COSInteger.get(255)); // hival
+        indexedArray.add(new COSString("lookup_table_data")); // lookup
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(indexedArray, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDIndexed);
+        assertEquals(COSName.INDEXED, result.getName());
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 17: `if (!(base instanceof COSName))` -> False
+    // Branch 22: `else if (name == COSName.SEPARATION)` -> True
+    @Test
+    void testCreate_COSArray_Separation() throws IOException
+    {
+        COSArray separationArray = new COSArray();
+        separationArray.add(COSName.SEPARATION);
+        separationArray.add(new COSName("PANTONE 286 C")); // Replaced COSName.getPDFName
+        separationArray.add(COSName.DEVICERGB); // Alternate color space
+        separationArray.add(new COSStream()); // Tint transform function
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(separationArray, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDSeparation);
+        assertEquals(COSName.SEPARATION, result.getName());
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 17: `if (!(base instanceof COSName))` -> False
+    // Branch 23: `else if (name == COSName.ICCBASED)` -> True
+    @Test
+    void testCreate_COSArray_ICCBased() throws IOException
+    {
+        COSArray iccBasedArray = new COSArray();
+        iccBasedArray.add(COSName.ICCBASED);
+        COSStream iccStream = new COSStream();
+        iccStream.setInt(COSName.N, 3); // Number of color components
+        iccBasedArray.add(iccStream);
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(iccBasedArray, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDICCBased);
+        assertEquals(COSName.ICCBASED, result.getName());
+    }
+
+    // Branch 15: `else if (colorSpace instanceof COSArray)` -> True
+    // Branch 17: `if (!(base instanceof COSName))` -> False
+    // Branch 24: `else if (name == COSName` (unrecognized name in array)
+    @Test
+    void testCreate_COSArray_UnknownType_IOException() throws Exception
+    {
+        COSArray array = new COSArray();
+        array.add(new COSName("UnknownColorSpaceType")); // Replaced COSName.getPDFName
+        array.add(COSName.DEVICERGB); // Dummy base
+        array.add(COSInteger.get(10)); // Dummy hival
+        array.add(new COSString("dummy")); // Dummy lookup
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        assertThrows(IOException.class, () -> {
+            PDColorSpace.create(array, resources, wasDefault);
+        }, "Expected IOException for unknown color space type in COSArray");
+    }
+
+    // Implied Branch: `else if (colorSpace instanceof COSDictionary)`
+    // This typically handles Pattern color spaces defined as dictionaries.
+    @Test
+    void testCreate_COSDictionary_Pattern() throws IOException
+    {
+        COSDictionary patternDict = new COSDictionary();
+        patternDict.setItem(COSName.TYPE, COSName.PATTERN);
+        patternDict.setItem(COSName.PATTERN_TYPE, COSInteger.get(1)); // Tiling pattern
+
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        PDColorSpace result = PDColorSpace.create(patternDict, resources, wasDefault);
+
+        assertNotNull(result);
+        assertTrue(result instanceof PDPattern);
+        assertEquals(COSName.PATTERN, result.getName());
+    }
+
+    // Final `else` (unrecognized `COSBase` type)
+    @Test
+    void testCreate_COSString_IOException() throws Exception
+    {
+        COSString cosString = new COSString("NotAColorSpace");
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        assertThrows(IOException.class, () -> {
+            PDColorSpace.create(cosString, resources, wasDefault);
+        }, "Expected IOException for COSString as color space");
+    }
+
+    // Final `else` (unrecognized `COSBase` type)
+    @Test
+    void testCreate_COSInteger_IOException() throws Exception
+    {
+        COSInteger cosInteger = COSInteger.get(123);
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        assertThrows(IOException.class, () -> {
+            PDColorSpace.create(cosInteger, resources, wasDefault);
+        }, "Expected IOException for COSInteger as color space");
+    }
+
+    // Final `else` (unrecognized `COSBase` type)
+    @Test
+    void testCreate_COSNull_IOException() throws Exception
+    {
+        COSNull cosNull = COSNull.NULL;
+        PDResources resources = createEmptyPDResources();
+        boolean wasDefault = false;
+
+        assertThrows(IOException.class, () -> {
+            PDColorSpace.create(cosNull, resources, wasDefault);
+        }, "Expected IOException for COSNull as color space");
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public static PDColorSpace create(COSBase colorSpace,
+                                      PDResources resources,
+                                      boolean wasDefault)
+                                      throws IOException
+
+// Implementation:
+{
+        if (colorSpace instanceof COSObject)
+        {
+            return createFromCOSObject((COSObject) colorSpace, resources);
+        }
+        else if (colorSpace instanceof COSName)
+        {
+            COSName name = (COSName)colorSpace;
+
+            // default color spaces
+            if (resources != null)
+            {
+                COSName defaultName = null;
+                if (name.equals(COSName.DEVICECMYK) &&
+                    resources.hasColorSpace(COSName.DEFAULT_CMYK))
+                {
+                    defaultName = COSName.DEFAULT_CMYK;
+                }
+                else if (name.equals(COSName.DEVICERGB) &&
+                         resources.hasColorSpace(COSName.DEFAULT_RGB))
+                {
+                    defaultName = COSName.DEFAULT_RGB;
+                }
+                else if (name.equals(COSName.DEVICEGRAY) &&
+                         resources.hasColorSpace(COSName.DEFAULT_GRAY))
+                {
+                    defaultName = COSName.DEFAULT_GRAY;
+                }
+
+                if (resources.hasColorSpace(defaultName) && !wasDefault)
+                {
+                    return resources.getColorSpace(defaultName, true);
+                }
+            }
+
+            // built-in color spaces
+            if (name == COSName.DEVICECMYK)
+            {
+                return PDDeviceCMYK.INSTANCE;
+            }
+            else if (name == COSName.DEVICERGB)
+            {
+                return PDDeviceRGB.INSTANCE;
+            }
+            else if (name == COSName.DEVICEGRAY)
+            {
+                return PDDeviceGray.INSTANCE;
+            }
+            else if (name == COSName.PATTERN)
+            {
+                return new PDPattern(resources);
+            }
+            else if (resources != null)
+            {
+                if (!resources.hasColorSpace(name))
+                {
+                    throw new MissingResourceException("Missing color space: " + name.getName());
+                }
+                return resources.getColorSpace(name);
+            }
+            else
+            {
+                throw new MissingResourceException("Unknown color space: " + name.getName());
+            }
+        }
+        else if (colorSpace instanceof COSArray)
+        {
+            COSArray array = (COSArray)colorSpace;
+            if (array.size() == 0)
+            {
+                throw new IOException("Colorspace array is empty");
+            }
+            COSBase base = array.getObject(0);
+            if (!(base instanceof COSName))
+            {
+                throw new IOException("First element in colorspace array must be a name");
+            }
+            COSName name = (COSName) base;
+
+            // TODO cache these returned color spaces?
+
+            if (name == COSName.CALGRAY)
+            {
+                return new PDCalGray(array);
+            }
+            else if (name == COSName.CALRGB)
+            {
+                return new PDCalRGB(array);
+            }
+            else if (name == COSName.DEVICEN)
+            {
+                return new PDDeviceN(array, resources);
+            }
+            else if (name == COSName.INDEXED)
+            {
+                return new PDIndexed(array, resources);
+            }
+            else if (name == COSName.SEPARATION)
+            {
+                return new PDSeparation(array, resources);
+            }
+            else if (name == COSName.ICCBASED)
+            {
+                return PDICCBased.create(array, resources);
+            }
+            else if (name == COSName.LAB)
+            {
+                return new PDLab(array);
+            }
+            else if (name == COSName.PATTERN)
+            {
+                if (array.size() == 1)
+                {
+                    return new PDPattern(resources);
+                }
+                else
+                {
+                    return new PDPattern(resources, PDColorSpace.create(array.get(1)));
+                }
+            }
+            else if (name == COSName.DEVICECMYK ||
+                     name == COSName.DEVICERGB ||
+                     name == COSName.DEVICEGRAY)
+            {
+                // not allowed in an array, but we sometimes encounter these regardless
+                return create(name, resources, wasDefault);
+            }
+            else
+            {
+                throw new IOException("Invalid color space kind: " + name);
+            }
+        }
+        else if (colorSpace instanceof COSDictionary &&
+                ((COSDictionary) colorSpace).containsKey(COSName.COLORSPACE))
+        {
+            // PDFBOX-4833: dictionary with /ColorSpace entry
+            COSBase base = ((COSDictionary) colorSpace).getDictionaryObject(COSName.COLORSPACE);
+            if (base == colorSpace)
+            {
+                // PDFBOX-5315
+                throw new IOException("Recursion in colorspace: " +
+                        ((COSDictionary) colorSpace).getItem(COSName.COLORSPACE) + " points to itself");
+            }
+            return create(base, resources, wasDefault);
+        }
+        else
+        {
+            throw new IOException("Expected a name or array but got: " + colorSpace);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDColorSpace_create_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.Graphics
+//   import java.awt.Transparency
+//   import java.awt.image.BufferedImage
+//   import java.awt.image.ColorConvertOp
+//   import java.awt.image.ComponentColorModel
+//   import java.awt.image.WritableRaster
+//   import java.awt.color.ColorSpace
+//   import java.awt.image.ColorModel
+//   import java.io.IOException
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.pdmodel.MissingResourceException
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.ResourceCache
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSArray
+//     [Public Method] public void add( COSBase object )
+//     [Public Method] public void add( COSObjectable object )
+//     [Public Method] public void add( int i, COSBase object)
+//     [Public Method] public void addAll( Collection<COSBase> objectsList )
+//     [Public Method] public void addAll( COSArray objectList )
+//     [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+//     [Public Method] public void clear()
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public int getInt( int index, int defaultValue )
+//     [Public Method] public String getName( int index, String defaultValue )
+//     [Public Method] public COSBase getObject( int index )
+//     [Public Method] public String getString( int index, String defaultValue )
+//     [Public Method] public void growToSize( int size, COSBase object )
+//     [Public Method] public int indexOf(COSBase object)
+//     [Public Method] public int indexOfObject(COSBase object)
+//     [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+//     [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+//     [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+//     [Public Method] public COSBase remove( int i )
+//     [Public Method] public boolean remove( COSBase o )
+//     [Public Method] public void removeAll( Collection<COSBase> objectsList )
+//     [Public Method] public boolean removeObject(COSBase o)
+//     [Public Method] public void retainAll( Collection<COSBase> objectsList )
+//     [Public Method] public void set( int index, COSBase object )
+//     [Public Method] public void set( int index, COSObjectable object )
+//     [Public Method] public void setFloatArray( float[] value )
+//     [Public Method] public void setString( int index, String string )
+//     [Public Method] public List<String> toCOSNameStringList()
+//     [Public Method] public List<Float> toCOSNumberFloatList()
+//     [Public Method] public List<Integer> toCOSNumberIntegerList()
+//     [Public Method] public List<String> toCOSStringStringList()
+//     [Public Method] public float[] toFloatArray()
+//   Class: COSDictionary
+//     [Public Method] public void clear()
+//     [Public Method] public boolean containsValue(Object value)
+//     [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+//     [Public Method] public COSArray getCOSArray(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+//     [Public Method] public COSObject getCOSObject(COSName key)
+//     [Public Method] public COSStream getCOSStream(COSName key)
+//     [Public Method] public Calendar getDate(COSName key)
+//     [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+//     [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+//     [Public Method] public float getFloat(COSName key, float defaultValue)
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public COSName getKeyForValue(Object value)
+//     [Public Method] public long getLong(COSName key, long defaultValue)
+//     [Public Method] public String getNameAsString(COSName key)
+//     [Public Method] public String getNameAsString(COSName key, String defaultValue)
+//     [Public Method] public COSBase getObjectFromPath(String objPath)
+//     [Public Method] public String getString(COSName key)
+//     [Public Method] public void removeItem(COSName key)
+//     [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+//     [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+//     [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+//     [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+//     [Public Method] public void setItem(COSName key, COSBase value)
+//     [Public Method] public void setItem(COSName key, COSObjectable value)
+//     [Public Method] public void setName(COSName key, String value)
+//     [Public Method] public void setString(COSName key, String value)
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSObject
+//     [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+//     [Public Method] public COSBase getObject()
+//     [Public Final Method] public final void setToNull()
+//   Class: PDCalGray
+//     [Public Method] public float[] toRGB(float[] value)
+//   Class: PDCalRGB
+//     [Public Final Method] public final void setGamma(PDGamma gamma)
+//     [Public Final Method] public final void setMatrix(Matrix matrix)
+//     [Public Method] public float[] toRGB(float[] value)
+//   Class: PDDeviceCMYK
+//     [Public Method] public float[] toRGB(float[] value) throws IOException
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+//   Class: PDDeviceGray
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+//   Class: PDDeviceN
+//     [Public Method] public PDColorSpace getAlternateColorSpace() throws IOException
+//     [Public Method] public float[] getDefaultDecode(int bitsPerComponent)
+//     [Public Method] public PDFunction getTintTransform() throws IOException
+//     [Public Method] public void setAlternateColorSpace(PDColorSpace cs)
+//     [Public Method] public void setAttributes(PDDeviceNAttributes attributes)
+//     [Public Method] public float[] toRGB(float[] value) throws IOException
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster)
+//   Class: PDDeviceRGB
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+//   Class: PDICCBased
+//     [Public Static Method] public static PDICCBased create(COSArray iccArray, PDResources resources) throws IOException
+//     [Public Method] public PDColorSpace getAlternateColorSpace() throws IOException
+//     [Public Method] public int getColorSpaceType()
+//     [Public Method] public float[] getDefaultDecode(int bitsPerComponent)
+//     [Public Method] public void setAlternateColorSpaces(List<PDColorSpace> list)
+//     [Public Method] public void setRangeForComponent(PDRange range, int n)
+//     [Public Method] public float[] toRGB(float[] value) throws IOException
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster) throws IOException
+//   Class: PDIndexed
+//     [Public Method] public float[] toRGB(float[] value)
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster)
+//   Class: PDLab
+//     [Public Method] public PDColor getInitialColor()
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+//     [Public Method] public BufferedImage toRawImage(WritableRaster raster)
+//   Class: PDPattern
+//     [Public Method] public PDAbstractPattern getPattern(PDColor color) throws IOException
+//   Class: PDResources
+//     [Public Method] public COSName add(PDPropertyList properties)
+//     [Public Method] public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+//     [Public Method] public PDExtendedGraphicsState getExtGState(COSName name)
+//     [Public Method] public PDFont getFont(COSName name) throws IOException
+//     [Public Method] public PDAbstractPattern getPattern(COSName name) throws IOException
+//     [Public Method] public PDPropertyList getProperties(COSName name)
+//     [Public Method] public PDShading getShading(COSName name) throws IOException
+//     [Public Method] public PDXObject getXObject(COSName name) throws IOException
+//     [Public Method] public boolean isImageXObject(COSName name)
+//     [Public Method] private void put(COSName kind, COSName name, COSObjectable object)
+//   Class: PDSeparation
+//     [Public Method] public void setAlternateColorSpace(PDColorSpace colorSpace)
+//     [Public Method] public float[] toRGB(float[] value) throws IOException
+//     [Public Method] public BufferedImage toRGBImage(WritableRaster raster) throws IOException
+
+
+Generate the corrected test class now:

@@ -1,0 +1,124 @@
+package org.apache.pdfbox.pdmodel.encryption;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+
+public class RC4Cipher_write_Test {
+
+    // Assuming RC4Cipher class exists with the specified constructor and method
+    // For the purpose of this test, a dummy RC4Cipher class is needed if not provided
+    // Example dummy class (not part of the final output, just for compilation context):
+    /*
+    static class RC4Cipher {
+        private byte[] key;
+        public RC4Cipher(byte[] key) {
+            this.key = key;
+        }
+        public void write(InputStream data, OutputStream output) throws IOException {
+            byte[] buffer = new byte[4096];
+            int amountRead;
+            while ((amountRead = data.read(buffer)) != -1) {
+                // Simulate some processing/encryption before writing
+                // For this test, we just pass through the data
+                output.write(buffer, 0, amountRead);
+            }
+        }
+    }
+    */
+
+    @Test
+    void write_readsAllDataAndWritesToOutput() throws IOException, URISyntaxException {
+        RC4Cipher instance = new RC4Cipher(new byte[16]);
+        InputStream data = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        File inputFile = new File(getClass().getClassLoader().getResource("cweb.pdf").toURI());
+        long expectedInputLength = Files.size(inputFile.toPath());
+
+        instance.write(data, output);
+
+        Assertions.assertEquals(expectedInputLength, output.size(), "Output stream size should match input stream size for RC4 encryption");
+        Assertions.assertTrue(output.size() > 0, "Output stream should not be empty");
+        
+        // Close streams to prevent resource leaks, though ByteArray streams don't strictly need it.
+        // For real file streams, this would be crucial.
+        data.close();
+        output.close();
+    }
+
+    @Test
+    void write_emptyInputStream_writesNothing() throws IOException {
+        RC4Cipher instance = new RC4Cipher(new byte[16]);
+        InputStream data = new ByteArrayInputStream(new byte[0]);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        instance.write(data, output);
+
+        Assertions.assertEquals(0, output.size(), "Output stream should be empty for an empty input stream");
+        
+        data.close();
+        output.close();
+    }
+
+    @Test
+    void write_inputStreamThrowsIOException_propagatesException() {
+        RC4Cipher instance = new RC4Cipher(new byte[16]);
+        InputStream data = new InputStream() {
+            private boolean firstRead = true;
+            @Override
+            public int read() throws IOException {
+                if (firstRead) {
+                    firstRead = false;
+                    return 1; // Read one byte successfully to enter loop
+                }
+                throw new IOException("Simulated read error");
+            }
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                if (firstRead) {
+                    firstRead = false;
+                    if (len > 0) {
+                        b[off] = 0x01; // Write one byte
+                        return 1;
+                    }
+                    return 0;
+                }
+                throw new IOException("Simulated read error");
+            }
+        };
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        Assertions.assertThrows(IOException.class, () -> instance.write(data, output), "IOException from InputStream.read() should be propagated");
+        
+        // No need to close 'data' as it's a mock and the exception prevents normal flow.
+        // output.close() is also not strictly necessary for ByteArrayOutputStream.
+    }
+
+    @Test
+    void write_outputStreamThrowsIOException_propagatesException() throws IOException {
+        RC4Cipher instance = new RC4Cipher(new byte[16]);
+        InputStream data = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        OutputStream output = new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                throw new IOException("Simulated write error");
+            }
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                throw new IOException("Simulated write error");
+            }
+        };
+
+        Assertions.assertThrows(IOException.class, () -> instance.write(data, output), "IOException from OutputStream.write() should be propagated");
+        
+        data.close();
+        // No need to close 'output' as it's a mock and the exception prevents normal flow.
+    }
+}

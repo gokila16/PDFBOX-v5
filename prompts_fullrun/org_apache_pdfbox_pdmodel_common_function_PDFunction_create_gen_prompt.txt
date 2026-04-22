@@ -1,0 +1,179 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (function == COSName.IDENTITY)` → `return new PDFunctionTypeIdentity(null);` | continue
+Branch 2: `if (function instanceof COSObject)` → `base = ((COSObject) function).getObject();` | `base` remains `function`
+Branch 3: `if (!(base instanceof COSDictionary))` → `throw new IOException(...)` | `COSDictionary functionDictionary = (COSDictionary) base;`
+Branch 4: `(base == null ? "(null)" : base.getClass().getSimpleName())` → `"(null)"` | `base.getClass().getSimpleName()`
+Branch 5a: `case 0:` → `return new PDFunctionType0(functionDictionary);`
+Branch 5b: `case 2:` → `return new PDFunctionType2(functionDictionary);`
+Branch 5c: `case 3:` → `return new PDFunctionType3(functionDictionary);`
+Branch 5d: `case 4:` → `return new PDFunctionType4(functionDictionary);`
+Branch 5e: `default:` → `throw new IOException("Error: Unknown function type " + functionType);`
+
+PLANNED IMPORTS:
+- `import java.io.IOException;`
+- `import org.apache.pdfbox.cos.COSArray;`
+- `import org.apache.pdfbox.cos.COSBase;`
+- `import org.apache.pdfbox.cos.COSDictionary;`
+- `import org.apache.pdfbox.cos.COSName;`
+- `import org.apache.pdfbox.cos.COSObject;`
+- `import org.apache.pdfbox.pdmodel.function.PDFunction;`
+- `import org.apache.pdfbox.pdmodel.function.PDFunctionType0;`
+- `import org.apache.pdfbox.pdmodel.function.PDFunctionType2;`
+- `import org.apache.pdfbox.pdmodel.function.PDFunctionType3;`
+- `import org.apache.pdfbox.pdmodel.function.PDFunctionType4;`
+- `import org.apache.pdfbox.pdmodel.function.PDFunctionTypeIdentity;`
+- `import org.junit.jupiter.api.Test;`
+- `import static org.junit.jupiter.api.Assertions.assertEquals;`
+- `import static org.junit.jupiter.api.Assertions.assertInstanceOf;`
+- `import static org.junit.jupiter.api.Assertions.assertNotNull;`
+- `import static org.junit.jupiter.api.Assertions.assertThrows;`
+
+TEST METHODS:
+1. createWithIdentityCOSName
+   Scenario: Verifies that passing COSName.IDENTITY returns a PDFunctionTypeIdentity object.
+   Covers branches: Branch 1
+   Setup: `COSBase function = COSName.IDENTITY;`
+   Method calls: `PDFunction pdFunction = PDFunction.create(function);`
+   Assertions: `assertNotNull(pdFunction);` `assertInstanceOf(PDFunctionTypeIdentity.class, pdFunction);`
+
+2. createWithCOSObjectWrappingEmptyCOSDictionary
+   Scenario: Verifies that a COSObject wrapping an empty COSDictionary (which defaults to type 0) returns a PDFunctionType0 object.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5a
+   Setup:
+     `COSDictionary dictionary = new COSDictionary();`
+     `COSObject function = new COSObject(dictionary);`
+   Method calls: `PDFunction pdFunction = PDFunction.create(function);`
+   Assertions: `assertNotNull(pdFunction);` `assertInstanceOf(PDFunctionType0.class, pdFunction);`
+
+3. createWithDirectEmptyCOSDictionary
+   Scenario: Verifies that a direct empty COSDictionary (which defaults to type 0) returns a PDFunctionType0 object.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5a
+   Setup: `COSDictionary function = new COSDictionary();`
+   Method calls: `PDFunction pdFunction = PDFunction.create(function);`
+   Assertions: `assertNotNull(pdFunction);` `assertInstanceOf(PDFunctionType0.class, pdFunction);`
+
+4. createWithNullCOSBaseThrowsIOException
+   Scenario: Verifies that passing a null COSBase throws an IOException with a specific message.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup: `COSBase function = (COSBase) null;`
+   Method calls: `IOException thrown = assertThrows(IOException.class, () -> PDFunction.create(function));`
+   Assertions: `assertEquals("Error: Function must be a Dictionary, but is (null)", thrown.getMessage());`
+
+5. createWithCOSArrayThrowsIOException
+   Scenario: Verifies that passing a COSArray (not a dictionary) throws an IOException with a specific message.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup: `COSArray function = new COSArray();`
+   Method calls: `IOException thrown = assertThrows(IOException.class, () -> PDFunction.create(function));`
+   Assertions: `assertEquals("Error: Function must be a Dictionary, but is COSArray", thrown.getMessage());`
+
+6. createWithCOSObjectWrappingCOSArrayThrowsIOException
+   Scenario: Verifies that a COSObject wrapping a COSArray (not a dictionary) throws an IOException.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup:
+     `COSArray array = new COSArray();`
+     `COSObject function = new COSObject(array);`
+   Method calls: `IOException thrown = assertThrows(IOException.class, () -> PDFunction.create(function));`
+   Assertions: `assertEquals("Error: Function must be a Dictionary, but is COSArray", thrown.getMessage());`
+
+7. createWithDirectCOSDictionaryType2
+   Scenario: Verifies that a COSDictionary with FUNCTION_TYPE 2 returns a PDFunctionType2 object.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5b
+   Setup:
+     `COSDictionary dictionary = new COSDictionary();`
+     `// COSInteger is assumed to be constructible for setting integer values in COSDictionary`
+     `// via setItem(COSName, COSBase) to satisfy branch coverage requirements.`
+     `COSBase functionTypeBase = new org.apache.pdfbox.cos.COSInteger(2);`
+     `dictionary.setItem(COSName.FUNCTION_TYPE, functionTypeBase);`
+     `COSBase function = dictionary;`
+   Method calls: `PDFunction pdFunction = PDFunction.create(function);`
+   Assertions: `assertNotNull(pdFunction);` `assertInstanceOf(PDFunctionType2.class, pdFunction);`
+
+8. createWithDirectCOSDictionaryType3
+   Scenario: Verifies that a COSDictionary with FUNCTION_TYPE 3 returns a PDFunctionType3 object.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5c
+   Setup:
+     `COSDictionary dictionary = new COSDictionary();`
+     `// COSInteger is assumed to be constructible for setting integer values in COSDictionary`
+     `// via setItem(COSName, COSBase) to satisfy branch coverage requirements.`
+     `COSBase functionTypeBase = new org.apache.pdfbox.cos.COSInteger(3);`
+     `dictionary.setItem(COSName.FUNCTION_TYPE, functionTypeBase);`
+     `COSBase function = dictionary;`
+   Method calls: `PDFunction pdFunction = PDFunction.create(function);`
+   Assertions: `assertNotNull(pdFunction);` `assertInstanceOf(PDFunctionType3.class, pdFunction);`
+
+9. createWithDirectCOSDictionaryType4
+   Scenario: Verifies that a COSDictionary with FUNCTION_TYPE 4 returns a PDFunctionType4 object.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5d
+   Setup:
+     `COSDictionary dictionary = new COSDictionary();`
+     `// COSInteger is assumed to be constructible for setting integer values in COSDictionary`
+     `// via setItem(COSName, COSBase) to satisfy branch coverage requirements.`
+     `COSBase functionTypeBase = new org.apache.pdfbox.cos.COSInteger(4);`
+     `dictionary.setItem(COSName.FUNCTION_TYPE, functionTypeBase);`
+     `COSBase function = dictionary;`
+   Method calls: `PDFunction pdFunction = PDFunction.create(function);`
+   Assertions: `assertNotNull(pdFunction);` `assertInstanceOf(PDFunctionType4.class, pdFunction);`
+
+10. createWithDirectCOSDictionaryUnknownTypeThrowsIOException
+    Scenario: Verifies that a COSDictionary with an unknown FUNCTION_TYPE throws an IOException.
+    Covers branches: Branch 1, Branch 2, Branch 3, Branch 5e
+    Setup:
+      `COSDictionary dictionary = new COSDictionary();`
+      `// COSInteger is assumed to be constructible for setting integer values in COSDictionary`
+      `// via setItem(COSName, COSBase) to satisfy branch coverage requirements.`
+      `COSBase functionTypeBase = new org.apache.pdfbox.cos.COSInteger(99);` // Unknown type
+      `dictionary.setItem(COSName.FUNCTION_TYPE, functionTypeBase);`
+      `COSBase function = dictionary;`
+    Method calls: `IOException thrown = assertThrows(IOException.class, () -> PDFunction.create(function));`
+    Assertions: `assertEquals("Error: Unknown function type 99", thrown.getMessage());`
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test createWithIdentityCOSName, createWithCOSObjectWrappingEmptyCOSDictionary, createWithDirectEmptyCOSDictionary, createWithNullCOSBaseThrowsIOException, createWithCOSArrayThrowsIOException, createWithCOSObjectWrappingCOSArrayThrowsIOException, createWithDirectCOSDictionaryType2, createWithDirectCOSDictionaryType3, createWithDirectCOSDictionaryType4, createWithDirectCOSDictionaryUnknownTypeThrowsIOException
+- Branch 2: covered by test createWithCOSObjectWrappingEmptyCOSDictionary, createWithDirectEmptyCOSDictionary, createWithNullCOSBaseThrowsIOException, createWithCOSArrayThrowsIOException, createWithCOSObjectWrappingCOSArrayThrowsIOException, createWithDirectCOSDictionaryType2, createWithDirectCOSDictionaryType3, createWithDirectCOSDictionaryType4, createWithDirectCOSDictionaryUnknownTypeThrowsIOException
+- Branch 3: covered by test createWithCOSObjectWrappingEmptyCOSDictionary, createWithDirectEmptyCOSDictionary, createWithNullCOSBaseThrowsIOException, createWithCOSArrayThrowsIOException, createWithCOSObjectWrappingCOSArrayThrowsIOException, createWithDirectCOSDictionaryType2, createWithDirectCOSDictionaryType3, createWithDirectCOSDictionaryType4, createWithDirectCOSDictionaryUnknownTypeThrowsIOException
+- Branch 4: covered by test createWithNullCOSBaseThrowsIOException, createWithCOSArrayThrowsIOException, createWithCOSObjectWrappingCOSArrayThrowsIOException
+- Branch 5a: covered by test createWithCOSObjectWrappingEmptyCOSDictionary, createWithDirectEmptyCOSDictionary
+- Branch 5b: covered by test createWithDirectCOSDictionaryType2
+- Branch 5c: covered by test createWithDirectCOSDictionaryType3
+- Branch 5d: covered by test createWithDirectCOSDictionaryType4
+- Branch 5e: covered by test createWithDirectCOSDictionaryUnknownTypeThrowsIOException
+
+=== METHOD UNDER TEST ===
+Signature: public static PDFunction create( COSBase function ) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFunction_create_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common.function
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFunction_create_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFunction`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFunction` (e.g. `PDFunction obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

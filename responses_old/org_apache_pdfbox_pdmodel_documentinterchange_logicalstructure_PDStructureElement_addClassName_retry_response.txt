@@ -1,0 +1,74 @@
+The error you're encountering indicates that the `getName()` method is not available on the `COSBase` class, which is causing the compilation failure. To fix the test, we need to ensure that we are using the correct methods available in the `COSArray` and `COSBase` classes.
+
+Since the `getName()` method is not available, we can modify the test to check for the class name in a different way. Instead of trying to call `getName()` on a `COSBase` object, we can check if the object is an instance of `COSName` and then use the appropriate method to retrieve the name.
+
+Here’s the corrected version of the test:
+
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PDStructureElement_addClassName_Test {
+
+    private PDStructureElement pdStructureElement;
+
+    @BeforeEach
+    void setUp() {
+        // Create a COSDictionary to pass to the PDStructureElement constructor
+        COSDictionary cosDictionary = new COSDictionary();
+        pdStructureElement = new PDStructureElement(cosDictionary);
+    }
+
+    @Test
+    void testAddClassName_WithValidClassName() {
+        String className = "exampleClass";
+        pdStructureElement.addClassName(className);
+
+        COSBase cosObject = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        assertNotNull(cosObject, "COSObject should not be null after adding class name.");
+
+        assertTrue(cosObject instanceof COSArray, "COSObject should be an instance of COSArray.");
+        COSArray classArray = (COSArray) cosObject;
+
+        // Verify that the class name was added
+        assertTrue(classArray.size() >= 2, "The class array should have at least two elements.");
+        COSBase classNameObject = classArray.get(classArray.size() - 2);
+        assertTrue(classNameObject instanceof COSName, "The second to last element should be a COSName.");
+        assertEquals(className, ((COSName) classNameObject).getName(), "The class name should be added to the array.");
+
+        // Verify that the revision number was added
+        assertEquals(pdStructureElement.getRevisionNumber(), ((COSInteger) classArray.get(classArray.size() - 1)).intValue(), "The revision number should match.");
+    }
+
+    @Test
+    void testAddClassName_WithNullClassName() {
+        pdStructureElement.addClassName(null);
+        
+        // Ensure that no class name is added when null is passed
+        COSBase cosObject = pdStructureElement.getCOSObject().getDictionaryObject(COSName.C);
+        assertNotNull(cosObject, "COSObject should not be null.");
+        assertTrue(cosObject instanceof COSArray, "COSObject should be an instance of COSArray.");
+        COSArray classArray = (COSArray) cosObject;
+
+        // Verify that the array size remains unchanged
+        assertEquals(0, classArray.size(), "The class array should be empty when null is passed.");
+    }
+}
+```
+
+### Changes Made:
+1. **Check for `COSName`**: Instead of directly calling `getName()` on `COSBase`, we first check if the object is an instance of `COSName` and then call `getName()` on it.
+2. **Added a size check**: Before accessing the second to last element of the `classArray`, we ensure that it has at least two elements.
+
+This should resolve the compilation error and ensure that the test runs correctly.

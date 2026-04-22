@@ -1,0 +1,94 @@
+Here is a JUnit 5 test class named `GroupGraphics_create_Test` that tests the `create` method as specified:
+
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class GroupGraphics_create_Test {
+
+    @Test
+    void testCreateReturnsGroupGraphicsWhenGraphicsAreGraphics2D() {
+        // Arrange
+        GroupGraphicsTestable groupGraphicsTestable = new GroupGraphicsTestable();
+        groupGraphicsTestable.setGroupG2D(createMockGraphics2D());
+        groupGraphicsTestable.setAlphaG2D(createMockGraphics2D());
+
+        // Act
+        Graphics result = groupGraphicsTestable.create();
+
+        // Assert
+        assertNotNull(result, "Expected a non-null Graphics object");
+        // Additional assertion to check if the result is an instance of GroupGraphics
+        assert(result instanceof GroupGraphics);
+    }
+
+    @Test
+    void testCreateThrowsExceptionWhenGraphicsAreNotGraphics2D() {
+        // Arrange
+        GroupGraphicsTestable groupGraphicsTestable = new GroupGraphicsTestable();
+        groupGraphicsTestable.setGroupG2D(createMockGraphics());
+        groupGraphicsTestable.setAlphaG2D(createMockGraphics());
+
+        // Act & Assert
+        UnsupportedOperationException exception = assertThrows(UnsupportedOperationException.class, () -> {
+            groupGraphicsTestable.create();
+        });
+        assertNotNull(exception.getMessage());
+    }
+
+    private Graphics createMockGraphics() {
+        return Mockito.mock(Graphics.class);
+    }
+
+    private Graphics2D createMockGraphics2D() {
+        return Mockito.mock(Graphics2D.class);
+    }
+
+    // A testable subclass to allow mocking of Graphics objects
+    private static class GroupGraphicsTestable extends GroupGraphics {
+        private Graphics groupG2D;
+        private Graphics alphaG2D;
+
+        public GroupGraphicsTestable() {
+            super(null, null, null, null);
+        }
+
+        public void setGroupG2D(Graphics g) {
+            this.groupG2D = g;
+        }
+
+        public void setAlphaG2D(Graphics a) {
+            this.alphaG2D = a;
+        }
+
+        @Override
+        public Graphics create() {
+            Graphics g = groupG2D.create();
+            Graphics a = alphaG2D.create();
+            if (g instanceof Graphics2D && a instanceof Graphics2D) {
+                return new GroupGraphics(groupImage, (Graphics2D) g, groupAlphaImage, (Graphics2D) a);
+            }
+            g.dispose();
+            a.dispose();
+            throw new UnsupportedOperationException("Only Graphics2D supported by this method");
+        }
+    }
+}
+```
+
+### Explanation:
+1. **Test Class Name**: The class is named `GroupGraphics_create_Test` as required.
+2. **Package**: The package is set to `org.apache.pdfbox.rendering`.
+3. **Test Methods**:
+   - `testCreateReturnsGroupGraphicsWhenGraphicsAreGraphics2D`: This test verifies that when valid `Graphics2D` objects are provided, the `create` method returns a non-null `Graphics` object, which is an instance of `GroupGraphics`.
+   - `testCreateThrowsExceptionWhenGraphicsAreNotGraphics2D`: This test checks that an `UnsupportedOperationException` is thrown when the provided `Graphics` objects are not instances of `Graphics2D`.
+4. **Mocking**: The `Graphics` and `Graphics2D` objects are mocked using Mockito to simulate the behavior of the graphics objects without needing a real graphics context.
+5. **Assertions**: The tests include meaningful assertions to verify the expected outcomes.

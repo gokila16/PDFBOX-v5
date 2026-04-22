@@ -1,0 +1,296 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.common.COSArrayList;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDDocument_addSignature_Test {
+
+    @Test
+    public void addSignatureThrowsIllegalStateExceptionWhenCalledTwice() throws IOException {
+        PDDocument doc = new PDDocument();
+        doc.addPage(new PDPage());
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        doc.addSignature(sigObject, signatureInterface, options); // First call to set signatureAdded = true
+        Assertions.assertThrows(IllegalStateException.class, () -> doc.addSignature(sigObject, signatureInterface, options));
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureThrowsIllegalStateExceptionForEmptyDocument() throws IOException {
+        PDDocument doc = new PDDocument(); // Document with no pages
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        Assertions.assertThrows(IllegalStateException.class, () -> doc.addSignature(sigObject, signatureInterface, options));
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureCreatesNewSignatureFieldAndAcroForm() throws IOException {
+        PDDocument doc = new PDDocument();
+        doc.addPage(new PDPage());
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions(); // preferredSignatureSize is 0, visualSignature is null by default
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        doc.addSignature(sigObject, signatureInterface, options);
+        PDDocumentCatalog catalog = doc.getDocumentCatalog();
+        Assertions.assertNotNull(catalog);
+        PDAcroForm acroForm = catalog.getAcroForm(null);
+        Assertions.assertNotNull(acroForm);
+        Assertions.assertFalse(acroForm.getFields().isEmpty());
+        Assertions.assertEquals(1, acroForm.getFields().size());
+        Assertions.assertTrue(acroForm.getSignaturesExist());
+        Assertions.assertTrue(acroForm.isAppendOnly());
+        PDPage page = doc.getPages().get(0);
+        Assertions.assertFalse(page.getAnnotations().isEmpty());
+        Assertions.assertEquals(1, page.getAnnotations().size());
+        Assertions.assertEquals(SignatureOptions.DEFAULT_SIGNATURE_SIZE, sigObject.getContents().length);
+        PDAnnotationWidget widget = (PDAnnotationWidget) page.getAnnotations().get(0);
+        Assertions.assertTrue(widget.isPrinted());
+        Assertions.assertNotNull(widget.getPage());
+        Assertions.assertSame(page, widget.getPage());
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureWithPositivePreferredSignatureSize() throws IOException {
+        PDDocument doc = new PDDocument();
+        doc.addPage(new PDPage());
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        options.setPreferredSignatureSize(1024);
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        doc.addSignature(sigObject, signatureInterface, options);
+        Assertions.assertEquals(1024, sigObject.getContents().length);
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureUsesExistingAcroFormAndFieldsArray() throws IOException {
+        PDDocument doc = new PDDocument();
+        doc.addPage(new PDPage());
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        PDAcroForm acroForm = new PDAcroForm(doc);
+        doc.getDocumentCatalog().setAcroForm(acroForm);
+        acroForm.getCOSObject().setItem(COSName.FIELDS, new COSArray()); // Explicitly set an empty COSArray for fields
+        acroForm.getCOSObject().setNeedToBeUpdated(false); // Reset for assertion
+        doc.addSignature(sigObject, signatureInterface, options);
+        PDDocumentCatalog catalog = doc.getDocumentCatalog();
+        PDAcroForm retrievedAcroForm = catalog.getAcroForm(null);
+        Assertions.assertSame(acroForm, retrievedAcroForm); // Verify existing AcroForm was used
+        Assertions.assertTrue(acroForm.getCOSObject().getNeedToBeUpdated()); // Verify existing AcroForm was marked for update
+        Assertions.assertFalse(retrievedAcroForm.getFields().isEmpty());
+        Assertions.assertEquals(1, retrievedAcroForm.getFields().size());
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureUsesExistingSignatureField() throws IOException {
+        PDDocument doc = new PDDocument();
+        PDPage page = new PDPage();
+        doc.addPage(page);
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        PDAcroForm acroForm = new PDAcroForm(doc);
+        doc.getDocumentCatalog().setAcroForm(acroForm);
+        PDSignatureField existingSigField = new PDSignatureField(acroForm);
+        existingSigField.setValue(sigObject); // Make it match sigObject for findSignatureField
+        PDAnnotationWidget existingWidget = existingSigField.getWidgets().get(0);
+        List<PDField> fields = new ArrayList<>();
+        fields.add(existingSigField);
+        acroForm.setFields(fields); // Pre-populate AcroForm with the existing signature field
+        existingSigField.getCOSObject().setNeedToBeUpdated(false); // Reset for assertion
+        sigObject.getCOSObject().setNeedToBeUpdated(false); // Reset for assertion
+        doc.addSignature(sigObject, signatureInterface, options);
+        PDAcroForm retrievedAcroForm = doc.getDocumentCatalog().getAcroForm(null);
+        Assertions.assertEquals(1, retrievedAcroForm.getFields().size());
+        Assertions.assertSame(existingSigField, retrievedAcroForm.getFields().get(0)); // Verify existing field was used
+        Assertions.assertTrue(existingSigField.getCOSObject().getNeedToBeUpdated()); // Verify existing field was marked for update
+        Assertions.assertTrue(sigObject.getCOSObject().getNeedToBeUpdated()); // Verify sigObject was marked for update
+        Assertions.assertTrue(existingWidget.isPrinted());
+        Assertions.assertNull(existingWidget.getPage()); // Page should be null in this branch
+        Assertions.assertTrue(page.getAnnotations().isEmpty()); // Annotations should not be added to page if page is null
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureWithVisualSignature() throws IOException {
+        PDDocument doc = new PDDocument();
+        doc.addPage(new PDPage());
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        COSDocument visualSigDoc = new COSDocument();
+        options.setVisualSignature(visualSigDoc);
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        doc.addSignature(sigObject, signatureInterface, options);
+        PDDocumentCatalog catalog = doc.getDocumentCatalog();
+        Assertions.assertNotNull(catalog.getAcroForm(null));
+        Assertions.assertFalse(catalog.getAcroForm(null).getFields().isEmpty());
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureSkipsAddingAnnotationWhenListsAreIdenticalAndCheckFieldsIsTrue() throws IOException {
+        PDDocument doc = new PDDocument();
+        PDPage page = new PDPage();
+        doc.addPage(page);
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        PDAcroForm acroForm = new PDAcroForm(doc);
+        doc.getDocumentCatalog().setAcroForm(acroForm);
+        PDSignatureField existingSigField = new PDSignatureField(acroForm);
+        existingSigField.setValue(sigObject);
+        PDAnnotationWidget firstWidget = existingSigField.getWidgets().get(0);
+        COSArray sharedCOSArray = new COSArray();
+        COSArrayList<PDField> acroFormFieldsList = new COSArrayList<>(sharedCOSArray);
+        acroFormFieldsList.add(existingSigField);
+        acroForm.setFields(acroFormFieldsList);
+        COSArrayList<PDAnnotation> pageAnnotationsList = new COSArrayList<>(sharedCOSArray);
+        page.setAnnotations(pageAnnotationsList); // Both lists now share the same underlying COSArray
+        firstWidget.getCOSObject().setNeedToBeUpdated(false); // Reset for assertion
+        doc.addSignature(sigObject, signatureInterface, options);
+        Assertions.assertEquals(1, page.getAnnotations().size()); // Annotation count should remain 1
+        Assertions.assertSame(firstWidget, page.getAnnotations().get(0)); // The existing widget should be the one in the list
+        Assertions.assertTrue(firstWidget.getCOSObject().getNeedToBeUpdated()); // Widget should be marked for update
+        doc.close();
+    }
+
+    @Test
+    public void addSignatureUpdatesExistingAnnotationOnPage() throws IOException {
+        PDDocument doc = new PDDocument();
+        PDPage page = new PDPage();
+        doc.addPage(page);
+        PDSignature sigObject = new PDSignature();
+        SignatureOptions options = new SignatureOptions();
+        SignatureInterface signatureInterface = new SignatureInterface() {
+            @Override
+            public byte[] sign(InputStream content) throws IOException {
+                return new byte[0];
+            }
+
+            @Override
+            public byte[] sign(InputStream content, PDSignature pdSignature) throws IOException {
+                return new byte[0];
+            }
+        };
+        PDAcroForm acroForm = new PDAcroForm(doc);
+        doc.getDocumentCatalog().setAcroForm(acroForm);
+        acroForm.setFields(new ArrayList<>()); // Ensure findSignatureField returns null (Branch 6.1 True)
+        PDSignatureField newSigField = new PDSignatureField(acroForm); // This is the field that will be created internally
+        newSigField.setValue(sigObject);
+        PDAnnotationWidget preExistingWidget = newSigField.getWidgets().get(0);
+        page.getAnnotations().add(preExistingWidget); // Pre-add the widget to the page annotations
+        preExistingWidget.getCOSObject().setNeedToBeUpdated(false); // Reset for assertion
+        doc.addSignature(sigObject, signatureInterface, options);
+        Assertions.assertEquals(1, page.getAnnotations().size());
+        Assertions.assertSame(preExistingWidget, page.getAnnotations().get(0));
+        Assertions.assertTrue(preExistingWidget.getCOSObject().getNeedToBeUpdated()); // Verify existing widget was marked for update
+        doc.close();
+    }
+}

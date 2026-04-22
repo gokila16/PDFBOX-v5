@@ -1,0 +1,157 @@
+```java
+package org.apache.pdfbox.contentstream.operator;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.graphics.DrawObject;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class DrawObject_process_Test {
+
+    // 1. process_emptyArguments_throwsMissingOperandException
+    @Test
+    void process_emptyArguments_throwsMissingOperandException() {
+        DrawObject instance = new DrawObject(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+
+        Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, arguments));
+    }
+
+    // 2. process_firstArgumentNotCOSName_returnsEarly
+    @Test
+    void process_firstArgumentNotCOSName_returnsEarly() throws IOException {
+        DrawObject instance = new DrawObject(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSBase nonCOSName = new COSBase() {
+            @Override
+            public void writePDF(OutputStream output) throws IOException {
+                // Dummy implementation
+            }
+        };
+        arguments.add(nonCOSName);
+
+        // No exception expected, method should return early
+        instance.process(operator, arguments);
+    }
+
+    // 3. process_isImageXObjectTrue_cannotBeTestedDueToConstructionConstraints
+    @Test
+    void process_isImageXObjectTrue_cannotBeTestedDueToConstructionConstraints() throws IOException {
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+        DrawObject instance = new DrawObject(pdfStreamEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName cosName = COSName.getPDFName("Im1");
+        arguments.add(cosName);
+        PDResources pdResources = new PDResources();
+        pdfStreamEngine.setResources(pdResources);
+        // TODO: Cannot construct a COSStream or PDImageXObject to make pdResources.isImageXObject(cosName) return true.
+        // This branch cannot be meaningfully covered under the given constraints.
+
+        instance.process(operator, arguments);
+        // No assertions possible to verify the specific return path for an image XObject.
+    }
+
+    // 4. process_xobjectNotFormXObject_returnsEarly
+    @Test
+    void process_xobjectNotFormXObject_returnsEarly() throws IOException {
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+        DrawObject instance = new DrawObject(pdfStreamEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName cosName = COSName.getPDFName("NonFormXObject");
+        arguments.add(cosName);
+        PDResources pdResources = new PDResources();
+        pdfStreamEngine.setResources(pdResources);
+        PDXObject nonFormXObject = new PDXObject() {
+            @Override
+            public void writeXObject(OutputStream output) throws IOException {
+                // Dummy implementation
+            }
+        };
+        pdResources.put(cosName, nonFormXObject);
+
+        // No exception expected, method should return early
+        instance.process(operator, arguments);
+    }
+
+    // 5. process_formXObjectRecursionTooDeep_returnsEarlyAndDecreasesLevel
+    @Test
+    void process_formXObjectRecursionTooDeep_returnsEarlyAndDecreasesLevel() throws IOException {
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+        DrawObject instance = new DrawObject(pdfStreamEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName cosName = COSName.getPDFName("FormXObject");
+        arguments.add(cosName);
+        PDResources pdResources = new PDResources();
+        pdfStreamEngine.setResources(pdResources);
+        PDFormXObject formXObject = new PDFormXObject();
+        pdResources.put(cosName, formXObject);
+        for (int i = 0; i <= 50; i++) { // Set level to 51
+            pdfStreamEngine.increaseLevel();
+        }
+
+        instance.process(operator, arguments);
+
+        Assertions.assertEquals(50, pdfStreamEngine.getLevel()); // Level increased to 51, then decreased by finally block.
+        // Cannot assert on LOG.error being called due to mocking constraints.
+    }
+
+    // 6. process_transparencyGroupNotTooDeep_decreasesLevel
+    @Test
+    void process_transparencyGroupNotTooDeep_decreasesLevel() throws IOException {
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+        DrawObject instance = new DrawObject(pdfStreamEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName cosName = COSName.getPDFName("TransparencyGroup");
+        arguments.add(cosName);
+        PDResources pdResources = new PDResources();
+        pdfStreamEngine.setResources(pdResources);
+        PDTransparencyGroup transparencyGroup = new PDTransparencyGroup();
+        pdResources.put(cosName, transparencyGroup);
+        pdfStreamEngine.increaseLevel(); // Set level to 1 (less than 50)
+
+        instance.process(operator, arguments);
+
+        Assertions.assertEquals(0, pdfStreamEngine.getLevel()); // Level increased, then decreased by finally block.
+        // Cannot assert on context.showTransparencyGroup being called due to mocking constraints for void methods.
+    }
+
+    // 7. process_formXObjectNotTransparencyGroupNotTooDeep_decreasesLevel
+    @Test
+    void process_formXObjectNotTransparencyGroupNotTooDeep_decreasesLevel() throws IOException {
+        PDFStreamEngine pdfStreamEngine = new PDFStreamEngine();
+        DrawObject instance = new DrawObject(pdfStreamEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName cosName = COSName.getPDFName("FormXObject");
+        arguments.add(cosName);
+        PDResources pdResources = new PDResources();
+        pdfStreamEngine.setResources(pdResources);
+        PDFormXObject formXObject = new PDFormXObject();
+        pdResources.put(cosName, formXObject);
+        pdfStreamEngine.increaseLevel(); // Set level to 1 (less than 50)
+
+        instance.process(operator, arguments);
+
+        Assertions.assertEquals(0, pdfStreamEngine.getLevel()); // Level increased, then decreased by finally block.
+        // Cannot assert on context.showForm being called due to mocking constraints for void methods.
+    }
+}
+```

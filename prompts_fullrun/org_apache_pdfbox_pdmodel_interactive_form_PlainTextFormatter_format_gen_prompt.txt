@@ -1,0 +1,248 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `textContent != null && !textContent.getParagraphs().isEmpty()` → Enters paragraph processing loop | Skips paragraph processing loop
+Branch 2: `for (Paragraph paragraph : textContent.getParagraphs())` → Loop executes at least once | Loop does not execute
+Branch 3: `wrapLines` → `wrapLines` is true (calls `processLines`) | `wrapLines` is false (manual line formatting)
+Branch 4: `lineWidth < width` (when `wrapLines` is false) → `lineWidth` is less than `width` (adjusts `startOffset`) | `lineWidth` is greater than or equal to `width` (`startOffset` remains 0)
+Branch 5: `textAlignment == CENTER` (when `lineWidth < width` is true) → `startOffset` calculated for CENTER | Not CENTER
+Branch 6: `textAlignment == RIGHT` (when `lineWidth < width` is true) → `startOffset` calculated for RIGHT | Not RIGHT
+Branch 7: `textAlignment == JUSTIFY` (when `lineWidth < width` is true) → `startOffset` set to 0 | Not JUSTIFY (falls through to default)
+Branch 8: `default` case of `switch (textAlignment)` (when `lineWidth < width` is true) → `startOffset` set to 0 | Not default (handled by specific case)
+
+PLANNED IMPORTS:
+- import java.io.IOException;
+- import java.util.List;
+- import java.util.Collections;
+- import java.util.Arrays;
+- import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+- org.apache.pdfbox.pdmodel.interactive.form.PlainText.Line;
+- org.apache.pdfbox.pdmodel.interactive.form.PlainText.Paragraph;
+- org.apache.pdfbox.pdmodel.interactive.form.PlainText.TextAttribute;
+- org.apache.pdfbox.pdmodel.interactive.form.PlainText.Word;
+- org.junit.jupiter.api.Test;
+- static org.junit.jupiter.api.Assertions.*;
+
+TEST METHODS:
+1. formatWithNullTextContent
+   Scenario: The `textContent` field of the formatter is null, ensuring no processing occurs.
+   Covers branches: Branch 1
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent is null.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `contents.newLineAtOffset` was never called.
+     Verify that `contents.showText` was never called.
+     Verify that no `IOException` was thrown.
+
+2. formatWithEmptyParagraphs
+   Scenario: The `textContent` field contains an empty list of paragraphs, ensuring no processing occurs.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns an empty List<Paragraph> (e.g., Collections.emptyList()).
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `contents.newLineAtOffset` was never called.
+     Verify that `contents.showText` was never called.
+     Verify that no `IOException` was thrown.
+
+3. formatWithSingleParagraphAndWrapLinesTrue
+   Scenario: The formatter has one paragraph and `wrapLines` is true, triggering line wrapping logic.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns a List containing one Paragraph object.
+     // Assume formatter.wrapLines is true.
+     // Assume formatter.appearanceStyle.getFont() and formatter.appearanceStyle.getFontSize() return valid values.
+     // Assume formatter.width is a positive float.
+     // Assume the Paragraph.getLines() method returns a List<Line>.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+     // Assume formatter.processLines is an internal method that would be called.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `Paragraph.getLines(PDFont, float, float)` was called exactly once with the expected arguments.
+     Verify that the internal `processLines(List<Line>, boolean)` method was called exactly once with the returned lines and `isFirstParagraph` as true.
+     Verify that `contents.newLineAtOffset` was never called directly by this path.
+     Verify that `contents.showText` was never called directly by this path.
+     Verify that no `IOException` was thrown.
+
+4. formatWithMultipleParagraphsAndWrapLinesTrue
+   Scenario: The formatter has multiple paragraphs and `wrapLines` is true, triggering line wrapping logic for each.
+   Covers branches: Branch 1, Branch 2, Branch 3
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns a List containing multiple Paragraph objects (e.g., Arrays.asList(paragraph1, paragraph2)).
+     // Assume formatter.wrapLines is true.
+     // Assume formatter.appearanceStyle.getFont() and formatter.appearanceStyle.getFontSize() return valid values.
+     // Assume formatter.width is a positive float.
+     // Assume each Paragraph.getLines() method returns a List<Line>.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+     // Assume formatter.processLines is an internal method that would be called.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `Paragraph.getLines(PDFont, float, float)` was called for each paragraph.
+     Verify that the internal `processLines(List<Line>, boolean)` method was called for each paragraph, with `isFirstParagraph` being true for the first call and false for subsequent calls.
+     Verify that `contents.newLineAtOffset` was never called directly by this path.
+     Verify that `contents.showText` was never called directly by this path.
+     Verify that no `IOException` was thrown.
+
+5. formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignCENTER
+   Scenario: The formatter has one paragraph, `wrapLines` is false, the calculated `lineWidth` is less than `width`, and `textAlignment` is `CENTER`.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns a List containing one Paragraph object with text "Test".
+     // Assume formatter.wrapLines is false.
+     // Assume formatter.appearanceStyle.getFont() and formatter.appearanceStyle.getFontSize() are configured such that
+     //   appearanceStyle.getFont().getStringWidth("Test") * appearanceStyle.getFontSize() / FONTSCALE (lineWidth) is 50f.
+     // Assume formatter.width is 100f.
+     // Assume formatter.textAlignment is TextAttribute.CENTER.
+     // Assume formatter.horizontalOffset is 10f and formatter.verticalOffset is 20f.
+     // Assume FONTSCALE is a known constant.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `contents.newLineAtOffset(float, float)` was called exactly once with arguments `(10f + (100f - 50f)/2, 20f)`, which simplifies to `(10f + 25f, 20f) = (35f, 20f)`.
+     Verify that `contents.showText(String)` was called exactly once with argument `"Test"`.
+     Verify that no `IOException` was thrown.
+
+6. formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignRIGHT
+   Scenario: The formatter has one paragraph, `wrapLines` is false, the calculated `lineWidth` is less than `width`, and `textAlignment` is `RIGHT`.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 6
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns a List containing one Paragraph object with text "Test".
+     // Assume formatter.wrapLines is false.
+     // Assume formatter.appearanceStyle.getFont() and formatter.appearanceStyle.getFontSize() are configured such that
+     //   appearanceStyle.getFont().getStringWidth("Test") * appearanceStyle.getFontSize() / FONTSCALE (lineWidth) is 50f.
+     // Assume formatter.width is 100f.
+     // Assume formatter.textAlignment is TextAttribute.RIGHT.
+     // Assume formatter.horizontalOffset is 10f and formatter.verticalOffset is 20f.
+     // Assume FONTSCALE is a known constant.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `contents.newLineAtOffset(float, float)` was called exactly once with arguments `(10f + (100f - 50f), 20f)`, which simplifies to `(10f + 50f, 20f) = (60f, 20f)`.
+     Verify that `contents.showText(String)` was called exactly once with argument `"Test"`.
+     Verify that no `IOException` was thrown.
+
+7. formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignJUSTIFY
+   Scenario: The formatter has one paragraph, `wrapLines` is false, the calculated `lineWidth` is less than `width`, and `textAlignment` is `JUSTIFY`.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 7, Branch 8
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns a List containing one Paragraph object with text "Test".
+     // Assume formatter.wrapLines is false.
+     // Assume formatter.appearanceStyle.getFont() and formatter.appearanceStyle.getFontSize() are configured such that
+     //   appearanceStyle.getFont().getStringWidth("Test") * appearanceStyle.getFontSize() / FONTSCALE (lineWidth) is 50f.
+     // Assume formatter.width is 100f.
+     // Assume formatter.textAlignment is TextAttribute.JUSTIFY.
+     // Assume formatter.horizontalOffset is 10f and formatter.verticalOffset is 20f.
+     // Assume FONTSCALE is a known constant.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `contents.newLineAtOffset(float, float)` was called exactly once with arguments `(10f + 0f, 20f)`, which simplifies to `(10f, 20f)`.
+     Verify that `contents.showText(String)` was called exactly once with argument `"Test"`.
+     Verify that no `IOException` was thrown.
+
+8. formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignDEFAULT
+   Scenario: The formatter has one paragraph, `wrapLines` is false, the calculated `lineWidth` is less than `width`, and `textAlignment` is an unhandled/default value.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 8
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns a List containing one Paragraph object with text "Test".
+     // Assume formatter.wrapLines is false.
+     // Assume formatter.appearanceStyle.getFont() and formatter.appearanceStyle.getFontSize() are configured such that
+     //   appearanceStyle.getFont().getStringWidth("Test") * appearanceStyle.getFontSize() / FONTSCALE (lineWidth) is 50f.
+     // Assume formatter.width is 100f.
+     // Assume formatter.textAlignment is an unrecognized TextAttribute value (e.g., a custom enum value not explicitly handled).
+     // Assume formatter.horizontalOffset is 10f and formatter.verticalOffset is 20f.
+     // Assume FONTSCALE is a known constant.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `contents.newLineAtOffset(float, float)` was called exactly once with arguments `(10f + 0f, 20f)`, which simplifies to `(10f, 20f)`.
+     Verify that `contents.showText(String)` was called exactly once with argument `"Test"`.
+     Verify that no `IOException` was thrown.
+
+9. formatWithSingleParagraphAndWrapLinesFalse_LineWidthGreaterThanOrEqualToWidth
+   Scenario: The formatter has one paragraph, `wrapLines` is false, and the calculated `lineWidth` is greater than or equal to `width`.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4
+   Setup:
+     PlainTextFormatter formatter; // TODO: receiver could not be resolved
+     // Assume formatter.textContent.getParagraphs() returns a List containing one Paragraph object with text "Longer Test String".
+     // Assume formatter.wrapLines is false.
+     // Assume formatter.appearanceStyle.getFont() and formatter.appearanceStyle.getFontSize() are configured such that
+     //   appearanceStyle.getFont().getStringWidth("Longer Test String") * appearanceStyle.getFontSize() / FONTSCALE (lineWidth) is 150f.
+     // Assume formatter.width is 100f.
+     // Assume formatter.textAlignment is TextAttribute.CENTER (or any value, as it won't be used).
+     // Assume formatter.horizontalOffset is 10f and formatter.verticalOffset is 20f.
+     // Assume FONTSCALE is a known constant.
+     // Assume formatter.contents is a mock/spy PDAppearanceContentStream.
+   Method calls:
+     formatter.format()
+   Assertions:
+     Verify that `contents.newLineAtOffset(float, float)` was called exactly once with arguments `(10f + 0f, 20f)`, which simplifies to `(10f, 20f)`.
+     Verify that `contents.showText(String)` was called exactly once with argument `"Longer Test String"`.
+     Verify that no `IOException` was thrown.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test formatWithNullTextContent, formatWithEmptyParagraphs, formatWithSingleParagraphAndWrapLinesTrue, formatWithMultipleParagraphsAndWrapLinesTrue, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignCENTER, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignRIGHT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignJUSTIFY, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignDEFAULT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthGreaterThanOrEqualToWidth
+- Branch 2: covered by test formatWithEmptyParagraphs, formatWithSingleParagraphAndWrapLinesTrue, formatWithMultipleParagraphsAndWrapLinesTrue, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignCENTER, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignRIGHT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignJUSTIFY, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignDEFAULT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthGreaterThanOrEqualToWidth
+- Branch 3: covered by test formatWithSingleParagraphAndWrapLinesTrue, formatWithMultipleParagraphsAndWrapLinesTrue, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignCENTER, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignRIGHT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignJUSTIFY, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignDEFAULT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthGreaterThanOrEqualToWidth
+- Branch 4: covered by test formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignCENTER, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignRIGHT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignJUSTIFY, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignDEFAULT, formatWithSingleParagraphAndWrapLinesFalse_LineWidthGreaterThanOrEqualToWidth
+- Branch 5: covered by test formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignCENTER
+- Branch 6: covered by test formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignRIGHT
+- Branch 7: covered by test formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignJUSTIFY
+- Branch 8: covered by test formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignJUSTIFY, formatWithSingleParagraphAndWrapLinesFalse_LineWidthLessThanWidth_AlignDEFAULT
+
+=== METHOD UNDER TEST ===
+Signature: public void format() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PlainTextFormatter_format_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PlainTextFormatter_format_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PlainTextFormatter`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PlainTextFormatter` (e.g. `PlainTextFormatter obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

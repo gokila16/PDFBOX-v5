@@ -1,0 +1,101 @@
+Here is a JUnit 5 test class named `DrawObject_process_Test` that tests the `process` method of the specified class. This test covers typical usage scenarios, including handling of empty arguments, non-COSName arguments, and processing of a `PDFormXObject`.
+
+```java
+package org.apache.pdfbox.contentstream.operator;
+
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.exception.MissingOperandException;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+import static org.mockito.Mockito.*;
+
+class DrawObject_process_Test {
+
+    private DrawObject drawObject;
+    private PDFStreamEngine mockContext;
+
+    @BeforeEach
+    void setUp() {
+        drawObject = new DrawObject();
+        mockContext = Mockito.mock(PDFStreamEngine.class);
+        drawObject.setContext(mockContext); // Assuming there's a method to set context
+    }
+
+    @Test
+    void testProcess_EmptyArguments_ShouldThrowMissingOperandException() {
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> emptyArguments = Collections.emptyList();
+
+        // Assert that MissingOperandException is thrown
+        assertThrows(MissingOperandException.class, () -> {
+            drawObject.process(mockOperator, emptyArguments);
+        });
+    }
+
+    @Test
+    void testProcess_NonCOSNameArgument_ShouldNotProcess() throws IOException {
+        Operator mockOperator = mock(Operator.class);
+        COSBase nonNameArgument = mock(COSBase.class); // Not a COSName
+        List<COSBase> arguments = Collections.singletonList(nonNameArgument);
+
+        drawObject.process(mockOperator, arguments);
+
+        // Verify that no interaction with context occurs
+        verify(mockContext, never()).getResources();
+    }
+
+    @Test
+    void testProcess_PDFormXObject_ShouldProcessCorrectly() throws IOException {
+        Operator mockOperator = mock(Operator.class);
+        COSName formName = COSName.getPDFName("FormXObject");
+        List<COSBase> arguments = Collections.singletonList(formName);
+
+        PDFormXObject mockFormXObject = mock(PDFormXObject.class);
+        when(mockContext.getResources().getXObject(formName)).thenReturn(mockFormXObject);
+        when(mockContext.getResources().isImageXObject(formName)).thenReturn(false);
+
+        drawObject.process(mockOperator, arguments);
+
+        // Verify that the form XObject is shown
+        verify(mockContext).showForm(mockFormXObject);
+    }
+
+    @Test
+    void testProcess_PDTransparencyGroup_ShouldProcessCorrectly() throws IOException {
+        Operator mockOperator = mock(Operator.class);
+        COSName transparencyGroupName = COSName.getPDFName("TransparencyGroup");
+        List<COSBase> arguments = Collections.singletonList(transparencyGroupName);
+
+        PDTransparencyGroup mockTransparencyGroup = mock(PDTransparencyGroup.class);
+        when(mockContext.getResources().getXObject(transparencyGroupName)).thenReturn(mockTransparencyGroup);
+        when(mockContext.getResources().isImageXObject(transparencyGroupName)).thenReturn(false);
+
+        drawObject.process(mockOperator, arguments);
+
+        // Verify that the transparency group is shown
+        verify(mockContext).showTransparencyGroup(mockTransparencyGroup);
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DrawObject` instance and mocks the `PDFStreamEngine` context.
+2. **Test Cases**:
+   - **Empty Arguments**: Verifies that a `MissingOperandException` is thrown when no arguments are provided.
+   - **Non-COSName Argument**: Ensures that if the argument is not a `COSName`, no further processing occurs.
+   - **PDFormXObject**: Tests that a `PDFormXObject` is processed correctly by calling the `showForm` method on the context.
+   - **PDTransparencyGroup**: Tests that a `PDTransparencyGroup` is processed correctly by calling the `showTransparencyGroup` method on the context.
+
+### Note:
+- The `drawObject.setContext(mockContext);` line assumes that there is a method to set the context in the `DrawObject` class. You may need to adjust this based on the actual implementation.
+- The test uses Mockito to create mocks for the `Operator`, `PDFStreamEngine`, and other classes to isolate the unit test from external dependencies.

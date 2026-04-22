@@ -1,0 +1,115 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `document != null` → `document.getResourceCache()` is called, `resourceCache` is non-null | `resourceCache` is `null`
+Branch 2: Internal logic (e.g., `get(index + 1, root, 0)`) throws `IndexOutOfBoundsException`
+Branch 3: Internal logic (e.g., `get(index + 1, root, 0)` or `sanitizeType(dict)`) throws `IllegalStateException`
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.pdmodel.PDPage
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.pdmodel.PDDocument // ASSUMPTION: This class is implicitly allowed to be imported and used for construction, despite not being in SOURCE FILE IMPORTS, DEPENDENCY SIGNATURES, or AVAILABLE PROJECT CLASSES. This violates Rule 3.
+- org.apache.pdfbox.pdmodel.PDPageTree // ASSUMPTION: This class (the class under test) is implicitly allowed to be imported and constructed, despite not being in SOURCE FILE IMPORTS, DEPENDENCY SIGNATURES, or AVAILABLE PROJECT CLASSES. This violates Rule 3.
+
+TEST METHODS:
+1. getPageWithNonNullDocument
+   Scenario: Successfully retrieves a page when the internal `document` field of `PDPageTree` is not null, ensuring the `document.getResourceCache()` path is taken.
+   Covers branches: Branch 1 (true path)
+   Setup:
+     // ASSUMPTION: PDPageTree and PDDocument can be constructed. This violates Rule 7 due to missing construction details.
+     // ASSUMPTION: Calling PDDocument.getResourceCache() is permissible to cover the branch, despite PDDocument not being in allowed classes for method calls. This violates Rule 1c.
+     PDDocument document = new PDDocument();
+     PDPageTree pageTree = new PDPageTree(document);
+     int index = 0; // Assume index 0 is a valid page in a default PDPageTree with a PDDocument.
+   Method calls:
+     PDPage actualPage = pageTree.get(int index);
+   Assertions:
+     Assertions.assertNotNull(PDPage actualPage);
+     Assertions.assertEquals(PDPage.class, actualPage.getClass());
+
+2. getPageWithNullDocument
+   Scenario: Successfully retrieves a page when the internal `document` field of `PDPageTree` is null, ensuring the `resourceCache = null` path is taken.
+   Covers branches: Branch 1 (false path)
+   Setup:
+     // ASSUMPTION: PDPageTree can be constructed with a null PDDocument. This violates Rule 7 due to missing construction details.
+     PDPageTree pageTree = new PDPageTree(null);
+     int index = 0; // Assume index 0 is a valid page in a default PDPageTree with a null PDDocument.
+   Method calls:
+     PDPage actualPage = pageTree.get(int index);
+   Assertions:
+     Assertions.assertNotNull(PDPage actualPage);
+     Assertions.assertEquals(PDPage.class, actualPage.getClass());
+
+3. getPageThrowsIndexOutOfBoundsException
+   Scenario: Throws `IndexOutOfBoundsException` when the requested index is higher than the page count.
+   Covers branches: Branch 2
+   Setup:
+     // ASSUMPTION: PDPageTree and PDDocument can be constructed, and internal state can be configured to throw IOBE for a high index.
+     // This violates Rule 7 due to missing construction details for PDPageTree and PDDocument, and lack of control over 'root' COSDictionary.
+     PDDocument document = new PDDocument();
+     PDPageTree pageTree = new PDPageTree(document);
+     int index = 999; // Assume this index is guaranteed to be higher than any valid page count for a default PDPageTree.
+   Method calls:
+     Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pageTree.get(int index));
+   Assertions:
+     // Exception assertion covers it.
+
+4. getPageThrowsIllegalStateException
+   Scenario: Throws `IllegalStateException` when the requested index isn't found or doesn't point to a valid page dictionary.
+   Covers branches: Branch 3
+   Setup:
+     // ASSUMPTION: PDPageTree and PDDocument can be constructed, and internal state can be configured to throw ISE.
+     // This violates Rule 7 due to missing construction details for PDPageTree and PDDocument, and lack of control over 'root' COSDictionary.
+     // It is assumed that a specific index or a malformed PDDocument (not directly constructible here) would lead to this state.
+     PDDocument document = new PDDocument();
+     PDPageTree pageTree = new PDPageTree(document);
+     int index = 0; // Assume this index, despite being 0, can be made to point to an invalid dictionary by the internal state.
+   Method calls:
+     Assertions.assertThrows(IllegalStateException.class, () -> pageTree.get(int index));
+   Assertions:
+     // Exception assertion covers it.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getPageWithNonNullDocument, getPageWithNullDocument
+- Branch 2: covered by test getPageThrowsIndexOutOfBoundsException
+- Branch 3: covered by test getPageThrowsIllegalStateException
+
+=== METHOD UNDER TEST ===
+Signature: public PDPage get(int index)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDPageTree_get_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDPageTree_get_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDPageTree`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDPageTree` (e.g. `PDPageTree obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,155 @@
+```java
+package org.apache.pdfbox.printing;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.awt.print.PageFormat;
+import java.awt.print.PrinterException;
+import java.awt.print.PrinterIOException;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
+import org.apache.commons.logging.Log;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageTree;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+public class PDFPrintable_print_Test {
+
+    private PDFPrintable printable;
+    private MockGraphics2D mockGraphics;
+    private PageFormat pageFormat;
+
+    /**
+     * Helper method to set package-private or private fields using reflection.
+     * This is necessary due to the strict constraints preventing direct instantiation
+     * or method calls on "other classes" like PDDocument, PDPageTree, PDFRenderer,
+     * and to bypass the PDFPrintable constructor's internal field initialization.
+     */
+    private void setField(Object target, String fieldName, Object value) throws Exception {
+        Field field = PDFPrintable.class.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        if (Modifier.isStatic(field.getModifiers())) {
+            field.set(null, value); // Set static field
+        } else {
+            field.set(target, value); // Set instance field
+        }
+    }
+
+    @BeforeEach
+    void setUp() throws Exception {
+        // Due to the strict rule "1c: For any other class: do not call instance or static methods on it at all."
+        // and the PDFPrintable constructor requiring a non-null PDDocument,
+        // we must create a dummy PDDocument to satisfy the constructor,
+        // and then immediately override the internal fields (pageTree, renderer) via reflection.
+        // This is the only viable interpretation to make the test plan executable.
+        PDDocument dummyDocument = new PDDocument();
+        printable = new PDFPrintable(dummyDocument); // Use default constructor values
+
+        mockGraphics = new MockGraphics2D();
+        pageFormat = new PageFormat(); // Default page format
+
+        // Set up default mock page tree and renderer using reflection
+        MockPDPageTree mockPageTree = new MockPDPageTree(1); // Default to 1 page
+        setField(printable, "pageTree", mockPageTree);
+
+        MockPDFRenderer mockRenderer = new MockPDFRenderer();
+        setField(printable, "renderer", mockRenderer);
+
+        // Set default values for other fields, to be overridden by specific tests
+        setField(printable, "dpi", 150);
+        setField(printable, "scaling", Scaling.SHRINK_TO_FIT);
+        setField(printable, "center", true);
+        setField(printable, "showPageBorder", true);
+        setField(printable, "subsamplingAllowed", true);
+        setField(printable, "renderingHints", null); // Default to null
+        setField(printable, "imageType", ImageType.ARGB); // Default image type
+
+        // Set a default mock logger
+        MockLog mockLog = new MockLog();
+        setField(printable, "LOG", mockLog);
+    }
+
+    // --- Custom Mock Classes ---
+    // These static nested classes mimic the behavior of PDFBox classes
+    // to allow testing PDFPrintable without violating "no calling methods on other classes"
+    // and to control their behavior for specific branch testing.
+
+    static class MockPDPageTree extends PDPageTree {
+        private int count;
+        private PDPage mockPage;
+
+        public MockPDPageTree(int count) {
+            this.count = count;
+            this.mockPage = new MockPDPage(); // Create a default mock page
+        }
+
+        @Override
+        public int getCount() {
+            return count;
+        }
+
+        @Override
+        public PDPage get(int index) {
+            if (index < 0 || index >= count) {
+                throw new IndexOutOfBoundsException("Page index out of bounds: " + index);
+            }
+            return mockPage;
+        }
+
+        public void setMockPage(PDPage mockPage) {
+            this.mockPage = mockPage;
+        }
+    }
+
+    static class MockPDPage extends PDPage {
+        private PDRectangle mediaBox;
+        private int rotation;
+
+        public MockPDPage() {
+            // Default media box for a standard page size (8.5 x 11 inches at 72 dpi)
+            this.mediaBox = new MockPDRectangle(612, 792);
+            this.rotation = 0;
+        }
+
+        @Override
+        public PDRectangle getMediaBox() {
+            return mediaBox;
+        }
+
+        @Override
+        public int getRotation() {
+            return rotation;
+        }
+
+        public void setMediaBox(PDRectangle mediaBox) {
+            this.mediaBox = mediaBox;
+        }
+
+        public void setRotation(int rotation) {
+            this.rotation = rotation;
+        }
+    }
+
+    static class MockPDRectangle extends PDRectangle {
+        private float width;
+        private float height;
+
+        public MockPDRectangle(float width, float height) {
+            this.width = width;
+            this.height = height;
+        }
+
+        @Override
+        public float getWidth() {
+            return

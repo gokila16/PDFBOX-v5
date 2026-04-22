@@ -1,0 +1,273 @@
+```java
+package org.apache.pdfbox.rendering;
+
+import java.awt.Graphics2D;
+import java.awt.geom.AffineTransform;
+import java.io.IOException;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationCaret;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PageDrawer_showAnnotation_Test {
+
+    // --- Mock Classes ---
+
+    // Mock for PDDocument
+    static class MockPDDocument extends PDDocument {
+        // No specific behavior needed for these tests, just a concrete instance.
+    }
+
+    // Mock for PDPage
+    static class MockPDPage extends PDPage {
+        private int rotation = 0;
+
+        @Override
+        public int getRotation() {
+            return rotation;
+        }
+
+        public void setRotation(int rotation) {
+            this.rotation = rotation;
+        }
+    }
+
+    // Mock for PDAppearanceStream
+    static class MockPDAppearanceStream extends PDAppearanceStream {
+        private boolean isStreamResult = false;
+        private PDStream appearanceStream = new PDStream(); // Default non-null
+        private boolean getAppearanceStreamCalled = false;
+
+        public MockPDAppearanceStream() {
+            super();
+        }
+
+        @Override
+        public boolean isStream() {
+            return isStreamResult;
+        }
+
+        public void setIsStreamResult(boolean isStreamResult) {
+            this.isStreamResult = isStreamResult;
+        }
+
+        @Override
+        public PDStream getAppearanceStream() {
+            getAppearanceStreamCalled = true;
+            return appearanceStream;
+        }
+
+        public boolean isGetAppearanceStreamCalled() {
+            return getAppearanceStreamCalled;
+        }
+    }
+
+    // Mock for PDAppearanceDictionary
+    static class MockPDAppearanceDictionary extends PDAppearanceDictionary {
+        private PDAppearanceStream normalAppearance = null;
+        private boolean getNormalAppearanceCalled = false;
+
+        public MockPDAppearanceDictionary() {
+            super();
+        }
+
+        @Override
+        public PDAppearanceStream getNormalAppearance() {
+            getNormalAppearanceCalled = true;
+            return normalAppearance;
+        }
+
+        public void setNormalAppearance(PDAppearanceStream normalAppearance) {
+            this.normalAppearance = normalAppearance;
+        }
+
+        public boolean isGetNormalAppearanceCalled() {
+            return getNormalAppearanceCalled;
+        }
+    }
+
+    // Mock for PDAnnotation
+    static class MockPDAnnotation extends PDAnnotationCaret {
+        private PDAppearanceDictionary internalAppearance = null; // Used for initial setup
+        private boolean constructAppearancesWithDocumentCalled = false;
+        private boolean constructAppearancesCalled = false;
+        private boolean isNoRotateResult = false;
+        private PDRectangle rectangle = new PDRectangle(0, 0, 100, 100); // Default
+
+        // Fields to record calls to setAppearance from the DUT
+        private boolean setAppearanceCalledByDUT = false;
+        private PDAppearanceDictionary setAppearanceArgByDUT = null;
+
+        public MockPDAnnotation() {
+            super();
+        }
+
+        @Override
+        public PDAppearanceDictionary getAppearance() {
+            return internalAppearance;
+        }
+
+        // This method is for test setup to set the initial appearance without recording a DUT call.
+        public void setInternalAppearance(PDAppearanceDictionary appearance) {
+            this.internalAppearance = appearance;
+        }
+
+        // This overrides the method from PDAnnotation and records calls from the DUT.
+        @Override
+        public void setAppearance(PDAppearanceDictionary ap) {
+            super.setAppearance(ap); // Call parent to maintain state if needed
+            this.internalAppearance = ap; // Update internal state as well
+            this.setAppearanceCalledByDUT = true;
+            this.setAppearanceArgByDUT = ap;
+        }
+
+        public boolean isSetAppearanceCalledByDUT() {
+            return setAppearanceCalledByDUT;
+        }
+
+        public PDAppearanceDictionary getSetAppearanceArgByDUT() {
+            return setAppearanceArgByDUT;
+        }
+
+        @Override
+        public void constructAppearances(PDDocument document) throws IOException {
+            constructAppearancesWithDocumentCalled = true;
+        }
+
+        @Override
+        public void constructAppearances() throws IOException {
+            constructAppearancesCalled = true;
+        }
+
+        public boolean isConstructAppearancesWithDocumentCalled() {
+            return constructAppearancesWithDocumentCalled;
+        }
+
+        public boolean isConstructAppearancesCalled() {
+            return constructAppearancesCalled;
+        }
+
+        @Override
+        public boolean isNoRotate() {
+            return isNoRotateResult;
+        }
+
+        public void setIsNoRotateResult(boolean isNoRotateResult) {
+            this.isNoRotateResult = isNoRotateResult;
+        }
+
+        @Override
+        public PDRectangle getRectangle() {
+            return rectangle;
+        }
+
+        public void setRectangle(PDRectangle rectangle) {
+            this.rectangle = rectangle;
+        }
+    }
+
+    // Mock for Graphics2D
+    static class MockGraphics2D extends Graphics2D {
+        private boolean getTransformCalled = false;
+        private AffineTransform transformToReturn = new AffineTransform();
+        private boolean rotateCalled = false;
+        private double rotateAngle = 0;
+        private float rotateX = 0;
+        private float rotateY = 0;
+        private boolean setTransformCalled = false;
+        private AffineTransform setTransformArg = null;
+
+        @Override
+        public AffineTransform getTransform() {
+            getTransformCalled = true;
+            return transformToReturn;
+        }
+
+        public void setTransformToReturn(AffineTransform transformToReturn) {
+            this.transformToReturn = transformToReturn;
+        }
+
+        @Override
+        public void rotate(double theta, double x, double y) {
+            rotateCalled = true;
+            rotateAngle = theta;
+            rotateX = (float) x;
+            rotateY = (float) y;
+        }
+
+        @Override
+        public void setTransform(AffineTransform Tx) {
+            setTransformCalled = true;
+            setTransformArg = Tx;
+        }
+
+        // Other Graphics2D methods, mostly no-ops for this test
+        @Override public void draw(java.awt.Shape s) {}
+        @Override public boolean drawImage(java.awt.Image img, AffineTransform xform, java.awt.image.ImageObserver obs) { return false; }
+        @Override public void drawImage(java.awt.image.BufferedImage img, java.awt.image.BufferedImageOp op, int x, int y) {}
+        @Override public void drawRenderedImage(java.awt.image.RenderedImage img, AffineTransform xform) {}
+        @Override public void drawRenderableImage(java.awt.image.RenderableImage img, AffineTransform xform) {}
+        @Override public void dispose() {}
+        @Override public void setPaint(java.awt.Paint paint) {}
+        @Override public void setStroke(java.awt.Stroke s) {}
+        @Override public void setRenderingHint(java.awt.RenderingHints.Key hintKey, Object hintValue) {}
+        @Override public Object getRenderingHint(java.awt.RenderingHints.Key hintKey) { return null; }
+        @Override public void setRenderingHints(java.awt.RenderingHints hints) {}
+        @Override public void addRenderingHints(java.awt.RenderingHints hints) {}
+        @Override public java.awt.RenderingHints getRenderingHints() { return null; }
+        @Override public void translate(int x, int y) {}
+        @Override public void translate(double tx, double ty) {}
+        @Override public void rotate(double theta) {}
+        @Override public void scale(double sx, double sy) {}
+        @Override public void shear(double shx, double shy) {}
+        @Override public java.awt.Paint getPaint() { return null; }
+        @Override public java.awt.Composite getComposite() { return null; }
+        @Override public void setBackground(java.awt.Color color) {}
+        @Override public java.awt.Color getBackground() { return null; }
+        @Override public java.awt.Stroke getStroke() { return null; }
+        @Override public void clip(java.awt.Shape s) {}
+        @Override public java.awt.font.FontRenderContext getFontRenderContext() { return null; }
+        @Override public java.awt.GraphicsConfiguration getDeviceConfiguration() { return null; }
+        @Override public void setComposite(java.awt.Composite comp) {}
+        @Override public java.awt.Color getColor() { return null; }
+        @Override public void setColor(java.awt.Color c) {}
+        @Override public void setPaintMode() {}
+        @Override public void setXORMode(java.awt.Color c1) {}
+        @Override public java.awt.Font getFont() { return null; }
+        @Override public void setFont(java.awt.Font font) {}
+        @Override public java.awt.FontMetrics getFontMetrics(java.awt.Font f) { return null; }
+        @Override public java.awt.Rectangle getClipBounds() { return null; }
+        @Override public void clipRect(int x, int y, int width, int height) {}
+        @Override public void setClip(int x, int y, int width, int height) {}
+        @Override public java.awt.Shape getClip() { return null; }
+        @Override public void setClip(java.awt.Shape clip) {}
+        @Override public void copyArea(int x, int y, int width, int height, int dx, int dy) {}
+        @Override public void drawLine(int x1, int y1, int x2, int y2) {}
+        @Override public void fillRect(int x, int y, int width, int height) {}
+        @Override public void clearRect(int x, int y, int width, int height) {}
+        @Override public void drawRoundRect(int x, int y, int width, int height, int arcWidth, int arcHeight) {}
+        @Override public void fillRoundRect(int x, int y, int width, int height, int arcWidth, int arcHeight) {}
+        @Override public void drawOval(int x, int y, int width, int height) {}
+        @Override public void fillOval(int x, int y, int width, int height) {}
+        @Override public void drawArc(int x, int y, int width, int height, int startAngle, int arcAngle) {}
+        @Override public void fillArc(int x, int y, int width, int height, int startAngle, int arcAngle) {}
+        @Override public void drawPolyline(int[] xPoints, int[] yPoints, int nPoints) {}
+        @Override public void drawPolygon(int[] xPoints, int[] yPoints, int nPoints) {}
+        @Override public void fillPolygon(int[] xPoints, int[] yPoints, int nPoints) {}
+        @Override public void drawString(String str, int x, int y) {}
+        @Override public void drawString(String str, float x, float y) {}
+        @Override public void drawString(java.text.AttributedCharacterIterator iterator, int x, int y) {}
+        @Override public void drawString(java.text.AttributedCharacterIterator iterator, float x, float y) {}
+        @Override public boolean drawImage(java.awt.Image img, int x, int y, java.awt.image.ImageObserver observer) { return false; }
+        @Override public boolean drawImage(java.awt.Image img, int x, int y, int width, int height, java.awt.image.ImageObserver observer) { return false; }
+        @Override public boolean drawImage(java.awt.Image img, int x, int y, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+        @Override public boolean drawImage(java.awt.Image img, int x, int y, int width, int height, java.awt.Color bgcolor, java.awt.image.ImageObserver observer) { return false; }
+        @Override public boolean drawImage(java.awt.Image img, int dx1, int dy1, int dx2, int dy2, int sx1, int sy1, int sx2, int sy2, java.awt.image.ImageObserver observer) { return false; }
+        @Override public boolean drawImage(java.awt.Image img, int dx1, int dy1, int dx2, int dy2, int sx1, int sy1, int sx2,

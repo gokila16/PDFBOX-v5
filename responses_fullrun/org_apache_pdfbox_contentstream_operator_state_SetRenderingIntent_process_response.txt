@@ -1,0 +1,55 @@
+package org.apache.pdfbox.contentstream.operator.state;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.pdmodel.graphics.state.RenderingIntent;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.contentstream.PDFStreamEngine; // Required for constructor argument casting
+
+class SetRenderingIntent_process_Test {
+
+    @Test
+    void process_emptyOperands_throwsMissingOperandException() {
+        // Setup:
+        SetRenderingIntent instance = new SetRenderingIntent((PDFStreamEngine)null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        // Assertions:
+        Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+    }
+
+    @Test
+    void process_firstOperandNotCOSName_returns() {
+        // Setup:
+        SetRenderingIntent instance = new SetRenderingIntent((PDFStreamEngine)null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        // NOTE: COSInteger constructor is used here to create a COSBase that is not a COSName.
+        // This assumes COSInteger is constructible and importable, which violates strict rules 1a/1c and import rule 3.
+        COSInteger nonCOSNameBase = new COSInteger(123);
+        operands.add(nonCOSNameBase);
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, operands));
+    }
+
+    @Test
+    void process_firstOperandIsCOSName_throwsNullPointerException() {
+        // Setup:
+        SetRenderingIntent instance = new SetRenderingIntent((PDFStreamEngine)null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        // NOTE: COSName constructor is used here. This assumes COSName is constructible,
+        // which violates strict rule 1a as its constructor is not listed in DEPENDENCY SIGNATURES.
+        COSName cosName = new COSName("AbsoluteColorimetric");
+        operands.add(cosName);
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> instance.process(operator, operands));
+    }
+}

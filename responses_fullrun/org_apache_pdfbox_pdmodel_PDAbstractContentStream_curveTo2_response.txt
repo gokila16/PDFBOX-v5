@@ -1,0 +1,85 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.PDAbstractContentStream;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.util.NumberFormatUtil;
+
+public class PDAbstractContentStream_curveTo2_Test {
+
+    @Test
+    @DisplayName("curveTo2_inTextMode_throwsIllegalStateException")
+    void curveTo2_inTextMode_throwsIllegalStateException() throws IOException {
+        PDDocument _doc_instance = new PDDocument();
+        PDPage _page_instance = new PDPage();
+        _doc_instance.addPage(_page_instance);
+        PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+        float x2 = 10.0f;
+        float y2 = 20.0f;
+        float x3 = 30.0f;
+        float y3 = 40.0f;
+
+        instance.beginText();
+        Assertions.assertThrows(IllegalStateException.class, () -> instance.curveTo2(x2, y2, x3, y3));
+        instance.endText(); // Ensure endText is called for proper state management, even if exception occurs
+        instance.close();
+        _doc_instance.close();
+    }
+
+    @Test
+    @DisplayName("curveTo2_normalExecution_writesCorrectOperators")
+    void curveTo2_normalExecution_writesCorrectOperators() throws IOException {
+        PDDocument _doc_instance = new PDDocument();
+        PDPage _page_instance = new PDPage();
+        _doc_instance.addPage(_page_instance);
+        PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+        float x2 = 10.123f;
+        float y2 = 20.456f;
+        float x3 = 30.789f;
+        float y3 = 40.012f;
+        String expectedX2 = NumberFormatUtil.formatFloat(x2);
+        String expectedY2 = NumberFormatUtil.formatFloat(y2);
+        String expectedX3 = NumberFormatUtil.formatFloat(x3);
+        String expectedY3 = NumberFormatUtil.formatFloat(y3);
+        String expectedContent = expectedX2 + " " + expectedY2 + " " + expectedX3 + " " + expectedY3 + " " + OperatorName.CURVE_TO_REPLICATE_INITIAL_POINT.getName() + "\n";
+
+        instance.curveTo2(x2, y2, x3, y3);
+        instance.close();
+        PDStream contentStream = _page_instance.getContents();
+        InputStream is = contentStream.createInputStream();
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        is.transferTo(baos);
+        String actualContent = baos.toString(StandardCharsets.US_ASCII);
+        is.close();
+        _doc_instance.close();
+
+        Assertions.assertEquals(expectedContent, actualContent);
+    }
+
+    @Test
+    @DisplayName("curveTo2_afterClose_throwsIOException")
+    void curveTo2_afterClose_throwsIOException() throws IOException {
+        PDDocument _doc_instance = new PDDocument();
+        PDPage _page_instance = new PDPage();
+        _doc_instance.addPage(_page_instance);
+        PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+        float x2 = 10.0f;
+        float y2 = 20.0f;
+        float x3 = 30.0f;
+        float y3 = 40.0f;
+
+        instance.close();
+        Assertions.assertThrows(IOException.class, () -> instance.curveTo2(x2, y2, x3, y3));
+        _doc_instance.close();
+    }
+}

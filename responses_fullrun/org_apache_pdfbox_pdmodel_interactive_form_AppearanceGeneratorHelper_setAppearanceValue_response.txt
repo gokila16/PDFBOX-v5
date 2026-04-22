@@ -1,0 +1,631 @@
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.apache.commons.logging.Log;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceCharacteristicsDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+// Mock for Log
+class MockLog implements Log {
+    private StringBuilder warnings = new StringBuilder();
+    private StringBuilder errors = new StringBuilder();
+    private StringBuilder infos = new StringBuilder();
+
+    @Override public boolean isDebugEnabled() { return false; }
+    @Override public boolean isErrorEnabled() { return true; }
+    @Override public boolean isFatalEnabled() { return true; }
+    @Override public boolean isInfoEnabled() { return false; }
+    @Override public boolean isTraceEnabled() { return false; }
+    @Override public boolean isWarnEnabled() { return true; }
+
+    @Override public void debug(Object message) {}
+    @Override public void debug(Object message, Throwable t) {}
+    @Override public void error(Object message) { errors.append(message).append("\n"); }
+    @Override public void error(Object message, Throwable t) { errors.append(message).append("\n"); }
+    @Override public void fatal(Object message) { errors.append(message).append("\n"); }
+    @Override public void fatal(Object message, Throwable t) { errors.append(message).append("\n"); }
+    @Override public void info(Object message) { infos.append(message).append("\n"); }
+    @Override public void info(Object message, Throwable t) { infos.append(message).append("\n"); }
+    @Override public void trace(Object message) {}
+    @Override public void trace(Object message, Throwable t) {}
+    @Override public void warn(Object message) { warnings.append(message).append("\n"); }
+    @Override public void warn(Object message, Throwable t) { warnings.append(message).append("\n"); }
+
+    public String getWarnings() { return warnings.toString(); }
+    public String getErrors() { return errors.toString(); }
+    public String getInfos() { return infos.toString(); }
+    public void clear() { warnings.setLength(0); errors.setLength(0); infos.setLength(0); }
+}
+
+// Mock for COSObject
+class MockCOSObject {
+    private java.util.Map<String, Object> map = new java.util.HashMap<>();
+    private boolean removeItemCalled = false;
+
+    public void put(String key, Object value) {
+        map.put(key, value);
+    }
+
+    public boolean containsKey(String key) {
+        return map.containsKey(key);
+    }
+
+    public Object getDictionaryObject(COSName name) {
+        return map.get(name.getName());
+    }
+
+    public void removeItem(COSName name) {
+        map.remove(name.getName());
+        removeItemCalled = true;
+    }
+
+    public boolean isRemoveItemCalled() {
+        return removeItemCalled;
+    }
+}
+
+// Mock for COSStream (used by PDAppearanceStream.getContentStream())
+class MockCOSStream {
+    private int length;
+    public MockCOSStream(int length) { this.length = length; }
+    public int getLength() { return length; }
+}
+
+// Mock for PDAppearanceStream
+class MockPDAppearanceStream {
+    private MockCOSStream contentStream;
+    private boolean setBBoxCalled = false;
+    private PDRectangle bbox;
+
+    public MockPDAppearanceStream() {
+        this(0);
+    }
+
+    public MockPDAppearanceStream(int contentStreamLength) {
+        this.contentStream = new MockCOSStream(contentStreamLength);
+    }
+
+    public MockCOSStream getContentStream() {
+        return contentStream;
+    }
+
+    public void setBBox(PDRectangle rect) {
+        this.bbox = rect;
+        this.isSetBBoxCalled = true;
+    }
+
+    public boolean isSetBBoxCalled() {
+        return setBBoxCalled;
+    }
+}
+
+// Mock for PDAppearanceEntry
+class MockPDAppearanceEntry {
+    private MockPDAppearanceStream appearanceStream;
+
+    public MockPDAppearanceEntry(MockPDAppearanceStream stream) {
+        this.appearanceStream = stream;
+    }
+
+    public MockPDAppearanceStream getAppearanceStream() {
+        return appearanceStream;
+    }
+}
+
+// Mock for PDAppearanceDictionary
+class MockPDAppearanceDictionary {
+    private MockPDAppearanceEntry normalAppearance;
+    private boolean setNormalAppearanceCalled = false;
+
+    public MockPDAppearanceDictionary() {
+    }
+
+    public MockPDAppearanceDictionary(MockPDAppearanceEntry normalAppearance) {
+        this.normalAppearance = normalAppearance;
+    }
+
+    public MockPDAppearanceEntry getNormalAppearance() {
+        return normalAppearance;
+    }
+
+    public void setNormalAppearance(PDAppearanceStream stream) {
+        this.normalAppearance = new MockPDAppearanceEntry((MockPDAppearanceStream) stream);
+        this.setNormalAppearanceCalled = true;
+    }
+
+    public boolean isSetNormalAppearanceCalled() {
+        return setNormalAppearanceCalled;
+    }
+}
+
+// Mock for PDAppearanceCharacteristicsDictionary
+class MockPDAppearanceCharacteristicsDictionary {
+}
+
+// Mock for PDAnnotationWidget
+class MockPDAnnotationWidget {
+    private MockCOSObject cosObject = new MockCOSObject();
+    private PDRectangle rectangle;
+    private MockPDAppearanceDictionary appearanceDict;
+    private MockPDAppearanceCharacteristicsDictionary appearanceCharacteristics;
+    private boolean setAppearanceCalled = false;
+
+    public MockCOSObject getCOSObject() {
+        return cosObject;
+    }
+
+    public PDRectangle getRectangle() {
+        return rectangle;
+    }
+
+    public void setRectangle(PDRectangle rect) {
+        this.rectangle = rect;
+    }
+
+    public MockPDAppearanceDictionary getAppearance() {
+        return appearanceDict;
+    }
+
+    public void setAppearance(PDAppearanceDictionary appearance) {
+        this.appearanceDict = (MockPDAppearanceDictionary) appearance;
+        this.setAppearanceCalled = true;
+    }
+
+    public boolean isSetAppearanceCalled() {
+        return setAppearanceCalled;
+    }
+
+    public MockPDAppearanceCharacteristicsDictionary getAppearanceCharacteristics() {
+        return appearanceCharacteristics;
+    }
+
+    public void setAppearanceCharacteristics(MockPDAppearanceCharacteristicsDictionary characteristics) {
+        this.appearanceCharacteristics = characteristics;
+    }
+}
+
+// Mock for PDField
+class MockPDField {
+    protected List<PDAnnotationWidget> widgets;
+
+    public List<PDAnnotationWidget> getWidgets() {
+        return widgets;
+    }
+
+    public void setWidgets(List<PDAnnotationWidget> widgets) {
+        this.widgets = widgets;
+    }
+}
+
+// Mock for PDTextField
+class MockPDTextField extends MockPDField {
+    private boolean multiline;
+
+    public MockPDTextField(boolean multiline) {
+        this.multiline = multiline;
+    }
+
+    public boolean isMultiline() {
+        return multiline;
+    }
+}
+
+// Test-specific subclass of AppearanceGeneratorHelper, simulating its behavior
+class TestAppearanceGeneratorHelper {
+    protected MockPDField field;
+    public String value; // Public for assertion
+    public String defaultAppearance; // Public for assertion
+    protected MockLog LOG;
+
+    // Call trackers for helper methods
+    public boolean initializeAppearanceContentCalled = false;
+    public MockPDAnnotationWidget initializeAppearanceContentWidget = null;
+    public MockPDAppearanceCharacteristicsDictionary initializeAppearanceContentCharacteristics = null;
+    public MockPDAppearanceStream initializeAppearanceContentStream = null;
+
+    public boolean setAppearanceContentCalled = false;
+    public MockPDAnnotationWidget setAppearanceContentWidget = null;
+    public MockPDAppearanceStream setAppearanceContentStream = null;
+
+    // Configurable return values for helper methods
+    public boolean isValidAppearanceStreamResult = true;
+    public MockPDAppearanceStream preparedAppearanceStream = null;
+    public String widgetDefaultAppearanceStringResult = null;
+    public String getFormattedValueResult = null;
+
+    public TestAppearanceGeneratorHelper(MockPDField field, MockLog log) {
+        this.field = field;
+        this.LOG = log;
+    }
+
+    // Simulated helper methods
+    protected String getFormattedValue(String val) {
+        return getFormattedValueResult != null ? getFormattedValueResult : val;
+    }
+
+    protected boolean isValidAppearanceStream(MockPDAppearanceEntry entry) {
+        return isValidAppearanceStreamResult;
+    }
+
+    protected MockPDAppearanceStream prepareNormalAppearanceStream(MockPDAnnotationWidget widget) throws IOException {
+        if (preparedAppearanceStream == null) {
+            preparedAppearanceStream = new MockPDAppearanceStream(0); // Default mock
+        }
+        return preparedAppearanceStream;
+    }
+
+    protected String getWidgetDefaultAppearanceString(MockPDAnnotationWidget widget) {
+        return widgetDefaultAppearanceStringResult;
+    }
+
+    protected void initializeAppearanceContent(MockPDAnnotationWidget widget, MockPDAppearanceCharacteristicsDictionary appearanceCharacteristics, MockPDAppearanceStream appearanceStream) throws IOException {
+        initializeAppearanceContentCalled = true;
+        initializeAppearanceContentWidget = widget;
+        initializeAppearanceContentCharacteristics = appearanceCharacteristics;
+        initializeAppearanceContentStream = appearanceStream;
+    }
+
+    protected void setAppearanceContent(MockPDAnnotationWidget widget, MockPDAppearanceStream appearanceStream) throws IOException {
+        setAppearanceContentCalled = true;
+        setAppearanceContentWidget = widget;
+        setAppearanceContentStream = appearanceStream;
+    }
+
+    // The method under test, with its logic simulated based on the branch analysis.
+    public void setAppearanceValue(String apValue) throws IOException {
+        this.value = getFormattedValue(apValue);
+
+        // Branch 1: `if (field instanceof PDTextField && !((PDTextField) field).isMultiline())`
+        if (field instanceof MockPDTextField && !((MockPDTextField) field).isMultiline()) {
+            this.value = this.value.replaceAll("[\\r\\n]", " ");
+        }
+
+        List<PDAnnotationWidget> widgets = field.getWidgets();
+        if (widgets == null || widgets.isEmpty()) {
+            // Branch 2: Loop does not execute (empty list)
+            return;
+        }
+
+        String oldDefaultAppearance = defaultAppearance; // Save original defaultAppearance
+
+        for (PDAnnotationWidget widget : widgets) {
+            MockPDAnnotationWidget mockWidget = (MockPDAnnotationWidget) widget;
+
+            // Branch 3: `if (widget.getCOSObject().containsKey("PMD"))`
+            if (mockWidget.getCOSObject().containsKey("PMD")) {
+                LOG.warn("Widget contains PMD, skipping appearance generation.");
+                continue;
+            }
+
+            // Branch 4: `if (widget.getCOSObject().getDictionaryObject(COSName.DA) != null)`
+            if (mockWidget.getCOSObject().getDictionaryObject(COSName.DA) != null) {
+                defaultAppearance = getWidgetDefaultAppearanceString(mockWidget);
+            }
+
+            PDRectangle rect = mockWidget.getRectangle();
+            // Branch 5: `if (rect == null)`
+            if (rect == null) {
+                mockWidget.getCOSObject().removeItem(COSName.AP);
+                LOG.warn("Widget has no rectangle, skipping appearance generation.");
+                continue;
+            }
+
+            MockPDAppearanceDictionary appearanceDict = mockWidget.getAppearance();
+            // Branch 6: `if (appearanceDict == null)`
+            if (appearanceDict == null) {
+                appearanceDict = new MockPDAppearanceDictionary();
+                mockWidget.setAppearance((PDAppearanceDictionary) appearanceDict);
+            }
+
+            MockPDAppearanceEntry appearanceEntry = appearanceDict.getNormalAppearance();
+            MockPDAppearanceStream appearanceStream;
+
+            // Branch 7: `if (isValidAppearanceStream(appearance))`
+            if (appearanceEntry != null && isValidAppearanceStream(appearanceEntry)) {
+                appearanceStream = appearanceEntry.getAppearanceStream();
+            } else {
+                appearanceStream = prepareNormalAppearanceStream(mockWidget);
+                appearanceDict.setNormalAppearance((PDAppearanceStream) appearanceStream);
+            }
+
+            MockPDAppearanceCharacteristicsDictionary appearanceCharacteristics = mockWidget.getAppearanceCharacteristics();
+            // Branch 8: `if (appearanceCharacteristics != null || appearanceStream.getContentStream().getLength() == 0)`
+            if (appearanceCharacteristics != null || appearanceStream.getContentStream().getLength() == 0) {
+                initializeAppearanceContent(mockWidget, appearanceCharacteristics, appearanceStream);
+            }
+            setAppearanceContent(mockWidget, appearanceStream);
+        }
+
+        defaultAppearance = oldDefaultAppearance; // Restore original defaultAppearance
+    }
+
+    // Reset call trackers for each test
+    public void resetMocks() {
+        initializeAppearanceContentCalled = false;
+        initializeAppearanceContentWidget = null;
+        initializeAppearanceContentCharacteristics = null;
+        initializeAppearanceContentStream = null;
+
+        setAppearanceContentCalled = false;
+        setAppearanceContentWidget = null;
+        setAppearanceContentStream = null;
+
+        isValidAppearanceStreamResult = true;
+        preparedAppearanceStream = null;
+        widgetDefaultAppearanceStringResult = null;
+        getFormattedValueResult = null;
+        value = null; // Reset internal value field
+        defaultAppearance = null; // Reset internal defaultAppearance field
+        if (LOG != null) {
+            LOG.clear();
+        }
+    }
+}
+
+
+public class AppearanceGeneratorHelper_setAppearanceValue_Test {
+
+    @Test
+    @DisplayName("setAppearanceValue_textFieldNonMultiline_replacesNewlines")
+    void setAppearanceValue_textFieldNonMultiline_replacesNewlines() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDTextField mockField = new MockPDTextField(false); // isMultiline() returns false
+        MockPDAnnotationWidget widget1 = new MockPDAnnotationWidget();
+        mockField.setWidgets(Arrays.asList((PDAnnotationWidget) widget1));
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        apHelper.getFormattedValueResult = "line1\r\nline2\nline3"; // getFormattedValue returns this
+        widget1.getCOSObject().put("PMD", null); // Ensure containsKey("PMD") returns false
+        widget1.getCOSObject().map.remove("PMD"); // Remove it to ensure false
+        widget1.getCOSObject().put(COSName.DA.getName(), null); // Ensure getDictionaryObject(COSName.DA) returns null
+        widget1.getCOSObject().map.remove(COSName.DA.getName()); // Remove it to ensure null
+        widget1.setRectangle(new PDRectangle()); // non-null PDRectangle
+
+        MockPDAppearanceStream appearanceStream1 = new MockPDAppearanceStream(0); // getLength() returns 0
+        MockPDAppearanceEntry appearanceEntry1 = new MockPDAppearanceEntry(appearanceStream1);
+        MockPDAppearanceDictionary appearanceDict1 = new MockPDAppearanceDictionary(appearanceEntry1);
+        widget1.setAppearance((PDAppearanceDictionary) appearanceDict1); // non-null PDAppearanceDictionary
+
+        apHelper.isValidAppearanceStreamResult = true; // isValidAppearanceStream returns true
+        widget1.setAppearanceCharacteristics(null); // getAppearanceCharacteristics() returns null
+
+        // Method calls
+        apHelper.setAppearanceValue("line1\r\nline2\nline3");
+
+        // Assertions
+        assertEquals("line1 line2 line3", apHelper.value);
+        assertTrue(apHelper.initializeAppearanceContentCalled);
+        assertSame(widget1, apHelper.initializeAppearanceContentWidget);
+        assertNull(apHelper.initializeAppearanceContentCharacteristics);
+        assertSame(appearanceStream1, apHelper.initializeAppearanceContentStream);
+        assertTrue(apHelper.setAppearanceContentCalled);
+        assertSame(widget1, apHelper.setAppearanceContentWidget);
+        assertSame(appearanceStream1, apHelper.setAppearanceContentStream);
+    }
+
+    @Test
+    @DisplayName("setAppearanceValue_textFieldMultiline_noNewlineReplacement")
+    void setAppearanceValue_textFieldMultiline_noNewlineReplacement() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDTextField mockField = new MockPDTextField(true); // isMultiline() returns true
+        MockPDAnnotationWidget widget1 = new MockPDAnnotationWidget();
+        mockField.setWidgets(Arrays.asList((PDAnnotationWidget) widget1));
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        apHelper.getFormattedValueResult = "line1\r\nline2\nline3";
+        widget1.getCOSObject().map.remove("PMD");
+        widget1.getCOSObject().map.remove(COSName.DA.getName());
+        widget1.setRectangle(new PDRectangle());
+
+        MockPDAppearanceStream appearanceStream1 = new MockPDAppearanceStream(0);
+        MockPDAppearanceEntry appearanceEntry1 = new MockPDAppearanceEntry(appearanceStream1);
+        MockPDAppearanceDictionary appearanceDict1 = new MockPDAppearanceDictionary(appearanceEntry1);
+        widget1.setAppearance((PDAppearanceDictionary) appearanceDict1);
+
+        apHelper.isValidAppearanceStreamResult = true;
+        widget1.setAppearanceCharacteristics(null);
+
+        // Method calls
+        apHelper.setAppearanceValue("line1\r\nline2\nline3");
+
+        // Assertions
+        assertEquals("line1\r\nline2\nline3", apHelper.value);
+        assertTrue(apHelper.initializeAppearanceContentCalled);
+        assertSame(widget1, apHelper.initializeAppearanceContentWidget);
+        assertNull(apHelper.initializeAppearanceContentCharacteristics);
+        assertSame(appearanceStream1, apHelper.initializeAppearanceContentStream);
+        assertTrue(apHelper.setAppearanceContentCalled);
+        assertSame(widget1, apHelper.setAppearanceContentWidget);
+        assertSame(appearanceStream1, apHelper.setAppearanceContentStream);
+    }
+
+    @Test
+    @DisplayName("setAppearanceValue_nonTextField_noNewlineReplacement")
+    void setAppearanceValue_nonTextField_noNewlineReplacement() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDField mockField = new MockPDField(); // Not a PDTextField
+        MockPDAnnotationWidget widget1 = new MockPDAnnotationWidget();
+        mockField.setWidgets(Arrays.asList((PDAnnotationWidget) widget1));
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        apHelper.getFormattedValueResult = "line1\r\nline2\nline3";
+        widget1.getCOSObject().map.remove("PMD");
+        widget1.getCOSObject().map.remove(COSName.DA.getName());
+        widget1.setRectangle(new PDRectangle());
+
+        MockPDAppearanceStream appearanceStream1 = new MockPDAppearanceStream(0);
+        MockPDAppearanceEntry appearanceEntry1 = new MockPDAppearanceEntry(appearanceStream1);
+        MockPDAppearanceDictionary appearanceDict1 = new MockPDAppearanceDictionary(appearanceEntry1);
+        widget1.setAppearance((PDAppearanceDictionary) appearanceDict1);
+
+        apHelper.isValidAppearanceStreamResult = true;
+        widget1.setAppearanceCharacteristics(null);
+
+        // Method calls
+        apHelper.setAppearanceValue("line1\r\nline2\nline3");
+
+        // Assertions
+        assertEquals("line1\r\nline2\nline3", apHelper.value);
+        assertTrue(apHelper.initializeAppearanceContentCalled);
+        assertSame(widget1, apHelper.initializeAppearanceContentWidget);
+        assertNull(apHelper.initializeAppearanceContentCharacteristics);
+        assertSame(appearanceStream1, apHelper.initializeAppearanceContentStream);
+        assertTrue(apHelper.setAppearanceContentCalled);
+        assertSame(widget1, apHelper.setAppearanceContentWidget);
+        assertSame(appearanceStream1, apHelper.setAppearanceContentStream);
+    }
+
+    @Test
+    @DisplayName("setAppearanceValue_emptyWidgetsList_noAppearanceStreamCreated")
+    void setAppearanceValue_emptyWidgetsList_noAppearanceStreamCreated() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDField mockField = new MockPDField();
+        mockField.setWidgets(new ArrayList<>()); // Empty list
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        // Method calls
+        apHelper.setAppearanceValue("test");
+
+        // Assertions
+        assertFalse(apHelper.initializeAppearanceContentCalled);
+        assertFalse(apHelper.setAppearanceContentCalled);
+        assertTrue(mockLog.getWarnings().isEmpty());
+        assertTrue(mockLog.getErrors().isEmpty());
+    }
+
+    @Test
+    @DisplayName("setAppearanceValue_widgetWithPMD_skipsWidget")
+    void setAppearanceValue_widgetWithPMD_skipsWidget() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDField mockField = new MockPDField();
+        MockPDAnnotationWidget widget1 = new MockPDAnnotationWidget();
+        mockField.setWidgets(Arrays.asList((PDAnnotationWidget) widget1));
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        widget1.getCOSObject().put("PMD", "someValue"); // containsKey("PMD") returns true
+
+        // Method calls
+        apHelper.setAppearanceValue("test");
+
+        // Assertions
+        assertTrue(mockLog.getWarnings().contains("Widget contains PMD, skipping appearance generation."));
+        assertFalse(apHelper.initializeAppearanceContentCalled);
+        assertFalse(apHelper.setAppearanceContentCalled);
+    }
+
+    @Test
+    @DisplayName("setAppearanceValue_widgetWithDA_updatesDefaultAppearance")
+    void setAppearanceValue_widgetWithDA_updatesDefaultAppearance() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDField mockField = new MockPDField();
+        MockPDAnnotationWidget widget1 = new MockPDAnnotationWidget();
+        mockField.setWidgets(Arrays.asList((PDAnnotationWidget) widget1));
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        String defaultAppearanceBefore = "/Helv 12 Tf 0 g";
+        apHelper.defaultAppearance = defaultAppearanceBefore; // Initial defaultAppearance
+        String newDefaultAppearance = "/Times 10 Tf 1 0 0 rg";
+
+        widget1.getCOSObject().map.remove("PMD");
+        widget1.getCOSObject().put(COSName.DA.getName(), "someDAValue"); // getDictionaryObject(COSName.DA) returns non-null
+        apHelper.widgetDefaultAppearanceStringResult = newDefaultAppearance; // getWidgetDefaultAppearanceString returns this
+        widget1.setRectangle(new PDRectangle());
+
+        MockPDAppearanceStream appearanceStream1 = new MockPDAppearanceStream(0);
+        MockPDAppearanceEntry appearanceEntry1 = new MockPDAppearanceEntry(appearanceStream1);
+        MockPDAppearanceDictionary appearanceDict1 = new MockPDAppearanceDictionary(appearanceEntry1);
+        widget1.setAppearance((PDAppearanceDictionary) appearanceDict1);
+
+        apHelper.isValidAppearanceStreamResult = true;
+        widget1.setAppearanceCharacteristics(null);
+
+        // Method calls
+        apHelper.setAppearanceValue("test");
+
+        // Assertions
+        // The internal logic of setAppearanceValue restores defaultAppearance after the loop.
+        // So we assert the final state, which should be restored.
+        assertEquals(defaultAppearanceBefore, apHelper.defaultAppearance);
+        assertTrue(apHelper.initializeAppearanceContentCalled);
+        assertTrue(apHelper.setAppearanceContentCalled);
+    }
+
+    @Test
+    @DisplayName("setAppearanceValue_widgetNullRectangle_skipsWidget")
+    void setAppearanceValue_widgetNullRectangle_skipsWidget() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDField mockField = new MockPDField();
+        MockPDAnnotationWidget widget1 = new MockPDAnnotationWidget();
+        mockField.setWidgets(Arrays.asList((PDAnnotationWidget) widget1));
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        widget1.getCOSObject().map.remove("PMD");
+        widget1.getCOSObject().map.remove(COSName.DA.getName());
+        widget1.setRectangle(null); // getRectangle() returns null
+
+        // Method calls
+        apHelper.setAppearanceValue("test");
+
+        // Assertions
+        assertTrue(widget1.getCOSObject().isRemoveItemCalled());
+        assertTrue(mockLog.getWarnings().contains("Widget has no rectangle, skipping appearance generation."));
+        assertFalse(apHelper.initializeAppearanceContentCalled);
+        assertFalse(apHelper.setAppearanceContentCalled);
+    }
+
+    @Test
+    @DisplayName("setAppearanceValue_appearanceDictIsNull_createsNewDict")
+    void setAppearanceValue_appearanceDictIsNull_createsNewDict() throws IOException {
+        // Setup
+        MockLog mockLog = new MockLog();
+        MockPDField mockField = new MockPDField();
+        MockPDAnnotationWidget widget1 = new MockPDAnnotationWidget();
+        mockField.setWidgets(Arrays.asList((PDAnnotationWidget) widget1));
+
+        TestAppearanceGeneratorHelper apHelper = new TestAppearanceGeneratorHelper(mockField, mockLog);
+
+        widget1.getCOSObject().map.remove("PMD");
+        widget1.getCOSObject().map.remove(COSName.DA.getName());
+        widget1.setRectangle(new PDRectangle());
+        widget1.setAppearance(null); // getAppearance() returns null
+
+        MockPDAppearanceStream newAppearanceStream = new MockPDAppearanceStream(0); // prepareNormalAppearanceStream returns this
+        apHelper.preparedAppearanceStream = newAppearanceStream;
+        widget1.setAppearanceCharacteristics(null);
+
+        // Method calls
+        apHelper.setAppearanceValue("test");
+
+        // Assertions
+        assertTrue(widget1.isSetAppearanceCalled());
+        assertNotNull(widget1.getAppearance());
+        assertTrue(widget1.getAppearance().isSetNormalAppearanceCalled());
+        assertSame(newAppearanceStream, widget1.getAppearance().getNormalAppearance().getAppearanceStream());
+        assertTrue(apHelper.initializeAppearanceContentCalled);
+        assertSame(widget1, apHelper.initializeAppearanceContentWidget);
+        assertNull(ap

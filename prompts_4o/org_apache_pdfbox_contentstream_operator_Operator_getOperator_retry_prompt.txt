@@ -1,0 +1,136 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.050 s <<< FAILURE! -- in org.apache.pdfbox.contentstream.operator.Operator_getOperator_Test
+[ERROR] org.apache.pdfbox.contentstream.operator.Operator_getOperator_Test.testCreateAndCacheNewOperator -- Time elapsed: 0.021 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <null> but was: <PDFOperator{newOperator}>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+	at org.apache.pdfbox.contentstream.operator.Operator_getOperator_Test.testCreateAndCacheNewOperator(Operator_getOperator_Test.java:37)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Failures: 
+[ERROR]   Operator_getOperator_Test.testCreateAndCacheNewOperator:37 expected: <null> but was: <PDFOperator{newOperator}>
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: There are test failures.
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.contentstream.operator;
+
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class Operator_getOperator_Test {
+
+    @Test
+    public void testCreateNewOperatorWithoutCaching() throws Exception {
+        ConcurrentMap<String, Operator> operators = new ConcurrentHashMap<>();
+        Operator operator = Operator.getOperator(OperatorName.BEGIN_INLINE_IMAGE_DATA);
+        assertNotNull(operator);
+        assertNotSame(operators.get(OperatorName.BEGIN_INLINE_IMAGE_DATA), operator);
+
+        operator = Operator.getOperator(OperatorName.BEGIN_INLINE_IMAGE);
+        assertNotNull(operator);
+        assertNotSame(operators.get(OperatorName.BEGIN_INLINE_IMAGE), operator);
+    }
+
+    @Test
+    public void testRetrieveOperatorFromCache() throws Exception {
+        ConcurrentMap<String, Operator> operators = new ConcurrentHashMap<>();
+        // Corrected line: Use public API to create an Operator instance
+        Operator existingOperator = Operator.getOperator("existingOperator");
+        operators.put("existingOperator", existingOperator);
+        Operator operator = Operator.getOperator("existingOperator");
+        assertEquals(operators.get("existingOperator"), operator);
+    }
+
+    @Test
+    public void testCreateAndCacheNewOperator() throws Exception {
+        ConcurrentMap<String, Operator> operators = new ConcurrentHashMap<>();
+        Operator operator = Operator.getOperator("newOperator");
+        assertNotNull(operator);
+        assertEquals(operators.get("newOperator"), operator);
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public static Operator getOperator( String operator )
+
+// Implementation:
+{
+        Operator operation;
+        if (operator.equals(OperatorName.BEGIN_INLINE_IMAGE_DATA)
+                || OperatorName.BEGIN_INLINE_IMAGE.equals(operator))
+        {
+            //we can't cache the ID operators.
+            operation = new Operator( operator );
+        }
+        else
+        {
+            operation = operators.get( operator );
+            if( operation == null )
+            {
+                // another thread may has already added an operator of this kind
+                // make sure that we get the same operator
+                operation = operators.putIfAbsent( operator, new Operator( operator ) );
+                if ( operation == null )
+                {
+                    operation = operators.get( operator );
+                }
+            }
+        }
+
+        return operation;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: Operator_getOperator_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. You MUST ONLY call methods listed in ALLOWED DEPENDENCY SIGNATURES below. Do NOT call any method not in that list.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a meaningful test cannot be written, produce the simplest test that compiles and passes.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import java.util.concurrent.ConcurrentHashMap
+//   import java.util.concurrent.ConcurrentMap
+
+
+Generate the corrected test class now:

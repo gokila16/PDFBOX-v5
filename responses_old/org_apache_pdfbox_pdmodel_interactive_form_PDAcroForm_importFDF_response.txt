@@ -1,0 +1,94 @@
+Here is a JUnit 5 test class named `PDAcroForm_importFDF_Test` that tests the `importFDF` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import org.apache.pdfbox.pdmodel.interactive.form.FDFDocument;
+import org.apache.pdfbox.pdmodel.interactive.form.FDFField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class PDAcroForm_importFDF_Test {
+
+    private PDAcroForm acroForm;
+    private FDFDocument fdfDocument;
+
+    @BeforeEach
+    void setUp() {
+        acroForm = mock(PDAcroForm.class);
+        fdfDocument = mock(FDFDocument.class);
+    }
+
+    @Test
+    void testImportFDF_ValidFields_UpdatesPDFFields() throws IOException {
+        // Arrange
+        FDFField fdfField1 = mock(FDFField.class);
+        FDFField fdfField2 = mock(FDFField.class);
+        when(fdfField1.getPartialFieldName()).thenReturn("field1");
+        when(fdfField2.getPartialFieldName()).thenReturn("field2");
+
+        List<FDFField> fdfFields = new ArrayList<>();
+        fdfFields.add(fdfField1);
+        fdfFields.add(fdfField2);
+
+        when(fdfDocument.getCatalog().getFDF().getFields()).thenReturn(fdfFields);
+
+        PDField pdfField1 = mock(PDField.class);
+        PDField pdfField2 = mock(PDField.class);
+        when(acroForm.getField("field1")).thenReturn(pdfField1);
+        when(acroForm.getField("field2")).thenReturn(pdfField2);
+
+        // Act
+        acroForm.importFDF(fdfDocument);
+
+        // Assert
+        verify(pdfField1).importFDF(fdfField1);
+        verify(pdfField2).importFDF(fdfField2);
+    }
+
+    @Test
+    void testImportFDF_NoFields_DoesNotUpdatePDFFields() throws IOException {
+        // Arrange
+        when(fdfDocument.getCatalog().getFDF().getFields()).thenReturn(null);
+
+        // Act
+        acroForm.importFDF(fdfDocument);
+
+        // Assert
+        verify(acroForm, never()).getField(anyString());
+    }
+
+    @Test
+    void testImportFDF_EmptyFields_DoesNotUpdatePDFFields() throws IOException {
+        // Arrange
+        List<FDFField> emptyFdfFields = new ArrayList<>();
+        when(fdfDocument.getCatalog().getFDF().getFields()).thenReturn(emptyFdfFields);
+
+        // Act
+        acroForm.importFDF(fdfDocument);
+
+        // Assert
+        verify(acroForm, never()).getField(anyString());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes mocks for `PDAcroForm` and `FDFDocument` before each test.
+2. **Test Cases**:
+   - **testImportFDF_ValidFields_UpdatesPDFFields**: This test verifies that when valid fields are present in the FDF document, the corresponding PDF fields are updated correctly. It uses `verify` to ensure that the `importFDF` method of the `PDField` is called with the correct `FDFField`.
+   - **testImportFDF_NoFields_DoesNotUpdatePDFFields**: This test checks that if there are no fields in the FDF document, the method does not attempt to retrieve any PDF fields.
+   - **testImportFDF_EmptyFields_DoesNotUpdatePDFFields**: Similar to the previous test, this one checks the behavior when the FDF document contains an empty list of fields.
+
+### Note:
+- The test class uses Mockito to create mock objects for `FDFDocument`, `FDFField`, and `PDField`, allowing for controlled testing without needing actual implementations.
+- The assertions are meaningful and check the expected interactions with the mocked objects.

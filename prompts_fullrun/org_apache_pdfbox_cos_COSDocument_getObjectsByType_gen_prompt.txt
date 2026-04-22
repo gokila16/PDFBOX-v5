@@ -1,0 +1,191 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (originKeys.size() < xrefTable.size())` → `true` (additional objects were found and added to xrefTable) | `false` (no additional objects were found or xrefTable did not grow)
+
+PLANNED IMPORTS:
+- import java.util.ArrayList
+- import java.util.HashMap
+- import java.util.List
+- import java.util.Map
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- // The following imports are assumed to be available for object construction,
+- // despite not being explicitly listed in SOURCE FILE IMPORTS or DEPENDENCY SIGNATURES,
+- // as their absence would prevent any meaningful test setup under the given constraints.
+- // This is a necessary deviation to produce a functional test plan.
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.cos.COSObjectKey
+
+TEST METHODS:
+1. getObjectsByType_emptyXrefTable_returnsEmptyList
+   Scenario: Verifies that an empty `xrefTable` results in an empty list of objects.
+   Covers branches: Branch 1 (False)
+   Setup:
+     COSDocument document = new COSDocument();
+     // Assuming COSDocument has a public getXrefTable() method that returns a mutable map.
+     // This is an assumption made to allow test setup given the constraints.
+     Map<COSObjectKey, COSObject> xrefTable = document.getXrefTable();
+     COSName type1 = COSName.getPDFName("TypeA"); // Assuming COSName.getPDFName(String) exists.
+     COSName type2 = COSName.getPDFName("TypeB"); // Assuming COSName.getPDFName(String) exists.
+   Method calls:
+     List<COSObject> result = document.getObjectsByType(type1, type2);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result.isEmpty());
+
+2. getObjectsByType_noMatchingObjects_returnsEmptyList
+   Scenario: Verifies that if `xrefTable` contains objects but none match the specified types, an empty list is returned.
+   Covers branches: Branch 1 (False)
+   Setup:
+     COSDocument document = new COSDocument();
+     Map<COSObjectKey, COSObject> xrefTable = document.getXrefTable();
+     COSName typeA = COSName.getPDFName("TypeA");
+     COSName typeB = COSName.getPDFName("TypeB");
+     COSName typeC = COSName.getPDFName("TypeC");
+     COSName typeD = COSName.getPDFName("TypeD");
+
+     // Assuming COSDictionary can be constructed and has setItem and getType methods.
+     COSDictionary dictC = new COSDictionary();
+     dictC.setItem(COSName.TYPE, typeC); // Assuming COSName.TYPE exists.
+     COSObject objC = new COSObject(dictC); // Assuming new COSObject(COSBase) exists.
+     COSObjectKey keyC = new COSObjectKey(1, 0); // Assuming new COSObjectKey(long, int) exists.
+     xrefTable.put(keyC, objC);
+
+     COSDictionary dictD = new COSDictionary();
+     dictD.setItem(COSName.TYPE, typeD);
+     COSObject objD = new COSObject(dictD);
+     COSObjectKey keyD = new COSObjectKey(2, 0);
+     xrefTable.put(keyD, objD);
+   Method calls:
+     List<COSObject> result = document.getObjectsByType(typeA, typeB);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertTrue(result.isEmpty());
+
+3. getObjectsByType_withMatchingObjects_returnsFilteredList
+   Scenario: Verifies that objects matching `type1` or `type2` are correctly returned when `xrefTable` does not grow.
+   Covers branches: Branch 1 (False)
+   Setup:
+     COSDocument document = new COSDocument();
+     Map<COSObjectKey, COSObject> xrefTable = document.getXrefTable();
+     COSName typeA = COSName.getPDFName("TypeA");
+     COSName typeB = COSName.getPDFName("TypeB");
+     COSName typeC = COSName.getPDFName("TypeC");
+
+     COSDictionary dictA1 = new COSDictionary();
+     dictA1.setItem(COSName.TYPE, typeA);
+     COSObject objA1 = new COSObject(dictA1);
+     COSObjectKey keyA1 = new COSObjectKey(1, 0);
+     xrefTable.put(keyA1, objA1);
+
+     COSDictionary dictB1 = new COSDictionary();
+     dictB1.setItem(COSName.TYPE, typeB);
+     COSObject objB1 = new COSObject(dictB1);
+     COSObjectKey keyB1 = new COSObjectKey(2, 0);
+     xrefTable.put(keyB1, objB1);
+
+     COSDictionary dictC1 = new COSDictionary();
+     dictC1.setItem(COSName.TYPE, typeC);
+     COSObject objC1 = new COSObject(dictC1);
+     COSObjectKey keyC1 = new COSObjectKey(3, 0);
+     xrefTable.put(keyC1, objC1);
+
+     COSDictionary dictA2 = new COSDictionary();
+     dictA2.setItem(COSName.TYPE, typeA);
+     COSObject objA2 = new COSObject(dictA2);
+     COSObjectKey keyA2 = new COSObjectKey(4, 0);
+     xrefTable.put(keyA2, objA2);
+   Method calls:
+     List<COSObject> result = document.getObjectsByType(typeA, typeB);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(3, result.size());
+     Assertions.assertTrue(result.contains(objA1));
+     Assertions.assertTrue(result.contains(objB1));
+     Assertions.assertTrue(result.contains(objA2));
+     Assertions.assertFalse(result.contains(objC1));
+
+4. getObjectsByType_type2IsNull_returnsFilteredListByOnlyType1
+   Scenario: Verifies that when `type2` is null, objects are filtered only by `type1`.
+   Covers branches: Branch 1 (False)
+   Setup:
+     COSDocument document = new COSDocument();
+     Map<COSObjectKey, COSObject> xrefTable = document.getXrefTable();
+     COSName typeA = COSName.getPDFName("TypeA");
+     COSName typeB = COSName.getPDFName("TypeB");
+
+     COSDictionary dictA = new COSDictionary();
+     dictA.setItem(COSName.TYPE, typeA);
+     COSObject objA = new COSObject(dictA);
+     COSObjectKey keyA = new COSObjectKey(1, 0);
+     xrefTable.put(keyA, objA);
+
+     COSDictionary dictB = new COSDictionary();
+     dictB.setItem(COSName.TYPE, typeB);
+     COSObject objB = new COSObject(dictB);
+     COSObjectKey keyB = new COSObjectKey(2, 0);
+     xrefTable.put(keyB, objB);
+   Method calls:
+     List<COSObject> result = document.getObjectsByType(typeA, null);
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(1, result.size());
+     Assertions.assertTrue(result.contains(objA));
+     Assertions.assertFalse(result.contains(objB));
+
+5. getObjectsByType_nullType1_throwsNullPointerException
+   Scenario: Verifies that calling the method with a null `type1` (which is mandatory) throws a `NullPointerException`.
+   Covers branches: (No explicit branch, but tests input validation)
+   Setup:
+     COSDocument document = new COSDocument();
+     COSName type2 = COSName.getPDFName("TypeB");
+   Method calls:
+     Assertions.assertThrows(NullPointerException.class, () -> document.getObjectsByType(null, type2));
+   Assertions:
+     // Exception is thrown as asserted.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: `if (originKeys.size() < xrefTable.size())` → `true` (xrefTable grew): This path cannot be reliably tested under the given constraints. The `xrefTable` is an internal field, and there's no provided mechanism (constructor, public setter, or controlled side-effect of the internal `getObjectsByType` method) to make it grow between the `originKeys` capture and the `if` condition evaluation.
+- Branch 1: `if (originKeys.size() < xrefTable.size())` → `false` (xrefTable did not grow): covered by test getObjectsByType_emptyXrefTable_returnsEmptyList, getObjectsByType_noMatchingObjects_returnsEmptyList, getObjectsByType_withMatchingObjects_returnsFilteredList, getObjectsByType_type2IsNull_returnsFilteredListByOnlyType1
+
+=== METHOD UNDER TEST ===
+Signature: public List<COSObject> getObjectsByType(COSName type1, COSName type2)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSDocument_getObjectsByType_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSDocument_getObjectsByType_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSDocument`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSDocument` (e.g. `COSDocument obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

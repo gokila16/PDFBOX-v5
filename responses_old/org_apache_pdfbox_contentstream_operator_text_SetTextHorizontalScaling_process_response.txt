@@ -1,0 +1,96 @@
+Here is a JUnit 5 test class named `SetTextHorizontalScaling_process_Test` that tests the `process` method of the specified class. This test covers typical usage scenarios, including handling of empty arguments and valid scaling values.
+
+```java
+package org.apache.pdfbox.contentstream.operator.text;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.exceptions.MissingOperandException;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.apache.pdfbox.pdmodel.graphics.state.PDTextState;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class SetTextHorizontalScaling_process_Test {
+
+    private class MockGraphicsState {
+        private final PDTextState textState = new PDTextState();
+
+        public PDTextState getTextState() {
+            return textState;
+        }
+    }
+
+    private class MockContext {
+        private final MockGraphicsState graphicsState = new MockGraphicsState();
+
+        public MockGraphicsState getGraphicsState() {
+            return graphicsState;
+        }
+    }
+
+    private class MockOperatorProcessor extends SetTextHorizontalScaling {
+        private final MockContext context = new MockContext();
+
+        @Override
+        protected MockContext getContext() {
+            return context;
+        }
+    }
+
+    @Test
+    void testProcessWithValidScalingValue() throws IOException {
+        // Arrange
+        MockOperatorProcessor operatorProcessor = new MockOperatorProcessor();
+        Operator operator = new Operator("Tf");
+        List<COSBase> arguments = List.of(new COSNumber(50.0f));
+
+        // Act
+        operatorProcessor.process(operator, arguments);
+
+        // Assert
+        assertEquals(50.0f, operatorProcessor.getContext().getGraphicsState().getTextState().getHorizontalScaling());
+    }
+
+    @Test
+    void testProcessWithEmptyArguments() {
+        // Arrange
+        MockOperatorProcessor operatorProcessor = new MockOperatorProcessor();
+        Operator operator = new Operator("Tf");
+        List<COSBase> arguments = Collections.emptyList();
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> operatorProcessor.process(operator, arguments));
+    }
+
+    @Test
+    void testProcessWithNonNumberArgument() throws IOException {
+        // Arrange
+        MockOperatorProcessor operatorProcessor = new MockOperatorProcessor();
+        Operator operator = new Operator("Tf");
+        List<COSBase> arguments = List.of(new COSBase() {}); // Non-COSNumber argument
+
+        // Act
+        operatorProcessor.process(operator, arguments);
+
+        // Assert
+        // No exception should be thrown and the horizontal scaling should remain unchanged
+        assertEquals(1.0f, operatorProcessor.getContext().getGraphicsState().getTextState().getHorizontalScaling());
+    }
+}
+```
+
+### Explanation:
+1. **Mock Classes**: The test uses mock classes (`MockGraphicsState`, `MockContext`, and `MockOperatorProcessor`) to simulate the behavior of the actual classes without needing the full implementation.
+2. **Test Cases**:
+   - `testProcessWithValidScalingValue`: Tests the method with a valid `COSNumber` argument and asserts that the horizontal scaling is set correctly.
+   - `testProcessWithEmptyArguments`: Tests the method with an empty argument list and asserts that a `MissingOperandException` is thrown.
+   - `testProcessWithNonNumberArgument`: Tests the method with a non-`COSNumber` argument and asserts that no exception is thrown and the default horizontal scaling remains unchanged.
+3. **Assertions**: The tests use meaningful assertions to verify the correctness of the method's behavior.

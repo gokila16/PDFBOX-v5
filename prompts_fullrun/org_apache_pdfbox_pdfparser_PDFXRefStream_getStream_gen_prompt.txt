@@ -1,0 +1,310 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (size == -1)` → `IllegalArgumentException` thrown | execution continues.
+Branch 2: `for ( Long i : indexEntry )` → loop body executes | loop body does not execute.
+Branch 3: `for (int j : wEntry)` → loop body executes | loop body does not execute.
+Branch 4: `try (OutputStream outputStream = this.stream.createOutputStream(COSName.FLATE_DECODE))` → `try` block executes successfully | `IOException` occurs.
+Branch 5: `for ( COSName cosName : keySet )` → loop body executes | loop body does not execute.
+Branch 6: `if (COSName.ROOT.equals(cosName) || COSName.INFO.equals(cosName) || COSName.PREV.equals(cosName))` → `continue` | execution continues to Branch 7.
+Branch 7: `if (COSName.ENCRYPT.equals(cosName))` → `continue` | `dictionaryObject.setDirect(true)` is executed.
+
+PLANNED IMPORTS:
+- `java.io.ByteArrayOutputStream`
+- `java.io.IOException`
+- `java.io.OutputStream`
+- `java.util.ArrayList`
+- `java.util.Collections`
+- `java.util.HashMap`
+- `java.util.HashSet`
+- `java.util.List`
+- `java.util.Map`
+- `java.util.Set`
+- `org.apache.pdfbox.cos.COSArray`
+- `org.apache.pdfbox.cos.COSBase`
+- `org.apache.pdfbox.cos.COSDocument`
+- `org.apache.pdfbox.cos.COSInteger`
+- `org.apache.pdfbox.cos.COSName`
+- `org.apache.pdfbox.cos.COSStream`
+- `org.apache.pdfbox.cos.COSVisitor`
+- `org.apache.pdfbox.pdfparser.xref.PDFXRefStream`
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.BeforeEach`
+- `org.junit.jupiter.api.DisplayName`
+- `org.junit.jupiter.api.Test`
+
+TEST METHODS:
+1. getStreamThrowsIllegalArgumentExceptionWhenSizeIsNegativeOne
+   Scenario: Verifies that calling getStream() throws an IllegalArgumentException if the 'size' field is -1.
+   Covers branches: Branch 1a
+   Setup:
+     private static class TestPDFXRefStream extends PDFXRefStream {
+         public TestPDFXRefStream(COSDocument document) { super(document); this.stream = new TestCOSStream(document); }
+         @Override protected List<Long> getIndexEntry() { return Collections.emptyList(); }
+         @Override protected int[] getWEntry() { return new int[0]; }
+         @Override protected void writeStreamData(OutputStream outputStream, int[] wEntry) throws IOException { }
+     }
+     PDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+     instance.size = -1;
+   Method calls:
+     instance.getStream()
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.getStream());
+
+2. getStreamSuccessfullyCreatesStreamWithEmptyEntries
+   Scenario: Verifies that getStream() correctly processes an empty indexEntry list, an empty wEntry array, and an empty keySet, and writes stream data.
+   Covers branches: Branch 1b, Branch 2a, Branch 3a, Branch 4a, Branch 5a
+   Setup:
+     private static class TestCOSBase extends COSBase {
+         boolean directSet = false;
+         @Override public void setDirect(boolean direct) { this.directSet = direct; }
+         @Override public boolean isDirect() { return directSet; }
+         @Override public void accept(COSVisitor visitor) throws IOException { }
+         @Override public void writePDF(OutputStream output) throws IOException { }
+     }
+     private static class TestOutputStream extends OutputStream {
+         boolean flushed = false;
+         ByteArrayOutputStream delegate = new ByteArrayOutputStream();
+         @Override public void write(int b) throws IOException { delegate.write(b); }
+         @Override public void flush() throws IOException { flushed = true; super.flush(); }
+     }
+     private static class TestCOSStream extends COSStream {
+         COSName capturedType; COSName capturedXRef;
+         COSName capturedSizeName; long capturedSizeValue;
+         COSName capturedIndexName; COSArray capturedIndexArray;
+         COSName capturedWName; COSArray capturedWArray;
+         COSBase capturedFilter;
+         TestOutputStream mockOutputStream; boolean createOutputStreamCalled = false;
+         Set<COSName> mockKeySet = new HashSet<>();
+         Map<COSName, COSBase> mockDictionaryObjects = new HashMap<>();
+         public TestCOSStream(COSDocument document) { super(document); }
+         @Override public void setItem(COSName key, COSName value) {
+             if (COSName.TYPE.equals(key)) { capturedType = key; capturedXRef = value; }
+             else if (COSName.INDEX.equals(key)) { capturedIndexName = key; capturedIndexArray = (COSArray) value; }
+             else if (COSName.W.equals(key)) { capturedWName = key; capturedWArray = (COSArray) value; }
+             super.setItem(key, value);
+         }
+         @Override public void setLong(COSName key, long value) {
+             if (COSName.SIZE.equals(key)) { capturedSizeName = key; capturedSizeValue = value; }
+             super.setLong(key, value);
+         }
+         @Override public OutputStream createOutputStream(COSBase filters) throws IOException {
+             createOutputStreamCalled = true; capturedFilter = filters;
+             if (mockOutputStream != null) { return mockOutputStream; }
+             return new TestOutputStream();
+         }
+         @Override public Set<COSName> keySet() { return mockKeySet; }
+         @Override public COSBase getDictionaryObject(COSName key) { return mockDictionaryObjects.getOrDefault(key, new TestCOSBase()); }
+     }
+     private static class TestPDFXRefStream extends PDFXRefStream {
+         List<Long> mockIndexEntry = Collections.emptyList();
+         int[] mockWEntry = new int[0];
+         boolean writeStreamDataCalled = false;
+         OutputStream capturedOutputStreamForWriteStreamData;
+         int[] capturedWEntryForWriteStreamData;
+         public TestPDFXRefStream(COSDocument document) { super(document); this.stream = new TestCOSStream(document); }
+         @Override protected List<Long> getIndexEntry() { return mockIndexEntry; }
+         @Override protected int[] getWEntry() { return mockWEntry; }
+         @Override protected void writeStreamData(OutputStream outputStream, int[] wEntry) throws IOException {
+             writeStreamDataCalled = true; capturedOutputStreamForWriteStreamData = outputStream; capturedWEntryForWriteStreamData = wEntry;
+             outputStream.write(new byte[]{1, 2, 3});
+         }
+         public TestCOSStream getTestCOSStream() { return (TestCOSStream) this.stream; }
+     }
+     TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+     instance.size = 10;
+     TestCOSStream testCOSStream = instance.getTestCOSStream();
+     TestOutputStream testOutputStream = new TestOutputStream();
+     testCOSStream.mockOutputStream = testOutputStream;
+   Method calls:
+     COSStream resultStream = instance.getStream();
+   Assertions:
+     Assertions.assertEquals(COSName.TYPE, testCOSStream.capturedType);
+     Assertions.assertEquals(COSName.XREF, testCOSStream.capturedXRef);
+     Assertions.assertEquals(COSName.SIZE, testCOSStream.capturedSizeName);
+     Assertions.assertEquals(10L, testCOSStream.capturedSizeValue);
+     Assertions.assertEquals(COSName.INDEX, testCOSStream.capturedIndexName);
+     Assertions.assertNotNull(testCOSStream.capturedIndexArray);
+     Assertions.assertEquals(0, testCOSStream.capturedIndexArray.size());
+     Assertions.assertEquals(COSName.W, testCOSStream.capturedWName);
+     Assertions.assertNotNull(testCOSStream.capturedWArray);
+     Assertions.assertEquals(0, testCOSStream.capturedWArray.size());
+     Assertions.assertTrue(testCOSStream.createOutputStreamCalled);
+     Assertions.assertEquals(COSName.FLATE_DECODE, testCOSStream.capturedFilter);
+     Assertions.assertTrue(instance.writeStreamDataCalled);
+     Assertions.assertSame(testOutputStream, instance.capturedOutputStreamForWriteStreamData);
+     Assertions.assertArrayEquals(new int[0], instance.capturedWEntryForWriteStreamData);
+     Assertions.assertTrue(testOutputStream.flushed);
+     Assertions.assertSame(testCOSStream, resultStream);
+
+3. getStreamSuccessfullyCreatesStreamWithPopulatedEntries
+   Scenario: Verifies that getStream() correctly processes a non-empty indexEntry list and a non-empty wEntry array.
+   Covers branches: Branch 2b, Branch 3b
+   Setup:
+     (Use the same inner classes as Test 2)
+     TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+     instance.size = 10;
+     instance.mockIndexEntry = List.of(1L, 2L);
+     instance.mockWEntry = new int[]{1, 2, 3};
+     TestCOSStream testCOSStream = instance.getTestCOSStream();
+     TestOutputStream testOutputStream = new TestOutputStream();
+     testCOSStream.mockOutputStream = testOutputStream;
+   Method calls:
+     COSStream resultStream = instance.getStream();
+   Assertions:
+     Assertions.assertEquals(COSName.INDEX, testCOSStream.capturedIndexName);
+     Assertions.assertNotNull(testCOSStream.capturedIndexArray);
+     Assertions.assertEquals(2, testCOSStream.capturedIndexArray.size());
+     Assertions.assertEquals(COSInteger.get(1), testCOSStream.capturedIndexArray.getObject(0));
+     Assertions.assertEquals(COSInteger.get(2), testCOSStream.capturedIndexArray.getObject(1));
+     Assertions.assertEquals(COSName.W, testCOSStream.capturedWName);
+     Assertions.assertNotNull(testCOSStream.capturedWArray);
+     Assertions.assertEquals(3, testCOSStream.capturedWArray.size());
+     Assertions.assertEquals(COSInteger.get(1), testCOSStream.capturedWArray.getObject(0));
+     Assertions.assertEquals(COSInteger.get(2), testCOSStream.capturedWArray.getObject(1));
+     Assertions.assertEquals(COSInteger.get(3), testCOSStream.capturedWArray.getObject(2));
+     Assertions.assertArrayEquals(new int[]{1, 2, 3}, instance.capturedWEntryForWriteStreamData);
+     Assertions.assertSame(testCOSStream, resultStream);
+
+4. getStreamHandlesIOExceptionDuringOutputStreamCreation
+   Scenario: Verifies that getStream() propagates an IOException if createOutputStream() throws one.
+   Covers branches: Branch 4b
+   Setup:
+     (Use the same inner classes as Test 2, but modify TestCOSStream)
+     private static class ThrowingCOSStream extends TestCOSStream {
+         public ThrowingCOSStream(COSDocument document) { super(document); }
+         @Override public OutputStream createOutputStream(COSBase filters) throws IOException {
+             throw new IOException("Test IOException during stream creation");
+         }
+     }
+     private static class TestPDFXRefStreamWithThrowingStream extends TestPDFXRefStream {
+         public TestPDFXRefStreamWithThrowingStream(COSDocument document) { super(document); this.stream = new ThrowingCOSStream(document); }
+     }
+     TestPDFXRefStreamWithThrowingStream instance = new TestPDFXRefStreamWithThrowingStream((COSDocument) null);
+     instance.size = 10;
+     TestCOSStream testCOSStream = instance.getTestCOSStream(); // This will be ThrowingCOSStream
+   Method calls:
+     instance.getStream()
+   Assertions:
+     IOException thrown = Assertions.assertThrows(IOException.class, () -> instance.getStream());
+     Assertions.assertEquals("Test IOException during stream creation", thrown.getMessage());
+     Assertions.assertEquals(COSName.TYPE, testCOSStream.capturedType);
+     Assertions.assertEquals(COSName.XREF, testCOSStream.capturedXRef);
+     Assertions.assertEquals(COSName.SIZE, testCOSStream.capturedSizeName);
+     Assertions.assertEquals(10L, testCOSStream.capturedSizeValue);
+
+5. getStreamSetsDirectFlagForNonSpecialKeys
+   Scenario: Verifies that getStream() calls setDirect(true) for COSName keys that are not ROOT, INFO, PREV, or ENCRYPT.
+   Covers branches: Branch 5b, Branch 6b, Branch 7b
+   Setup:
+     (Use the same inner classes as Test 2)
+     TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+     instance.size = 10;
+     TestCOSStream testCOSStream = instance.getTestCOSStream();
+     TestOutputStream testOutputStream = new TestOutputStream();
+     testCOSStream.mockOutputStream = testOutputStream;
+     Set<COSName> keySet = new HashSet<>();
+     COSName nonSpecialKey = COSName.getPDFName("SomeOtherKey");
+     keySet.add(nonSpecialKey);
+     testCOSStream.mockKeySet = keySet;
+     TestCOSBase mockCOSBase = new TestCOSBase();
+     testCOSStream.mockDictionaryObjects.put(nonSpecialKey, mockCOSBase);
+   Method calls:
+     instance.getStream();
+   Assertions:
+     Assertions.assertTrue(mockCOSBase.isDirect());
+
+6. getStreamSkipsSettingDirectFlagForRootInfoPrevKeys
+   Scenario: Verifies that getStream() skips calling setDirect(true) for COSName.ROOT, COSName.INFO, and COSName.PREV keys.
+   Covers branches: Branch 6a
+   Setup:
+     (Use the same inner classes as Test 2)
+     TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+     instance.size = 10;
+     TestCOSStream testCOSStream = instance.getTestCOSStream();
+     TestOutputStream testOutputStream = new TestOutputStream();
+     testCOSStream.mockOutputStream = testOutputStream;
+     Set<COSName> keySet = new HashSet<>();
+     keySet.add(COSName.ROOT);
+     keySet.add(COSName.INFO);
+     keySet.add(COSName.PREV);
+     testCOSStream.mockKeySet = keySet;
+     TestCOSBase mockRootBase = new TestCOSBase();
+     TestCOSBase mockInfoBase = new TestCOSBase();
+     TestCOSBase mockPrevBase = new TestCOSBase();
+     testCOSStream.mockDictionaryObjects.put(COSName.ROOT, mockRootBase);
+     testCOSStream.mockDictionaryObjects.put(COSName.INFO, mockInfoBase);
+     testCOSStream.mockDictionaryObjects.put(COSName.PREV, mockPrevBase);
+   Method calls:
+     instance.getStream();
+   Assertions:
+     Assertions.assertFalse(mockRootBase.isDirect());
+     Assertions.assertFalse(mockInfoBase.isDirect());
+     Assertions.assertFalse(mockPrevBase.isDirect());
+
+7. getStreamSkipsSettingDirectFlagForEncryptKey
+   Scenario: Verifies that getStream() skips calling setDirect(true) for COSName.ENCRYPT key.
+   Covers branches: Branch 7a
+   Setup:
+     (Use the same inner classes as Test 2)
+     TestPDFXRefStream instance = new TestPDFXRefStream((COSDocument) null);
+     instance.size = 10;
+     TestCOSStream testCOSStream = instance.getTestCOSStream();
+     TestOutputStream testOutputStream = new TestOutputStream();
+     testCOSStream.mockOutputStream = testOutputStream;
+     Set<COSName> keySet = new HashSet<>();
+     keySet.add(COSName.ENCRYPT);
+     testCOSStream.mockKeySet = keySet;
+     TestCOSBase mockEncryptBase = new TestCOSBase();
+     testCOSStream.mockDictionaryObjects.put(COSName.ENCRYPT, mockEncryptBase);
+   Method calls:
+     instance.getStream();
+   Assertions:
+     Assertions.assertFalse(mockEncryptBase.isDirect());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getStreamThrowsIllegalArgumentExceptionWhenSizeIsNegativeOne, getStreamSuccessfullyCreatesStreamWithEmptyEntries
+- Branch 2: covered by test getStreamSuccessfullyCreatesStreamWithEmptyEntries, getStreamSuccessfullyCreatesStreamWithPopulatedEntries
+- Branch 3: covered by test getStreamSuccessfullyCreatesStreamWithEmptyEntries, getStreamSuccessfullyCreatesStreamWithPopulatedEntries
+- Branch 4: covered by test getStreamSuccessfullyCreatesStreamWithEmptyEntries, getStreamHandlesIOExceptionDuringOutputStreamCreation
+- Branch 5: covered by test getStreamSuccessfullyCreatesStreamWithEmptyEntries, getStreamSetsDirectFlagForNonSpecialKeys
+- Branch 6: covered by test getStreamSetsDirectFlagForNonSpecialKeys, getStreamSkipsSettingDirectFlagForRootInfoPrevKeys
+- Branch 7: covered by test getStreamSetsDirectFlagForNonSpecialKeys, getStreamSkipsSettingDirectFlagForEncryptKey
+
+=== METHOD UNDER TEST ===
+Signature: public COSStream getStream() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFXRefStream_getStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFXRefStream_getStream_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFXRefStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFXRefStream` (e.g. `PDFXRefStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

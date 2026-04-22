@@ -1,0 +1,190 @@
+package org.apache.pdfbox.contentstream.operator.color;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.apache.pdfbox.contentstream.operator.OperatorProcessor; // Required for SetStrokingDeviceGrayColor's superclass
+
+public class SetStrokingDeviceGrayColor_process_Test {
+
+    // Helper class to simulate SetStrokingDeviceGrayColor for compilation purposes
+    // This is a simplified version based on the expected behavior and constructor.
+    // It will not be part of the final output, but helps in local compilation.
+    // In the actual test environment, the real SetStrokingDeviceGrayColor class would be available.
+    /*
+    private static class SetStrokingDeviceGrayColor extends OperatorProcessor {
+        private final PDFStreamEngine context;
+
+        public SetStrokingDeviceGrayColor(PDFStreamEngine context) {
+            super(context); // OperatorProcessor's constructor takes PDFStreamEngine
+            this.context = context;
+        }
+
+        @Override
+        public void process(Operator operator, List<COSBase> arguments) throws IOException {
+            if (!context.isShouldProcessColorOperators()) {
+                return;
+            }
+            PDColorSpace cs = context.getResources().getColorSpace(COSName.DEVICEGRAY);
+            context.getGraphicsState().setStrokingColorSpace(cs);
+        }
+    }
+    */
+
+    @Test
+    void shouldReturnEarlyWhenColorOperatorsShouldNotBeProcessed() {
+        // Setup:
+        // PDFStreamEngine context = new PDFStreamEngine(); (Assume this instance is configured such that `context.isShouldProcessColorOperators()` returns `false`.)
+        PDFStreamEngine context = new PDFStreamEngine() {
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return false;
+            }
+            // Override other methods to throw exceptions if they are unexpectedly called
+            @Override
+            public PDResources getResources() {
+                Assertions.fail("getResources() should not be called when color operators are not processed.");
+                return null;
+            }
+            @Override
+            public PDGraphicsState getGraphicsState() {
+                Assertions.fail("getGraphicsState() should not be called when color operators are not processed.");
+                return null;
+            }
+        };
+        SetStrokingDeviceGrayColor instance = new SetStrokingDeviceGrayColor(context);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+
+        // Method calls:
+        // instance.process(operator, arguments)
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, arguments));
+    }
+
+    @Test
+    void shouldProcessColorOperatorsAndSetStrokingColorSpace() {
+        // Setup:
+        // PDColorSpace expectedColorSpace = PDColorSpace.create((COSBase) null, (PDResources) null, false);
+        final PDColorSpace expectedColorSpace = PDColorSpace.create((COSBase) null, (PDResources) null, false);
+
+        // PDFStreamEngine context = new PDFStreamEngine(); (Assume this instance is configured such that:
+        // - `context.isShouldProcessColorOperators()` returns `true`.
+        // - `context.getResources().getColorSpace(COSName.DEVICEGRAY)` returns `expectedColorSpace`.
+        // - `context.getGraphicsState().setStrokingColorSpace(PDColorSpace)` is called with `expectedColorSpace`.
+        // - `super.process(Operator, List)` is called.
+        // - No `IOException` is thrown by any of these calls.
+        // Note: Due to strict rules, direct verification of internal method calls or state changes is not possible.
+        // This test relies on the absence of exceptions to imply successful execution of the intended logic.)
+
+        // Mock PDGraphicsState to verify setStrokingColorSpace call
+        final boolean[] setStrokingColorSpaceCalled = {false};
+        final PDColorSpace[] capturedColorSpace = {null};
+        PDGraphicsState mockGraphicsState = new PDGraphicsState(null) { // PDRectangle mediaBox can be null for mock
+            @Override
+            public void setStrokingColorSpace(PDColorSpace cs) {
+                setStrokingColorSpaceCalled[0] = true;
+                capturedColorSpace[0] = cs;
+            }
+        };
+
+        // Mock PDResources to return expectedColorSpace
+        PDResources mockResources = new PDResources() {
+            @Override
+            public PDColorSpace getColorSpace(COSName name) throws IOException {
+                Assertions.assertEquals(COSName.DEVICEGRAY, name, "getColorSpace should be called with DEVICEGRAY");
+                return expectedColorSpace;
+            }
+        };
+
+        PDFStreamEngine context = new PDFStreamEngine() {
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return true;
+            }
+
+            @Override
+            public PDResources getResources() {
+                return mockResources;
+            }
+
+            @Override
+            public PDGraphicsState getGraphicsState() {
+                return mockGraphicsState;
+            }
+            // The super.process call mentioned in the plan is likely referring to the OperatorProcessor's
+            // process method, which is abstract. The SetStrokingDeviceGrayColor implements it.
+            // We cannot directly verify a super.process call in this context.
+            // The assertDoesNotThrow implies successful execution.
+        };
+
+        SetStrokingDeviceGrayColor instance = new SetStrokingDeviceGrayColor(context);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+
+        // Method calls:
+        // instance.process(operator, arguments)
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, arguments));
+
+        // Additional verification for the mock interactions
+        Assertions.assertTrue(setStrokingColorSpaceCalled[0], "setStrokingColorSpace should have been called.");
+        Assertions.assertSame(expectedColorSpace, capturedColorSpace[0], "The correct color space should have been set.");
+    }
+
+    @Test
+    void shouldThrowIOExceptionWhenGetColorSpaceFails() {
+        // Setup:
+        // PDFStreamEngine context = new PDFStreamEngine(); (Assume this instance is configured such that:
+        // - `context.isShouldProcessColorOperators()` returns `true`.
+        // - `context.getResources().getColorSpace(COSName.DEVICEGRAY)` throws `IOException`.
+        // - `context.getGraphicsState()` and `super.process` are not called.
+        // Note: Due to strict rules, direct instantiation or configuration of `PDResources` and `PDGraphicsState` is not possible.
+        // This test relies on the `PDFStreamEngine` instance being pre-configured to simulate this behavior.)
+
+        // Mock PDResources to throw IOException
+        PDResources mockResources = new PDResources() {
+            @Override
+            public PDColorSpace getColorSpace(COSName name) throws IOException {
+                Assertions.assertEquals(COSName.DEVICEGRAY, name, "getColorSpace should be called with DEVICEGRAY");
+                throw new IOException("Simulated IOException from getColorSpace");
+            }
+        };
+
+        PDFStreamEngine context = new PDFStreamEngine() {
+            @Override
+            public boolean isShouldProcessColorOperators() {
+                return true;
+            }
+
+            @Override
+            public PDResources getResources() {
+                return mockResources;
+            }
+
+            @Override
+            public PDGraphicsState getGraphicsState() {
+                Assertions.fail("getGraphicsState() should not be called if getColorSpace throws an exception.");
+                return null;
+            }
+        };
+
+        SetStrokingDeviceGrayColor instance = new SetStrokingDeviceGrayColor(context);
+        Operator operator = Operator.getOperator("test");
+        List<COSBase> arguments = new ArrayList<>();
+
+        // Method calls:
+        // instance.process(operator, arguments)
+        // Assertions:
+        Assertions.assertThrows(IOException.class, () -> instance.process(operator, arguments));
+    }
+}

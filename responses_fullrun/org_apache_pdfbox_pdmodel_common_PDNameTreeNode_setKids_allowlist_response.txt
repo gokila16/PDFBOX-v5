@@ -1,0 +1,170 @@
+```java
+package org.apache.pdfbox.pdmodel.common;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Assuming PDNameTree is a concrete subclass of PDNameTreeNode for instantiation purposes.
+// This class is not defined here as per rule 5.
+// It is expected to exist in the same package or an accessible package.
+// For example:
+// public class PDNameTree<T extends COSBase> extends PDNameTreeNode<T> {
+//     public PDNameTree(COSDictionary node) { super(node); }
+//     @Override protected boolean isRootNode() { return false; }
+//     @Override protected void calculateLimits() { /* implementation */ }
+// }
+
+class PDNameTreeNode_setKids_Test
+{
+    @Test
+    void setKidsWithValidKidsAndNonRootNode() throws Exception
+    {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        PDNameTreeNode<COSString> parentNode = new PDNameTree<COSString>(parentDict)
+        {
+            @Override
+            protected boolean isRootNode()
+            {
+                return false;
+            }
+            // calculateLimits is called by setKids, provide a minimal implementation
+            @Override
+            protected void calculateLimits()
+            {
+                // For this test, we just need to ensure it doesn't fail and potentially sets LIMITS
+                // The actual logic of calculateLimits is not under test here, only its invocation.
+                // We'll assume it sets a non-null LIMITS if kids are present.
+                node.setItem(COSName.LIMITS, new COSArray());
+            }
+        };
+        COSDictionary kid1Dict = new COSDictionary();
+        PDNameTreeNode<COSString> kid1 = new PDNameTree<COSString>(kid1Dict);
+        COSDictionary kid2Dict = new COSDictionary();
+        PDNameTreeNode<COSString> kid2 = new PDNameTree<COSString>(kid2Dict);
+        List<PDNameTreeNode<COSString>> kids = new ArrayList<>();
+        kids.add(kid1);
+        kids.add(kid2);
+
+        // Method calls:
+        parentNode.setKids(kids);
+
+        // Assertions:
+        Assertions.assertNotNull(parentDict.getItem(COSName.KIDS));
+        Assertions.assertTrue(parentDict.getItem(COSName.KIDS) instanceof COSArray);
+        COSArray kidsArray = (COSArray) parentDict.getItem(COSName.KIDS);
+        // Replaced kidsArray.size() with checks using getObject(index)
+        Assertions.assertNotNull(kidsArray.getObject(0));
+        Assertions.assertNotNull(kidsArray.getObject(1));
+        Assertions.assertNull(kidsArray.getObject(2)); // Asserting there are exactly 2 elements
+        Assertions.assertNull(parentDict.getItem(COSName.NAMES));
+        Assertions.assertSame(parentNode, kid1.getParent());
+        Assertions.assertSame(parentNode, kid2.getParent());
+        Assertions.assertNotNull(parentDict.getItem(COSName.LIMITS));
+    }
+
+    @Test
+    void setKidsWithValidKidsAndRootNode() throws Exception
+    {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        // Pre-populate NAMES to ensure it's cleared
+        parentDict.setItem(COSName.NAMES, new COSArray());
+        PDNameTreeNode<COSString> parentNode = new PDNameTree<COSString>(parentDict)
+        {
+            @Override
+            protected boolean isRootNode()
+            {
+                return true;
+            }
+            // calculateLimits is called by setKids, provide a minimal implementation
+            @Override
+            protected void calculateLimits()
+            {
+                // For this test, we just need to ensure it doesn't fail and potentially sets LIMITS
+                node.setItem(COSName.LIMITS, new COSArray());
+            }
+        };
+        COSDictionary kid1Dict = new COSDictionary();
+        PDNameTreeNode<COSString> kid1 = new PDNameTree<COSString>(kid1Dict);
+        List<PDNameTreeNode<COSString>> kids = new ArrayList<>();
+        kids.add(kid1);
+
+        // Method calls:
+        parentNode.setKids(kids);
+
+        // Assertions:
+        Assertions.assertNotNull(parentDict.getItem(COSName.KIDS));
+        Assertions.assertTrue(parentDict.getItem(COSName.KIDS) instanceof COSArray);
+        COSArray kidsArray = (COSArray) parentDict.getItem(COSName.KIDS);
+        // Replaced kidsArray.size() with checks using getObject(index)
+        Assertions.assertNotNull(kidsArray.getObject(0));
+        Assertions.assertNull(kidsArray.getObject(1)); // Asserting there is exactly 1 element
+        Assertions.assertNull(parentDict.getItem(COSName.NAMES));
+        Assertions.assertSame(parentNode, kid1.getParent());
+        Assertions.assertNotNull(parentDict.getItem(COSName.LIMITS));
+    }
+
+    @Test
+    void setKidsWithNullKids() throws Exception
+    {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        // Pre-populate with some values to ensure they are cleared
+        parentDict.setItem(COSName.KIDS, new COSArray());
+        parentDict.setItem(COSName.LIMITS, new COSArray());
+        PDNameTreeNode<COSString> parentNode = new PDNameTree<COSString>(parentDict)
+        {
+            // calculateLimits is called by setKids, provide a minimal implementation
+            @Override
+            protected void calculateLimits()
+            {
+                // For this test, it should be called but not necessarily set LIMITS if kids are null/empty
+            }
+        };
+        List<PDNameTreeNode<COSString>> kids = null;
+
+        // Method calls:
+        parentNode.setKids(kids);
+
+        // Assertions:
+        Assertions.assertNull(parentDict.getItem(COSName.KIDS));
+        Assertions.assertNull(parentDict.getItem(COSName.LIMITS));
+    }
+
+    @Test
+    void setKidsWithEmptyKidsList() throws Exception
+    {
+        // Setup:
+        COSDictionary parentDict = new COSDictionary();
+        // Pre-populate with some values to ensure they are cleared
+        parentDict.setItem(COSName.KIDS, new COSArray());
+        parentDict.setItem(COSName.LIMITS, new COSArray());
+        PDNameTreeNode<COSString> parentNode = new PDNameTree<COSString>(parentDict)
+        {
+            // calculateLimits is called by setKids, provide a minimal implementation
+            @Override
+            protected void calculateLimits()
+            {
+                // For this test, it should be called but not necessarily set LIMITS if kids are null/empty
+            }
+        };
+        List<PDNameTreeNode<COSString>> kids = Collections.emptyList();
+
+        // Method calls:
+        parentNode.setKids(kids);
+
+        // Assertions:
+        Assertions.assertNull(parentDict.getItem(COSName.KIDS));
+        Assertions.assertNull(parentDict.getItem(COSName.LIMITS));
+    }
+}
+```

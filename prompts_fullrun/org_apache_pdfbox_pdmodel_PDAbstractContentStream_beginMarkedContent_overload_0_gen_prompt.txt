@@ -1,0 +1,114 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `writeOperand(tag)` and `writeOperator(OperatorName.BEGIN_MARKED_CONTENT)` execute successfully → Normal execution, content written to stream.
+Branch 2: `writeOperand(tag)` or `writeOperator(OperatorName.BEGIN_MARKED_CONTENT)` throws `IOException` → `IOException` is propagated.
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.ByteArrayOutputStream
+- java.io.IOException
+- java.io.OutputStream
+- java.nio.charset.StandardCharsets
+- org.apache.pdfbox.contentstream.operator.OperatorName
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.PDPage
+- org.apache.pdfbox.pdmodel.PDPageContentStream
+- org.apache.pdfbox.pdmodel.PDAbstractContentStream
+
+TEST METHODS:
+1. beginMarkedContent_writesCorrectContent
+   Scenario: Verifies that calling beginMarkedContent writes the correct tag and operator to the content stream.
+   Covers branches: Branch 1
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance, outputStream);
+     COSName tag = COSName.getPDFName("test");
+   Method calls:
+     instance.beginMarkedContent(tag);
+     instance.close();
+     _doc_instance.close();
+   Assertions:
+     String expected = "/test BMC\n";
+     String actual = outputStream.toString(StandardCharsets.US_ASCII.name());
+     Assertions.assertEquals(expected, actual);
+
+2. beginMarkedContent_throwsIOException
+   Scenario: Verifies that beginMarkedContent throws an IOException if the underlying output stream fails during writing.
+   Covers branches: Branch 2
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDPage _page_instance = new PDPage();
+     _doc_instance.addPage(_page_instance);
+     // Custom OutputStream that throws IOException on its first write operation
+     OutputStream failingOutputStream = new OutputStream() {
+         private boolean firstWrite = true;
+         @Override
+         public void write(int b) throws IOException {
+             if (firstWrite) {
+                 firstWrite = false;
+                 throw new IOException("Simulated write error");
+             }
+         }
+         @Override
+         public void write(byte[] b, int off, int len) throws IOException {
+             if (firstWrite) {
+                 firstWrite = false;
+                 throw new IOException("Simulated write error");
+             }
+         }
+     };
+     PDAbstractContentStream instance = new PDPageContentStream(_doc_instance, _page_instance, failingOutputStream);
+     COSName tag = COSName.getPDFName("test");
+   Method calls:
+     // No direct method calls, wrapped in lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(IOException.class, () -> instance.beginMarkedContent(tag));
+     _doc_instance.close();
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test beginMarkedContent_writesCorrectContent
+- Branch 2: covered by test beginMarkedContent_throwsIOException
+
+=== METHOD UNDER TEST ===
+Signature: public void beginMarkedContent(COSName tag) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDAbstractContentStream_beginMarkedContent_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDAbstractContentStream_beginMarkedContent_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDAbstractContentStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDAbstractContentStream` (e.g. `PDAbstractContentStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

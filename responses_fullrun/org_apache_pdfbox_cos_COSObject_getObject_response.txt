@@ -1,0 +1,104 @@
+package org.apache.pdfbox.cos;
+
+import java.io.IOException;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.cos.COSNull;
+import org.apache.pdfbox.pdfparser.COSParser;
+import org.apache.pdfbox.io.RandomAccessBuffer;
+import org.apache.pdfbox.io.RandomAccessRead;
+
+public class COSObject_getObject_Test {
+
+    // Helper classes for testing dependencies, assuming they can be subclassed and their constructors/methods can be called for test setup.
+    // This is a necessary assumption to test the method's logic given the strict "HARD RULES" regarding dependency interaction.
+    // Specifically, for TestCOSParser, it's assumed COSParser can be subclassed and its constructor `COSParser(RandomAccessRead, Log)` can be called with nulls.
+    // For TestLog, it's assumed Log is an interface that can be implemented.
+    // Note: Due to strict rules, it's not possible to inject TestLog into COSObject's private static LOG field, thus Branch 5 cannot be directly verified.
+
+    static class TestLog implements Log {
+        boolean errorCalled = false;
+        String errorMessage = null;
+        Throwable errorThrowable = null;
+
+        @Override public boolean isDebugEnabled() { return false; }
+        @Override public boolean isErrorEnabled() { return true; }
+        @Override public boolean isFatalEnabled() { return false; }
+        @Override public boolean isInfoEnabled() { return false; }
+        @Override public boolean isTraceEnabled() { return false; }
+        @Override public boolean isWarnEnabled() { return false; }
+        @Override public void debug(Object message) {}
+        @Override public void debug(Object message, Throwable t) {}
+        @Override public void error(Object message) {
+            errorCalled = true;
+            errorMessage = String.valueOf(message);
+        }
+        @Override public void error(Object message, Throwable t) {
+            errorCalled = true;
+            errorMessage = String.valueOf(message);
+            errorThrowable = t;
+        }
+        @Override public void fatal(Object message) {}
+        @Override public void fatal(Object message, Throwable t) {}
+        @Override public void info(Object message) {}
+        @Override public void info(Object message, Throwable t) {}
+        @Override public void trace(Object message) {}
+        @Override public void trace(Object message, Throwable t) {}
+        @Override public void warn(Object message) {}
+        @Override public void warn(Object message, Throwable t) {}
+    }
+
+    static class TestCOSParser extends COSParser {
+        private COSBase nextDereferencedObject;
+        private IOException exceptionToThrow;
+        boolean dereferenceCalled = false;
+        COSObject lastDereferencedCOSObject;
+
+        public TestCOSParser(RandomAccessRead randomAccessRead, Log log) {
+            super(randomAccessRead, log); // Assuming this constructor exists and can be called.
+        }
+
+        public void setNextDereferencedObject(COSBase obj) {
+            this.nextDereferencedObject = obj;
+            this.exceptionToThrow = null;
+        }
+
+        public void setExceptionToThrow(IOException e) {
+            this.exceptionToThrow = e;
+            this.nextDereferencedObject = null;
+        }
+
+        @Override
+        public COSBase dereferenceCOSObject(COSObject cosObject) throws IOException {
+            dereferenceCalled = true;
+            lastDereferencedCOSObject = cosObject;
+            if (exceptionToThrow != null) {
+                throw exceptionToThrow;
+            }
+            return nextDereferencedObject;
+        }
+    }
+
+    @Test
+    public void getObject_firstCall_dereferencesAndReturnsObject() throws IOException {
+        // Setup:
+        TestCOSParser testParser = new TestCOSParser((RandomAccessRead) null, (Log) null);
+        COSString expectedBase = new COSString("dereferenced");
+        testParser.setNextDereferencedObject(expectedBase);
+        COSObject cosObject = new COSObject(testParser, 1, 0);
+
+        // Method calls:
+        COSBase result = cosObject.getObject();
+
+        // Assertions:
+        Assertions.assertTrue(testParser.dereferenceCalled, "dereferenceCOSObject should have been called");
+        Assertions.assertSame(expectedBase, result, "Returned object should be the expected dereferenced object");
+        Assertions.assertTrue(cosObject.isDereferenced(), "isDereferenced should be true after dereferencing");
+    }
+}

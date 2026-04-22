@@ -1,0 +1,408 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `!(decryptionMaterial instanceof StandardDecryptionMaterial)` → throws `IOException` | continues
+Branch 2: `decryptionMaterial instanceof StandardDecryptionMaterial` → continues | throws `IOException`
+Branch 3: `encryption.getVersion() >= REVISION_4` → `setStreamFilterName` and `setStringFilterName` called | `setStreamFilterName` and `setStringFilterName` skipped
+Branch 4: `encryption.getVersion() < REVISION_4` → `setStreamFilterName` and `setStringFilterName` skipped | `setStreamFilterName` and `setStringFilterName` called
+Branch 5: `password == null` → `password` set to empty string | `password` used as is
+Branch 6: `password != null` → `password` used as is | `password` set to empty string
+Branch 7: `encryption.getVersion() == 1` → `dicLength` set to 5 | `dicLength` set to `encryption.getLength() / 8`
+Branch 8: `encryption.getVersion() != 1` → `dicLength` set to `encryption.getLength() / 8` | `dicLength` set to 5
+Branch 9: `encryption.getVersion() == REVISION_4 || encryption.getVersion() == REVISION_5` → enters crypt filter block | skips crypt filter block
+Branch 10: `!(encryption.getVersion() == REVISION_4 || encryption.getVersion() == REVISION_5)` → skips crypt filter block | enters crypt filter block
+Branch 11: `stdCryptFilterDictionary != null` (inside Branch 9) → enters crypt filter method check | skips crypt filter method check
+Branch 12: `stdCryptFilterDictionary == null` (inside Branch 9) → skips crypt filter method check | enters crypt filter method check
+Branch 13: `COSName.AESV2.equals(cryptFilterMethod)` (inside Branch 11) → `dicLength` set to 16, `setAES(true)` | skips AESV2 specific logic
+Branch 14: `!COSName.AESV2.equals(cryptFilterMethod)` (inside Branch 11) → skips AESV2 specific logic | `dicLength` set to 16, `setAES(true)`
+Branch 15: `encryption.getCOSObject().containsKey(COSName.LENGTH)` (inside Branch 13) → enters length check for AESV2 | skips length check for AESV2
+Branch 16: `!encryption.getCOSObject().containsKey(COSName.LENGTH)` (inside Branch 13) → skips length check for AESV2 | enters length check for AESV2
+Branch 17: `newLength < dicLength` (inside Branch 15) → `LOG.warn`, `dicLength` updated | `dicLength` not updated
+Branch 18: `newLength >= dicLength` (inside Branch 15) → `dicLength` not updated | `LOG.warn`, `dicLength` updated
+Branch 19: `COSName.AESV3.equals(cryptFilterMethod)` (inside Branch 11) → `dicLength` set to 32, `setAES(true)` | skips AESV3 specific logic
+Branch 20: `!COSName.AESV3.equals(cryptFilterMethod)` (inside Branch 11) → skips AESV3 specific logic | `dicLength` set to 32, `setAES(true)`
+Branch 21: `encryption.getCOSObject().containsKey(COSName.LENGTH)` (inside Branch 19) → enters length check for AESV3 | skips length check for AESV3
+Branch 22: `!encryption.getCOSObject().containsKey(COSName.LENGTH)` (inside Branch 19) → skips length check for AESV3 | enters length check for AESV3
+Branch 23: `newLength < dicLength` (inside Branch 21) → `LOG.warn`, `dicLength` updated | `dicLength` not updated
+Branch 24: `newLength >= dicLength` (inside Branch 21) → `dicLength` not updated | `LOG.warn`, `dicLength` updated
+Branch 25: `dicRevision == REVISION_5 || dicRevision == REVISION_6` → `passwordCharset` is `UTF_8`, `ue`, `oe` are set | `passwordCharset` is `ISO_8859_1`
+Branch 26: `!(dicRevision == REVISION_5 || dicRevision == REVISION_6)` → `passwordCharset` is `ISO_8859_1` | `passwordCharset` is `UTF_8`, `ue`, `oe` are set
+Branch 27: `dicRevision == REVISION_6` → `password` is SASL-prepped | `password` is not SASL-prepped
+Branch 28: `dicRevision != REVISION_6` → `password` is not SASL-prepped | `password` is SASL-prepped
+Branch 29: `isOwnerPassword(...)` returns `true` → owner access permission set, `isOwnerPassword` is `true` | proceeds to `isUserPassword` check
+Branch 30: `isOwnerPassword(...)` returns `false` → proceeds to `isUserPassword` check | owner access permission set, `isOwnerPassword` is `true`
+Branch 31: `dicRevision == REVISION_5 || dicRevision == REVISION_6` (inside Branch 29) → `passwordBytes` from `password` | `passwordBytes` from `getUserPassword234`
+Branch 32: `!(dicRevision == REVISION_5 || dicRevision == REVISION_6)` (inside Branch 29) → `passwordBytes` from `getUserPassword234` | `passwordBytes` from `password`
+Branch 33: `isUserPassword(...)` returns `true` (after Branch 30) → user access permission set, `isOwnerPassword` is `false` | proceeds to `InvalidPasswordException`
+Branch 34: `isUserPassword(...)` returns `false` (after Branch 30) → proceeds to `InvalidPasswordException` | user access permission set, `isOwnerPassword` is `false`
+Branch 35: Neither owner nor user password matches → throws `InvalidPasswordException` | continues
+Branch 36: `dicRevision == REVISION_4 && encryptedKey.length < 16` → `encryptedKey` padded to length 16 | `encryptedKey` not padded
+Branch 37: `!(dicRevision == REVISION_4 && encryptedKey.length < 16)` → `encryptedKey` not padded | `encryptedKey` padded to length 16
+Branch 38: `dicRevision == REVISION_5 || dicRevision == REVISION_6` → `validatePerms` called | `validatePerms` skipped
+Branch 39: `!(dicRevision == REVISION_5 || dicRevision == REVISION_6)` → `validatePerms` skipped | `validatePerms` called
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.nio.charset.StandardCharsets
+- import java.util.Arrays
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSName
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import org.apache.pdfbox.pdmodel.encryption.AccessPermission
+- import org.apache.pdfbox.pdmodel.encryption.DecryptionMaterial
+- import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
+- import org.apache.pdfbox.pdmodel.encryption.PDCryptFilterDictionary
+- import org.apache.pdfbox.pdmodel.encryption.PDEncryption
+- import org.apache.pdfbox.pdmodel.encryption.StandardDecryptionMaterial
+- import org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSBase
+
+TEST METHODS:
+1. prepareForDecryptionThrowsIOExceptionForIncompatibleMaterial
+   Scenario: `decryptionMaterial` is not an instance of `StandardDecryptionMaterial`.
+   Covers branches: Branch 1
+   Setup:
+     StandardSecurityHandler instance = new StandardSecurityHandler();
+     PDEncryption encryption = new PDEncryption();
+     COSArray documentIDArray = new COSArray();
+     DecryptionMaterial decryptionMaterial = new DecryptionMaterial() {}; // Anonymous class not StandardDecryptionMaterial
+   Method calls:
+     instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial)
+   Assertions:
+     Assertions.assertThrows(IOException.class, () -> instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial));
+
+2. prepareForDecryptionWithUserPasswordRevision2
+   Scenario: Decryption with a valid user password for revision 2 encryption.
+   Covers branches: Branch 2, Branch 4, Branch 6, Branch 8, Branch 10, Branch 26, Branch 28, Branch 30, Branch 33, Branch 37, Branch 39
+   Setup:
+     // Subclass StandardSecurityHandler to override protected methods and capture state
+     StandardSecurityHandler instance = new StandardSecurityHandler() {
+         private COSName capturedStreamFilterName;
+         private COSName capturedStringFilterName;
+         private boolean capturedDecryptMetadata;
+         private boolean capturedAES;
+         private AccessPermission capturedAccessPermission;
+         private byte[] capturedEncryptionKey;
+
+         @Override protected void setStreamFilterName(COSName name) { this.capturedStreamFilterName = name; }
+         @Override protected COSName getStreamFilterName() { return capturedStreamFilterName; }
+         @Override protected void setStringFilterName(COSName name) { this.capturedStringFilterName = name; }
+         @Override protected COSName getStringFilterName() { return capturedStringFilterName; }
+         @Override protected void setDecryptMetadata(boolean decrypt) { this.capturedDecryptMetadata = decrypt; }
+         @Override protected boolean isDecryptMetadata() { return capturedDecryptMetadata; }
+         @Override protected void setAES(boolean aes) { this.capturedAES = aes; }
+         @Override protected boolean isAES() { return capturedAES; }
+         @Override protected void setCurrentAccessPermission(AccessPermission permission) { this.capturedAccessPermission = permission; }
+         @Override protected AccessPermission getCurrentAccessPermission() { return capturedAccessPermission; }
+         @Override protected void setEncryptionKey(byte[] key) { this.capturedEncryptionKey = key; }
+         @Override protected byte[] getEncryptionKey() { return capturedEncryptionKey; }
+
+         @Override protected byte[] getDocumentIDBytes(COSArray documentIDArray) { return new byte[16]; }
+         @Override protected boolean isOwnerPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return false; }
+         @Override protected boolean isUserPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return true; }
+         @Override protected byte[] computeEncryptedKey(byte[] passwordBytes, byte[] ownerKey, byte[] userKey, byte[] oe, byte[] ue, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata, boolean isOwnerPassword) { return new byte[16]; }
+         @Override protected byte[] getUserPassword234(byte[] passwordBytes, byte[] ownerKey, int revision, int length) { return new byte[16]; }
+         @Override protected void validatePerms(PDEncryption encryption, int dicPermissions, boolean encryptMetadata) { /* do nothing */ }
+     };
+     // Subclass PDEncryption to control its getter returns
+     PDEncryption encryption = new PDEncryption() {
+         @Override public int getVersion() { return 2; } // REVISION_2 < REVISION_4
+         @Override public int getLength() { return 40; } // dicLength = 40/8 = 5
+         @Override public COSName getStreamFilterName() { return null; }
+         @Override public COSName getStringFilterName() { return null; }
+         @Override public boolean isEncryptMetaData() { return false; }
+         @Override public int getPermissions() { return 0x00000004; } // Allow printing
+         @Override public int getRevision() { return 2; }
+         @Override public byte[] getUserKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getOwnerKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getUserEncryptionKey() throws IOException { return null; }
+         @Override public byte[] getOwnerEncryptionKey() throws IOException { return null; }
+         @Override public PDCryptFilterDictionary getStdCryptFilterDictionary() { return null; }
+         @Override public COSDictionary getCOSObject() { return new COSDictionary(); } // Default COSDictionary
+     };
+     COSArray documentIDArray = new COSArray();
+     StandardDecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("user_password");
+   Method calls:
+     instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial)
+   Assertions:
+     Assertions.assertNull(instance.getStreamFilterName());
+     Assertions.assertNull(instance.getStringFilterName());
+     Assertions.assertFalse(instance.isDecryptMetadata());
+     Assertions.assertFalse(instance.isAES());
+     Assertions.assertNotNull(instance.getCurrentAccessPermission());
+     Assertions.assertFalse(instance.getCurrentAccessPermission().isOwnerPermission());
+     Assertions.assertEquals(16, instance.getEncryptionKey().length);
+
+3. prepareForDecryptionWithOwnerPasswordRevision4
+   Scenario: Decryption with a valid owner password for revision 4 encryption, metadata encrypted.
+   Covers branches: Branch 3, Branch 5, Branch 7, Branch 9, Branch 12, Branch 25, Branch 29, Branch 32, Branch 37, Branch 38
+   Setup:
+     // Subclass StandardSecurityHandler to override protected methods and capture state
+     StandardSecurityHandler instance = new StandardSecurityHandler() {
+         private COSName capturedStreamFilterName;
+         private COSName capturedStringFilterName;
+         private boolean capturedDecryptMetadata;
+         private boolean capturedAES;
+         private AccessPermission capturedAccessPermission;
+         private byte[] capturedEncryptionKey;
+
+         @Override protected void setStreamFilterName(COSName name) { this.capturedStreamFilterName = name; }
+         @Override protected COSName getStreamFilterName() { return capturedStreamFilterName; }
+         @Override protected void setStringFilterName(COSName name) { this.capturedStringFilterName = name; }
+         @Override protected COSName getStringFilterName() { return capturedStringFilterName; }
+         @Override protected void setDecryptMetadata(boolean decrypt) { this.capturedDecryptMetadata = decrypt; }
+         @Override protected boolean isDecryptMetadata() { return capturedDecryptMetadata; }
+         @Override protected void setAES(boolean aes) { this.capturedAES = aes; }
+         @Override protected boolean isAES() { return capturedAES; }
+         @Override protected void setCurrentAccessPermission(AccessPermission permission) { this.capturedAccessPermission = permission; }
+         @Override protected AccessPermission getCurrentAccessPermission() { return capturedAccessPermission; }
+         @Override protected void setEncryptionKey(byte[] key) { this.capturedEncryptionKey = key; }
+         @Override protected byte[] getEncryptionKey() { return capturedEncryptionKey; }
+
+         @Override protected byte[] getDocumentIDBytes(COSArray documentIDArray) { return new byte[16]; }
+         @Override protected boolean isOwnerPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return true; }
+         @Override protected boolean isUserPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return false; }
+         @Override protected byte[] computeEncryptedKey(byte[] passwordBytes, byte[] ownerKey, byte[] userKey, byte[] oe, byte[] ue, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata, boolean isOwnerPassword) { return new byte[16]; }
+         @Override protected byte[] getUserPassword234(byte[] passwordBytes, byte[] ownerKey, int revision, int length) { return new byte[16]; }
+         @Override protected void validatePerms(PDEncryption encryption, int dicPermissions, boolean encryptMetadata) { /* do nothing */ }
+     };
+     // Subclass PDEncryption to control its getter returns
+     PDEncryption encryption = new PDEncryption() {
+         @Override public int getVersion() { return 4; } // REVISION_4
+         @Override public int getLength() { return 128; } // dicLength = 128/8 = 16
+         @Override public COSName getStreamFilterName() { return COSName.CRYPT; }
+         @Override public COSName getStringFilterName() { return COSName.CRYPT; }
+         @Override public boolean isEncryptMetaData() { return true; }
+         @Override public int getPermissions() { return 0x00000000; } // No permissions
+         @Override public int getRevision() { return 4; } // REVISION_4
+         @Override public byte[] getUserKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getOwnerKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getUserEncryptionKey() throws IOException { return null; }
+         @Override public byte[] getOwnerEncryptionKey() throws IOException { return null; }
+         @Override public PDCryptFilterDictionary getStdCryptFilterDictionary() { return null; } // Branch 12
+         @Override public COSDictionary getCOSObject() { return new COSDictionary(); }
+     };
+     COSArray documentIDArray = new COSArray();
+     StandardDecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial(null); // Branch 5
+   Method calls:
+     instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial)
+   Assertions:
+     Assertions.assertEquals(COSName.CRYPT, instance.getStreamFilterName());
+     Assertions.assertEquals(COSName.CRYPT, instance.getStringFilterName());
+     Assertions.assertTrue(instance.isDecryptMetadata());
+     Assertions.assertFalse(instance.isAES());
+     Assertions.assertNotNull(instance.getCurrentAccessPermission());
+     Assertions.assertTrue(instance.getCurrentAccessPermission().isOwnerPermission());
+     Assertions.assertEquals(16, instance.getEncryptionKey().length);
+
+4. prepareForDecryptionThrowsInvalidPasswordException
+   Scenario: Neither owner nor user password matches.
+   Covers branches: Branch 34, Branch 35
+   Setup:
+     // Subclass StandardSecurityHandler to override protected methods
+     StandardSecurityHandler instance = new StandardSecurityHandler() {
+         @Override protected byte[] getDocumentIDBytes(COSArray documentIDArray) { return new byte[16]; }
+         @Override protected boolean isOwnerPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return false; }
+         @Override protected boolean isUserPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return false; }
+         @Override protected byte[] computeEncryptedKey(byte[] passwordBytes, byte[] ownerKey, byte[] userKey, byte[] oe, byte[] ue, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata, boolean isOwnerPassword) { return new byte[16]; }
+         @Override protected byte[] getUserPassword234(byte[] passwordBytes, byte[] ownerKey, int revision, int length) { return new byte[16]; }
+         @Override protected void validatePerms(PDEncryption encryption, int dicPermissions, boolean encryptMetadata) { /* do nothing */ }
+     };
+     // Subclass PDEncryption to control its getter returns
+     PDEncryption encryption = new PDEncryption() {
+         @Override public int getVersion() { return 2; }
+         @Override public int getLength() { return 40; }
+         @Override public boolean isEncryptMetaData() { return false; }
+         @Override public int getPermissions() { return 0x00000004; }
+         @Override public int getRevision() { return 2; }
+         @Override public byte[] getUserKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getOwnerKey() throws IOException { return new byte[32]; }
+     };
+     COSArray documentIDArray = new COSArray();
+     StandardDecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("wrong_password");
+   Method calls:
+     instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial)
+   Assertions:
+     Assertions.assertThrows(InvalidPasswordException.class, () -> instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial));
+
+5. prepareForDecryptionWithAESV2CryptFilterAndLengthOverride
+   Scenario: Decryption with AESV2 crypt filter, `COSObject` contains `LENGTH`, and `newLength < dicLength`.
+   Covers branches: Branch 9, Branch 11, Branch 13, Branch 15, Branch 17
+   Setup:
+     // Subclass StandardSecurityHandler to override protected methods and capture state
+     StandardSecurityHandler instance = new StandardSecurityHandler() {
+         private boolean capturedAES;
+         private byte[] capturedEncryptionKey;
+         @Override protected void setAES(boolean aes) { this.capturedAES = aes; }
+         @Override protected boolean isAES() { return capturedAES; }
+         @Override protected void setEncryptionKey(byte[] key) { this.capturedEncryptionKey = key; }
+         @Override protected byte[] getEncryptionKey() { return capturedEncryptionKey; }
+         @Override protected byte[] getDocumentIDBytes(COSArray documentIDArray) { return new byte[16]; }
+         @Override protected boolean isOwnerPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return true; }
+         @Override protected boolean isUserPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return false; }
+         @Override protected byte[] computeEncryptedKey(byte[] passwordBytes, byte[] ownerKey, byte[] userKey, byte[] oe, byte[] ue, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata, boolean isOwnerPassword) { return new byte[16]; }
+         @Override protected byte[] getUserPassword234(byte[] passwordBytes, byte[] ownerKey, int revision, int length) { return new byte[16]; }
+         @Override protected void validatePerms(PDEncryption encryption, int dicPermissions, boolean encryptMetadata) { /* do nothing */ }
+     };
+     // Subclass PDEncryption to control its getter returns
+     PDEncryption encryption = new PDEncryption() {
+         @Override public int getVersion() { return 4; } // REVISION_4
+         @Override public int getLength() { return 64; } // newLength = 64/8 = 8, which is < 16 (dicLength for AESV2)
+         @Override public int getRevision() { return 4; }
+         @Override public byte[] getUserKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getOwnerKey() throws IOException { return new byte[32]; }
+         @Override public PDCryptFilterDictionary getStdCryptFilterDictionary() {
+             return new PDCryptFilterDictionary() {
+                 @Override public COSName getCryptFilterMethod() { return COSName.AESV2; }
+             };
+         }
+         @Override public COSDictionary getCOSObject() {
+             return new COSDictionary() {
+                 @Override public boolean containsKey(COSName key) { return COSName.LENGTH.equals(key); }
+             };
+         }
+     };
+     COSArray documentIDArray = new COSArray();
+     StandardDecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("owner_password");
+   Method calls:
+     instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial)
+   Assertions:
+     Assertions.assertTrue(instance.isAES());
+     // dicLength would be 8 due to override, but the final encryption key length is 16
+     Assertions.assertEquals(16, instance.getEncryptionKey().length);
+
+6. prepareForDecryptionWithAESV2CryptFilterNoLengthOverride
+   Scenario: Decryption with AESV2 crypt filter, `COSObject` contains `LENGTH`, and `newLength >= dicLength`.
+   Covers branches: Branch 9, Branch 11, Branch 13, Branch 15, Branch 18
+   Setup:
+     // Subclass StandardSecurityHandler to override protected methods and capture state
+     StandardSecurityHandler instance = new StandardSecurityHandler() {
+         private boolean capturedAES;
+         private byte[] capturedEncryptionKey;
+         @Override protected void setAES(boolean aes) { this.capturedAES = aes; }
+         @Override protected boolean isAES() { return capturedAES; }
+         @Override protected void setEncryptionKey(byte[] key) { this.capturedEncryptionKey = key; }
+         @Override protected byte[] getEncryptionKey() { return capturedEncryptionKey; }
+         @Override protected byte[] getDocumentIDBytes(COSArray documentIDArray) { return new byte[16]; }
+         @Override protected boolean isOwnerPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return true; }
+         @Override protected boolean isUserPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return false; }
+         @Override protected byte[] computeEncryptedKey(byte[] passwordBytes, byte[] ownerKey, byte[] userKey, byte[] oe, byte[] ue, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata, boolean isOwnerPassword) { return new byte[16]; }
+         @Override protected byte[] getUserPassword234(byte[] passwordBytes, byte[] ownerKey, int revision, int length) { return new byte[16]; }
+         @Override protected void validatePerms(PDEncryption encryption, int dicPermissions, boolean encryptMetadata) { /* do nothing */ }
+     };
+     // Subclass PDEncryption to control its getter returns
+     PDEncryption encryption = new PDEncryption() {
+         @Override public int getVersion() { return 4; } // REVISION_4
+         @Override public int getLength() { return 128; } // newLength = 128/8 = 16, which is >= 16 (dicLength for AESV2)
+         @Override public int getRevision() { return 4; }
+         @Override public byte[] getUserKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getOwnerKey() throws IOException { return new byte[32]; }
+         @Override public PDCryptFilterDictionary getStdCryptFilterDictionary() {
+             return new PDCryptFilterDictionary() {
+                 @Override public COSName getCryptFilterMethod() { return COSName.AESV2; }
+             };
+         }
+         @Override public COSDictionary getCOSObject() {
+             return new COSDictionary() {
+                 @Override public boolean containsKey(COSName key) { return COSName.LENGTH.equals(key); }
+             };
+         }
+     };
+     COSArray documentIDArray = new COSArray();
+     StandardDecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("owner_password");
+   Method calls:
+     instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial)
+   Assertions:
+     Assertions.assertTrue(instance.isAES());
+     Assertions.assertEquals(16, instance.getEncryptionKey().length);
+
+7. prepareForDecryptionWithAESV3CryptFilterAndLengthOverride
+   Scenario: Decryption with AESV3 crypt filter, `COSObject` contains `LENGTH`, and `newLength < dicLength`.
+   Covers branches: Branch 9, Branch 11, Branch 19, Branch 21, Branch 23
+   Setup:
+     // Subclass StandardSecurityHandler to override protected methods and capture state
+     StandardSecurityHandler instance = new StandardSecurityHandler() {
+         private boolean capturedAES;
+         private byte[] capturedEncryptionKey;
+         @Override protected void setAES(boolean aes) { this.capturedAES = aes; }
+         @Override protected boolean isAES() { return capturedAES; }
+         @Override protected void setEncryptionKey(byte[] key) { this.capturedEncryptionKey = key; }
+         @Override protected byte[] getEncryptionKey() { return capturedEncryptionKey; }
+         @Override protected byte[] getDocumentIDBytes(COSArray documentIDArray) { return new byte[16]; }
+         @Override protected boolean isOwnerPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return true; }
+         @Override protected boolean isUserPassword(byte[] passwordBytes, byte[] userKey, byte[] ownerKey, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata) { return false; }
+         @Override protected byte[] computeEncryptedKey(byte[] passwordBytes, byte[] ownerKey, byte[] userKey, byte[] oe, byte[] ue, int permissions, byte[] documentID, int revision, int length, boolean encryptMetadata, boolean isOwnerPassword) { return new byte[32]; }
+         @Override protected byte[] getUserPassword234(byte[] passwordBytes, byte[] ownerKey, int revision, int length) { return new byte[16]; }
+         @Override protected void validatePerms(PDEncryption encryption, int dicPermissions, boolean encryptMetadata) { /* do nothing */ }
+     };
+     // Subclass PDEncryption to control its getter returns
+     PDEncryption encryption = new PDEncryption() {
+         @Override public int getVersion() { return 5; } // REVISION_5
+         @Override public int getLength() { return 128; } // newLength = 128/8 = 16, which is < 32 (dicLength for AESV3)
+         @Override public int getRevision() { return 5; }
+         @Override public byte[] getUserKey() throws IOException { return new byte[32]; }
+         @Override public byte[] getOwnerKey() throws IOException { return new byte[32]; }
+         @Override public PDCryptFilterDictionary getStdCryptFilterDictionary() {
+             return new PDCryptFilterDictionary() {
+                 @Override public COSName getCryptFilterMethod() { return COSName.AESV3; }
+             };
+         }
+         @Override public COSDictionary getCOSObject() {
+             return new COSDictionary() {
+                 @Override public boolean containsKey(COSName key) { return COSName.LENGTH.equals(key); }
+             };
+         }
+     };
+     COSArray documentIDArray = new COSArray();
+     StandardDecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("owner_password");
+   Method calls:
+     instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial)
+   Assertions:
+     Assertions.assertTrue(instance.isAES());
+     // dicLength would be 16 due to override, but the final encryption key length is 32
+     Assertions.assertEquals(32, instance.getEncryptionKey().length);
+
+8. prepareForDecryptionWithAESV3CryptFilterNoLengthOverride
+
+
+=== METHOD UNDER TEST ===
+Signature: public void prepareForDecryption(PDEncryption encryption, COSArray documentIDArray,
+                                     DecryptionMaterial decryptionMaterial)
+                                     throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: StandardSecurityHandler_prepareForDecryption_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `StandardSecurityHandler_prepareForDecryption_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `StandardSecurityHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `StandardSecurityHandler` (e.g. `StandardSecurityHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

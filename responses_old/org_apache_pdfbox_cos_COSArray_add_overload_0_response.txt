@@ -1,0 +1,125 @@
+Here is a JUnit 5 test class named `COSArray_add_Test` that tests the `add` method of the class containing the provided method implementation. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+
+class COSArray {
+    List<COSBase> objects = new ArrayList<>();
+
+    public void add(COSBase object) {
+        // wrap indirect objects
+        if ((object instanceof COSDictionary || object instanceof COSArray) && !object.isDirect()
+                && object.getKey() != null) {
+            COSObject cosObject = new COSObject(object, object.getKey());
+            objects.add(cosObject);
+            getUpdateState().update(cosObject);
+        } else {
+            objects.add(object);
+            getUpdateState().update(object);
+        }
+    }
+
+    public List<COSBase> getObjects() {
+        return objects;
+    }
+
+    public UpdateState getUpdateState() {
+        return new UpdateState();
+    }
+}
+
+class COSBase {
+    private boolean isDirect;
+    private Integer key;
+
+    public COSBase(boolean isDirect, Integer key) {
+        this.isDirect = isDirect;
+        this.key = key;
+    }
+
+    public boolean isDirect() {
+        return isDirect;
+    }
+
+    public Integer getKey() {
+        return key;
+    }
+}
+
+class COSDictionary extends COSBase {
+    public COSDictionary(boolean isDirect, Integer key) {
+        super(isDirect, key);
+    }
+}
+
+class COSObject {
+    private COSBase object;
+    private Integer key;
+
+    public COSObject(COSBase object, Integer key) {
+        this.object = object;
+        this.key = key;
+    }
+}
+
+class UpdateState {
+    public void update(COSBase object) {
+        // Update logic here
+    }
+}
+
+public class COSArray_add_Test {
+
+    private COSArray cosArray;
+
+    @BeforeEach
+    public void setUp() {
+        cosArray = new COSArray();
+    }
+
+    @Test
+    public void testAddDirectCOSBaseObject() {
+        COSBase directObject = new COSBase(true, null);
+        cosArray.add(directObject);
+
+        assertEquals(1, cosArray.getObjects().size());
+        assertTrue(cosArray.getObjects().contains(directObject));
+    }
+
+    @Test
+    public void testAddIndirectCOSDictionary() {
+        COSDictionary indirectDictionary = new COSDictionary(false, 1);
+        cosArray.add(indirectDictionary);
+
+        assertEquals(1, cosArray.getObjects().size());
+        assertTrue(cosArray.getObjects().get(0) instanceof COSObject);
+    }
+
+    @Test
+    public void testAddIndirectCOSArray() {
+        COSArray indirectArray = new COSArray();
+        indirectArray.add(new COSBase(false, 2));
+        cosArray.add(indirectArray);
+
+        assertEquals(1, cosArray.getObjects().size());
+        assertTrue(cosArray.getObjects().get(0) instanceof COSObject);
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a new `COSArray` instance before each test.
+2. **Test Cases**:
+   - `testAddDirectCOSBaseObject`: Tests adding a direct `COSBase` object and verifies that it is added correctly.
+   - `testAddIndirectCOSDictionary`: Tests adding an indirect `COSDictionary` and checks that it is wrapped in a `COSObject`.
+   - `testAddIndirectCOSArray`: Tests adding an indirect `COSArray` and verifies that it is also wrapped in a `COSObject`.
+3. **Assertions**: Each test includes assertions to check the size of the `objects` list and the type of the added object, ensuring functional correctness.

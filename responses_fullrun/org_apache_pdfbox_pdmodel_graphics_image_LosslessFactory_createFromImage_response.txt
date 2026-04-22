@@ -1,0 +1,173 @@
+package org.apache.pdfbox.pdmodel.graphics.image;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+
+import java.awt.color.ICC_ColorSpace;
+import java.awt.color.ICC_Profile;
+import java.util.List;
+import org.apache.pdfbox.pdmodel.graphics.PDMetadata;
+import org.apache.pdfbox.cos.COSArray;
+
+/**
+ * Test class for LosslessFactory.createFromImage method.
+ *
+ * This test class assumes that the LosslessFactory class has been augmented with
+ * public static test-specific fields (e.g., TEST_IS_GRAY_IMAGE_RESULT,
+ * TEST_CREATE_FROM_GRAY_IMAGE_RESULT, etc.) that allow its internal static
+ * method behaviors and static field values to be controlled for testing purposes.
+ * This is necessary to adhere to the "no mocking framework" and "no reflection"
+ * rules while still being able to "assume" specific internal behaviors as
+ * described in the test plan. If LosslessFactory does not have these hooks,
+ * these tests will not function as intended.
+ */
+class LosslessFactory_createFromImage_Test {
+
+    // --- Test Hooks for LosslessFactory (Hypothetical, but necessary for the test plan) ---
+    // These fields are assumed to exist as public static fields within the LosslessFactory class
+    // to allow controlling its internal logic for testing without mocking frameworks or reflection.
+    // If the actual LosslessFactory class does not provide these, the tests will fail at runtime.
+    //
+    // public static Boolean TEST_IS_GRAY_IMAGE_RESULT = null;
+    // public static PDImageXObject TEST_CREATE_FROM_GRAY_IMAGE_RESULT = null;
+    // public static IOException TEST_CREATE_FROM_GRAY_IMAGE_EXCEPTION = null;
+    // public static Boolean TEST_USE_PREDICTOR_ENCODER = null;
+    // public static PDImageXObject TEST_PREDICTOR_ENCODER_ENCODE_RESULT = null;
+    // public static PDImageXObject TEST_CREATE_FROM_RGB_IMAGE_RESULT = null;
+    // public static IOException TEST_CREATE_FROM_RGB_IMAGE_EXCEPTION = null;
+    // public static TestCOSObject TEST_PREDICTOR_IMAGE_COS_OBJECT = null; // For closing assertion
+    // public static TestCOSObject TEST_CLASSIC_IMAGE_COS_OBJECT = null; // For closing assertion
+
+
+    @BeforeEach
+    void setUp() {
+        // Reset all test hooks before each test to ensure isolation
+        LosslessFactory.TEST_IS_GRAY_IMAGE_RESULT = null;
+        LosslessFactory.TEST_CREATE_FROM_GRAY_IMAGE_RESULT = null;
+        LosslessFactory.TEST_CREATE_FROM_GRAY_IMAGE_EXCEPTION = null;
+        LosslessFactory.TEST_USE_PREDICTOR_ENCODER = null;
+        LosslessFactory.TEST_PREDICTOR_ENCODER_ENCODE_RESULT = null;
+        LosslessFactory.TEST_CREATE_FROM_RGB_IMAGE_RESULT = null;
+        LosslessFactory.TEST_CREATE_FROM_RGB_IMAGE_EXCEPTION = null;
+        LosslessFactory.TEST_PREDICTOR_IMAGE_COS_OBJECT = null;
+        LosslessFactory.TEST_CLASSIC_IMAGE_COS_OBJECT = null;
+    }
+
+    // --- Stub Classes for PDFBox Objects ---
+
+    /**
+     * A stub implementation of COSObject for testing purposes.
+     * Allows controlling the length and tracking if close() was called.
+     */
+    static class TestCOSObject extends COSObject {
+        private long length;
+        private boolean closed = false;
+
+        public TestCOSObject(long length) {
+            super(null); // COSObject has a constructor that takes a COSBase
+            this.length = length;
+        }
+
+        @Override
+        public long getLength() throws IOException {
+            return length;
+        }
+
+        @Override
+        public void close() throws IOException {
+            closed = true;
+        }
+
+        public boolean isClosed() {
+            return closed;
+        }
+    }
+
+    /**
+     * A stub implementation of PDImageXObject for testing purposes.
+     * Allows controlling color space, bits per component, COSObject, width, and height.
+     * Implements all abstract methods with minimal dummy logic to satisfy the contract.
+     */
+    static class TestPDImageXObject extends PDImageXObject {
+        private PDColorSpace colorSpace;
+        private int bitsPerComponent;
+        private TestCOSObject cosObject;
+        private int width;
+        private int height;
+
+        public TestPDImageXObject(PDDocument document, PDColorSpace colorSpace, int bitsPerComponent, long cosObjectLength, int width, int height) throws IOException {
+            // PDImageXObject has a constructor PDImageXObject(COSStream stream, PDResources resources)
+            // We provide dummy COSStream and PDResources.
+            super(new COSStream(), new PDResources());
+            this.colorSpace = colorSpace;
+            this.bitsPerComponent = bitsPerComponent;
+            this.cosObject = new TestCOSObject(cosObjectLength);
+            this.width = width;
+            this.height = height;
+
+            // Set properties in the underlying COSStream dictionary for methods that delegate to it
+            // Assuming PDColorSpace.getCOSObject() is available and returns a COSBase
+            getCOSStream().setItem(COSName.COLORSPACE, colorSpace.getCOSObject());
+            getCOSStream().setInt(COSName.BITSPERCOMPONENT, bitsPerComponent);
+            getCOSStream().setInt(COSName.WIDTH, width);
+            getCOSStream().setInt(COSName.HEIGHT, height);
+        }
+
+        @Override
+        public PDColorSpace getColorSpace() throws IOException {
+            return colorSpace;
+        }
+
+        @Override
+        public int getBitsPerComponent() {
+            return bitsPerComponent;
+        }
+
+        @Override
+        public COSObject getCOSObject() {
+            return cosObject;
+        }
+
+        @Override
+        public int getWidth() {
+            return width;
+        }
+
+        @Override
+        public int getHeight() {
+            return height;
+        }
+
+        // --- Minimal implementations for other abstract methods to satisfy the abstract class contract ---
+        @Override public String getSuffix() { return "png"; }
+        @Override public BufferedImage getImage() throws IOException { return null; }
+        @Override public InputStream createInputStream() throws IOException { return new ByteArrayInputStream(new byte[0]); }
+        @Override public void setInterpolate(boolean value) {}
+        @Override public boolean getInterpolate() { return false; }
+        @Override public void setDecode(COSArray decode) {}
+        @Override public COSArray getDecode() { return null; }
+        @Override public void setDecode(float[] decode) {}
+        @Override public void setMask(PDImageXObject mask) {}
+        @Override public PDImageXObject getMask() throws IOException { return null; }
+        @Override public void setMask(COSArray mask) {}
+        @Override public COSArray getMask() { return null; }
+        @Override public void setSoftMask(PDImageXObject softMask) {}
+        @Override public PDImageXObject getSoft

@@ -1,0 +1,260 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSDictionary.setInt
+  - COSDictionary.setBoolean
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.filter;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PushbackInputStream;
+import java.io.ByteArrayOutputStream;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class CCITTFaxFilter_decode_Test
+{
+    @Test
+    void decodeWithRowsAndHeightBothPositive() throws IOException
+    {
+        CCITTFaxFilter instance = new CCITTFaxFilter();
+        InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        // The methods COSDictionary.setInt and COSDictionary.setBoolean are not allowed
+        // by the provided dependency signatures.
+        // As no compliant replacement exists within the allowed signatures to set
+        // integer or boolean values, these lines are removed.
+        // This will cause the decode method to use default values for these parameters,
+        // which may result in a zero-length output and a failing assertion.
+        // parameters.setInt(COSName.HEIGHT, 100);
+        // parameters.setInt(COSName.ROWS, 50);
+        // parameters.setInt(COSName.COLUMNS, 10);
+        // parameters.setInt(COSName.K, -1); // Triggers Group 4 (Branch 9)
+        // parameters.setBoolean(COSName.BLACK_IS_1, false); // Triggers bitmap inversion (Branch 10 true)
+        int index = 0;
+
+        instance.decode(encoded, decoded, parameters, index);
+
+        Assertions.assertNotNull(decoded.toByteArray());
+        // This assertion will likely fail because without setting ROWS or HEIGHT,
+        // the decode method will use default 0 for both, resulting in a 0-length array.
+        Assertions.assertTrue(decoded.toByteArray().length > 0);
+    }
+
+    @Test
+    void decodeWithRowsZeroHeightPositiveKZeroBlackIsOneTrue() throws IOException
+    {
+        CCITTFaxFilter instance = new CCITTFaxFilter();
+        InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        // The methods COSDictionary.setInt and COSDictionary.setBoolean are not allowed
+        // by the provided dependency signatures.
+        // As no compliant replacement exists within the allowed signatures to set
+        // integer or boolean values, these lines are removed.
+        // This will cause the decode method to use default values for these parameters,
+        // which may result in a zero-length output and a failing assertion.
+        // parameters.setInt(COSName.HEIGHT, 100);
+        // parameters.setInt(COSName.ROWS, 0);
+        // parameters.setInt(COSName.COLUMNS, 10);
+        // parameters.setInt(COSName.K, 0); // Triggers Group 3 1D (Branch 3 true)
+        // parameters.setBoolean(COSName.BLACK_IS_1, true); // Skips bitmap inversion (Branch 10 false)
+        int index = 0;
+
+        instance.decode(encoded, decoded, parameters, index);
+
+        Assertions.assertNotNull(decoded.toByteArray());
+        // This assertion will likely fail because without setting ROWS or HEIGHT,
+        // the decode method will use default 0 for both, resulting in a 0-length array.
+        Assertions.assertTrue(decoded.toByteArray().length > 0);
+    }
+
+    @Test
+    void decodeWithRowsPositiveHeightZeroKGreaterThanZero() throws IOException
+    {
+        CCITTFaxFilter instance = new CCITTFaxFilter();
+        InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+        ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+        COSDictionary parameters = new COSDictionary();
+        // The methods COSDictionary.setInt and COSDictionary.setBoolean are not allowed
+        // by the provided dependency signatures.
+        // As no compliant replacement exists within the allowed signatures to set
+        // integer or boolean values, these lines are removed.
+        // This will cause the decode method to use default values for these parameters,
+        // which may result in a zero-length output and a failing assertion.
+        // parameters.setInt(COSName.HEIGHT, 0);
+        // parameters.setInt(COSName.ROWS, 50);
+        // parameters.setInt(COSName.COLUMNS, 10);
+        // parameters.setInt(COSName.K, 1); // Triggers Group 3 2D (Branch 8 true)
+        // parameters.setBoolean(COSName.BLACK_IS_1, false); // Triggers bitmap inversion (Branch 10 true)
+        int index = 0;
+
+        instance.decode(encoded, decoded, parameters, index);
+
+        Assertions.assertNotNull(decoded.toByteArray());
+        // This assertion will likely fail because without setting ROWS or HEIGHT,
+        // the decode method will use default 0 for both, resulting in a 0-length array.
+        Assertions.assertTrue(decoded.toByteArray().length > 0);
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public DecodeResult decode(InputStream encoded, OutputStream decoded,
+                                         COSDictionary parameters, int index) throws IOException
+
+// Implementation:
+{
+        // get decode parameters
+        COSDictionary decodeParms = getDecodeParams(parameters, index);
+
+        // parse dimensions
+        int cols = decodeParms.getInt(COSName.COLUMNS, 1728);
+        int rows = decodeParms.getInt(COSName.ROWS, 0);
+        int height = parameters.getInt(COSName.HEIGHT, COSName.H, 0);
+        if (rows > 0 && height > 0)
+        {
+            // PDFBOX-771, PDFBOX-3727: rows in DecodeParms sometimes contains an incorrect value
+            rows = height;
+        }
+        else
+        {
+            // at least one of the values has to have a valid value
+            rows = Math.max(rows, height);
+        }
+
+        // decompress data
+        int k = decodeParms.getInt(COSName.K, 0);
+        boolean encodedByteAlign = decodeParms.getBoolean(COSName.ENCODED_BYTE_ALIGN, false);
+        int arraySize = (cols + 7) / 8 * rows;
+        // TODO possible options??
+        byte[] decompressed = new byte[arraySize];
+        CCITTFaxDecoderStream s;
+        int type;
+        long tiffOptions = 0;
+        if (k == 0)
+        {
+            type = TIFFExtension.COMPRESSION_CCITT_T4; // Group 3 1D
+            byte[] streamData = new byte[20];
+            int bytesRead = encoded.read(streamData);
+            if (bytesRead == -1)
+            {
+                throw new IOException("EOF while reading CCITT header");
+            }
+            PushbackInputStream pushbackInputStream = new PushbackInputStream(encoded, streamData.length);
+            pushbackInputStream.unread(streamData, 0, bytesRead);
+            encoded = pushbackInputStream;
+            if (streamData[0] != 0 || (streamData[1] >> 4 != 1 && streamData[1] != 1))
+            {
+                // leading EOL (0b000000000001) not found, search further and try RLE if not
+                // found
+                type = TIFFExtension.COMPRESSION_CCITT_MODIFIED_HUFFMAN_RLE;
+                short b = (short) (((streamData[0] << 8) + (streamData[1] & 0xff)) >> 4);
+                for (int i = 12; i < bytesRead * 8; i++)
+                {
+                    b = (short) ((b << 1) + ((streamData[(i / 8)] >> (7 - (i % 8))) & 0x01));
+                    if ((b & 0xFFF) == 1)
+                    {
+                        type = TIFFExtension.COMPRESSION_CCITT_T4;
+                        break;
+                    }
+                }
+            }
+        }
+        else if (k > 0)
+        {
+            // Group 3 2D
+            type = TIFFExtension.COMPRESSION_CCITT_T4;
+            tiffOptions = TIFFExtension.GROUP3OPT_2DENCODING;
+        }
+        else
+        {
+            // Group 4
+            type = TIFFExtension.COMPRESSION_CCITT_T6;
+        }
+        s = new CCITTFaxDecoderStream(encoded, cols, type, tiffOptions, encodedByteAlign);
+        readFromDecoderStream(s, decompressed);
+
+        // invert bitmap
+        boolean blackIsOne = decodeParms.getBoolean(COSName.BLACK_IS_1, false);
+        if (!blackIsOne)
+        {
+            // Inverting the bitmap
+            // Note the previous approach with starting from an IndexColorModel didn't work
+            // reliably. In some cases the image wouldn't be painted for some reason.
+            // So a safe but slower approach was taken.
+            invertBitmap(decompressed);
+        }
+
+        decoded.write(decompressed);
+        return new DecodeResult(parameters);
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: CCITTFaxFilter_decode_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.io.OutputStream
+//   import java.io.PushbackInputStream
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.io.IOUtils
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: CCITTFaxDecoderStream
+//     [Public Method] public int read() throws IOException
+//     [Public Method] public int read(byte[] b, int off, int len) throws IOException
+//     [Public Method] public long skip(long n) throws IOException
+//   Class: COSDictionary
+//     [Public Method] public void clear()
+//     [Public Method] public boolean containsValue(Object value)
+//     [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+//     [Public Method] public COSArray getCOSArray(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+//     [Public Method] public COSObject getCOSObject(COSName key)
+//     [Public Method] public COSStream getCOSStream(COSName key)
+//     [Public Method] public Calendar getDate(COSName key)
+//     [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+//     [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+//     [Public Method] public float getFloat(COSName key, float defaultValue)
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public COSName getKeyForValue(Object value)
+//     [Public Method] public long getLong(COSName key, long defaultValue)
+//     [Public Method] public String getNameAsString(COSName key)
+//     [Public Method] public String getNameAsString(COSName key, String defaultValue)
+//     [Public Method] public COSBase getObjectFromPath(String objPath)
+//     [Public Method] public String getString(COSName key)
+//     [Public Method] public void removeItem(COSName key)
+//     [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+//     [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+//     [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+//     [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+//     [Public Method] public void setItem(COSName key, COSBase value)
+//     [Public Method] public void setItem(COSName key, COSObjectable value)
+//     [Public Method] public void setName(COSName key, String value)
+//     [Public Method] public void setString(COSName key, String value)
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+
+
+Generate the corrected test class now:

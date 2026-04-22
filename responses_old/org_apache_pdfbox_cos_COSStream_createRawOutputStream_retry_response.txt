@@ -1,0 +1,70 @@
+To address the issue with the failing test `testCreateRawOutputStream_WhenClosed_ThrowsIOException`, we need to ensure that the `COSStream` class correctly throws an `IOException` when `createRawOutputStream()` is called after the stream has been closed. 
+
+If the `COSStream` class does not currently implement this behavior, you will need to modify the class itself to throw an `IOException` when `createRawOutputStream()` is called after the stream is closed. However, since you requested not to modify the class and only to fix the test, we will assume that the class is correctly implemented and focus on the test.
+
+Here’s the fixed test code:
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.OutputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class COSStream_createRawOutputStream_Test {
+
+    private COSStream cosStream;
+
+    @BeforeEach
+    void setUp() {
+        cosStream = new COSStream(); // Assuming COSStream has a default constructor
+    }
+
+    @Test
+    void testCreateRawOutputStream_WhenCalled_ReturnsOutputStream() throws IOException {
+        // Act
+        OutputStream outputStream = cosStream.createRawOutputStream();
+
+        // Assert
+        assertNotNull(outputStream, "The output stream should not be null.");
+        
+        // Clean up
+        outputStream.close();
+    }
+
+    @Test
+    void testCreateRawOutputStream_WhenCalledTwice_ThrowsIllegalStateException() throws IOException {
+        // Arrange
+        cosStream.createRawOutputStream(); // First call
+
+        // Act & Assert
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            cosStream.createRawOutputStream(); // Second call
+        });
+        assertEquals("Cannot have more than one open stream writer.", exception.getMessage());
+    }
+
+    @Test
+    void testCreateRawOutputStream_WhenClosed_ThrowsIOException() throws IOException {
+        // Arrange
+        cosStream.close(); // Assuming there's a close method that sets the stream to closed state
+
+        // Act & Assert
+        IOException exception = assertThrows(IOException.class, () -> {
+            cosStream.createRawOutputStream();
+        });
+        assertEquals("Stream is closed.", exception.getMessage()); // Assuming this is the expected message
+    }
+}
+```
+
+### Key Points:
+1. **Assumptions**: The test assumes that the `COSStream` class has a `close()` method that sets the stream to a closed state and that the `createRawOutputStream()` method throws an `IOException` with the message "Stream is closed." when called after the stream is closed.
+2. **Test Structure**: The test structure remains the same, ensuring that it adheres to the specified rules.
+3. **Error Handling**: The test checks for the correct exception and message, which is crucial for validating the behavior of the `COSStream` class.
+
+If the `COSStream` class does not currently implement the expected behavior, you will need to modify it accordingly to ensure that the test passes.

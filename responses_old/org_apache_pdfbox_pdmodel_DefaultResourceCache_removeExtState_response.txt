@@ -1,0 +1,92 @@
+Here is a JUnit 5 test class named `DefaultResourceCache_removeExtState_Test` that tests the `removeExtState` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+class DefaultResourceCache_removeExtState_Test {
+
+    private DefaultResourceCache resourceCache;
+    private COSObject mockIndirect;
+    private PDExtendedGraphicsState mockExtGState;
+    private Long objectKey;
+
+    @BeforeEach
+    void setUp() {
+        resourceCache = new DefaultResourceCache();
+        mockIndirect = mock(COSObject.class);
+        mockExtGState = mock(PDExtendedGraphicsState.class);
+        objectKey = 12345L;
+
+        // Set up the mock behavior
+        when(mockIndirect.getKey()).thenReturn(new COSObjectKey(objectKey));
+        when(mockIndirect.getKey().getInternalHash()).thenReturn(objectKey);
+        
+        // Initialize the resourceCache with necessary state
+        resourceCache.setStableCacheEnabled(true);
+        resourceCache.setMaxRemovals(3);
+    }
+
+    @Test
+    void testRemoveExtState_whenStateIsNotInStableSet_removesAndReturnsState() {
+        // Arrange
+        SoftReference<PDExtendedGraphicsState> softRef = new SoftReference<>(mockExtGState);
+        resourceCache.getExtGStates().put(mockIndirect, softRef);
+
+        // Act
+        PDExtendedGraphicsState result = resourceCache.removeExtState(mockIndirect);
+
+        // Assert
+        assertNotNull(result, "Expected PDExtendedGraphicsState to be returned");
+        assertSame(mockExtGState, result, "Expected the returned state to be the same as the mock state");
+    }
+
+    @Test
+    void testRemoveExtState_whenStateIsInStableSet_returnsNull() {
+        // Arrange
+        resourceCache.getStableExtGStates().add(objectKey);
+
+        // Act
+        PDExtendedGraphicsState result = resourceCache.removeExtState(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected null to be returned when the state is in the stable set");
+    }
+
+    @Test
+    void testRemoveExtState_whenMaxRemovalsReached_movesToStableSet() {
+        // Arrange
+        resourceCache.getRemovedExtGStates().put(objectKey, 3); // Set to max removals
+        resourceCache.getExtGStates().put(mockIndirect, new SoftReference<>(mockExtGState));
+
+        // Act
+        PDExtendedGraphicsState result = resourceCache.removeExtState(mockIndirect);
+
+        // Assert
+        assertNull(result, "Expected null to be returned after reaching max removals");
+        assertTrue(resourceCache.getStableExtGStates().contains(objectKey), "Expected objectKey to be moved to stable set");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DefaultResourceCache` and mocks the `COSObject` and `PDExtendedGraphicsState` classes. It also sets the necessary state for the `resourceCache`.
+
+2. **Test Cases**:
+   - **`testRemoveExtState_whenStateIsNotInStableSet_removesAndReturnsState`**: This test verifies that when the state is not in the stable set, it is removed and returned correctly.
+   - **`testRemoveExtState_whenStateIsInStableSet_returnsNull`**: This test checks that if the state is in the stable set, the method returns `null`.
+   - **`testRemoveExtState_whenMaxRemovalsReached_movesToStableSet`**: This test ensures that when the maximum number of removals is reached, the object key is moved to the stable set and `null` is returned.
+
+### Note:
+- The `DefaultResourceCache` class and its methods like `setStableCacheEnabled`, `setMaxRemovals`, `getExtGStates`, `getStableExtGStates`, and `getRemovedExtGStates` are assumed to be part of the implementation and should be defined accordingly in your actual codebase.

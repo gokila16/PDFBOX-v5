@@ -1,0 +1,99 @@
+Here is a JUnit 5 test class named `PageDrawer_shadingFill_Test` that tests the `shadingFill` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.rendering;
+
+import org.apache.pdfbox.pdmodel.graphics.PDShading;
+import org.apache.pdfbox.pdmodel.graphics.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.apache.pdfbox.pdmodel.graphics.state.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.PDShadingType;
+import org.apache.pdfbox.pdmodel.graphics.PDShadingResources;
+import org.apache.pdfbox.pdmodel.graphics.PDShadingFactory;
+import org.apache.pdfbox.pdmodel.graphics.PDShadingPaint;
+import org.apache.pdfbox.pdmodel.graphics.PDGraphics;
+import org.apache.pdfbox.pdmodel.graphics.PDGraphicsState;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.awt.*;
+import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
+import java.io.IOException;
+
+import static org.mockito.Mockito.*;
+
+class PageDrawer_shadingFill_Test {
+
+    private PageDrawer pageDrawer;
+    private PDGraphics graphics;
+    private PDGraphicsState graphicsState;
+    private PDResources resources;
+
+    @BeforeEach
+    void setUp() {
+        graphics = mock(PDGraphics.class);
+        graphicsState = mock(PDGraphicsState.class);
+        resources = mock(PDResources.class);
+        pageDrawer = new PageDrawer(graphics, graphicsState, resources);
+    }
+
+    @Test
+    void testShadingFill_WithValidShading_ShouldFillArea() throws IOException {
+        // Arrange
+        COSName shadingName = COSName.getPDFName("Shading1");
+        PDShading shading = mock(PDShading.class);
+        PDRectangle bbox = new PDRectangle(0, 0, 100, 100);
+        when(shading.getBBox()).thenReturn(bbox);
+        when(resources.getShading(shadingName)).thenReturn(shading);
+        when(graphicsState.getCurrentTransformationMatrix()).thenReturn(new Matrix());
+        when(graphicsState.getCurrentClippingPath()).thenReturn(new Area(bbox));
+        when(graphicsState.getNonStrokingJavaComposite()).thenReturn(AlphaComposite.SrcOver);
+        
+        // Act
+        pageDrawer.shadingFill(shadingName);
+        
+        // Assert
+        verify(graphics).setPaint(any(Paint.class));
+        verify(graphics).fill(any(Shape.class));
+    }
+
+    @Test
+    void testShadingFill_WithNonExistentShading_ShouldNotFillArea() throws IOException {
+        // Arrange
+        COSName shadingName = COSName.getPDFName("NonExistentShading");
+        when(resources.getShading(shadingName)).thenReturn(null);
+        
+        // Act
+        pageDrawer.shadingFill(shadingName);
+        
+        // Assert
+        verify(graphics, never()).fill(any(Shape.class));
+    }
+
+    @Test
+    void testShadingFill_WhenContentNotRendered_ShouldNotFillArea() throws IOException {
+        // Arrange
+        COSName shadingName = COSName.getPDFName("Shading1");
+        PDShading shading = mock(PDShading.class);
+        when(resources.getShading(shadingName)).thenReturn(shading);
+        when(pageDrawer.isContentRendered()).thenReturn(false);
+        
+        // Act
+        pageDrawer.shadingFill(shadingName);
+        
+        // Assert
+        verify(graphics, never()).fill(any(Shape.class));
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the necessary mocks and the `PageDrawer` instance before each test.
+2. **Test Cases**:
+   - **testShadingFill_WithValidShading_ShouldFillArea**: This test verifies that when a valid shading is provided, the `fill` method of the graphics object is called, indicating that the area was filled.
+   - **testShadingFill_WithNonExistentShading_ShouldNotFillArea**: This test checks that if the shading does not exist in the resources, the `fill` method is never called.
+   - **testShadingFill_WhenContentNotRendered_ShouldNotFillArea**: This test ensures that if the content is not rendered, the `fill` method is also never called.
+
+### Note:
+- The `PageDrawer` class and its methods are assumed to be part of the codebase, and the necessary imports and dependencies should be included in your project for the test to compile and run successfully.

@@ -1,0 +1,75 @@
+package org.apache.pdfbox.cos;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class COSString_parseHex_Test {
+
+    @Test
+    void parseHex_validEvenLengthHexString() throws IOException {
+        String hexInput = "00FF1A";
+        COSString result = COSString.parseHex(hexInput);
+        byte[] expectedBytes = { (byte) 0x00, (byte) 0xFF, (byte) 0x1A };
+        assertArrayEquals(expectedBytes, result.getBytes());
+    }
+
+    @Test
+    void parseHex_validOddLengthHexString() throws IOException {
+        String hexInput = "F1A"; // Should be padded to "0F1A"
+        COSString result = COSString.parseHex(hexInput);
+        byte[] expectedBytes = { (byte) 0x0F, (byte) 0x1A };
+        assertArrayEquals(expectedBytes, result.getBytes());
+
+        hexInput = "1"; // Should be padded to "01"
+        result = COSString.parseHex(hexInput);
+        expectedBytes = new byte[] { (byte) 0x01 };
+        assertArrayEquals(expectedBytes, result.getBytes());
+    }
+
+    @Test
+    void parseHex_validHexStringWithLeadingTrailingSpaces() throws IOException {
+        String hexInput = "  00 FF 1A  "; // Should be trimmed to "00FF1A"
+        COSString result = COSString.parseHex(hexInput);
+        byte[] expectedBytes = { (byte) 0x00, (byte) 0xFF, (byte) 0x1A };
+        assertArrayEquals(expectedBytes, result.getBytes());
+
+        hexInput = " F 1 A "; // Should be trimmed to "F1A", then padded to "0F1A"
+        result = COSString.parseHex(hexInput);
+        expectedBytes = new byte[] { (byte) 0x0F, (byte) 0x1A };
+        assertArrayEquals(expectedBytes, result.getBytes());
+    }
+
+    @Test
+    void parseHex_emptyString() throws IOException {
+        String hexInput = "";
+        COSString result = COSString.parseHex(hexInput);
+        byte[] expectedBytes = {};
+        assertArrayEquals(expectedBytes, result.getBytes());
+    }
+
+    @Test
+    void parseHex_stringWithOnlySpaces() throws IOException {
+        String hexInput = "   "; // Trimmed to "", then padded to "0"
+        COSString result = COSString.parseHex(hexInput);
+        byte[] expectedBytes = { (byte) 0x00 };
+        assertArrayEquals(expectedBytes, result.getBytes());
+    }
+
+    @Test
+    void parseHex_invalidHexCharacterThrowsIOException() {
+        String hexInput = "0G"; // 'G' is not a valid hex character
+        assertThrows(IOException.class, () -> COSString.parseHex(hexInput));
+
+        hexInput = "00F Z"; // 'Z' is not a valid hex character, even with spaces
+        assertThrows(IOException.class, () -> COSString.parseHex(hexInput));
+    }
+
+    @Test
+    void parseHex_nullInputThrowsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> COSString.parseHex((String) null));
+    }
+}

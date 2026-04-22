@@ -1,0 +1,360 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public void prepareForDecryption(PDEncryption encryption, COSArray documentIDArray,
+            DecryptionMaterial decryptionMaterial)
+            throws IOException
+Javadoc: /**
+     * Prepares everything to decrypt the document.
+     *
+     * @param encryption encryption dictionary, can be retrieved via
+     * {@link PDDocument#getEncryption()}
+     * @param documentIDArray document id which is returned via
+     * {@link org.apache.pdfbox.cos.COSDocument#getDocumentID()} (not used by
+     * this handler)
+     * @param decryptionMaterial Information used to decrypt the document.
+     *
+     * @throws IOException If there is an error accessing data. If verbose mode
+     * is enabled, the exception message will provide more details why the
+     * match wasn't successful.
+     */
+
+Implementation:
+{
+        if (!(decryptionMaterial instanceof PublicKeyDecryptionMaterial))
+        {
+            throw new IOException(
+                    "Provided decryption material is not compatible with the document - "
+                            + "did you pass a null keyStore?");
+        }
+
+        PDCryptFilterDictionary defaultCryptFilterDictionary = encryption.getDefaultCryptFilterDictionary();
+        if (defaultCryptFilterDictionary != null && defaultCryptFilterDictionary.getLength() != 0)
+        {
+            setKeyLength(defaultCryptFilterDictionary.getLength());
+            setDecryptMetadata(defaultCryptFilterDictionary.isEncryptMetaData());
+        }
+        else if (encryption.getLength() != 0)
+        {
+            setKeyLength(encryption.getLength());
+            setDecryptMetadata(encryption.isEncryptMetaData());
+        }
+
+        PublicKeyDecryptionMaterial material = (PublicKeyDecryptionMaterial) decryptionMaterial;
+
+        try
+        {
+            boolean foundRecipient = false;
+
+            X509Certificate certificate = material.getCertificate();
+            X509CertificateHolder materialCert = null;
+            if (certificate != null)
+            {
+                materialCert = new X509CertificateHolder(certificate.getEncoded());
+            }
+
+            // the decrypted content of the enveloped data that match
+            // the certificate in the decryption material provided
+            byte[] envelopedData = null;
+
+            // the bytes of each recipient in the recipients array
+            COSArray array = encryption.getCOSObject().getCOSArray(COSName.RECIPIENTS);
+            if (array == null && defaultCryptFilterDictionary != null)
+            {
+                array = defaultCryptFilterDictionary.getCOSObject().getCOSArray(COSName.RECIPIENTS);
+            }
+            if (array == null)
+            {
+                throw new IOException("/Recipients entry is missing in encryption dictionary");
+            }
+            byte[][] recipientFieldsBytes = new byte[array.size()][];
+            //TODO encryption.getRecipientsLength() and getRecipientStringAt() should be deprecated
+
+            int recipientFieldsLength = 0;
+            StringBuilder extraInfo = new StringBuilder();
+            for (int i = 0; i < array.size(); i++)
+            {
+                COSString recipientFieldString = (COSString) array.getObject(i);
+                byte[] recipientBytes = recipientFieldString.getBytes();
+                CMSEnvelopedData data = new CMSEnvelopedData(recipientBytes);
+                Collection<RecipientInformation> recipCertificatesIt = data.getRecipientInfos()
+                        .getRecipients();
+                int j = 0;
+                for (RecipientInformation ri : recipCertificatesIt)
+                {
+                    // Impl: if a matching certificate was previously found it is an error,
+                    // here we just don't care about it
+                    RecipientId rid = ri.getRID();
+                    if (!foundRecipient && rid.match(materialCert))
+                    {
+                        foundRecipient = true;
+                        PrivateKey privateKey = (PrivateKey) material.getPrivateKey();
+                        // might need to call setContentProvider() if we use PKI token, see
+                        // http://bouncy-castle.1462172.n4.nabble.com/CMSException-exception-unwrapping-key-key-invalid-unknown-key-type-passed-to-RSA-td4658109.html
+                        envelopedData = ri.getContent(new JceKeyTransEnvelopedRecipient(privateKey));
+                        break;
+                    }
+                    j++;
+                    if (certificate != null)
+                    {
+                        extraInfo.append('\n');
+                        extraInfo.append(j);
+                        extraInfo.append(": ");
+                        if (rid instanceof KeyTransRecipientId)
+                        {
+                            appendCertInfo(extraInfo, (KeyTransRecipientId) rid, certificate, materialCert);
+                        }
+                    }
+                }
+                recipientFieldsBytes[i] = recipientBytes;
+                recipientFieldsLength += recipientBytes.length;
+            }
+            if (!foundRecipient || envelopedData == null)
+            {
+                throw new IOException("The certificate matches none of " + array.size()
+                        + " recipient entries" + extraInfo.toString());
+            }
+            if (envelopedData.length != 24)
+            {
+                throw new IOException("The enveloped data does not contain 24 bytes");
+            }
+            // now envelopedData contains:
+            // - the 20 bytes seed
+            // - the 4 bytes of permission for the current user
+
+            byte[] accessBytes = new byte[4];
+            System.arraycopy(envelopedData, 20, accessBytes, 0, 4);
+
+            AccessPermission currentAccessPermission = new AccessPermission(accessBytes);
+            currentAccessPermission.setReadOnly();
+            setCurrentAccessPermission(currentAccessPermission);
+
+            // what we will put in the SHA1 = the seed + each byte contained in the recipients array
+            byte[] sha1Input = new byte[recipientFieldsLength + 20];
+
+            // put the seed in the sha1 input
+            System.arraycopy(envelopedData, 0, sha1Input, 0, 20);
+
+            // put each bytes of the recipients array in the sha1 input
+            int sha1InputOffset = 20;
+            for (byte[] recipientFieldsByte : recipientFieldsBytes)
+            {
+                System.arraycopy(recipientFieldsByte, 0, sha1Input, sha1InputOffset,
+                        recipientFieldsByte.length);
+                sha1InputOffset += recipientFieldsByte.length;
+            }
+
+            byte[] mdResult;
+            if (encryption.getVersion() == 4 || encryption.getVersion() == 5)
+            {
+                if (!isDecryptMetadata())
+                {
+                    // "4 bytes with the value 0xFF if the key being generated is intended for use in
+                    // document-level encryption and the document metadata is being left as plaintext"
+                    sha1Input = Arrays.copyOf(sha1Input, sha1Input.length + 4);
+                    System.arraycopy(new byte[]{ (byte) 0xff, (byte) 0xff, (byte) 0xff, (byte) 0xff}, 0, sha1Input, sha1Input.length - 4, 4);
+                }
+                if (encryption.getVersion() == 4)
+                {
+                    mdResult = MessageDigests.getSHA1().digest(sha1Input);
+                }
+                else
+                {
+                    mdResult = MessageDigests.getSHA256().digest(sha1Input);
+                }
+
+                // detect whether AES encryption is used. This assumes that the encryption algo is
+                // stored in the PDCryptFilterDictionary
+                // However, crypt filters are used only when V is 4 or 5.
+                if (defaultCryptFilterDictionary != null)
+                {
+                    COSName cryptFilterMethod = defaultCryptFilterDictionary.getCryptFilterMethod();
+                    setAES(COSName.AESV2.equals(cryptFilterMethod) ||
+                           COSName.AESV3.equals(cryptFilterMethod));
+                }
+            }
+            else
+            {
+                mdResult = MessageDigests.getSHA1().digest(sha1Input);
+            }
+
+            // we have the encryption key ...
+            setEncryptionKey(new byte[getKeyLength() / 8]);
+            System.arraycopy(mdResult, 0, getEncryptionKey(), 0, getKeyLength() / 8);
+        }
+        catch (CMSException | KeyStoreException | CertificateEncodingException e)
+        {
+            throw new IOException(e);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.math.BigInteger
+//   import java.security.AlgorithmParameterGenerator
+//   import java.security.AlgorithmParameters
+//   import java.security.GeneralSecurityException
+//   import java.security.InvalidKeyException
+//   import java.security.KeyStoreException
+//   import java.security.NoSuchAlgorithmException
+//   import java.security.PrivateKey
+//   import java.security.Provider
+//   import java.security.SecureRandom
+//   import java.security.cert.CertificateEncodingException
+//   import java.security.cert.X509Certificate
+//   import java.util.Collection
+//   import java.util.Iterator
+//   import javax.crypto.BadPaddingException
+//   import javax.crypto.Cipher
+//   import javax.crypto.IllegalBlockSizeException
+//   import javax.crypto.KeyGenerator
+//   import javax.crypto.NoSuchPaddingException
+//   import javax.crypto.SecretKey
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.bouncycastle.asn1.ASN1Encoding
+//   import org.bouncycastle.asn1.ASN1InputStream
+//   import org.bouncycastle.asn1.ASN1ObjectIdentifier
+//   import org.bouncycastle.asn1.ASN1Primitive
+//   import org.bouncycastle.asn1.ASN1Set
+//   import org.bouncycastle.asn1.DEROctetString
+//   import org.bouncycastle.asn1.DERSet
+//   import org.bouncycastle.asn1.cms.ContentInfo
+//   import org.bouncycastle.asn1.cms.EncryptedContentInfo
+//   import org.bouncycastle.asn1.cms.EnvelopedData
+//   import org.bouncycastle.asn1.cms.IssuerAndSerialNumber
+//   import org.bouncycastle.asn1.cms.KeyTransRecipientInfo
+//   import org.bouncycastle.asn1.cms.RecipientIdentifier
+//   import org.bouncycastle.asn1.cms.RecipientInfo
+//   import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+//   import org.bouncycastle.asn1.x509.AlgorithmIdentifier
+//   import org.bouncycastle.asn1.x509.TBSCertificate
+//   import org.bouncycastle.cert.X509CertificateHolder
+//   import org.bouncycastle.cms.CMSEnvelopedData
+//   import org.bouncycastle.cms.CMSException
+//   import org.bouncycastle.cms.KeyTransRecipientId
+//   import org.bouncycastle.cms.RecipientId
+//   import org.bouncycastle.cms.RecipientInformation
+//   import org.bouncycastle.cms.jcajce.JceKeyTransEnvelopedRecipient
+//   import org.bouncycastle.util.Arrays
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: AccessPermission
+    [Public Static Method] public static AccessPermission getOwnerAccessPermission()
+    [Public Method] public int getPermissionBytesForPublicKey()
+    [Public Method] public boolean isOwnerPermission()
+  Class: COSArray
+    [Public Method] public void add( COSBase object )
+    [Public Method] public void add( COSObjectable object )
+    [Public Method] public void add( int i, COSBase object)
+    [Public Method] public void addAll( Collection<COSBase> objectsList )
+    [Public Method] public void addAll( COSArray objectList )
+    [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+    [Public Method] public void clear()
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public int getInt( int index, int defaultValue )
+    [Public Method] public String getName( int index, String defaultValue )
+    [Public Method] public COSBase getObject( int index )
+    [Public Method] public String getString( int index, String defaultValue )
+    [Public Method] public void growToSize( int size, COSBase object )
+    [Public Method] public int indexOf(COSBase object)
+    [Public Method] public int indexOfObject(COSBase object)
+    [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+    [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+    [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+    [Public Method] public COSBase remove( int i )
+    [Public Method] public boolean remove( COSBase o )
+    [Public Method] public void removeAll( Collection<COSBase> objectsList )
+    [Public Method] public boolean removeObject(COSBase o)
+    [Public Method] public void retainAll( Collection<COSBase> objectsList )
+    [Public Method] public void set( int index, COSBase object )
+    [Public Method] public void set( int index, COSObjectable object )
+    [Public Method] public void setFloatArray( float[] value )
+    [Public Method] public void setString( int index, String string )
+    [Public Method] public List<String> toCOSNameStringList()
+    [Public Method] public List<Float> toCOSNumberFloatList()
+    [Public Method] public List<Integer> toCOSNumberIntegerList()
+    [Public Method] public List<String> toCOSStringStringList()
+    [Public Method] public float[] toFloatArray()
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: COSString
+    [Public Method] public String getString()
+    [Public Static Method] public static COSString parseHex(String hex) throws IOException
+  Class: PDCryptFilterDictionary
+    [Public Method] public boolean isEncryptMetaData()
+  Class: PDEncryption
+    [Public Method] public PDCryptFilterDictionary getCryptFilterDictionary(COSName cryptFilterName)
+    [Public Method] public byte[] getOwnerEncryptionKey() throws IOException
+    [Public Method] public byte[] getOwnerKey() throws IOException
+    [Public Method] public byte[] getPerms() throws IOException
+    [Public Method] public SecurityHandler<ProtectionPolicy> getSecurityHandler() throws IOException
+    [Public Method] public byte[] getUserEncryptionKey() throws IOException
+    [Public Method] public byte[] getUserKey() throws IOException
+    [Public Method] public void removeV45filters()
+    [Public Method] public void setCryptFilterDictionary(COSName cryptFilterName, PDCryptFilterDictionary cryptFilterDictionary)
+    [Public Method] public void setRecipients(byte[][] recipients) throws IOException
+  Class: PublicKeyDecryptionMaterial
+    [Public Method] public X509Certificate getCertificate() throws KeyStoreException
+    [Public Method] public Key getPrivateKey() throws KeyStoreException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PublicKeySecurityHandler instance = new PublicKeySecurityHandler();
+
+Parameter 1: PDEncryption encryption
+  Strategy: constructor
+  Construction: PDEncryption encryption = new PDEncryption();
+
+Parameter 2: COSArray documentIDArray
+  Strategy: constructor
+  Construction: COSArray documentIDArray = new COSArray();
+
+Parameter 3: DecryptionMaterial decryptionMaterial
+  Strategy: subclass
+  Construction: DecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("");
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

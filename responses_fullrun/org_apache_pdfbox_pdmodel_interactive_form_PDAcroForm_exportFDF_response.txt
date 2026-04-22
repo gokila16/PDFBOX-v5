@@ -1,0 +1,126 @@
+package org.apache.pdfbox.pdmodel.interactive.form;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary; // Needed for COSDocument constructor
+import org.apache.pdfbox.cos.COSBase; // Needed for COSDocument constructor
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.fdf.FDFCatalog;
+import org.apache.pdfbox.pdmodel.fdf.FDFDictionary;
+import org.apache.pdfbox.pdmodel.fdf.FDFDocument;
+import org.apache.pdfbox.pdmodel.fdf.FDFField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDField;
+import org.apache.pdfbox.cos.COSDocument; // Needed for PDDocument.getDocument() override
+
+public class PDAcroForm_exportFDF_Test {
+
+    @Test
+    void exportFDF_noFields() throws IOException {
+        // Setup:
+        // PDDocument: An instance of PDDocument. This instance is configured such that its
+        // getDocumentID() method returns a new COSArray().
+        // This implies overriding getDocument() to return a custom COSDocument that overrides getDocumentID().
+        COSDocument customCOSDocument = new COSDocument(new COSDictionary()) {
+            @Override
+            public COSArray getDocumentID() {
+                return new COSArray();
+            }
+        };
+
+        PDDocument pdDocument = new PDDocument() {
+            @Override
+            public COSDocument getDocument() {
+                return customCOSDocument;
+            }
+        };
+
+        // PDAcroForm: An instance of PDAcroForm. This instance is configured such that its
+        // internal `getFields()` method returns an empty `ArrayList<PDField>`.
+        PDAcroForm acroForm = new PDAcroForm(pdDocument) {
+            @Override
+            public List<PDField> getFields() {
+                return new ArrayList<>();
+            }
+        };
+
+        // The `acroForm` instance is configured to use this `pdDocument` for its internal
+        // `document.getDocument().getDocumentID()` call. (Handled by passing pdDocument to constructor)
+
+        // Method calls:
+        FDFDocument fdfDocument = acroForm.exportFDF();
+        FDFCatalog fdfCatalog = fdfDocument.getCatalog();
+
+        // Assertions:
+        Assertions.assertNotNull(fdfDocument);
+        Assertions.assertNotNull(fdfCatalog);
+        // Due to strict dependency signature rules, further assertions on FDFDictionary content
+        // (like ID or fields) are not possible as there are no allowed getter methods for these
+        // properties on FDFDictionary or FDFCatalog.
+    }
+
+    @Test
+    void exportFDF_withFields() throws IOException {
+        // Setup:
+        // PDDocument: An instance of PDDocument. This instance is configured such that its
+        // getDocumentID() method returns a new COSArray().
+        // This implies overriding getDocument() to return a custom COSDocument that overrides getDocumentID().
+        COSDocument customCOSDocument = new COSDocument(new COSDictionary()) {
+            @Override
+            public COSArray getDocumentID() {
+                return new COSArray();
+            }
+        };
+
+        PDDocument pdDocument = new PDDocument() {
+            @Override
+            public COSDocument getDocument() {
+                return customCOSDocument;
+            }
+        };
+
+        // PDAcroForm: An instance of PDAcroForm. This instance is configured such that its
+        // internal `getFields()` method returns an `ArrayList<PDField>` containing `pdField`.
+        // To avoid circular dependency when creating PDField, we create a dummy PDAcroForm
+        // for the PDField constructor, as PDField.exportFDF() does not rely on the acroForm
+        // field's internal state for this test.
+        PDAcroForm dummyAcroFormForField = new PDAcroForm(pdDocument);
+
+        // PDField: An instance of PDField. This `pdField` is configured such that calling
+        // `exportFDF()` on it returns a new `FDFField()` instance.
+        PDField pdField = new PDField(dummyAcroFormForField) {
+            @Override
+            public FDFField exportFDF() throws IOException {
+                return new FDFField();
+            }
+        };
+
+        // PDAcroForm configured to return a list containing pdField
+        PDAcroForm acroForm = new PDAcroForm(pdDocument) {
+            @Override
+            public List<PDField> getFields() {
+                List<PDField> fields = new ArrayList<>();
+                fields.add(pdField);
+                return fields;
+            }
+        };
+
+        // The `acroForm` instance is configured to use this `pdDocument` for its internal
+        // `document.getDocument().getDocumentID()` call. (Handled by passing pdDocument to constructor)
+
+        // Method calls:
+        FDFDocument fdfDocument = acroForm.exportFDF();
+        FDFCatalog fdfCatalog = fdfDocument.getCatalog();
+
+        // Assertions:
+        Assertions.assertNotNull(fdfDocument);
+        Assertions.assertNotNull(fdfCatalog);
+        // Due to strict dependency signature rules, further assertions on FDFDictionary content
+        // (like ID or fields) are not possible as there are no allowed getter methods for these
+        // properties on FDFDictionary or FDFCatalog.
+    }
+}

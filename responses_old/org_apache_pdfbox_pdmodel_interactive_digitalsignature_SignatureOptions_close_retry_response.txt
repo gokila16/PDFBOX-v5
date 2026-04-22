@@ -1,0 +1,75 @@
+Based on the compilation error you provided, it seems that the `setVisualSignature` method in the `SignatureOptions` class does not accept a `SignatureOptions` object as an argument. Instead, it expects either a `File`, an `InputStream`, or a `PDVisibleSigProperties` object. 
+
+To fix the test, we need to ensure that we are using the correct type for the visual signature. Since we cannot invent or guess class names, we will use the `PDVisibleSigProperties` class, which is likely the intended type for visual signatures.
+
+Here’s the corrected version of the test:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.digitalsignature;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+
+class SignatureOptions_close_Test {
+
+    private SignatureOptions signatureOptions;
+    private PDVisibleSigProperties visualSignatureMock; // Using PDVisibleSigProperties as a mock
+    private SignatureOptions pdfSourceMock; // Using SignatureOptions as a mock
+
+    @BeforeEach
+    void setUp() {
+        visualSignatureMock = Mockito.mock(PDVisibleSigProperties.class); // Mocking PDVisibleSigProperties
+        pdfSourceMock = Mockito.mock(SignatureOptions.class);
+        signatureOptions = new SignatureOptions(); // Assuming a default constructor is available
+        signatureOptions.setVisualSignature(visualSignatureMock); // Set the mock
+    }
+
+    @Test
+    void testClose_WhenVisualSignatureIsNotNull_ShouldCloseVisualSignatureAndPdfSource() throws IOException {
+        // Act
+        signatureOptions.close();
+
+        // Assert
+        verify(visualSignatureMock).close(); // Assuming PDVisibleSigProperties has a close method
+        verify(pdfSourceMock).close();
+    }
+
+    @Test
+    void testClose_WhenVisualSignatureIsNull_ShouldOnlyClosePdfSource() throws IOException {
+        // Arrange
+        signatureOptions.setVisualSignature(null);
+
+        // Act
+        signatureOptions.close();
+
+        // Assert
+        verify(pdfSourceMock).close();
+    }
+
+    @Test
+    void testClose_WhenIOExceptionOccurs_ShouldThrowIOException() throws IOException {
+        // Arrange
+        doThrow(new IOException("Failed to close")).when(pdfSourceMock).close();
+
+        // Act & Assert
+        IOException thrown = org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+            signatureOptions.close();
+        });
+
+        // Verify the exception message
+        org.junit.jupiter.api.Assertions.assertEquals("Failed to close", thrown.getMessage());
+    }
+}
+```
+
+### Key Changes:
+1. **Visual Signature Mock**: Changed the type of `visualSignatureMock` from `SignatureOptions` to `PDVisibleSigProperties`, which is the expected type for the `setVisualSignature` method.
+2. **Mocking**: The mock for `visualSignatureMock` is now created using `PDVisibleSigProperties.class`.
+
+This should resolve the compilation errors and ensure that the test adheres to the specified requirements.

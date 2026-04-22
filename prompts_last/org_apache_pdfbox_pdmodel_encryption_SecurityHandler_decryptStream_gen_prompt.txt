@@ -1,0 +1,156 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.ByteArrayInputStream
+- java.io.ByteArrayOutputStream
+- java.io.IOException
+- java.io.InputStream
+- java.io.OutputStream
+- java.nio.charset.StandardCharsets
+- java.security.GeneralSecurityException
+- java.security.Key
+- java.security.MessageDigest
+- java.security.SecureRandom
+- java.util.Arrays
+- java.util.Collections
+- java.util.IdentityHashMap
+- java.util.Map
+- java.util.Set
+- javax.crypto.Cipher
+- javax.crypto.CipherInputStream
+- javax.crypto.spec.IvParameterSpec
+- javax.crypto.spec.SecretKeySpec
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSStream
+- org.apache.pdfbox.cos.COSString
+- org.apache.pdfbox.io.IOUtils
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. decryptStreamWithIdentityFilter
+   Scenario: Verifies that the method does not attempt to decrypt a stream with the identity filter.
+   Setup: 
+     - SecurityHandler instance = new PublicKeySecurityHandler();
+     - COSStream stream = new COSStream();
+     - long objNum = 0L;
+     - long genNum = 0L;
+   Method calls: 
+     - SecurityHandler.decryptStream(stream, objNum, genNum)
+   Assertions: 
+     - Assertions.assertDoesNotThrow(() -> SecurityHandler.decryptStream(stream, objNum, genNum));
+
+2. decryptStreamWithMetadata
+   Scenario: Verifies that the method processes a metadata stream correctly when it is not encrypted.
+   Setup: 
+     - SecurityHandler instance = new PublicKeySecurityHandler();
+     - COSStream stream = new COSStream();
+     - long objNum = 0L;
+     - long genNum = 0L;
+     // TODO: Set up the stream to represent a metadata stream that is not encrypted.
+   Method calls: 
+     - SecurityHandler.decryptStream(stream, objNum, genNum)
+   Assertions: 
+     - Assertions.assertDoesNotThrow(() -> SecurityHandler.decryptStream(stream, objNum, genNum));
+
+3. decryptStreamThrowsIOException
+   Scenario: Verifies that the method throws an IOException when there is an error getting the stream data.
+   Setup: 
+     - SecurityHandler instance = new PublicKeySecurityHandler();
+     - COSStream stream = new COSStream();
+     - long objNum = 0L;
+     - long genNum = 0L;
+     // TODO: Set up the stream to simulate an IOException during decryption.
+   Method calls: 
+     - SecurityHandler.decryptStream(stream, objNum, genNum)
+   Assertions: 
+     - Assertions.assertThrows(IOException.class, () -> SecurityHandler.decryptStream(stream, objNum, genNum));
+
+=== METHOD UNDER TEST ===
+Signature: public void decryptStream(COSStream stream, long objNum, long genNum) throws IOException
+
+Implementation:
+{
+        // Stream encrypted with identity filter
+        if (COSName.IDENTITY.equals(streamFilterName))
+        {
+            return;
+        }
+
+        COSBase type = stream.getCOSName(COSName.TYPE);
+        if (!decryptMetadata && COSName.METADATA.equals(type))
+        {
+            return;
+        }
+        // "The cross-reference stream shall not be encrypted"
+        if (COSName.XREF.equals(type))
+        {
+            return;
+        }
+        if (COSName.METADATA.equals(type))
+        {
+            byte[] buf;
+            // PDFBOX-3229 check case where metadata is not encrypted despite /EncryptMetadata missing
+            try (InputStream is = stream.createRawInputStream())
+            {
+                buf = new byte[10];
+                long isResult = IOUtils.populateBuffer(is, buf);
+
+                if (Long.compare(isResult, buf.length) != 0)
+                {
+                    LOG.debug("Tried reading " + buf.length + " bytes but only " + isResult + " bytes read");
+                }
+            }
+            if (Arrays.equals(buf, "<?xpacket ".getBytes(StandardCharsets.ISO_8859_1)))
+            {
+                LOG.warn("Metadata is not encrypted, but was expected to be");
+                LOG.warn("Read PDF specification about EncryptMetadata (default value: true)");
+                return;
+            }
+        }
+        decryptDictionary(stream, objNum, genNum);
+        // the input and the output stream of a still encrypted COSStream aren't no longer based
+        // on the same object so that it is safe to omit the intermediate ByteArrayStream
+        try (InputStream encryptedStream = stream.createRawInputStream(); //
+                OutputStream output = stream.createRawOutputStream())
+        {
+            encryptData(objNum, genNum, encryptedStream, output, true /* decrypt */);
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex.getClass().getSimpleName() + " thrown when decrypting object " +
+                    objNum + " " + genNum + " obj");
+            throw ex;
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: SecurityHandler_decryptStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

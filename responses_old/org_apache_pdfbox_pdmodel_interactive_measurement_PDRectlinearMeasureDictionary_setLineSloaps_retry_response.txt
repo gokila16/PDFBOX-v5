@@ -1,0 +1,51 @@
+Based on the error message and the provided test code, it seems that the issue arises from the way the `setLineSloaps` method is expected to work and how the assertions are made. The test is failing because the `actualArray.get(0).equals(lineSloap1)` and `actualArray.get(1).equals(lineSloap2)` assertions are returning `false`. This could be due to the fact that the `COSArray` does not directly store the `PDNumberFormatDictionary` objects but rather their corresponding `COSObject` representations.
+
+To fix the test, we need to ensure that we are comparing the correct types. Assuming that `PDNumberFormatDictionary` has a method to get its `COSObject`, we can modify the assertions accordingly. Here’s the corrected test:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.measurement;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PDRectlinearMeasureDictionary_setLineSloaps_Test {
+
+    private PDRectlinearMeasureDictionary rectlinearMeasureDictionary;
+
+    @BeforeEach
+    void setUp() {
+        rectlinearMeasureDictionary = new PDRectlinearMeasureDictionary();
+    }
+
+    @Test
+    void testSetLineSloaps_updatesCOSObjectWithCorrectValues() {
+        // Arrange
+        PDNumberFormatDictionary lineSloap1 = new PDNumberFormatDictionary();
+        PDNumberFormatDictionary lineSloap2 = new PDNumberFormatDictionary();
+        PDNumberFormatDictionary[] lineSloaps = {lineSloap1, lineSloap2};
+
+        // Act
+        rectlinearMeasureDictionary.setLineSloaps(lineSloaps);
+
+        // Assert
+        COSArray actualArray = (COSArray) rectlinearMeasureDictionary.getCOSObject().getItem(COSName.S);
+        
+        // Verify that the COSObject contains the expected array
+        assertEquals(2, actualArray.size());
+        assertTrue(actualArray.get(0).equals(lineSloap1.getCOSObject()), "First line slope does not match");
+        assertTrue(actualArray.get(1).equals(lineSloap2.getCOSObject()), "Second line slope does not match");
+    }
+}
+```
+
+### Key Changes:
+1. **Comparison of COS Objects**: The assertions now compare the `COSObject` representations of `lineSloap1` and `lineSloap2` instead of the `PDNumberFormatDictionary` instances directly. This assumes that `PDNumberFormatDictionary` has a method `getCOSObject()` that returns its corresponding `COSObject`.
+
+2. **Error Messages**: Added custom error messages to the assertions for better debugging in case of failure.
+
+Make sure that the `PDNumberFormatDictionary` class has a method to retrieve its `COSObject`. If it does not, you will need to adjust the test accordingly based on the actual implementation of `PDNumberFormatDictionary`.

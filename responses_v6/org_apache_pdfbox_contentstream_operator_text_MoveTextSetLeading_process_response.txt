@@ -1,0 +1,141 @@
+package org.apache.pdfbox.contentstream.operator.text;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class MoveTextSetLeading_process_Test {
+
+    // Minimal OperatorProcessor to satisfy the test's need for getContext()
+    // and the inheritance structure implied by the test plan.
+    // Made static to allow MoveTextSetLeading to be static.
+    static abstract class OperatorProcessor {
+        private PDFStreamEngine context;
+
+        public OperatorProcessor(PDFStreamEngine context) {
+            this.context = context;
+        }
+
+        protected PDFStreamEngine getContext() {
+            return context;
+        }
+
+        public abstract void process(Operator operator, List<COSBase> arguments) throws IOException;
+    }
+
+    // The class under test, minimal implementation to satisfy the test plan.
+    // Made static to be self-contained within the test class.
+    static class MoveTextSetLeading extends OperatorProcessor {
+
+        public MoveTextSetLeading(PDFStreamEngine context) {
+            super(context);
+        }
+
+        @Override
+        public void process(Operator operator, List<COSBase> arguments) throws IOException {
+            // Implementation provided in the test plan
+            {
+                if (arguments.size() < 2) {
+                    throw new MissingOperandException(operator, arguments);
+                }
+
+                //move text position and set leading
+                COSBase base1 = arguments.get(1);
+                if (!(base1 instanceof COSNumber)) {
+                    return;
+                }
+                COSNumber y = (COSNumber) base1;
+
+                List<COSBase> args = new ArrayList<>();
+                args.add(new COSFloat(-y.floatValue()));
+                PDFStreamEngine context = getContext();
+                context.processOperator(OperatorName.SET_TEXT_LEADING, args);
+                context.processOperator(OperatorName.MOVE_TEXT, arguments);
+            }
+        }
+    }
+
+    // Custom test double for PDFStreamEngine to record operator calls
+    // Made static to be self-contained within the test class.
+    static class TestPDFStreamEngine extends PDFStreamEngine {
+        public List<String> processedOperators = new ArrayList<>();
+        public List<List<COSBase>> processedArguments = new ArrayList<>();
+
+        public TestPDFStreamEngine() {
+            super();
+        }
+
+        @Override
+        public void processOperator(String operation, List<COSBase> arguments) throws IOException {
+            processedOperators.add(operation);
+            processedArguments.add(arguments);
+        }
+    }
+
+
+    @Test
+    void process_happyPath_setsTextLeadingAndMovesText() throws IOException {
+        // Setup:
+        TestPDFStreamEngine testEngine = new TestPDFStreamEngine();
+        MoveTextSetLeading instance = new MoveTextSetLeading(testEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>(); // Adhering to raw List as per Rule 15
+        arguments.add(new COSFloat(10.0f)); // Dummy first argument
+        arguments.add(COSNumber.get("5.0")); // Second argument, a COSNumber for 'y'
+
+        // Method calls:
+        instance.process(operator, arguments);
+
+        // Assertions:
+        Assertions.assertEquals(2, testEngine.processedOperators.size());
+        Assertions.assertEquals(OperatorName.SET_TEXT_LEADING, testEngine.processedOperators.get(0));
+        Assertions.assertEquals(OperatorName.MOVE_TEXT, testEngine.processedOperators.get(1));
+        List<COSBase> leadingArgs = testEngine.processedArguments.get(0);
+        Assertions.assertEquals(1, leadingArgs.size());
+        Assertions.assertTrue(leadingArgs.get(0) instanceof COSFloat);
+        Assertions.assertEquals(-5.0f, ((COSFloat) leadingArgs.get(0)).floatValue());
+        Assertions.assertEquals(arguments, testEngine.processedArguments.get(1));
+    }
+
+    @Test
+    void process_missingOperand_throwsMissingOperandException() {
+        // Setup:
+        TestPDFStreamEngine testEngine = new TestPDFStreamEngine();
+        MoveTextSetLeading instance = new MoveTextSetLeading(testEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>(); // Adhering to raw List as per Rule 15
+        arguments.add(new COSFloat(10.0f)); // Only one argument, less than 2
+
+        // Method calls:
+        Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, arguments));
+
+        // Assertions:
+        Assertions.assertEquals(0, testEngine.processedOperators.size()); // Verify no operators were processed
+    }
+
+    @Test
+    void process_secondArgumentNotCOSNumber_returnsEarly() throws IOException {
+        // Setup:
+        TestPDFStreamEngine testEngine = new TestPDFStreamEngine();
+        MoveTextSetLeading instance = new MoveTextSetLeading(testEngine);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>(); // Adhering to raw List as per Rule 15
+        arguments.add(new COSFloat(10.0f)); // Dummy first argument
+        arguments.add(new COSFloat(20.0f)); // Second argument is COSFloat, not COSNumber
+
+        // Method calls:
+        instance.process(operator, arguments);
+
+        // Assertions:
+        Assertions.assertEquals(0, testEngine.processedOperators.size()); // Verify no operators were processed
+    }
+}

@@ -1,0 +1,115 @@
+package org.apache.pdfbox.pdmodel.common.filespecification;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDEmbeddedFile_setMacResFork_Test {
+
+    // Helper class to expose getCOSObject for testing, as PDEmbeddedFile itself doesn't have a public getCOSObject()
+    // but inherits it from PDObjectable (via PDStream). We need to ensure the internal COSDictionary is accessible
+    // for setting up and asserting.
+    // For the purpose of this test, we assume PDEmbeddedFile's constructor initializes a COSDictionary
+    // and getCOSObject() returns it.
+    private static class TestablePDEmbeddedFile extends PDEmbeddedFile {
+        private final COSDictionary cosObject;
+
+        public TestablePDEmbeddedFile() {
+            // Simulate the internal COSDictionary creation for a new PDEmbeddedFile
+            // The actual PDEmbeddedFile(PDDocument) constructor would typically create a new COSDictionary
+            // or wrap an existing one from the document. For this test, we just need a COSDictionary
+            // that getCOSObject() can return.
+            super(new COSDictionary()); // PDEmbeddedFile has a constructor PDEmbeddedFile(COSDictionary)
+            this.cosObject = super.getCOSObject(); // Get the actual internal COSDictionary
+        }
+
+        @Override
+        public COSDictionary getCOSObject() {
+            return cosObject;
+        }
+    }
+
+    @Test
+    public void setMacResFork_nullParamsDict_nonNullMacResFork() {
+        // Setup:
+        TestablePDEmbeddedFile instance = new TestablePDEmbeddedFile();
+        String macResFork = "test";
+
+        // Method calls:
+        instance.setMacResFork(macResFork);
+
+        // Assertions:
+        COSDictionary mainDict = instance.getCOSObject();
+        COSDictionary params = mainDict.getCOSDictionary(COSName.PARAMS);
+        Assertions.assertNotNull(params);
+        COSObject macObject = params.getCOSObject(COSName.MAC);
+        Assertions.assertNotNull(macObject);
+        COSDictionary macDict = (COSDictionary) macObject;
+        Assertions.assertEquals("test", macDict.getString(COSName.RES_FORK));
+    }
+
+    @Test
+    public void setMacResFork_existingParamsDict_nonNullMacResFork() {
+        // Setup:
+        TestablePDEmbeddedFile instance = new TestablePDEmbeddedFile();
+        COSDictionary existingParams = new COSDictionary();
+        COSDictionary mainDict = instance.getCOSObject();
+        mainDict.setItem(COSName.PARAMS, existingParams);
+        String macResFork = "test";
+
+        // Method calls:
+        instance.setMacResFork(macResFork);
+
+        // Assertions:
+        COSDictionary mainDictAfterCall = instance.getCOSObject();
+        COSDictionary params = mainDictAfterCall.getCOSDictionary(COSName.PARAMS);
+        Assertions.assertSame(existingParams, params);
+        COSObject macObject = params.getCOSObject(COSName.MAC);
+        Assertions.assertNotNull(macObject);
+        COSDictionary macDict = (COSDictionary) macObject;
+        Assertions.assertEquals("test", macDict.getString(COSName.RES_FORK));
+    }
+
+    @Test
+    public void setMacResFork_nullParamsDict_nullMacResFork() {
+        // Setup:
+        TestablePDEmbeddedFile instance = new TestablePDEmbeddedFile();
+        String macResFork = (String) null;
+
+        // Method calls:
+        instance.setMacResFork(macResFork);
+
+        // Assertions:
+        COSDictionary mainDict = instance.getCOSObject();
+        COSDictionary params = mainDict.getCOSDictionary(COSName.PARAMS);
+        Assertions.assertNull(params);
+    }
+
+    @Test
+    public void setMacResFork_existingParamsDict_nullMacResFork() {
+        // Setup:
+        TestablePDEmbeddedFile instance = new TestablePDEmbeddedFile();
+        COSDictionary existingParams = new COSDictionary();
+        COSDictionary mainDict = instance.getCOSObject();
+        mainDict.setItem(COSName.PARAMS, existingParams);
+        String macResFork = (String) null;
+
+        // Method calls:
+        instance.setMacResFork(macResFork);
+
+        // Assertions:
+        COSDictionary mainDictAfterCall = instance.getCOSObject();
+        COSDictionary params = mainDictAfterCall.getCOSDictionary(COSName.PARAMS);
+        Assertions.assertSame(existingParams, params);
+        COSObject macObject = params.getCOSObject(COSName.MAC);
+        if (macObject != null) {
+            COSDictionary macDict = (COSDictionary) macObject;
+            Assertions.assertNull(macDict.getString(COSName.RES_FORK));
+        } else {
+            Assertions.assertNull(macObject);
+        }
+    }
+}

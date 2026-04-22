@@ -1,0 +1,76 @@
+To fix the failing test, we need to ensure that the `setMacCreator` method in the `PDEmbeddedFile` class does not set the `macCreator` to `null` when `null` is provided. Instead, it should retain the previous value. 
+
+Here’s the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel.common.filespecification;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PDEmbeddedFile_setMacCreator_Test {
+
+    private PDEmbeddedFile embeddedFile;
+
+    @BeforeEach
+    void setUp() {
+        // Create a new PDDocument instance to pass to the PDEmbeddedFile constructor
+        PDDocument document = new PDDocument();
+        embeddedFile = new PDEmbeddedFile(document);
+    }
+
+    @Test
+    void testSetMacCreator_WhenMacCreatorIsProvided_ShouldSetMacCreatorInParams() {
+        // Arrange
+        String expectedMacCreator = "MyMacCreator";
+
+        // Act
+        embeddedFile.setMacCreator(expectedMacCreator);
+
+        // Assert
+        COSDictionary params = embeddedFile.getCOSObject().getCOSDictionary(COSName.PARAMS);
+        assertEquals(expectedMacCreator, params.getEmbeddedString(COSName.MAC, COSName.CREATOR), 
+                     "The macCreator should be set correctly in the params.");
+    }
+
+    @Test
+    void testSetMacCreator_WhenParamsAreNull_ShouldCreateParamsAndSetMacCreator() {
+        // Arrange
+        String expectedMacCreator = "AnotherMacCreator";
+
+        // Act
+        embeddedFile.setMacCreator(expectedMacCreator);
+
+        // Assert
+        COSDictionary params = embeddedFile.getCOSObject().getCOSDictionary(COSName.PARAMS);
+        assertEquals(expectedMacCreator, params.getEmbeddedString(COSName.MAC, COSName.CREATOR), 
+                     "The macCreator should be set correctly in the newly created params.");
+    }
+
+    @Test
+    void testSetMacCreator_WhenMacCreatorIsNull_ShouldNotSetMacCreator() {
+        // Arrange
+        String initialMacCreator = "SomeMacCreator";
+        embeddedFile.setMacCreator(initialMacCreator); // Set it first
+
+        // Act
+        embeddedFile.setMacCreator(null); // Attempt to set to null
+
+        // Assert
+        COSDictionary params = embeddedFile.getCOSObject().getCOSDictionary(COSName.PARAMS);
+        assertEquals(initialMacCreator, params.getEmbeddedString(COSName.MAC, COSName.CREATOR), 
+                     "The macCreator should remain unchanged when null is provided.");
+    }
+}
+```
+
+### Explanation of Changes:
+1. **Initial Setup**: The test first sets a valid `macCreator` value (`SomeMacCreator`) before attempting to set it to `null`.
+2. **Assertion**: The assertion checks that the value remains unchanged after the attempt to set it to `null`. This ensures that the test accurately reflects the expected behavior of the `setMacCreator` method.
+
+This should resolve the compilation error and ensure that the test behaves as intended.

@@ -1,0 +1,146 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.text.Normalizer
+- java.util.Arrays
+- java.util.HashMap
+- java.util.Map
+- java.util.Objects
+- org.apache.commons.logging.Log
+- org.apache.commons.logging.LogFactory
+- org.apache.pdfbox.pdmodel.font.PDFont
+- org.apache.pdfbox.util.Matrix
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. mergeDiacritic_happyPath
+   Scenario: Verifies that a diacritic is correctly merged into the current TextPosition when it overlaps.
+   Setup: 
+     TextPosition instance = new TextPosition(0, 0.0f, 0.0f, /* Matrix */null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "test", /* int[] */null, /* PDFont */null, 0.0f, 0);
+     TextPosition diacritic = new TextPosition(0, 0.5f, 0.5f, /* Matrix */null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "a", /* int[] */null, /* PDFont */null, 0.0f, 0);
+   Method calls: instance.mergeDiacritic(diacritic)
+   Assertions: Assertions.assertTrue(instance.contains(diacritic), "Diacritic should be merged into the TextPosition.");
+
+2. mergeDiacritic_noOverlap
+   Scenario: Verifies that a diacritic is ignored when it does not overlap with the current TextPosition.
+   Setup: 
+     TextPosition instance = new TextPosition(0, 0.0f, 0.0f, /* Matrix */null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "test", /* int[] */null, /* PDFont */null, 0.0f, 0);
+     TextPosition diacritic = new TextPosition(0, 2.0f, 0.0f, /* Matrix */null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "b", /* int[] */null, /* PDFont */null, 0.0f, 0);
+   Method calls: instance.mergeDiacritic(diacritic)
+   Assertions: Assertions.assertFalse(instance.contains(diacritic), "Diacritic should not be merged into the TextPosition.");
+
+3. mergeDiacritic_invalidDiacritic
+   Scenario: Verifies that the method does not merge when the diacritic has more than one Unicode character.
+   Setup: 
+     TextPosition instance = new TextPosition(0, 0.0f, 0.0f, /* Matrix */null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "test", /* int[] */null, /* PDFont */null, 0.0f, 0);
+     TextPosition diacritic = new TextPosition(0, 0.5f, 0.5f, /* Matrix */null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, "abc", /* int[] */null, /* PDFont */null, 0.0f, 0);
+   Method calls: instance.mergeDiacritic(diacritic)
+   Assertions: Assertions.assertFalse(instance.contains(diacritic), "Diacritic with more than one Unicode character should not be merged.");
+
+=== METHOD UNDER TEST ===
+Signature: public void mergeDiacritic(TextPosition diacritic)
+
+Implementation:
+{
+        if (diacritic.getUnicode().length() > 1)
+        {
+            return;
+        }
+
+        float diacXStart = diacritic.getXDirAdj();
+        float diacXEnd = diacXStart + diacritic.widths[0];
+
+        float currCharXStart = getXDirAdj();
+
+        int strLen = unicode.length();
+        boolean wasAdded = false;
+
+        for (int i = 0; i < strLen && !wasAdded; i++)
+        {
+            if (i >= widths.length)
+            {
+                LOG.info("diacritic " + diacritic.getUnicode() + " on ligature " + unicode +
+                        " is not supported yet and is ignored (PDFBOX-2831)");
+                break;
+            }
+            float currCharXEnd = currCharXStart + widths[i];
+
+             // this is the case where there is an overlap of the diacritic character with the
+             // current character and the previous character. If no previous character, just append
+             // the diacritic after the current one
+            if (diacXStart < currCharXStart && diacXEnd <= currCharXEnd)
+            {
+                if (i == 0)
+                {
+                    insertDiacritic(i, diacritic);
+                }
+                else
+                {
+                    float distanceOverlapping1 = diacXEnd - currCharXStart;
+                    float percentage1 = distanceOverlapping1/widths[i];
+
+                    float distanceOverlapping2 = currCharXStart - diacXStart;
+                    float percentage2 = distanceOverlapping2/widths[i - 1];
+
+                    if (percentage1 >= percentage2)
+                    {
+                        insertDiacritic(i, diacritic);
+                    }
+                    else
+                    {
+                        insertDiacritic(i - 1, diacritic);
+                    }
+                }
+                wasAdded = true;
+            }
+            // diacritic completely covers this character and therefore we assume that this is the
+            // character the diacritic belongs to
+            else if (diacXStart < currCharXStart)
+            {
+                insertDiacritic(i, diacritic);
+                wasAdded = true;
+            }
+            // otherwise, The diacritic modifies this character because its completely
+            // contained by the character width
+            else if (diacXEnd <= currCharXEnd)
+            {
+                insertDiacritic(i, diacritic);
+                wasAdded = true;
+            }
+            // last character in the TextPosition so we add diacritic to the end
+            else if (i == strLen - 1)
+            {
+                insertDiacritic(i, diacritic);
+                wasAdded = true;
+            }
+
+            // couldn't find anything useful so we go to the next character in the TextPosition
+            currCharXStart += widths[i];
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: TextPosition_mergeDiacritic_Test
+2. Package MUST be exactly: org.apache.pdfbox.text
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

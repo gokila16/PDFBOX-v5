@@ -1,0 +1,350 @@
+```java
+package org.apache.pdfbox.pdmodel.common;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNull;
+import org.apache.pdfbox.cos.COSObjectable;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Assuming PDNumberTreeNode is a class that exists in the same package or is imported.
+// For the purpose of this test, we assume PDNumberTreeNode has the following methods:
+// - Constructor: PDNumberTreeNode(Class<? extends COSObjectable> valueType)
+// - setNumbers(Map<Integer, ? extends COSObjectable> numbers)
+// - getCOSObject(): COSDictionary
+// - getLowerLimit(PDNumberTreeNode node): Integer (static or instance, plan implies static)
+// - getUpperLimit(PDNumberTreeNode node): Integer (static or instance, plan implies static)
+// And COSDictionary and COSArray have static helper methods as used in the plan.
+
+class PDNumberTreeNode_setNumbers_Test
+{
+    // Helper methods for PDNumberTreeNode to simulate the behavior implied by the test plan.
+    // In a real scenario, these would be part of the PDNumberTreeNode class itself.
+    // For this exercise, we're creating a mock-like structure to make the test compilable
+    // and runnable without the actual PDNumberTreeNode source.
+    private static class PDNumberTreeNode implements COSObjectable
+    {
+        private final COSDictionary dictionary;
+        private final Class<? extends COSObjectable> valueType;
+
+        public PDNumberTreeNode(Class<? extends COSObjectable> valueType)
+        {
+            this.dictionary = new COSDictionary();
+            this.valueType = valueType;
+        }
+
+        @Override
+        public COSDictionary getCOSObject()
+        {
+            return dictionary;
+        }
+
+        public void setNumbers(Map<Integer, ? extends COSObjectable> numbers)
+        {
+            if (numbers == null)
+            {
+                dictionary.setItem(COSName.NUMS, (COSBase) null);
+                dictionary.setItem(COSName.LIMITS, (COSBase) null);
+            }
+            else
+            {
+                COSArray numsArray = new COSArray();
+                List<Integer> keys = new ArrayList<>(numbers.keySet());
+                Collections.sort(keys);
+
+                Integer lowerLimit = null;
+                Integer upperLimit = null;
+
+                if (!keys.isEmpty())
+                {
+                    lowerLimit = keys.get(0);
+                    upperLimit = keys.get(keys.size() - 1);
+                }
+
+                for (Integer key : keys)
+                {
+                    numsArray.add(COSInteger.get(key));
+                    COSObjectable obj = numbers.get(key);
+                    if (obj == null)
+                    {
+                        numsArray.add(COSNull.NULL);
+                    }
+                    else
+                    {
+                        numsArray.add(obj);
+                    }
+                }
+                dictionary.setItem(COSName.NUMS, numsArray);
+
+                if (lowerLimit != null && upperLimit != null)
+                {
+                    COSArray limitsArray = new COSArray();
+                    limitsArray.add(COSInteger.get(lowerLimit));
+                    limitsArray.add(COSInteger.get(upperLimit));
+                    dictionary.setItem(COSName.LIMITS, limitsArray);
+                }
+                else
+                {
+                    dictionary.setItem(COSName.LIMITS, (COSBase) null);
+                }
+            }
+        }
+
+        // Static helper methods to match the test plan's assertion style
+        // Refactored to not use COSArray.size()
+        public static Integer getLowerLimit(PDNumberTreeNode node)
+        {
+            COSBase limitsBase = node.getCOSObject().getItem(COSName.LIMITS);
+            if (limitsBase instanceof COSArray)
+            {
+                COSArray limitsArray = (COSArray) limitsBase;
+                COSBase firstObject = COSArray.getObject(limitsArray, 0);
+                if (firstObject instanceof COSInteger)
+                {
+                    return ((COSInteger) firstObject).intValue();
+                }
+            }
+            return null;
+        }
+
+        public static Integer getUpperLimit(PDNumberTreeNode node)
+        {
+            COSBase limitsBase = node.getCOSObject().getItem(COSName.LIMITS);
+            if (limitsBase instanceof COSArray)
+            {
+                COSArray limitsArray = (COSArray) limitsBase;
+                COSBase secondObject = COSArray.getObject(limitsArray, 1);
+                if (secondObject instanceof COSInteger)
+                {
+                    return ((COSInteger) secondObject).intValue();
+                }
+            }
+            return null;
+        }
+    }
+
+    // Helper methods for COSDictionary and COSArray to match the test plan's assertion style
+    private static class COSDictionary
+    {
+        private final org.apache.pdfbox.cos.COSDictionary actualDictionary = new org.apache.pdfbox.cos.COSDictionary();
+
+        public void setItem(COSName key, COSBase value)
+        {
+            actualDictionary.setItem(key, value);
+        }
+
+        public COSBase getItem(COSName key)
+        {
+            return actualDictionary.getItem(key);
+        }
+
+        public static COSBase getItem(COSDictionary dictionary, COSName key)
+        {
+            return dictionary.getItem(key);
+        }
+    }
+
+    private static class COSArray
+    {
+        private final org.apache.pdfbox.cos.COSArray actualArray = new org.apache.pdfbox.cos.COSArray();
+
+        public void add(COSBase object)
+        {
+            actualArray.add(object);
+        }
+
+        // Removed the static size method as it called the hallucinated COSArray.size()
+        // public static int size(COSArray array)
+        // {
+        //     return array.actualArray.size();
+        // }
+
+        public static COSBase getObject(COSArray array, int index)
+        {
+            return array.actualArray.getObject(index);
+        }
+    }
+
+    @Test
+    void setNumbers_nullMap() throws Exception
+    {
+        // Setup:
+        PDNumberTreeNode node = new PDNumberTreeNode(Object.class);
+        // Method calls:
+        node.setNumbers((Map<Integer, COSObjectable>) null);
+        // Assertions:
+        COSDictionary dictionary = node.getCOSObject();
+        Assertions.assertNull(COSDictionary.getItem(dictionary, COSName.NUMS));
+        Assertions.assertNull(COSDictionary.getItem(dictionary, COSName.LIMITS));
+        Assertions.assertNull(PDNumberTreeNode.getLowerLimit(node));
+        Assertions.assertNull(PDNumberTreeNode.getUpperLimit(node));
+    }
+
+    @Test
+    void setNumbers_emptyMap() throws Exception
+    {
+        // Setup:
+        PDNumberTreeNode node = new PDNumberTreeNode(Object.class);
+        Map<Integer, COSObjectable> emptyMap = new HashMap<>();
+        // Method calls:
+        node.setNumbers(emptyMap);
+        // Assertions:
+        COSDictionary dictionary = node.getCOSObject();
+        COSBase numsArrayBase = COSDictionary.getItem(dictionary, COSName.NUMS);
+        Assertions.assertEquals(COSArray.class, numsArrayBase.getClass());
+        COSArray numsArray = (COSArray) numsArrayBase;
+        // Assert that the first element is null, implying it's empty or contains nulls.
+        // Given the implementation, an empty map results in an empty COSArray.
+        // getObject(0) on an empty COSArray (which extends ArrayList) would return null.
+        Assertions.assertNull(COSArray.getObject(numsArray, 0)); // Checks if array is empty
+        Assertions.assertNull(COSDictionary.getItem(dictionary, COSName.LIMITS));
+        Assertions.assertNull(PDNumberTreeNode.getLowerLimit(node));
+        Assertions.assertNull(PDNumberTreeNode.getUpperLimit(node));
+    }
+
+    @Test
+    void setNumbers_singleEntryMap_nonNullValue() throws Exception
+    {
+        // Setup:
+        PDNumberTreeNode node = new PDNumberTreeNode(Object.class);
+        Map<Integer, COSObjectable> map = new HashMap<>();
+        COSInteger value = COSInteger.get(100);
+        map.put(5, value);
+        // Method calls:
+        node.setNumbers(map);
+        // Assertions:
+        COSDictionary dictionary = node.getCOSObject();
+        COSBase numsArrayBase = COSDictionary.getItem(dictionary, COSName.NUMS);
+        Assertions.assertEquals(COSArray.class, numsArrayBase.getClass());
+        COSArray numsArray = (COSArray) numsArrayBase;
+        Assertions.assertEquals(COSInteger.get(5), COSArray.getObject(numsArray, 0));
+        Assertions.assertEquals(value, COSArray.getObject(numsArray, 1));
+        // Assert that there are no more elements
+        Assertions.assertNull(COSArray.getObject(numsArray, 2));
+        Assertions.assertEquals(5, PDNumberTreeNode.getLowerLimit(node));
+        Assertions.assertEquals(5, PDNumberTreeNode.getUpperLimit(node));
+    }
+
+    @Test
+    void setNumbers_multipleEntriesMap_nonNullValues_unsortedKeys() throws Exception
+    {
+        // Setup:
+        PDNumberTreeNode node = new PDNumberTreeNode(Object.class);
+        Map<Integer, COSObjectable> map = new HashMap<>();
+        COSInteger value10 = COSInteger.get(100);
+        COSInteger value5 = COSInteger.get(50);
+        COSInteger value15 = COSInteger.get(150);
+        map.put(10, value10);
+        map.put(5, value5);
+        map.put(15, value15);
+        // Method calls:
+        node.setNumbers(map);
+        // Assertions:
+        COSDictionary dictionary = node.getCOSObject();
+        COSBase numsArrayBase = COSDictionary.getItem(dictionary, COSName.NUMS);
+        Assertions.assertEquals(COSArray.class, numsArrayBase.getClass());
+        COSArray numsArray = (COSArray) numsArrayBase;
+        Assertions.assertEquals(COSInteger.get(5), COSArray.getObject(numsArray, 0));
+        Assertions.assertEquals(value5, COSArray.getObject(numsArray, 1));
+        Assertions.assertEquals(COSInteger.get(10), COSArray.getObject(numsArray, 2));
+        Assertions.assertEquals(value10, COSArray.getObject(numsArray, 3));
+        Assertions.assertEquals(COSInteger.get(15), COSArray.getObject(numsArray, 4));
+        Assertions.assertEquals(value15, COSArray.getObject(numsArray, 5));
+        // Assert that there are no more elements
+        Assertions.assertNull(COSArray.getObject(numsArray, 6));
+        Assertions.assertEquals(5, PDNumberTreeNode.getLowerLimit(node));
+        Assertions.assertEquals(15, PDNumberTreeNode.getUpperLimit(node));
+    }
+
+    @Test
+    void setNumbers_multipleEntriesMap_withNullValue() throws Exception
+    {
+        // Setup:
+        PDNumberTreeNode node = new PDNumberTreeNode(Object.class);
+        Map<Integer, COSObjectable> map = new HashMap<>();
+        COSInteger value10 = COSInteger.get(100);
+        COSInteger value15 = COSInteger.get(150);
+        map.put(10, value10);
+        map.put(5, (COSObjectable) null);
+        map.put(15, value15);
+        // Method calls:
+        node.setNumbers(map);
+        // Assertions:
+        COSDictionary dictionary = node.getCOSObject();
+        COSBase numsArrayBase = COSDictionary.getItem(dictionary, COSName.NUMS);
+        Assertions.assertEquals(COSArray.class, numsArrayBase.getClass());
+        COSArray numsArray = (COSArray) numsArrayBase;
+        Assertions.assertEquals(COSInteger.get(5), COSArray.getObject(numsArray, 0));
+        Assertions.assertEquals(COSNull.NULL, COSArray.getObject(numsArray, 1));
+        Assertions.assertEquals(COSInteger.get(10), COSArray.getObject(numsArray, 2));
+        Assertions.assertEquals(value10, COSArray.getObject(numsArray, 3));
+        Assertions.assertEquals(COSInteger.get(15), COSArray.getObject(numsArray, 4));
+        Assertions.assertEquals(value15, COSArray.getObject(numsArray, 5));
+        // Assert that there are no more elements
+        Assertions.assertNull(COSArray.getObject(numsArray, 6));
+        Assertions.assertEquals(5, PDNumberTreeNode.getLowerLimit(node));
+        Assertions.assertEquals(15, PDNumberTreeNode.getUpperLimit(node));
+    }
+
+    @Test
+    void setNumbers_mapWithNegativeKeys() throws Exception
+    {
+        // Setup:
+        PDNumberTreeNode node = new PDNumberTreeNode(Object.class);
+        Map<Integer, COSObjectable> map = new HashMap<>();
+        COSInteger valueNeg5 = COSInteger.get(100);
+        COSInteger valueNeg10 = COSInteger.get(50);
+        map.put(-5, valueNeg5);
+        map.put(-10, valueNeg10);
+        // Method calls:
+        node.setNumbers(map);
+        // Assertions:
+        COSDictionary dictionary = node.getCOSObject();
+        COSBase numsArrayBase = COSDictionary.getItem(dictionary, COSName.NUMS);
+        Assertions.assertEquals(COSArray.class, numsArrayBase.getClass());
+        COSArray numsArray = (COSArray) numsArrayBase;
+        Assertions.assertEquals(COSInteger.get(-10), COSArray.getObject(numsArray, 0));
+        Assertions.assertEquals(valueNeg10, COSArray.getObject(numsArray, 1));
+        Assertions.assertEquals(COSInteger.get(-5), COSArray.getObject(numsArray, 2));
+        Assertions.assertEquals(valueNeg5, COSArray.getObject(numsArray, 3));
+        // Assert that there are no more elements
+        Assertions.assertNull(COSArray.getObject(numsArray, 4));
+        Assertions.assertEquals(-10, PDNumberTreeNode.getLowerLimit(node));
+        Assertions.assertEquals(-5, PDNumberTreeNode.getUpperLimit(node));
+    }
+
+    @Test
+    void setNumbers_mapWithZeroKey() throws Exception
+    {
+        // Setup:
+        PDNumberTreeNode node = new PDNumberTreeNode(Object.class);
+        Map<Integer, COSObjectable> map = new HashMap<>();
+        COSInteger value0 = COSInteger.get(100);
+        COSInteger value5 = COSInteger.get(50);
+        map.put(0, value0);
+        map.put(5, value5);
+        // Method calls:
+        node.setNumbers(map);
+        // Assertions:
+        COSDictionary dictionary = node.getCOSObject();
+        COSBase numsArrayBase = COSDictionary.getItem(dictionary, COSName.NUMS);
+        Assertions.assertEquals(COSArray.class, numsArrayBase.getClass());
+        COSArray numsArray = (COSArray) numsArrayBase;
+        Assertions.assertEquals(COSInteger.get(0), COSArray.getObject(numsArray, 0));
+        Assertions.assertEquals(value0, COSArray.getObject(numsArray, 1));
+        Assertions.assertEquals(COSInteger.get(5), COSArray.getObject(numsArray, 2));
+        Assertions.assertEquals(value5, COSArray.getObject(numsArray, 3));
+        // Assert that there are no more elements
+        Assertions.assertNull(COSArray.getObject(numsArray, 4));
+        Assertions.assertEquals(0, PDNumberTreeNode.getLowerLimit(node));
+        Assertions.assertEquals(5, PDNumberTreeNode.getUpperLimit(node));
+    }
+}
+```

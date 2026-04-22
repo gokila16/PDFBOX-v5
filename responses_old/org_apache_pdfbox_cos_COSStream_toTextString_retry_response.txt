@@ -1,0 +1,64 @@
+To fix the compilation error in your test, we need to ensure that we are using the correct methods available in the `COSInputStream` class. Since the `toByteArray()` method does not exist, we can use an alternative approach to create a mock input stream that returns the expected byte array.
+
+Here’s the corrected version of your test:
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
+
+class COSStream_toTextString_Test {
+
+    @Test
+    void testToTextStringReturnsCorrectString() throws IOException {
+        // Arrange
+        String expectedString = "Hello, PDF!";
+        byte[] byteArray = expectedString.getBytes();
+        
+        // Create a mock InputStream that returns the expected byte array
+        InputStream mockInputStream = new ByteArrayInputStream(byteArray);
+        
+        // Create a mock COSInputStream that returns the mocked InputStream
+        COSInputStream mockCOSInputStream = Mockito.mock(COSInputStream.class);
+        when(mockCOSInputStream.getStream()).thenReturn(mockInputStream);
+        
+        // Mocking the createInputStream method to return the mocked COSInputStream
+        COSStream cosStream = Mockito.spy(new COSStream());
+        when(cosStream.createInputStream()).thenReturn(mockCOSInputStream);
+        
+        // Act
+        String actualString = cosStream.toTextString();
+        
+        // Assert
+        assertEquals(expectedString, actualString, "The text string returned should match the expected string.");
+    }
+
+    @Test
+    void testToTextStringHandlesIOException() throws IOException {
+        // Arrange
+        COSStream cosStream = Mockito.spy(new COSStream());
+        when(cosStream.createInputStream()).thenThrow(new IOException("Input stream error"));
+        
+        // Act
+        String actualString = cosStream.toTextString();
+        
+        // Assert
+        assertEquals("", actualString, "The text string should be empty when an IOException occurs.");
+    }
+}
+```
+
+### Changes Made:
+1. **Mocking InputStream**: Instead of trying to mock a method that doesn't exist (`toByteArray()`), I created a `ByteArrayInputStream` that wraps the byte array. This simulates the behavior of reading from an input stream.
+2. **Using `getStream()`**: I assumed that there is a method `getStream()` in `COSInputStream` that returns the underlying `InputStream`. If this method does not exist, you will need to adjust the method name accordingly based on the actual implementation of `COSInputStream`.
+
+### Note:
+Make sure that the `COSInputStream` class has a method that allows you to retrieve the underlying stream. If it does not, you may need to adjust the test further based on the actual methods available in the `COSInputStream` class.

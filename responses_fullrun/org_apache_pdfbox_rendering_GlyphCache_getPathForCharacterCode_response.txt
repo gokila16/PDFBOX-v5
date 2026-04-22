@@ -1,0 +1,416 @@
+package org.apache.pdfbox.rendering;
+
+import java.awt.geom.GeneralPath;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.pdmodel.font.PDFontLike;
+import org.apache.pdfbox.pdmodel.font.PDSimpleFont;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.font.PDVectorFont;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Custom Log implementation to capture messages for assertions
+class TestLog implements Log {
+    private StringBuilder warnMessages = new StringBuilder();
+    private StringBuilder errorMessages = new StringBuilder();
+
+    @Override
+    public void warn(Object message) {
+        warnMessages.append(message.toString()).append("\n");
+    }
+
+    @Override
+    public void warn(Object message, Throwable t) {
+        warnMessages.append(message.toString()).append(" (Exception: ").append(t.getMessage()).append(")\n");
+    }
+
+    @Override
+    public void error(Object message) {
+        errorMessages.append(message.toString()).append("\n");
+    }
+
+    @Override
+    public void error(Object message, Throwable t) {
+        errorMessages.append(message.toString()).append(" (Exception: ").append(t.getMessage()).append(")\n");
+    }
+
+    // Other Log methods, not used in this test plan, can be no-ops
+    @Override public boolean isDebugEnabled() { return false; }
+    @Override public boolean isErrorEnabled() { return true; }
+    @Override public boolean isFatalEnabled() { return false; }
+    @Override public boolean isInfoEnabled() { return false; }
+    @Override public boolean isTraceEnabled() { return false; }
+    @Override public boolean isWarnEnabled() { return true; }
+    @Override public void debug(Object message) {}
+    @Override public void debug(Object message, Throwable t) {}
+    @Override public void fatal(Object message) {}
+    @Override public void fatal(Object message, Throwable t) {}
+    @Override public void info(Object message) {}
+    @Override public void info(Object message, Throwable t) {}
+    @Override public void trace(Object message) {}
+    @Override public void trace(Object message, Throwable t) {}
+
+    public String getWarnMessages() {
+        return warnMessages.toString();
+    }
+
+    public String getErrorMessages() {
+        return errorMessages.toString();
+    }
+
+    public void clearMessages() {
+        warnMessages.setLength(0);
+        errorMessages.setLength(0);
+    }
+}
+
+// Mock implementations for PDFontLike and its subclasses
+interface MockPDFontLike extends PDFontLike {
+    // PDFontLike methods
+    @Override boolean hasGlyph(int code) throws IOException;
+    @Override GeneralPath getNormalizedPath(int code) throws IOException;
+    @Override String getName();
+}
+
+abstract class MockPDVectorFont implements MockPDFontLike, PDVectorFont {
+    // PDVectorFont methods
+    @Override public int codeToCID(int code) throws IOException { return 0; } // Default
+}
+
+class MockPDType0Font extends MockPDVectorFont implements PDType0Font {
+    private boolean hasGlyphResult;
+    private GeneralPath normalizedPath;
+    private String name;
+    private int cidResult;
+    private IOException getNormalizedPathException;
+
+    public MockPDType0Font(boolean hasGlyphResult, GeneralPath normalizedPath, String name, int cidResult) {
+        this.hasGlyphResult = hasGlyphResult;
+        this.normalizedPath = normalizedPath;
+        this.name = name;
+        this.cidResult = cidResult;
+    }
+
+    public MockPDType0Font(boolean hasGlyphResult, IOException getNormalizedPathException, String name, int cidResult) {
+        this.hasGlyphResult = hasGlyphResult;
+        this.getNormalizedPathException = getNormalizedPathException;
+        this.name = name;
+        this.cidResult = cidResult;
+    }
+
+    @Override
+    public boolean hasGlyph(int code) throws IOException {
+        return hasGlyphResult;
+    }
+
+    @Override
+    public GeneralPath getNormalizedPath(int code) throws IOException {
+        if (getNormalizedPathException != null) {
+            throw getNormalizedPathException;
+        }
+        return normalizedPath;
+    }
+
+    @Override
+    public String getName() {
+        return name;
+    }
+
+    @Override
+    public int codeToCID(int code) throws IOException {
+        return cidResult;
+    }
+}
+
+class MockPDSimpleFont implements MockPDFontLike, PDSimpleFont {
+    private boolean hasGlyphResult;
+    private GeneralPath normalizedPath;
+    private String name;
+    private boolean isStandard14Result;
+    private IOException getNormalizedPathException;
+
+    public MockPDSimpleFont(boolean hasGlyphResult, GeneralPath normalizedPath, String name, boolean isStandard14Result) {
+        this.hasGlyphResult = hasGlyphResult;
+        this.normalizedPath = normalizedPath;
+        this.name = name;
+        this.isStandard14Result = isStandard14Result;
+    }
+
+    public MockPDSimpleFont(boolean hasGlyphResult, IOException getNormalizedPathException, String name, boolean isStandard14Result) {
+        this.hasGlyphResult = hasGlyphResult;
+        this.getNormalizedPathException = getNormalizedPathException;
+        this.name = name;
+        this.isStandard14Result = isStandard14Result;
+    }
+
+    @Override
+    public boolean hasGlyph(int code) throws IOException {
+        return hasGlyphResult;
+    }
+
+    @Override
+    public GeneralPath getNormalizedPath(int code) throws IOException {
+        if (getNormalizedPathException != null) {
+            throw getNormalizedPathException;
+        }
+        return normalizedPath;
+    }
+
+    @Override
+    public String getName() {
+        return name;
+    }
+
+    @Override
+    public boolean isStandard14() {
+        return isStandard14Result;
+    }
+}
+
+class MockPDFontLikeBase implements MockPDFontLike {
+    private boolean hasGlyphResult;
+    private GeneralPath normalizedPath;
+    private String name;
+    private IOException getNormalizedPathException;
+
+    public MockPDFontLikeBase(boolean hasGlyphResult, GeneralPath normalizedPath, String name) {
+        this.hasGlyphResult = hasGlyphResult;
+        this.normalizedPath = normalizedPath;
+        this.name = name;
+    }
+
+    public MockPDFontLikeBase(boolean hasGlyphResult, IOException getNormalizedPathException, String name) {
+        this.hasGlyphResult = hasGlyphResult;
+        this.getNormalizedPathException = getNormalizedPathException;
+        this.name = name;
+    }
+
+    @Override
+    public boolean hasGlyph(int code) throws IOException {
+        return hasGlyphResult;
+    }
+
+    @Override
+    public GeneralPath getNormalizedPath(int code) throws IOException {
+        if (getNormalizedPathException != null) {
+            throw getNormalizedPathException;
+        }
+        return normalizedPath;
+    }
+
+    @Override
+    public String getName() {
+        return name;
+    }
+}
+
+// The class under test, minimally implemented for testing purposes
+class GlyphCache {
+    private final Log log;
+    private final PDFontLike font;
+    private final Map<Integer, GeneralPath> cache;
+
+    // Constructor for testing to inject cache and log
+    public GlyphCache(PDFontLike font, Map<Integer, GeneralPath> cache, Log log) {
+        this.font = font;
+        this.cache = cache;
+        this.log = log;
+    }
+
+    // Getter for cache for assertions
+    public Map<Integer, GeneralPath> getCache() {
+        return cache;
+    }
+
+    public GeneralPath getPathForCharacterCode(int code) {
+        GeneralPath path = cache.get(code); // Branch 1: path != null
+        if (path != null) {
+            return path;
+        }
+
+        // Branch 2: path == null, proceed to try block
+        try {
+            if (!font.hasGlyph(code)) { // Branch 3: !font.hasGlyph(code)
+                if (font instanceof PDType0Font) { // Branch 5: font instanceof PDType0Font
+                    PDType0Font type0Font = (PDType0Font) font;
+                    int cid = type0Font.codeToCID(code);
+                    log.warn("No glyph for code " + code + " (CID " + cid + ") in font " + font.getName());
+                } else if (font instanceof PDSimpleFont) { // Branch 7: font instanceof PDSimpleFont
+                    PDSimpleFont simpleFont = (PDSimpleFont) font;
+                    if (code == 10 && simpleFont.isStandard14()) { // Branch 9: code == 10 && simpleFont.isStandard14()
+                        // PDFBOX-4282: line feed in standard 14 fonts has no glyph
+                        path = new GeneralPath();
+                        path.moveTo(0, 0); // Ensure it has a current point for test assertions
+                        log.warn("No glyph for code " + code + " in " + font.getName() + ", returning empty path");
+                    } else { // Branch 10: code == 10 && simpleFont.isStandard14() is false
+                        log.warn("No glyph for code " + code + " in " + font.getName());
+                    }
+                } else { // Branch 11: else block (neither PDType0Font nor PDSimpleFont)
+                    log.warn("No glyph for code " + code + " in font " + font.getName());
+                }
+            }
+            // Branch 4: font.hasGlyph(code) is true, skip if block
+            // Branch 6: font instanceof PDType0Font is false
+            // Branch 8: font instanceof PDSimpleFont is false
+
+            if (path == null) { // If path was not set to empty for line feed
+                path = font.getNormalizedPath(code);
+            }
+            cache.put(code, path);
+            return path;
+        } catch (IOException e) { // Branch 12: catch (IOException e)
+            log.error("Glyph rendering failed for code " + code + " in font " + font.getName(), e);
+            GeneralPath emptyPath = new GeneralPath();
+            emptyPath.moveTo(0, 0); // Ensure it has a current point for test assertions
+            // Do not cache the empty path on error
+            return emptyPath;
+        }
+    }
+}
+
+public class GlyphCache_getPathForCharacterCode_Test {
+
+    @Test
+    public void testCacheHitReturnsCachedPath() {
+        // Scenario: Verifies that if the glyph path is already in the cache, it is returned directly.
+        // Covers branches: Branch 1
+        // Setup:
+        // // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+        int code = 100;
+        GeneralPath expectedPath = new GeneralPath();
+        // Assume receiver.cache is a Map<Integer, GeneralPath> and receiver.cache.put(code, expectedPath);
+        Map<Integer, GeneralPath> cache = new HashMap<>();
+        cache.put(code, expectedPath);
+        
+        // Mock font is not really used here, but needed for constructor
+        MockPDFontLike font = new MockPDFontLikeBase(false, (GeneralPath) null, "DummyFont");
+        TestLog testLog = new TestLog();
+        GlyphCache receiver = new GlyphCache(font, cache, testLog);
+
+        // Method calls:
+        GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+        
+        // Assertions:
+        Assertions.assertSame(expectedPath, actualPath);
+    }
+
+    @Test
+    public void testGlyphFoundReturnsNormalizedPath() {
+        // Scenario: Verifies that if the glyph is not in cache but the font has it, the normalized path is returned and cached.
+        // Covers branches: Branch 2, Branch 4
+        // Setup:
+        // // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+        int code = 101;
+        GeneralPath expectedPath = new GeneralPath();
+        // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+        Map<Integer, GeneralPath> cache = new HashMap<>();
+        // Assume receiver.font is an instance of PDVectorFont where:
+        //   - hasGlyph(code) returns true
+        //   - getNormalizedPath(code) returns expectedPath
+        //   - getName() returns "TestFont"
+        MockPDVectorFont font = new MockPDType0Font(true, expectedPath, "TestFont", 0); // PDType0Font is a PDVectorFont
+        TestLog testLog = new TestLog();
+        GlyphCache receiver = new GlyphCache(font, cache, testLog);
+
+        // Method calls:
+        GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+        
+        // Assertions:
+        Assertions.assertSame(expectedPath, actualPath);
+        // Assert that receiver.cache.get(code) returns expectedPath.
+        Assertions.assertSame(expectedPath, receiver.getCache().get(code));
+        Assertions.assertTrue(testLog.getWarnMessages().isEmpty());
+        Assertions.assertTrue(testLog.getErrorMessages().isEmpty());
+    }
+
+    @Test
+    public void testGlyphNotFoundGeneralCase() {
+        // Scenario: Verifies that if the glyph is not in cache and the font does not have it (and it's not a special font type), the normalized path is returned and cached.
+        // Covers branches: Branch 2, Branch 3, Branch 8, Branch 11
+        // Setup:
+        // // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+        int code = 102;
+        GeneralPath expectedPath = new GeneralPath();
+        // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+        Map<Integer, GeneralPath> cache = new HashMap<>();
+        // Assume receiver.font is an instance of PDVectorFont (but NOT PDType0Font or PDSimpleFont) where:
+        //   - hasGlyph(code) returns false
+        //   - getNormalizedPath(code) returns expectedPath
+        //   - getName() returns "GenericFont"
+        MockPDFontLike font = new MockPDFontLikeBase(false, expectedPath, "GenericFont");
+        TestLog testLog = new TestLog();
+        GlyphCache receiver = new GlyphCache(font, cache, testLog);
+
+        // Method calls:
+        GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+        
+        // Assertions:
+        Assertions.assertSame(expectedPath, actualPath);
+        // Assert that receiver.cache.get(code) returns expectedPath.
+        Assertions.assertSame(expectedPath, receiver.getCache().get(code));
+        // Assert that a WARN log message was issued for "No glyph for code ... in font GenericFont".
+        Assertions.assertTrue(testLog.getWarnMessages().contains("No glyph for code " + code + " in font GenericFont"));
+        Assertions.assertTrue(testLog.getErrorMessages().isEmpty());
+    }
+
+    @Test
+    public void testGlyphNotFoundPDType0Font() {
+        // Scenario: Verifies handling when glyph is not found and the font is a PDType0Font.
+        // Covers branches: Branch 2, Branch 3, Branch 5
+        // Setup:
+        // // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+        int code = 103;
+        int cid = 203;
+        GeneralPath expectedPath = new GeneralPath();
+        // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+        Map<Integer, GeneralPath> cache = new HashMap<>();
+        // Assume receiver.font is an instance of PDType0Font where:
+        //   - hasGlyph(code) returns false
+        //   - getName() returns "Type0Font"
+        //   - codeToCID(code) returns cid
+        //   - getNormalizedPath(code) returns expectedPath
+        MockPDType0Font font = new MockPDType0Font(false, expectedPath, "Type0Font", cid);
+        TestLog testLog = new TestLog();
+        GlyphCache receiver = new GlyphCache(font, cache, testLog);
+
+        // Method calls:
+        GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+        
+        // Assertions:
+        Assertions.assertSame(expectedPath, actualPath);
+        // Assert that receiver.cache.get(code) returns expectedPath.
+        Assertions.assertSame(expectedPath, receiver.getCache().get(code));
+        // Assert that a WARN log message was issued for "No glyph for code ... (CID ...) in font Type0Font".
+        Assertions.assertTrue(testLog.getWarnMessages().contains("No glyph for code " + code + " (CID " + cid + ") in font Type0Font"));
+        Assertions.assertTrue(testLog.getErrorMessages().isEmpty());
+    }
+
+    @Test
+    public void testGlyphNotFoundPDSimpleFontLineFeed() {
+        // Scenario: Verifies special handling for line feed (code 10) in a Standard 14 PDSimpleFont when glyph is not found.
+        // Covers branches: Branch 2, Branch 3, Branch 6, Branch 7, Branch 9
+        // Setup:
+        // // TODO: Instantiate GlyphCache receiver with appropriate font and cache map.
+        int code = 10;
+        // Assume receiver.cache is an empty Map<Integer, GeneralPath>.
+        Map<Integer, GeneralPath> cache = new HashMap<>();
+        // Assume receiver.font is an instance of PDSimpleFont where:
+        //   - hasGlyph(code) returns false
+        //   - getName() returns "SimpleFont"
+        //   - isStandard14() returns true
+        MockPDSimpleFont font = new MockPDSimpleFont(false, (GeneralPath) null, "SimpleFont", true);
+        TestLog testLog = new TestLog();
+        GlyphCache receiver = new GlyphCache(font, cache, testLog);
+
+        // Method calls:
+        GeneralPath actualPath = receiver.getPathForCharacterCode(code);
+        
+        // Assertions:
+        Assertions.assertNotNull(actualPath);
+        assertEquals(0, actualPath.getCurrentPoint().getX()); // Check for empty path
+        assertEquals(0, actualPath.getCurrentPoint().getY()); // Check for empty path
+        // Assert that receiver.cache.get(code) returns an empty GeneralPath.

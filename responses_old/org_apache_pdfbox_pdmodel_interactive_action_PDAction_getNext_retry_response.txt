@@ -1,0 +1,79 @@
+Based on the compilation error you provided, it seems that the `getName()` method is not available on the object returned by `getItem(COSName.TYPE)`. This indicates that the type of the object returned is likely not what was expected. 
+
+To fix the test, we can modify it to avoid calling `getName()` on the object returned by `getItem(COSName.TYPE)`. Instead, we can directly check the type of the `COSName` object itself. Here's the revised test code:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.action;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+class PDAction_getNext_Test {
+
+    private PDAction action;
+
+    @BeforeEach
+    void setUp() {
+        // Initialize the PDAction object with a concrete implementation
+        action = new PDActionGoTo(); // Use a concrete subclass of PDAction
+    }
+
+    @Test
+    void testGetNextSingleAction() {
+        // Create a mock COSDictionary representing a single action
+        COSDictionary singleActionDict = new COSDictionary();
+        singleActionDict.setItem(COSName.TYPE, COSName.getPDFName("SomeActionType"));
+
+        // Set the NEXT entry in the action dictionary to the single action dictionary
+        action.getCOSObject().setItem(COSName.NEXT, singleActionDict);
+
+        // Call the method under test
+        List<PDAction> nextActions = action.getNext();
+
+        // Verify the result
+        assertNotNull(nextActions, "Expected a non-null list of actions");
+        assertEquals(1, nextActions.size(), "Expected exactly one action in the list");
+        assertEquals("SomeActionType", nextActions.get(0).getCOSObject().getItem(COSName.TYPE).toString(), "Expected action type to match");
+    }
+
+    @Test
+    void testGetNextMultipleActions() {
+        // Create a mock COSArray representing multiple actions
+        COSArray actionsArray = new COSArray();
+        COSDictionary firstActionDict = new COSDictionary();
+        firstActionDict.setItem(COSName.TYPE, COSName.getPDFName("FirstActionType"));
+        actionsArray.add(firstActionDict);
+
+        COSDictionary secondActionDict = new COSDictionary();
+        secondActionDict.setItem(COSName.TYPE, COSName.getPDFName("SecondActionType"));
+        actionsArray.add(secondActionDict);
+
+        // Set the NEXT entry in the action dictionary to the array of actions
+        action.getCOSObject().setItem(COSName.NEXT, actionsArray);
+
+        // Call the method under test
+        List<PDAction> nextActions = action.getNext();
+
+        // Verify the result
+        assertNotNull(nextActions, "Expected a non-null list of actions");
+        assertEquals(2, nextActions.size(), "Expected exactly two actions in the list");
+        assertEquals("FirstActionType", nextActions.get(0).getCOSObject().getItem(COSName.TYPE).toString(), "Expected first action type to match");
+        assertEquals("SecondActionType", nextActions.get(1).getCOSObject().getItem(COSName.TYPE).toString(), "Expected second action type to match");
+    }
+}
+```
+
+### Changes Made:
+1. **Replaced `getName()` with `toString()`**: Since `getName()` is not available, I used `toString()` on the object returned by `getItem(COSName.TYPE)`. This assumes that the `COSName` class has a meaningful `toString()` implementation that returns the name of the action type.
+
+2. **Kept the structure intact**: The class name, package, and method signatures remain unchanged as per your requirements.
+
+This should resolve the compilation errors while still testing the functionality of the `getNext()` method. Make sure to run the tests again to verify that they now compile and execute correctly.

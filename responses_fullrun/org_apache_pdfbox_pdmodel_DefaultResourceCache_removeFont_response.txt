@@ -1,0 +1,225 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+// NOTE: The classes COSBase, COSObjectKey, COSObject, PDFont, and DefaultResourceCache
+// are assumed to be existing production classes in their respective packages.
+// Their internal fields (e.g., DefaultResourceCache.fonts, .stableFonts, .removedFonts,
+// .stableCacheEnabled, .maxRemovals) are assumed to be accessible (e.g., public or package-private)
+// for direct manipulation and assertion as per the test plan's assumptions.
+// The COSObject class is assumed to have constructors that allow for testing scenarios
+// where getKey() returns null or a COSObjectKey with a specific internal hash.
+
+class DefaultResourceCache_removeFont_Test {
+
+    private DefaultResourceCache instance;
+
+    @BeforeEach
+    void setUp() {
+        instance = new DefaultResourceCache();
+    }
+
+    // 1. removeFontWhenStableCacheDisabledAndFontPresent
+    // Scenario: Verifies that when stable cache is disabled, a present font is removed and returned.
+    // Covers branches: Branch 1 (false), Branch 2 (false), Branch 13, Branch 14 (true)
+    @Test
+    void removeFontWhenStableCacheDisabledAndFontPresent() {
+        // Setup:
+        instance.setStableCacheEnabled(false);
+        // COSObject needs to be a distinct object for map key, and its getKey() doesn't matter here.
+        COSObject indirect = new COSObject(new COSBase()); 
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont));
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertSame(mockFont, actualFont);
+        Assertions.assertFalse(instance.fonts.containsKey(indirect));
+    }
+
+    // 2. removeFontWhenStableCacheDisabledAndFontAbsent
+    // Scenario: Verifies that when stable cache is disabled, an absent font results in null being returned.
+    // Covers branches: Branch 1 (false), Branch 2 (false), Branch 13, Branch 14 (false)
+    @Test
+    void removeFontWhenStableCacheDisabledAndFontAbsent() {
+        // Setup:
+        instance.setStableCacheEnabled(false);
+        // A COSObject not in the map
+        COSObject indirect = new COSObject(new COSBase()); 
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertNull(actualFont);
+    }
+
+    // 3. removeFontWhenStableCacheEnabledAndKeyIsNullAndFontPresent
+    // Scenario: Verifies that when stable cache is enabled but COSObject.getKey() returns null,
+    // a present font is removed and returned.
+    // Covers branches: Branch 1 (false), Branch 2 (false), Branch 13, Branch 14 (true)
+    @Test
+    void removeFontWhenStableCacheEnabledAndKeyIsNullAndFontPresent() {
+        // Setup:
+        instance.setStableCacheEnabled(true);
+        // indirect.getKey() will be null. Assumes COSObject(null) results in null key.
+        COSObject indirect = new COSObject((COSBase) null); 
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont));
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertSame(mockFont, actualFont);
+        Assertions.assertFalse(instance.fonts.containsKey(indirect));
+    }
+
+    // 4. removeFontWhenStableCacheEnabledAndKeyInStableFonts
+    // Scenario: Verifies that when stable cache is enabled and the object key is in stableFonts,
+    // null is returned immediately.
+    // Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4
+    @Test
+    void removeFontWhenStableCacheEnabledAndKeyInStableFonts() {
+        // Setup:
+        instance.setStableCacheEnabled(true);
+        Long objectKeyHash = 123L; // Represents indirect.getKey().getInternalHash()
+        instance.stableFonts.add(objectKeyHash); // Pre-populate stableFonts
+        
+        // Create a COSObject that will return this specific hash when getKey().getInternalHash() is called.
+        // This assumes COSObject has a constructor or mechanism to control its COSObjectKey for testing.
+        COSObject indirect = new COSObject(new COSBase(), objectKeyHash);
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont)); // Font should not be removed.
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertNull(actualFont);
+        Assertions.assertTrue(instance.fonts.containsKey(indirect));
+    }
+
+    // 5. removeFontWhenStableCacheEnabledAndKeyNotInRemovedFontsAndCounterLessThanMax
+    // Scenario: Verifies that when stable cache is enabled, key is not in removedFonts,
+    // and counter is less than maxRemovals, font is removed and counter is incremented.
+    // Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 5, Branch 7 (true), Branch 8, Branch 13, Branch 14 (true)
+    @Test
+    void removeFontWhenStableCacheEnabledAndKeyNotInRemovedFontsAndCounterLessThanMax() {
+        // Setup:
+        instance.setStableCacheEnabled(true);
+        instance.setMaxRemovals(2); // maxRemovals > initial counter (1)
+        Long objectKeyHash = 123L; // Represents indirect.getKey().getInternalHash()
+        // instance.stableFonts does not contain objectKeyHash.
+        // instance.removedFonts does not contain objectKeyHash.
+        
+        // Create a COSObject that will return this specific hash.
+        COSObject indirect = new COSObject(new COSBase(), objectKeyHash);
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont));
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertSame(mockFont, actualFont);
+        Assertions.assertFalse(instance.fonts.containsKey(indirect));
+        Assertions.assertEquals(1, instance.removedFonts.get(objectKeyHash));
+    }
+
+    // 6. removeFontWhenStableCacheEnabledAndKeyNotInRemovedFontsAndCounterEqualsMax
+    // Scenario: Verifies that when stable cache is enabled, key is not in removedFonts,
+    // and counter equals maxRemovals (maxRemovals=0), font is moved to stableFonts and null is returned.
+    // Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 5, Branch 7 (false), Branch 9, Branch 10, Branch 11, Branch 12
+    @Test
+    void removeFontWhenStableCacheEnabledAndKeyNotInRemovedFontsAndCounterEqualsMax() {
+        // Setup:
+        instance.setStableCacheEnabled(true);
+        instance.setMaxRemovals(1); // maxRemovals = 1, so initial counter (1) >= maxRemovals
+        Long objectKeyHash = 123L; // Represents indirect.getKey().getInternalHash()
+        // instance.stableFonts does not contain objectKeyHash.
+        // instance.removedFonts does not contain objectKeyHash.
+        
+        // Create a COSObject that will return this specific hash.
+        COSObject indirect = new COSObject(new COSBase(), objectKeyHash);
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont)); // Font should not be removed.
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertNull(actualFont);
+        Assertions.assertTrue(instance.stableFonts.contains(objectKeyHash));
+        Assertions.assertFalse(instance.removedFonts.containsKey(objectKeyHash));
+        Assertions.assertTrue(instance.fonts.containsKey(indirect)); // Font should still be in fonts map
+    }
+
+    // 7. removeFontWhenStableCacheEnabledAndKeyInRemovedFontsAndCounterLessThanMax
+    // Scenario: Verifies that when stable cache is enabled, key is in removedFonts,
+    // and counter is less than maxRemovals, font is removed and counter is incremented.
+    // Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 6, Branch 7 (true), Branch 8, Branch 13, Branch 14 (true)
+    @Test
+    void removeFontWhenStableCacheEnabledAndKeyInRemovedFontsAndCounterLessThanMax() {
+        // Setup:
+        instance.setStableCacheEnabled(true);
+        instance.setMaxRemovals(2); // maxRemovals > existing counter (1)
+        Long objectKeyHash = 123L; // Represents indirect.getKey().getInternalHash()
+        // instance.stableFonts does not contain objectKeyHash.
+        instance.removedFonts.put(objectKeyHash, 1); // Pre-populate removedFonts with counter = 1
+        
+        // Create a COSObject that will return this specific hash.
+        COSObject indirect = new COSObject(new COSBase(), objectKeyHash);
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont));
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertSame(mockFont, actualFont);
+        Assertions.assertFalse(instance.fonts.containsKey(indirect));
+        Assertions.assertEquals(2, instance.removedFonts.get(objectKeyHash));
+    }
+
+    // 8. removeFontWhenStableCacheEnabledAndKeyInRemovedFontsAndCounterEqualsMax
+    // Scenario: Verifies that when stable cache is enabled, key is in removedFonts,
+    // and counter equals maxRemovals, font is moved to stableFonts and null is returned.
+    // Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 6, Branch 7 (false), Branch 9, Branch 10, Branch 11, Branch 12
+    @Test
+    void removeFontWhenStableCacheEnabledAndKeyInRemovedFontsAndCounterEqualsMax() {
+        // Setup:
+        instance.setStableCacheEnabled(true);
+        instance.setMaxRemovals(1); // maxRemovals = existing counter (1)
+        Long objectKeyHash = 123L; // Represents indirect.getKey().getInternalHash()
+        // instance.stableFonts does not contain objectKeyHash.
+        instance.removedFonts.put(objectKeyHash, 1); // Pre-populate removedFonts with counter = 1
+        
+        // Create a COSObject that will return this specific hash.
+        COSObject indirect = new COSObject(new COSBase(), objectKeyHash);
+        PDFont mockFont = new PDFont();
+        instance.fonts.put(indirect, new SoftReference<>(mockFont)); // Font should not be removed.
+
+        // Method calls:
+        PDFont actualFont = instance.removeFont(indirect);
+
+        // Assertions:
+        Assertions.assertNull(actualFont);
+        Assertions.assertTrue(instance.stableFonts.contains(objectKeyHash));
+        Assertions.assertFalse(instance.removedFonts.containsKey(objectKeyHash));
+        Assertions.assertTrue(instance.fonts.containsKey(indirect)); // Font should still be in fonts map
+    }
+}

@@ -1,0 +1,164 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Graphics
+- java.awt.image.BufferedImage
+- java.awt.image.DataBuffer
+- java.awt.image.DataBufferByte
+- java.io.File
+- java.io.IOException
+- java.io.InputStream
+- java.io.OutputStream
+- java.io.SequenceInputStream
+- java.net.URISyntaxException
+- javax.imageio.ImageIO
+- javax.imageio.ImageReadParam
+- javax.imageio.ImageReader
+- javax.imageio.stream.ImageInputStream
+- org.apache.pdfbox.cos.COSDictionary
+- org.junit.jupiter.api.Test
+- static org.junit.jupiter.api.Assertions.assertThrows
+- static org.junit.jupiter.api.Assertions.assertNotNull
+
+TEST METHODS:
+1. decodeHappyPath
+   Scenario: Verifies that the decode method successfully decodes a valid JBIG2 image.
+   Setup: 
+     - JBIG2Filter instance = new JBIG2Filter();
+     - InputStream encoded = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+     - COSDictionary parameters = new COSDictionary();
+     - int index = 0;
+     - DecodeOptions options = new DecodeOptions();
+   Method calls: 
+     - DecodeResult result = instance.decode(encoded, new ByteArrayOutputStream(), parameters, index, options);
+   Assertions: 
+     - assertNotNull(result);
+
+2. decodeWithNullEncodedInput
+   Scenario: Verifies that the decode method throws NullPointerException when the encoded input is null.
+   Setup: 
+     - JBIG2Filter instance = new JBIG2Filter();
+     - COSDictionary parameters = new COSDictionary();
+     - int index = 0;
+     - DecodeOptions options = new DecodeOptions();
+   Method calls: 
+     - assertThrows(NullPointerException.class, () -> instance.decode(null, new ByteArrayOutputStream(), parameters, index, options));
+   Assertions: 
+     - (Handled by assertThrows)
+
+3. decodeWithInvalidImage
+   Scenario: Verifies that the decode method throws IOException when the input stream does not contain a valid JBIG2 image.
+   Setup: 
+     - JBIG2Filter instance = new JBIG2Filter();
+     - InputStream encoded = getClass().getClassLoader().getResourceAsStream("org/apache/pdfbox/filter/PDFBOX-1977.bin");
+     - COSDictionary parameters = new COSDictionary();
+     - int index = 0;
+     - DecodeOptions options = new DecodeOptions();
+   Method calls: 
+     - assertThrows(IOException.class, () -> instance.decode(encoded, new ByteArrayOutputStream(), parameters, index, options));
+   Assertions: 
+     - (Handled by assertThrows)
+
+=== METHOD UNDER TEST ===
+Signature: public DecodeResult decode(InputStream encoded, OutputStream decoded, COSDictionary
+            parameters, int index, DecodeOptions options) throws IOException
+
+Implementation:
+{
+        ImageReader reader = findImageReader("JBIG2", "jbig2-imageio is not installed");
+        if (reader.getClass().getName().contains("levigo"))
+        {
+            logLevigoDonated();
+        }
+
+        int bits = parameters.getInt(COSName.BITS_PER_COMPONENT, 1);
+        COSDictionary params = getDecodeParams(parameters, index);
+
+        ImageReadParam irp = reader.getDefaultReadParam();
+        irp.setSourceSubsampling(options.getSubsamplingX(), options.getSubsamplingY(),
+                options.getSubsamplingOffsetX(), options.getSubsamplingOffsetY());
+        irp.setSourceRegion(options.getSourceRegion());
+        options.setFilterSubsampled(true);
+
+        InputStream source = encoded;
+        if (params != null)
+        {
+            COSStream globals = params.getCOSStream(COSName.JBIG2_GLOBALS);
+            if (globals != null)
+            {
+                source = new SequenceInputStream(globals.createInputStream(), encoded);
+            }
+        }
+
+        try (ImageInputStream iis = ImageIO.createImageInputStream(source))
+        {
+            reader.setInput(iis);
+
+            BufferedImage image;
+            try
+            {
+                image = reader.read(0, irp);
+            }
+            catch (Exception e)
+            {
+                // wrap and rethrow any exceptions
+                throw new IOException("Could not read JBIG2 image", e);
+            }
+
+            // I am assuming since JBIG2 is always black and white
+            // depending on your renderer this might or might be needed
+            if (image.getColorModel().getPixelSize() != bits)
+            {
+                if (bits != 1)
+                {
+                    LOG.warn("Attempting to handle a JBIG2 with more than 1-bit depth");
+                }
+                BufferedImage packedImage = new BufferedImage(image.getWidth(), image.getHeight(),
+                        BufferedImage.TYPE_BYTE_BINARY);
+                Graphics graphics = packedImage.getGraphics();
+                graphics.drawImage(image, 0, 0, null);
+                graphics.dispose();
+                image = packedImage;
+            }
+
+            DataBuffer dBuf = image.getData().getDataBuffer();
+            if (dBuf.getDataType() == DataBuffer.TYPE_BYTE)
+            {
+                decoded.write(((DataBufferByte) dBuf).getData());
+            }
+            else
+            {
+                throw new IOException("Unexpected image buffer type");
+            }
+        }
+        finally
+        {
+            reader.dispose();
+        }
+
+        return new DecodeResult(parameters);
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: JBIG2Filter_decode_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,109 @@
+Here is a JUnit 5 test class named `SetNonStrokingColorSpace_process_Test` that tests the `process` method of the class you provided. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.contentstream.operator.color;
+
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.state.GraphicsState;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class SetNonStrokingColorSpace_process_Test {
+
+    private SetNonStrokingColorSpace operator;
+    private PDFStreamEngine mockContext;
+    private GraphicsState mockGraphicsState;
+
+    @BeforeEach
+    void setUp() {
+        operator = new SetNonStrokingColorSpace();
+        mockContext = Mockito.mock(PDFStreamEngine.class);
+        mockGraphicsState = Mockito.mock(GraphicsState.class);
+        when(mockContext.getGraphicsState()).thenReturn(mockGraphicsState);
+        operator.setContext(mockContext); // Assuming there's a method to set context
+    }
+
+    @Test
+    void testProcess_WithValidColorSpace_ShouldSetNonStrokingColorSpace() throws IOException {
+        // Arrange
+        COSName colorSpaceName = COSName.getPDFName("DeviceRGB");
+        PDColorSpace mockColorSpace = Mockito.mock(PDColorSpace.class);
+        when(mockColorSpace.getInitialColor()).thenReturn(new float[]{1.0f, 0.0f, 0.0f}); // Red color
+        when(mockContext.getResources().getColorSpace(colorSpaceName)).thenReturn(mockColorSpace);
+        Operator mockOperator = Mockito.mock(Operator.class);
+        List<COSBase> arguments = Collections.singletonList(colorSpaceName);
+
+        // Act
+        operator.process(mockOperator, arguments);
+
+        // Assert
+        verify(mockGraphicsState).setNonStrokingColorSpace(mockColorSpace);
+        verify(mockGraphicsState).setNonStrokingColor(new float[]{1.0f, 0.0f, 0.0f});
+    }
+
+    @Test
+    void testProcess_WithEmptyArguments_ShouldNotChangeGraphicsState() throws IOException {
+        // Arrange
+        Operator mockOperator = Mockito.mock(Operator.class);
+        List<COSBase> arguments = Collections.emptyList();
+
+        // Act
+        operator.process(mockOperator, arguments);
+
+        // Assert
+        verify(mockGraphicsState, never()).setNonStrokingColorSpace(any());
+        verify(mockGraphicsState, never()).setNonStrokingColor(any());
+    }
+
+    @Test
+    void testProcess_WithNonCOSNameArgument_ShouldNotChangeGraphicsState() throws IOException {
+        // Arrange
+        Operator mockOperator = Mockito.mock(Operator.class);
+        List<COSBase> arguments = Collections.singletonList(Mockito.mock(COSBase.class));
+
+        // Act
+        operator.process(mockOperator, arguments);
+
+        // Assert
+        verify(mockGraphicsState, never()).setNonStrokingColorSpace(any());
+        verify(mockGraphicsState, never()).setNonStrokingColor(any());
+    }
+
+    @Test
+    void testProcess_WhenColorOperatorsShouldNotBeProcessed_ShouldNotChangeGraphicsState() throws IOException {
+        // Arrange
+        COSName colorSpaceName = COSName.getPDFName("DeviceRGB");
+        List<COSBase> arguments = Collections.singletonList(colorSpaceName);
+        when(mockContext.isShouldProcessColorOperators()).thenReturn(false);
+
+        // Act
+        operator.process(mockOperator, arguments);
+
+        // Assert
+        verify(mockGraphicsState, never()).setNonStrokingColorSpace(any());
+        verify(mockGraphicsState, never()).setNonStrokingColor(any());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the test environment, creating mocks for `PDFStreamEngine` and `GraphicsState`.
+2. **Test Cases**:
+   - **testProcess_WithValidColorSpace_ShouldSetNonStrokingColorSpace**: Tests that the method correctly sets the non-stroking color space and color when given a valid `COSName`.
+   - **testProcess_WithEmptyArguments_ShouldNotChangeGraphicsState**: Ensures that if no arguments are provided, the graphics state remains unchanged.
+   - **testProcess_WithNonCOSNameArgument_ShouldNotChangeGraphicsState**: Verifies that if the argument is not a `COSName`, the graphics state is not modified.
+   - **testProcess_WhenColorOperatorsShouldNotBeProcessed_ShouldNotChangeGraphicsState**: Checks that if color operators should not be processed, the graphics state is not modified.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

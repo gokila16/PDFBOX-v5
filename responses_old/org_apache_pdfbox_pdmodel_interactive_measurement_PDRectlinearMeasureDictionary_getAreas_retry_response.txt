@@ -1,0 +1,77 @@
+The error you're encountering is due to the fact that you're trying to mock a method call on a real object (`pdRectlinearMeasureDictionary.getCOSObject()`) instead of a mock. In order to fix this, you need to mock the `PDRectlinearMeasureDictionary` class itself or ensure that the `getCOSObject()` method returns a mock object.
+
+Here's the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.measurement;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class PDRectlinearMeasureDictionary_getAreas_Test {
+
+    private PDRectlinearMeasureDictionary pdRectlinearMeasureDictionary;
+    private COSDictionary mockCOSDictionary;
+
+    @BeforeEach
+    void setUp() {
+        pdRectlinearMeasureDictionary = mock(PDRectlinearMeasureDictionary.class);
+        mockCOSDictionary = mock(COSDictionary.class);
+        
+        // Mock the behavior of getCOSObject() to return a mock COSDictionary
+        when(pdRectlinearMeasureDictionary.getCOSObject()).thenReturn(mockCOSDictionary);
+    }
+
+    @Test
+    void testGetAreas_ReturnsCorrectAreas_WhenAreasExist() {
+        // Arrange
+        COSArray mockArray = mock(COSArray.class);
+        COSDictionary mockDict1 = mock(COSDictionary.class);
+        COSDictionary mockDict2 = mock(COSDictionary.class);
+        
+        when(mockArray.size()).thenReturn(2);
+        when(mockArray.get(0)).thenReturn(mockDict1);
+        when(mockArray.get(1)).thenReturn(mockDict2);
+        
+        // Mock the behavior of getCOSArray() to return the mock array
+        when(mockCOSDictionary.getCOSArray(COSName.A)).thenReturn(mockArray);
+        
+        // Act
+        PDNumberFormatDictionary[] areas = pdRectlinearMeasureDictionary.getAreas();
+
+        // Assert
+        PDNumberFormatDictionary[] expectedAreas = {
+            new PDNumberFormatDictionary(mockDict1),
+            new PDNumberFormatDictionary(mockDict2)
+        };
+        assertArrayEquals(expectedAreas, areas);
+    }
+
+    @Test
+    void testGetAreas_ReturnsNull_WhenNoAreasExist() {
+        // Arrange
+        when(mockCOSDictionary.getCOSArray(COSName.A)).thenReturn(null);
+        
+        // Act
+        PDNumberFormatDictionary[] areas = pdRectlinearMeasureDictionary.getAreas();
+
+        // Assert
+        assertNull(areas);
+    }
+}
+```
+
+### Key Changes Made:
+1. **Mocking `PDRectlinearMeasureDictionary`:** The `pdRectlinearMeasureDictionary` is now a mock object. This allows you to control its behavior without invoking real methods that may not be mockable.
+2. **Mocking `getCOSObject()`:** The `getCOSObject()` method now returns a mocked `COSDictionary`, which allows you to mock the behavior of `getCOSArray()` on that dictionary.
+3. **Maintaining the Original Structure:** The class name and package remain unchanged, adhering to your requirements.
+
+This should resolve the `MissingMethodInvocationException` and allow your tests to compile and run correctly.

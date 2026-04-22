@@ -1,0 +1,233 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (isEmbedded)` → `isEmbedded` is true | `isEmbedded` is false
+Branch 2: `if (parent.getCMap().getName().startsWith("Identity-"))` → CMap name starts with "Identity-" | CMap name does not start with "Identity-"
+Branch 3: `if (cmap != null)` → `cmap` is not null | `cmap` is null
+Branch 4: `if (parent.getCMapUCS2() != null)` → `parent.getCMapUCS2()` is not null | `parent.getCMapUCS2()` is null
+Branch 5: `if (cid == -1)` → `cid` is -1 | `cid` is not -1
+Branch 6: `if (toUnicodeCMap != null)` → `toUnicodeCMap` is not null | `toUnicodeCMap` is null
+Branch 7: `if (codes != null)` → `codes` is not null (early return) | `codes` is null (`cid` set to 0)
+Branch 8: `else` (for `if (isEmbedded)`) → `isEmbedded` is false (calls `cmap.getGlyphId`)
+Branch 9: `if (cid == 0)` → `cid` is 0 (throws `IllegalArgumentException`) | `cid` is not 0 (returns `encodeGlyphId(cid)`)
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.Test`
+- `java.lang.IllegalArgumentException`
+- `java.nio.charset.StandardCharsets`
+- `org.apache.fontbox.cmap.CMap`
+
+TEST METHODS:
+1. encodeNonEmbeddedFontWithValidCid
+   Scenario: Tests a non-embedded font where `cmap` successfully maps the unicode to a non-zero glyph ID.
+   Covers branches: Branch 1 (false), Branch 8, Branch 9 (false)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `false`.
+     Assume `instance.cmap` is a non-null `CMap` instance.
+     Assume `instance.cmap.getGlyphId(unicode)` returns `10` (a non-zero CID).
+     Assume `instance.encodeGlyphId(10)` returns `new byte[] { 0x0A }`.
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     byte[] result = instance.encode(unicode);
+   Assertions:
+     Assertions.assertArrayEquals(new byte[] { 0x0A }, result);
+
+2. encodeNonEmbeddedFontWithZeroCidThrowsException
+   Scenario: Tests a non-embedded font where `cmap` maps the unicode to glyph ID 0, leading to an `IllegalArgumentException`.
+   Covers branches: Branch 1 (false), Branch 8, Branch 9 (true)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `false`.
+     Assume `instance.cmap` is a non-null `CMap` instance.
+     Assume `instance.cmap.getGlyphId(unicode)` returns `0`.
+     Assume `instance.getName()` returns "TestFont".
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     // No direct method call, wrapped in lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+     // Verify exception message contains "No glyph for U+0041 (A) in font TestFont"
+
+3. encodeEmbeddedIdentityCMapNullCmapThrowsException
+   Scenario: Tests an embedded font with an "Identity-" CMap, where `cmap` is null and `toUnicodeCMap` is also null, resulting in `cid = 0` and an `IllegalArgumentException`.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 5 (true), Branch 6 (false), Branch 9 (true)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `true`.
+     Assume `instance.parent` is a non-null `PDType0Font` instance.
+     Assume `instance.parent.getCMap()` returns a `CMap` instance.
+     Assume `instance.parent.getCMap().getName()` returns "Identity-H".
+     Assume `instance.cmap` is `null`.
+     Assume `instance.parent.getToUnicodeCMap()` returns `null`.
+     Assume `instance.getName()` returns "TestFont".
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     // No direct method call, wrapped in lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+     // Verify exception message contains "No glyph for U+0041 (A) in font TestFont"
+
+4. encodeEmbeddedIdentityCMapWithValidCid
+   Scenario: Tests an embedded font with an "Identity-" CMap, where `cmap` successfully maps unicode to a non-zero glyph ID.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 5 (false), Branch 9 (false)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `true`.
+     Assume `instance.parent` is a non-null `PDType0Font` instance.
+     Assume `instance.parent.getCMap()` returns a `CMap` instance.
+     Assume `instance.parent.getCMap().getName()` returns "Identity-H".
+     Assume `instance.cmap` is a non-null `CMap` instance.
+     Assume `instance.cmap.getGlyphId(unicode)` returns `15` (a non-zero CID).
+     Assume `instance.encodeGlyphId(15)` returns `new byte[] { 0x0F }`.
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     byte[] result = instance.encode(unicode);
+   Assertions:
+     Assertions.assertArrayEquals(new byte[] { 0x0F }, result);
+
+5. encodeEmbeddedIdentityCMapWithZeroCidThrowsException
+   Scenario: Tests an embedded font with an "Identity-" CMap, where `cmap` maps to `cid = 0` and `toUnicodeCMap` is null, leading to an `IllegalArgumentException`.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 5 (true), Branch 6 (false), Branch 9 (true)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `true`.
+     Assume `instance.parent` is a non-null `PDType0Font` instance.
+     Assume `instance.parent.getCMap()` returns a `CMap` instance.
+     Assume `instance.parent.getCMap().getName()` returns "Identity-H".
+     Assume `instance.cmap` is a non-null `CMap` instance.
+     Assume `instance.cmap.getGlyphId(unicode)` returns `0`.
+     Assume `instance.parent.getToUnicodeCMap()` returns `null`.
+     Assume `instance.getName()` returns "TestFont".
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     // No direct method call, wrapped in lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+     // Verify exception message contains "No glyph for U+0041 (A) in font TestFont"
+
+6. encodeEmbeddedNonIdentityCMapWithCMapUCS2ValidCid
+   Scenario: Tests an embedded font with a non-"Identity-" CMap, where `CMapUCS2` successfully maps unicode to a non-zero glyph ID.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 4 (true), Branch 5 (false), Branch 9 (false)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `true`.
+     Assume `instance.parent` is a non-null `PDType0Font` instance.
+     Assume `instance.parent.getCMap()` returns a `CMap` instance.
+     Assume `instance.parent.getCMap().getName()` returns "SomeOtherCMap".
+     Assume `instance.parent.getCMapUCS2()` returns a non-null `CMap` instance.
+     Assume `instance.parent.getCMapUCS2().toCID(unicode)` returns `20` (a non-zero CID).
+     Assume `instance.encodeGlyphId(20)` returns `new byte[] { 0x14 }`.
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     byte[] result = instance.encode(unicode);
+   Assertions:
+     Assertions.assertArrayEquals(new byte[] { 0x14 }, result);
+
+7. encodeEmbeddedNonIdentityCMapWithCMapUCS2ZeroCidThrowsException
+   Scenario: Tests an embedded font with a non-"Identity-" CMap, where `CMapUCS2` maps to `cid = 0` and `toUnicodeCMap` is null, leading to an `IllegalArgumentException`.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 4 (true), Branch 5 (true), Branch 6 (false), Branch 9 (true)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `true`.
+     Assume `instance.parent` is a non-null `PDType0Font` instance.
+     Assume `instance.parent.getCMap()` returns a `CMap` instance.
+     Assume `instance.parent.getCMap().getName()` returns "SomeOtherCMap".
+     Assume `instance.parent.getCMapUCS2()` returns a non-null `CMap` instance.
+     Assume `instance.parent.getCMapUCS2().toCID(unicode)` returns `0`.
+     Assume `instance.parent.getToUnicodeCMap()` returns `null`.
+     Assume `instance.getName()` returns "TestFont".
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     // No direct method call, wrapped in lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+     // Verify exception message contains "No glyph for U+0041 (A) in font TestFont"
+
+8. encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsCodes
+   Scenario: Tests an embedded font with a non-"Identity-" CMap, where `CMapUCS2` is null, but `toUnicodeCMap` successfully returns codes.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 4 (false), Branch 5 (true), Branch 6 (true), Branch 7 (true)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `true`.
+     Assume `instance.parent` is a non-null `PDType0Font` instance.
+     Assume `instance.parent.getCMap()` returns a `CMap` instance.
+     Assume `instance.parent.getCMap().getName()` returns "SomeOtherCMap".
+     Assume `instance.parent.getCMapUCS2()` returns `null`.
+     Assume `instance.parent.getToUnicodeCMap()` returns a non-null `CMap` instance (`toUnicodeCMap`).
+     Assume `toUnicodeCMap.getCodesFromUnicode(Character.toString((char) unicode))` returns `new byte[] { 0x01, 0x02 }`.
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     byte[] result = instance.encode(unicode);
+   Assertions:
+     Assertions.assertArrayEquals(new byte[] { 0x01, 0x02 }, result);
+
+9. encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsNullCodesThrowsException
+   Scenario: Tests an embedded font with a non-"Identity-" CMap, where `CMapUCS2` is null, and `toUnicodeCMap` returns null codes, leading to `cid = 0` and an `IllegalArgumentException`.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 4 (false), Branch 5 (true), Branch 6 (true), Branch 7 (false), Branch 9 (true)
+   Setup:
+     PDCIDFontType2 instance = new PDCIDFontType2(/* COSDictionary */null, /* PDType0Font */null);
+     Assume `instance.isEmbedded()` returns `true`.
+     Assume `instance.parent` is a non-null `PDType0Font` instance.
+     Assume `instance.parent.getCMap()` returns a `CMap` instance.
+     Assume `instance.parent.getCMap().getName()` returns "SomeOtherCMap".
+     Assume `instance.parent.getCMapUCS2()` returns `null`.
+     Assume `instance.parent.getToUnicodeCMap()` returns a non-null `CMap` instance (`toUnicodeCMap`).
+     Assume `toUnicodeCMap.getCodesFromUnicode(Character.toString((char) unicode))` returns `null`.
+     Assume `instance.getName()` returns "TestFont".
+     int unicode = 0x0041; // 'A'
+   Method calls:
+     // No direct method call, wrapped in lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.encode(unicode));
+     // Verify exception message contains "No glyph for U+0041 (A) in font TestFont"
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test encodeNonEmbeddedFontWithValidCid, encodeEmbeddedIdentityCMapNullCmapThrowsException
+- Branch 2: covered by test encodeEmbeddedIdentityCMapNullCmapThrowsException, encodeEmbeddedNonIdentityCMapWithCMapUCS2ValidCid
+- Branch 3: covered by test encodeEmbeddedIdentityCMapNullCmapThrowsException, encodeEmbeddedIdentityCMapWithValidCid
+- Branch 4: covered by test encodeEmbeddedNonIdentityCMapWithCMapUCS2ValidCid, encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsCodes
+- Branch 5: covered by test encodeEmbeddedIdentityCMapNullCmapThrowsException, encodeEmbeddedIdentityCMapWithValidCid, encodeEmbeddedNonIdentityCMapWithCMapUCS2ValidCid, encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsCodes
+- Branch 6: covered by test encodeEmbeddedIdentityCMapNullCmapThrowsException, encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsCodes
+- Branch 7: covered by test encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsCodes, encodeEmbeddedNonIdentityCMapWithToUnicodeCMapReturnsNullCodesThrowsException
+- Branch 8: covered by test encodeNonEmbeddedFontWithValidCid
+- Branch 9: covered by test encodeNonEmbeddedFontWithValidCid, encodeNonEmbeddedFontWithZeroCidThrowsException
+
+=== METHOD UNDER TEST ===
+Signature: public byte[] encode(int unicode)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDCIDFontType2_encode_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDCIDFontType2_encode_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDCIDFontType2`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDCIDFontType2` (e.g. `PDCIDFontType2 obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

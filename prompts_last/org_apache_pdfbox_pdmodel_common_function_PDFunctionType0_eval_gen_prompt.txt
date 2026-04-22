@@ -1,0 +1,97 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.pdmodel.common.PDRange
+
+TEST METHODS:
+1. happyPathEvalTest
+   Scenario: Verifies that the eval method returns correct output for valid input values.
+   Setup: PDFunctionType0 instance = new PDFunctionType0(/* COSBase */null); float[] input = new float[]{0.5f, 1.0f, 0.0f};
+   Method calls: instance.eval(input)
+   Assertions: Assertions.assertArrayEquals(new float[]{expectedValue1, expectedValue2, expectedValue3}, outputValues);
+
+2. edgeCaseEmptyInputTest
+   Scenario: Verifies that the eval method handles an empty input array correctly.
+   Setup: PDFunctionType0 instance = new PDFunctionType0(/* COSBase */null); float[] input = new float[0];
+   Method calls: instance.eval(input)
+   Assertions: Assertions.assertArrayEquals(new float[0], outputValues);
+
+3. expectedExceptionOnMissingDecodeTest
+   Scenario: Verifies that the eval method throws IOException when the decode values are missing.
+   Setup: PDFunctionType0 instance = new PDFunctionType0(/* COSBase */null); float[] input = new float[]{1.0f};
+   Method calls: assertThrows(IOException.class, () -> instance.eval(input));
+   Assertions: Assertions.assertThrows(IOException.class, () -> instance.eval(input));
+
+=== METHOD UNDER TEST ===
+Signature: public float[] eval(float[] input) throws IOException
+
+Implementation:
+{
+        //This involves linear interpolation based on a set of sample points.
+        //Theoretically it's not that difficult ... see section 3.9.1 of the PDF Reference.
+
+        float[] sizeValues = getSize().toFloatArray();
+        int bitsPerSample = getBitsPerSample();
+        float maxSample = (float) (Math.pow(2, bitsPerSample) - 1.0);
+        int numberOfInputValues = input.length;
+        int numberOfOutputValues = getNumberOfOutputParameters();
+
+        int[] inputPrev = new int[numberOfInputValues];
+        int[] inputNext = new int[numberOfInputValues];
+        input = input.clone(); // PDFBOX-4461
+
+        for (int i = 0; i < numberOfInputValues; i++)
+        {
+            PDRange domain = getDomainForInput(i);
+            PDRange encodeValues = getEncodeForParameter(i);
+            input[i] = clipToRange(input[i], domain.getMin(), domain.getMax());
+            input[i] = interpolate(input[i], domain.getMin(), domain.getMax(),
+                    encodeValues.getMin(), encodeValues.getMax());
+            input[i] = clipToRange(input[i], 0, sizeValues[i] - 1);
+            inputPrev[i] = (int) Math.floor(input[i]);
+            inputNext[i] = (int) Math.ceil(input[i]);
+        }
+
+        float[] outputValues = new Rinterpol(input, inputPrev, inputNext).rinterpolate();
+
+        for (int i = 0; i < numberOfOutputValues; i++)
+        {
+            PDRange range = getRangeForOutput(i);
+            PDRange decodeValues = getDecodeForParameter(i);
+            if (decodeValues == null)
+            {
+                throw new IOException("Range missing in function /Decode entry");
+            }
+            outputValues[i] = interpolate(outputValues[i], 0, maxSample, decodeValues.getMin(), decodeValues.getMax());
+            outputValues[i] = clipToRange(outputValues[i], range.getMin(), range.getMax());
+        }
+
+        return outputValues;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFunctionType0_eval_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common.function
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

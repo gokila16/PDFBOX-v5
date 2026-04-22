@@ -1,0 +1,73 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PDImageXObject_getImage_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.graphics.image
+
+// Method Signature:
+public BufferedImage getImage(Rectangle region, int subsampling) throws IOException
+
+// Method Implementation:
+{
+        if (region == null && subsampling == cachedImageSubsampling && cachedImage != null)
+        {
+            BufferedImage cached = cachedImage.get();
+            if (cached != null)
+            {
+                return cached;
+            }
+        }
+
+        initJPXValues();
+
+        // get RGB image w/o reference because applyMask might modify it, take long time and a lot of memory.
+        final BufferedImage image;
+        final PDImageXObject softMask = getSoftMask();
+        final PDImageXObject mask = getMask();
+        if (jpxSMask != null)
+        {
+            // PDFBOX-5657: handle JPEG2000 SMaskInData
+            image = applyMask(SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask()),
+                    jpxSMask, false, true,
+                    null);
+        }
+        // soft mask (overrides explicit mask)
+        else if (softMask != null)
+        {
+            image = applyMask(SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask()),
+                    softMask.getOpaqueImage(region, subsampling), softMask.getInterpolate(), true,
+                    extractMatte(softMask));
+        }
+        // explicit mask - to be applied only if /ImageMask true
+        else if (mask != null && mask.isStencil())
+        {
+            image = applyMask(SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask()),
+                    mask.getOpaqueImage(region, subsampling), mask.getInterpolate(), false, null);
+        }
+        else
+        {
+            image = SampledImageReader.getRGBImage(this, region, subsampling, getColorKeyMask());
+        }
+
+        if (region == null && subsampling <= cachedImageSubsampling)
+        {
+            // only cache full-image renders, and prefer lower subsampling frequency, as lower
+            // subsampling means higher quality and longer render times.
+            cachedImageSubsampling = subsampling;
+            cachedImage = new SoftReference<>(image);
+        }
+
+        return image;
+    }
+
+// Documentation Comment:
+/**
+     * {@inheritDoc}
+     */
+
+Now generate the JUnit 5 test:

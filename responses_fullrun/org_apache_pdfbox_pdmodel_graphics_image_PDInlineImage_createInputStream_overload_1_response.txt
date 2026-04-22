@@ -1,0 +1,96 @@
+package org.apache.pdfbox.pdmodel.graphics.image;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.util.Collections;
+import java.util.List;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals; // Added for meaningful byte array comparison as per Rule 14
+
+public class PDInlineImage_createInputStream_Test {
+
+    /**
+     * Test method for createInputStream when no filters are specified.
+     * Scenario: When getFilters() returns an empty list, the loop should not execute,
+     * and the original rawData should be returned.
+     * Covers branches: Branch 1.2
+     */
+    @org.junit.jupiter.api.Test
+    void createInputStream_noFilters_returnsOriginalData() throws IOException {
+        // Setup:
+        // An instance of PDInlineImage is created.
+        // Its rawData field is initialized with new byte[] { 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x57, 0x6f, 0x72, 0x6c, 0x64, 0x21 } (ASCII for "Hello World!").
+        byte[] expectedRawData = { 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x57, 0x6f, 0x72, 0x6c, 0x64, 0x21 };
+        
+        // Its parameters field is initialized with new COSDictionary().
+        // This ensures that the internal getFilters() method will return Collections.emptyList()
+        // because there is no /Filter entry in the dictionary.
+        COSDictionary parameters = new COSDictionary();
+        
+        PDInlineImage receiver = new PDInlineImage(parameters, expectedRawData);
+
+        // Method calls:
+        // receiver.createInputStream(Collections.emptyList())
+        InputStream actualInputStream = receiver.createInputStream(Collections.emptyList());
+
+        // Assertions:
+        // assertNotNull(InputStream)
+        assertNotNull(actualInputStream, "The returned InputStream should not be null.");
+
+        // assertEquals(byte[], InputStream.readAllBytes()) comparing to new byte[] { ... }
+        // Using assertArrayEquals for meaningful byte array content comparison as per Rule 14.
+        byte[] actualData = actualInputStream.readAllBytes();
+        assertArrayEquals(expectedRawData, actualData, "The returned data should be identical to the original rawData when no filters are applied.");
+        
+        actualInputStream.close(); // Ensure the stream is closed
+    }
+
+    /**
+     * Test method for createInputStream when a single filter is present and not stopped.
+     * Scenario: A single filter is present, and it's not in stopFilters. The filter should be applied.
+     * Covers branches: Branch 1.1, Branch 2.2, Branch 3.2
+     */
+    @org.junit.jupiter.api.Test
+    void createInputStream_singleFilterNoStop_appliesFilter() throws IOException {
+        // Setup:
+        // Original data (ASCII for "Hello World!")
+        byte[] expectedDecompressedData = { 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x57, 0x6f, 0x72, 0x6c, 0x64, 0x21 };
+        
+        // Compressed data for "Hello World!" using FlateDecode (zlib compression).
+        // This byte array was generated externally using Python's zlib.compress(b"Hello World!").
+        byte[] compressedRawData = { (byte)0x78, (byte)0x9c, (byte)0xf3, (byte)0x48, (byte)0xcd, (byte)0xc9, (byte)0xc9, (byte)0x57, (byte)0x08, (byte)0xcf, (byte)0x2f, (byte)0xca, (byte)0x49, (byte)0x51, (byte)0x04, (byte)0x00, (byte)0x1a, (byte)0x06, (byte)0x04, (byte)0x18 };
+
+        // Its parameters field is initialized with a COSDictionary containing a single filter (/FlateDecode).
+        COSDictionary parameters = new COSDictionary();
+        parameters.setName(COSName.FILTER, COSName.FLATE_DECODE);
+        
+        // The PDInlineImage instance is created with the compressed data and the dictionary specifying the filter.
+        PDInlineImage receiver = new PDInlineImage(parameters, compressedRawData);
+
+        // Method calls:
+        // receiver.createInputStream(Collections.emptyList())
+        // An empty stopFilters list means the FlateDecode filter should be applied.
+        InputStream actualInputStream = receiver.createInputStream(Collections.emptyList());
+
+        // Assertions:
+        // assertNotNull(InputStream)
+        assertNotNull(actualInputStream, "The returned InputStream should not be null.");
+
+        // assertEquals(byte[], InputStream.readAllBytes()) comparing to the expected decompressed data.
+        // Using assertArrayEquals for meaningful byte array content comparison as per Rule 14.
+        byte[] actualData = actualInputStream.readAllBytes();
+        assertArrayEquals(expectedDecompressedData, actualData, "The returned data should be the decompressed original data after applying the filter.");
+        
+        actualInputStream.close(); // Ensure the stream is closed
+    }
+}

@@ -1,0 +1,176 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (isEOF)` → `return -1;` | continue execution
+Branch 2: `while (numberOfBytesRead < length)` → loop body executes | loop does not execute
+Branch 3: `if (available > 0)` → data is copied | proceed to `else if`
+Branch 4a: `Math.min(length - numberOfBytesRead, available)` where `length - numberOfBytesRead <= available` → `bytes2Copy` is `length - numberOfBytesRead`
+Branch 4b: `Math.min(length - numberOfBytesRead, available)` where `available < length - numberOfBytesRead` → `bytes2Copy` is `available`
+Branch 5: `else if (!fetch())` → `break;` (or `fetch()` throws `IOException`) | loop continues (`fetch()` returns `true`)
+Branch 6: `return numberOfBytesRead;` → final return after loop
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertArrayEquals
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import java.io.FilterInputStream
+- import java.io.IOException
+- import java.io.InputStream
+- import java.util.Arrays
+
+TEST METHODS:
+1. readWhenEOFIsSet
+   Scenario: The stream is at its end (EOF), so `read` should return -1.
+   Covers branches: Branch 1 (taken)
+   Setup:
+     FlateFilterDecoderStream instance = new FlateFilterDecoderStream(/* InputStream */null);
+     // Assume `instance` is internally configured such that `isEOF` is true.
+     byte[] data = new byte[10];
+     int offset = 0;
+     int length = 5;
+   Method calls:
+     int result = instance.read(data, offset, length);
+   Assertions:
+     assertEquals(-1, result);
+
+2. readWithZeroLength
+   Scenario: A read operation is requested with a length of 0. No bytes should be read, and 0 should be returned.
+   Covers branches: Branch 2 (not taken), Branch 6
+   Setup:
+     FlateFilterDecoderStream instance = new FlateFilterDecoderStream(/* InputStream */null);
+     byte[] data = new byte[10];
+     int offset = 0;
+     int length = 0;
+   Method calls:
+     int result = instance.read(data, offset, length);
+   Assertions:
+     assertEquals(0, result);
+
+3. readWhenAvailableDataLimitsRead
+   Scenario: The internal buffer (`decodedData`) has some data, but less than the requested `length`. `read` should return the number of available bytes.
+   Covers branches: Branch 2 (taken), Branch 3 (taken), Branch 4b, Branch 6
+   Setup:
+     FlateFilterDecoderStream instance = new FlateFilterDecoderStream(/* InputStream */null);
+     // Assume `instance` is internally configured such that `decodedData` contains 5 bytes (e.g., {1,2,3,4,5}),
+     // `currentDataIndex` is 0, and `bytesDecoded` is 5.
+     byte[] data = new byte[10];
+     int offset = 0;
+     int length = 10; // Request more than 5 available bytes
+     byte[] expectedData = {1,2,3,4,5,0,0,0,0,0}; // Assuming data is initialized to 0s
+   Method calls:
+     int result = instance.read(data, offset, length);
+   Assertions:
+     assertEquals(5, result);
+     assertArrayEquals(expectedData, data);
+
+4. readWhenRequestedLengthLimitsRead
+   Scenario: The internal buffer (`decodedData`) has more data than the requested `length`. `read` should return exactly `length` bytes.
+   Covers branches: Branch 2 (taken), Branch 3 (taken), Branch 4a, Branch 6
+   Setup:
+     FlateFilterDecoderStream instance = new FlateFilterDecoderStream(/* InputStream */null);
+     // Assume `instance` is internally configured such that `decodedData` contains 10 bytes (e.g., {1,2,3,4,5,6,7,8,9,10}),
+     // `currentDataIndex` is 0, and `bytesDecoded` is 10.
+     byte[] data = new byte[10];
+     int offset = 0;
+     int length = 5; // Request less than 10 available bytes
+     byte[] expectedData = {1,2,3,4,5,0,0,0,0,0}; // Assuming data is initialized to 0s
+   Method calls:
+     int result = instance.read(data, offset, length);
+   Assertions:
+     assertEquals(5, result);
+     assertArrayEquals(expectedData, data);
+
+5. readWhenNoAvailableDataAndFetchReturnsFalse
+   Scenario: The internal buffer is empty, and the `fetch()` method indicates no more data can be obtained. `read` should return 0.
+   Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken), Branch 6
+   Setup:
+     FlateFilterDecoderStream instance = new FlateFilterDecoderStream(/* InputStream */null);
+     // Assume `instance` is internally configured such that `decodedData` is empty
+     // (`bytesDecoded == currentDataIndex`), and `fetch()` will return `false`.
+     byte[] data = new byte[10];
+     int offset = 0;
+     int length = 5;
+   Method calls:
+     int result = instance.read(data, offset, length);
+   Assertions:
+     assertEquals(0, result);
+
+6. readWhenNoAvailableDataAndFetchReturnsTrueThenReads
+   Scenario: The internal buffer is empty, but `fetch()` successfully retrieves more data. The loop should continue and read from the newly available data.
+   Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (not taken), Branch 3 (taken, subsequent iteration), Branch 4a or 4b, Branch 6
+   Setup:
+     FlateFilterDecoderStream instance = new FlateFilterDecoderStream(/* InputStream */null);
+     // Assume `instance` is internally configured such that `decodedData` is initially empty,
+     // but the first call to `fetch()` will return `true` and populate `decodedData` with 5 bytes (e.g., {6,7,8,9,10}).
+     byte[] data = new byte[10];
+     int offset = 0;
+     int length = 5;
+     byte[] expectedData = {6,7,8,9,10,0,0,0,0,0}; // Assuming data is initialized to 0s
+   Method calls:
+     int result = instance.read(data, offset, length);
+   Assertions:
+     assertEquals(5, result);
+     assertArrayEquals(expectedData, data);
+
+7. readWhenFetchThrowsIOException
+   Scenario: The internal buffer is empty, and the `fetch()` method throws an `IOException`. `read` should propagate this `IOException`.
+   Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken, via exception)
+   Setup:
+     FlateFilterDecoderStream instance = new FlateFilterDecoderStream(/* InputStream */null);
+     // Assume `instance` is internally configured such that `decodedData` is empty,
+     // and `fetch()` will throw an `IOException`.
+     byte[] data = new byte[10];
+     int offset = 0;
+     int length = 5;
+   Method calls:
+     assertThrows(IOException.class, () -> instance.read(data, offset, length));
+   Assertions:
+     assertThrows verifies that an `IOException` is thrown.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test readWhenEOFIsSet
+- Branch 2: covered by test readWithZeroLength, readWhenAvailableDataLimitsRead, readWhenRequestedLengthLimitsRead, readWhenNoAvailableDataAndFetchReturnsFalse, readWhenNoAvailableDataAndFetchReturnsTrueThenReads, readWhenFetchThrowsIOException
+- Branch 3: covered by test readWhenAvailableDataLimitsRead, readWhenRequestedLengthLimitsRead, readWhenNoAvailableDataAndFetchReturnsFalse, readWhenNoAvailableDataAndFetchReturnsTrueThenReads, readWhenFetchThrowsIOException
+- Branch 4a: covered by test readWhenRequestedLengthLimitsRead, readWhenNoAvailableDataAndFetchReturnsTrueThenReads
+- Branch 4b: covered by test readWhenAvailableDataLimitsRead, readWhenNoAvailableDataAndFetchReturnsTrueThenReads
+- Branch 5: covered by test readWhenNoAvailableDataAndFetchReturnsFalse, readWhenNoAvailableDataAndFetchReturnsTrueThenReads, readWhenFetchThrowsIOException
+- Branch 6: covered by test readWithZeroLength, readWhenAvailableDataLimitsRead, readWhenRequestedLengthLimitsRead, readWhenNoAvailableDataAndFetchReturnsFalse, readWhenNoAvailableDataAndFetchReturnsTrueThenReads
+
+=== METHOD UNDER TEST ===
+Signature: public int read(byte[] data, int offset, int length) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: FlateFilterDecoderStream_read_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `FlateFilterDecoderStream_read_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `FlateFilterDecoderStream`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `FlateFilterDecoderStream` (e.g. `FlateFilterDecoderStream obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

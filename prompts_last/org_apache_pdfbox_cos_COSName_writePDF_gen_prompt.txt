@@ -1,0 +1,102 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- java.io.OutputStream
+- java.nio.charset.StandardCharsets
+- java.util.HashMap
+- java.util.Map
+- java.util.concurrent.ConcurrentHashMap
+- org.apache.pdfbox.util.Hex
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.File
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. writePDF_happyPath_validName
+   Scenario: Verifies that a valid name is written correctly to the output stream as a PDF object.
+   Setup: 
+     - Create a ByteArrayOutputStream to capture the output.
+     - Create an instance of the class containing the writePDF method (assumed to be named PDFWriter).
+   Method calls: 
+     - PDFWriter.writePDF(new ByteArrayOutputStream())
+   Assertions: 
+     - Assertions.assertArrayEquals(expectedOutput, actualOutput.toByteArray()) // where expectedOutput is the expected byte array for a valid name.
+
+2. writePDF_edgeCase_invalidCharacters
+   Scenario: Verifies that invalid characters in the name are replaced with '#' and hex representation is written to the output stream.
+   Setup: 
+     - Create a ByteArrayOutputStream to capture the output.
+     - Create an instance of the class containing the writePDF method (assumed to be named PDFWriter).
+   Method calls: 
+     - PDFWriter.writePDF(new ByteArrayOutputStream())
+   Assertions: 
+     - Assertions.assertArrayEquals(expectedOutputWithHex, actualOutput.toByteArray()) // where expectedOutputWithHex is the expected byte array for a name with invalid characters.
+
+3. writePDF_exceptionOnNullOutputStream
+   Scenario: Verifies that an IOException is thrown when a null OutputStream is passed.
+   Setup: 
+     - Create an instance of the class containing the writePDF method (assumed to be named PDFWriter).
+   Method calls: 
+     - Assertions.assertThrows(NullPointerException.class, () -> PDFWriter.writePDF(null))
+   Assertions: 
+     - Assertions.assertThrows(NullPointerException.class, () -> PDFWriter.writePDF(null)) // checking for NullPointerException when null is passed.
+
+=== METHOD UNDER TEST ===
+Signature: public void writePDF(OutputStream output) throws IOException
+
+Implementation:
+{
+        output.write('/');
+        byte[] bytes = getName().getBytes(StandardCharsets.UTF_8);
+        for (byte b : bytes)
+        {
+            int current = b & 0xFF;
+
+            // be more restrictive than the PDF spec, "Name Objects", see PDFBOX-2073
+            if (current >= 'A' && current <= 'Z' ||
+                    current >= 'a' && current <= 'z' ||
+                    current >= '0' && current <= '9' ||
+                    current == '+' ||
+                    current == '-' ||
+                    current == '_' ||
+                    current == '@' ||
+                    current == '*' ||
+                    current == '$' ||
+                    current == ';' ||
+                    current == '.')
+            {
+                output.write(current);
+            }
+            else
+            {
+                output.write('#');
+                Hex.writeHexByte(b, output);
+            }
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: COSName_writePDF_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

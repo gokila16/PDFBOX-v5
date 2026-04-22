@@ -1,0 +1,224 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `array.iterator().hasNext()` → loop executes (array is not empty) | loop does not execute (array is empty)
+Branch 2: `current instanceof COSDictionary` → `writeDictionary` called | `current` is not `COSDictionary`
+Branch 3: `current instanceof COSArray` → `writeArray` called | `current` is not `COSArray`
+Branch 4: `current instanceof COSObject` → `addObjectToWrite` and `writeReference` called | `current` is not `COSObject`
+Branch 5: `current == null` → `COSNull.NULL.accept(this)` called | `current` is not `null`
+Branch 6: `else` (for `current.accept(this)`) → `current.accept(this)` called for other `COSBase` types (e.g., `COSString`, `COSInteger`, `COSBoolean`, `COSFloat`, `COSName`) | `current` is one of the specific types (`COSDictionary`, `COSArray`, `COSObject`) or `null`
+Branch 7: `i.hasNext()` (after processing `current`) → more elements exist | `current` is the last element
+Branch 8: `count % 10 == 0` (and `i.hasNext()` is true) → `getStandardOutput().writeEOL()` called | `getStandardOutput().write(SPACE)` called
+Branch 9: `else` (for `getStandardOutput().write(SPACE)`) → `getStandardOutput().write(SPACE)` called | `getStandardOutput().writeEOL()` called or `i.hasNext()` is false
+
+PLANNED IMPORTS:
+- import java.io.ByteArrayOutputStream
+- import java.io.IOException
+- import java.io.OutputStream
+- import java.nio.charset.StandardCharsets
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.DisplayName
+- import org.junit.jupiter.api.Test
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSBoolean
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSNull
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.cos.COSString
+
+TEST METHODS:
+1. emptyArrayWritesBracketsAndEOL
+   Scenario: Verifies that an empty COSArray results in only the array delimiters and an EOL character.
+   Covers branches: Branch 1 (not-taken path), Branch 7 (not-taken path), Branch 8 (not-taken path), Branch 9 (not-taken path).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);` (TestCOSWriter is a conceptual subclass of COSWriter for testing, overriding internal write methods to produce predictable output)
+     `COSArray array = new COSArray();`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ ]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+2. arrayWithSingleDictionaryWritesDictionary
+   Scenario: Verifies that an array containing a single COSDictionary correctly calls writeDictionary.
+   Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 7 (not-taken), Branch 8 (not-taken), Branch 9 (not-taken).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `COSDictionary dictionary = new COSDictionary();`
+     `array.add(dictionary);`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <DICT>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+3. arrayWithSingleNestedArrayWritesArray
+   Scenario: Verifies that an array containing a single nested COSArray correctly calls writeArray.
+   Covers branches: Branch 1 (taken), Branch 2 (not-taken), Branch 3 (taken), Branch 7 (not-taken), Branch 8 (not-taken), Branch 9 (not-taken).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `COSArray nestedArray = new COSArray();`
+     `array.add(nestedArray);`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <ARRAY>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+4. arrayWithSingleCOSObjectWritesReference
+   Scenario: Verifies that an array containing a single COSObject correctly calls addObjectToWrite and writeReference.
+   Covers branches: Branch 1 (taken), Branch 2 (not-taken), Branch 3 (not-taken), Branch 4 (taken), Branch 7 (not-taken), Branch 8 (not-taken), Branch 9 (not-taken).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `COSObject object = new COSObject(new COSInteger(123));`
+     `array.add(object);`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <REF>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+5. arrayWithSingleNullElementWritesNull
+   Scenario: Verifies that an array containing a single null element correctly calls COSNull.NULL.accept(this).
+   Covers branches: Branch 1 (taken), Branch 2 (not-taken), Branch 3 (not-taken), Branch 4 (not-taken), Branch 5 (taken), Branch 7 (not-taken), Branch 8 (not-taken), Branch 9 (not-taken).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `array.add((COSBase) null);`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <NULL>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+6. arrayWithSingleCOSStringWritesString
+   Scenario: Verifies that an array containing a single COSString correctly calls current.accept(this) for a non-special COSBase type.
+   Covers branches: Branch 1 (taken), Branch 2 (not-taken), Branch 3 (not-taken), Branch 4 (not-taken), Branch 5 (not-taken), Branch 6 (taken), Branch 7 (not-taken), Branch 8 (not-taken), Branch 9 (not-taken).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `COSString string = new COSString("Test");`
+     `array.add(string);`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <STRING:Test>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+7. arrayWithMultipleElementsWritesSpaces
+   Scenario: Verifies that multiple elements are separated by spaces when count is not a multiple of 10.
+   Covers branches: Branch 1 (taken), Branch 6 (taken), Branch 7 (taken for first element, not-taken for last), Branch 8 (not-taken), Branch 9 (taken for first element).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `array.add(new COSInteger(1));`
+     `array.add(new COSBoolean(true));`
+     `array.add(new COSString("Two"));`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <INTEGER:1> <BOOLEAN:true> <STRING:Two>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+8. arrayWithTenElementsWritesEOL
+   Scenario: Verifies that an EOL character is written after the 9th element when count reaches 10.
+   Covers branches: Branch 1 (taken), Branch 6 (taken), Branch 7 (taken for first 9 elements, not-taken for last), Branch 8 (taken for 10th element), Branch 9 (taken for elements 1-9).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `for (int i = 0; i < 10; i++) { array.add(new COSInteger(i)); }`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <INTEGER:0> <INTEGER:1> <INTEGER:2> <INTEGER:3> <INTEGER:4> <INTEGER:5> <INTEGER:6> <INTEGER:7> <INTEGER:8>\n<INTEGER:9>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+9. arrayWithElevenElementsWritesEOLAndSpace
+   Scenario: Verifies correct spacing and EOL placement for an array with 11 elements, hitting both EOL and space conditions.
+   Covers branches: Branch 1 (taken), Branch 6 (taken), Branch 7 (taken for first 10 elements, not-taken for last), Branch 8 (taken for 10th element), Branch 9 (taken for elements 1-9 and 11th element).
+   Setup:
+     `ByteArrayOutputStream outputStream = new ByteArrayOutputStream();`
+     `COSWriter writer = new TestCOSWriter(outputStream);`
+     `COSArray array = new COSArray();`
+     `for (int i = 0; i < 11; i++) { array.add(new COSInteger(i)); }`
+   Method calls:
+     `writer.visitFromArray(array);`
+   Assertions:
+     `String expected = "[ <INTEGER:0> <INTEGER:1> <INTEGER:2> <INTEGER:3> <INTEGER:4> <INTEGER:5> <INTEGER:6> <INTEGER:7> <INTEGER:8>\n<INTEGER:9> <INTEGER:10>]\n";`
+     `Assertions.assertEquals(expected, outputStream.toString(StandardCharsets.US_ASCII));`
+
+10. ioExceptionIsPropagated
+    Scenario: Verifies that an IOException thrown by the underlying OutputStream is propagated.
+    Covers branches: Implicitly covers any `getStandardOutput().write()` call.
+    Setup:
+      `OutputStream throwingOutputStream = new OutputStream() { @Override public void write(int b) throws IOException { throw new IOException("Test IOException"); } };`
+      `COSWriter writer = new TestCOSWriter(throwingOutputStream);`
+      `COSArray array = new COSArray();`
+      `array.add(new COSInteger(1));`
+    Method calls:
+      `Assertions.assertThrows(IOException.class, () -> writer.visitFromArray(array));`
+    Assertions:
+      `// The assertThrows itself verifies the exception.`
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test emptyArrayWritesBracketsAndEOL, arrayWithSingleDictionaryWritesDictionary, arrayWithSingleNestedArrayWritesArray, arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+- Branch 2: covered by test arrayWithSingleDictionaryWritesDictionary, arrayWithSingleNestedArrayWritesArray, arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+- Branch 3: covered by test arrayWithSingleNestedArrayWritesArray, arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+- Branch 4: covered by test arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+- Branch 5: covered by test arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+- Branch 6: covered by test arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace, arrayWithSingleDictionaryWritesDictionary, arrayWithSingleNestedArrayWritesArray, arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull
+- Branch 7: covered by test emptyArrayWritesBracketsAndEOL, arrayWithSingleDictionaryWritesDictionary, arrayWithSingleNestedArrayWritesArray, arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+- Branch 8: covered by test emptyArrayWritesBracketsAndEOL, arrayWithSingleDictionaryWritesDictionary, arrayWithSingleNestedArrayWritesArray, arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+- Branch 9: covered by test emptyArrayWritesBracketsAndEOL, arrayWithSingleDictionaryWritesDictionary, arrayWithSingleNestedArrayWritesArray, arrayWithSingleCOSObjectWritesReference, arrayWithSingleNullElementWritesNull, arrayWithSingleCOSStringWritesString, arrayWithMultipleElementsWritesSpaces, arrayWithTenElementsWritesEOL, arrayWithElevenElementsWritesEOLAndSpace
+
+=== METHOD UNDER TEST ===
+Signature: public void visitFromArray(COSArray array) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSWriter_visitFromArray_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfwriter
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSWriter_visitFromArray_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSWriter`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSWriter` (e.g. `COSWriter obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

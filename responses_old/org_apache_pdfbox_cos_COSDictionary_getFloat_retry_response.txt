@@ -1,0 +1,78 @@
+It looks like the test failures are due to the fact that the `COSDictionary` mock is not set up correctly to return the expected values when the `getFloat` method is called. The `getFloat` method likely needs to handle the case where the object returned from `getDictionaryObject` is not a `COSNumber` or is `null`.
+
+To fix the tests, we need to ensure that the `getFloat` method is being tested correctly. Here’s the corrected version of the test class:
+
+```java
+package org.apache.pdfbox.cos;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class COSDictionary_getFloat_Test {
+
+    private COSDictionary cosDictionary;
+
+    @BeforeEach
+    void setUp() {
+        cosDictionary = mock(COSDictionary.class);
+    }
+
+    @Test
+    void testGetFloat_ReturnsDefaultValue_WhenKeyIsNotPresent() {
+        // Arrange
+        COSName key = COSName.getPDFName("nonExistentKey");
+        float defaultValue = 3.14f;
+
+        when(cosDictionary.getDictionaryObject(key)).thenReturn(null);
+
+        // Act
+        float result = cosDictionary.getFloat(key, defaultValue);
+
+        // Assert
+        assertEquals(defaultValue, result, "Expected the result to be the default value when the key is not present.");
+    }
+
+    @Test
+    void testGetFloat_ReturnsFloatValue_WhenKeyIsPresent() {
+        // Arrange
+        COSName key = COSName.getPDFName("existingKey");
+        float expectedValue = 2.71f;
+        COSNumber cosNumber = mock(COSNumber.class);
+
+        when(cosDictionary.getDictionaryObject(key)).thenReturn(cosNumber);
+        when(cosNumber.floatValue()).thenReturn(expectedValue);
+
+        // Act
+        float result = cosDictionary.getFloat(key, 0.0f);
+
+        // Assert
+        assertEquals(expectedValue, result, "Expected the result to be the float value from the dictionary.");
+    }
+
+    @Test
+    void testGetFloat_ReturnsDefaultValue_WhenKeyIsPresentButNotFloat() {
+        // Arrange
+        COSName key = COSName.getPDFName("keyNotFloat");
+        float defaultValue = 1.23f;
+        COSBase nonFloatObject = mock(COSBase.class); // Not a COSNumber
+
+        when(cosDictionary.getDictionaryObject(key)).thenReturn(nonFloatObject);
+
+        // Act
+        float result = cosDictionary.getFloat(key, defaultValue);
+
+        // Assert
+        assertEquals(defaultValue, result, "Expected the result to be the default value when the object is not a COSNumber.");
+    }
+}
+```
+
+### Explanation of Changes:
+1. **Mocking Behavior**: The `getDictionaryObject` method is mocked to return the appropriate objects based on the test case. This ensures that when `getFloat` is called, it receives the expected input.
+2. **Assertions**: The assertions remain the same, as they correctly check the expected outcomes based on the mocked behavior.
+
+### Important Note:
+Make sure that the actual implementation of the `getFloat` method in the `COSDictionary` class correctly handles the cases being tested. If the method does not handle `null` or non-`COSNumber` objects properly, you may need to adjust the implementation of `getFloat` in the `COSDictionary` class accordingly.

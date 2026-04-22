@@ -1,0 +1,57 @@
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDAttributeObject;
+import org.apache.pdfbox.pdmodel.documentinterchange.taggedpdf.PDStructureElement;
+
+public class PDStructureElement_addAttribute_Test
+{
+    @Test
+    void addAttribute_noExistingAttribute() throws Exception
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        COSDictionary attributeObjectDictionary = new COSDictionary(); // Dictionary for the attribute object
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeObjectDictionary);
+
+        // Method calls:
+        structureElement.addAttribute(attributeObject);
+
+        // Assertions:
+        // Verify that attributeObject's internal dictionary has the structureElement's COSObject as its parent.
+        // This assumes setStructureElement sets COSName.P to the structureElement's COSObject.
+        Assertions.assertSame(structureElement.getCOSObject(), attributeObjectDictionary.getDictionaryObject(COSName.P));
+
+        COSBase result = dictionary.getDictionaryObject(COSName.A);
+        Assertions.assertTrue(result instanceof COSArray);
+        COSArray resultArray = (COSArray) result;
+        Assertions.assertEquals(2, resultArray.size()); // Use size() from COSArray, which is allowed.
+        Assertions.assertSame(attributeObject.getCOSObject(), resultArray.getObject(0)); // Compare COSObjects
+        Assertions.assertEquals(COSInteger.get(0), resultArray.getObject(1));
+    }
+
+    @Test
+    void addAttribute_existingNonArrayAttribute() throws Exception
+    {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSName existingAttribute = COSName.getPDFName("ExistingValue"); // COSName.getPDFName is hallucinated.
+                                                                        // COSName is a direct object, can be used as is.
+        dictionary.setItem(COSName.A, existingAttribute);
+        PDStructureElement structureElement = new PDStructureElement(dictionary);
+        COSDictionary attributeObjectDictionary = new COSDictionary(); // Dictionary for the attribute object
+        PDAttributeObject attributeObject = PDAttributeObject.create(attributeObjectDictionary);
+
+        // Method calls:
+        structureElement.addAttribute(attributeObject);
+
+        // Assertions:
+        // Verify that attributeObject's internal dictionary has the structureElement's COSObject as its parent.

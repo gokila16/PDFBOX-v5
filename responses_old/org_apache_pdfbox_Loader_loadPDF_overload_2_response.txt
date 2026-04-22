@@ -1,0 +1,62 @@
+Here is a JUnit 5 test class named `Loader_loadPDF_Test` that tests the `loadPDF` method from the `Loader` class in the `org.apache.pdfbox` package. This test covers typical usage scenarios, including loading a PDF with a valid password and handling an invalid password scenario.
+
+```java
+package org.apache.pdfbox;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.io.RandomAccessRead;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.apache.pdfbox.io.IOUtils;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class Loader_loadPDF_Test {
+
+    @Test
+    void testLoadPDFWithValidPassword() throws IOException {
+        // Arrange
+        String pdfContent = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\nxref\n0 1\n0000000000 65535 f\ntrailer\n<< /Size 1 >>\nstartxref\n0\n%%EOF";
+        byte[] pdfBytes = pdfContent.getBytes();
+        RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(new ByteArrayInputStream(pdfBytes));
+        String validPassword = "correct_password"; // Assuming this is the correct password for the test PDF
+
+        // Act
+        PDDocument loadedDocument = Loader.loadPDF(randomAccessRead, validPassword);
+
+        // Assert
+        assertNotNull(loadedDocument, "The loaded document should not be null.");
+        assertEquals(1, loadedDocument.getNumberOfPages(), "The loaded document should have 1 page.");
+        loadedDocument.close(); // Clean up resources
+    }
+
+    @Test
+    void testLoadPDFWithInvalidPassword() {
+        // Arrange
+        String pdfContent = "%PDF-1.4\n1 0 obj\n<< /Type /Encrypt /Filter /Standard >>\nendobj\nxref\n0 1\n0000000000 65535 f\ntrailer\n<< /Size 1 >>\nstartxref\n0\n%%EOF";
+        byte[] pdfBytes = pdfContent.getBytes();
+        RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(new ByteArrayInputStream(pdfBytes));
+        String invalidPassword = "wrong_password"; // Incorrect password for the test PDF
+
+        // Act & Assert
+        assertThrows(InvalidPasswordException.class, () -> {
+            Loader.loadPDF(randomAccessRead, invalidPassword);
+        }, "Loading the PDF with an invalid password should throw an InvalidPasswordException.");
+    }
+}
+```
+
+### Explanation:
+1. **Test for Valid Password**: The first test method, `testLoadPDFWithValidPassword`, creates a simple PDF content, simulates reading it with a valid password, and asserts that the loaded document is not null and has the expected number of pages.
+
+2. **Test for Invalid Password**: The second test method, `testLoadPDFWithInvalidPassword`, simulates loading a PDF with an invalid password and asserts that an `InvalidPasswordException` is thrown.
+
+3. **Assertions**: The tests use meaningful assertions to verify the correctness of the method's behavior under different scenarios.
+
+4. **Resource Management**: The loaded document is closed after the test to ensure proper resource management.
+
+This test class can be compiled and run as a standalone JUnit 5 test.

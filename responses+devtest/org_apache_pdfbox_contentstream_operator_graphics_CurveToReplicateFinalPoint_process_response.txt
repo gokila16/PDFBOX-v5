@@ -1,0 +1,67 @@
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.awt.geom.Point2D;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CurveToReplicateFinalPoint_process_Test {
+
+    private CurveToReplicateFinalPoint curveToReplicateFinalPoint;
+    private Operator operator;
+    private PDFGraphicsStreamEngine graphicsStreamEngine;
+
+    @BeforeEach
+    void setUp() {
+        curveToReplicateFinalPoint = new CurveToReplicateFinalPoint();
+        operator = new Operator(OperatorName.CURVETO);
+        graphicsStreamEngine = new PDFGraphicsStreamEngine() {
+            @Override
+            public Point2D.Float transformedPoint(float x, float y) {
+                return new Point2D.Float(x, y);
+            }
+        };
+    }
+
+    @Test
+    void process_validOperands_shouldExecuteSuccessfully() throws IOException {
+        List<COSBase> operands = new ArrayList<>();
+        operands.add(new COSNumber(1));
+        operands.add(new COSNumber(2));
+        operands.add(new COSNumber(3));
+        operands.add(new COSNumber(4));
+
+        assertDoesNotThrow(() -> curveToReplicateFinalPoint.process(operator, operands));
+    }
+
+    @Test
+    void process_insufficientOperands_shouldThrowMissingOperandException() {
+        List<COSBase> operands = new ArrayList<>();
+        operands.add(new COSNumber(1));
+        operands.add(new COSNumber(2));
+
+        MissingOperandException exception = assertThrows(MissingOperandException.class, () -> {
+            curveToReplicateFinalPoint.process(operator, operands);
+        });
+        assertNotNull(exception);
+    }
+
+    @Test
+    void process_invalidOperandTypes_shouldNotThrowException() throws IOException {
+        List<COSBase> operands = new ArrayList<>();
+        operands.add(new COSNumber(1));
+        operands.add(new COSNumber(2));
+        operands.add(new COSNumber(3));
+        operands.add(new COSBase() {}); // Invalid type
+
+        assertDoesNotThrow(() -> curveToReplicateFinalPoint.process(operator, operands));
+    }
+}

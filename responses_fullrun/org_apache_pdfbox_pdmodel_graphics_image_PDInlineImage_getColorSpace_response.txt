@@ -1,0 +1,138 @@
+package org.apache.pdfbox.pdmodel.graphics.image;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDInlineImage_getColorSpace_Test {
+
+    /**
+     * Helper class to make PDInlineImage concrete for testing purposes.
+     * This class provides minimal implementations for abstract methods
+     * of PDImage (which PDInlineImage extends) that are not relevant
+     * to the getColorSpace() method's logic.
+     */
+    private static class TestPDInlineImage extends PDInlineImage
+    {
+        public TestPDInlineImage(COSDictionary parameters, InputStream input) throws IOException
+        {
+            super(parameters, input);
+        }
+
+        @Override
+        public String getSuffix()
+        {
+            return null;
+        }
+
+        @Override
+        public int getWidth()
+        {
+            return 1;
+        }
+
+        @Override
+        public int getHeight()
+        {
+            return 1;
+        }
+
+        @Override
+        public int getBitsPerComponent()
+        {
+            return 8;
+        }
+
+        @Override
+        public List<COSBase> getDecode()
+        {
+            return null;
+        }
+
+        @Override
+        public boolean getInterpolate()
+        {
+            return false;
+        }
+
+        @Override
+        public PDImage getMask() throws IOException
+        {
+            return null;
+        }
+
+        @Override
+        public BufferedImage getImage() throws IOException
+        {
+            return null;
+        }
+
+        @Override
+        public PDColorSpace getTransparency() throws IOException
+        {
+            return null;
+        }
+    }
+
+    @Test
+    void getColorSpaceReturnsExplicitColorSpace() throws IOException {
+        // Setup:
+        COSDictionary parameters = new COSDictionary();
+        COSName colorSpaceName = COSName.DEVICERGB;
+        parameters.setItem(COSName.CS, colorSpaceName);
+        InputStream input = new ByteArrayInputStream(new byte[0]);
+        PDInlineImage inlineImage = new TestPDInlineImage(parameters, input);
+
+        // Method calls:
+        PDColorSpace resultColorSpace = inlineImage.getColorSpace();
+        PDColorSpace expectedColorSpace = PDColorSpace.create(colorSpaceName, (PDResources) null, false);
+
+        // Assertions:
+        Assertions.assertNotNull(resultColorSpace);
+        Assertions.assertEquals(expectedColorSpace.getName(), resultColorSpace.getName());
+    }
+
+    @Test
+    void getColorSpaceReturnsDeviceGrayForStencilWithoutExplicitColorSpace() throws IOException {
+        // Setup:
+        COSDictionary parameters = new COSDictionary();
+        parameters.setItem(COSName.SMASK, COSName.TRUE); // Makes isStencil() return true
+        InputStream input = new ByteArrayInputStream(new byte[0]);
+        PDInlineImage inlineImage = new TestPDInlineImage(parameters, input);
+
+        // Method calls:
+        PDColorSpace resultColorSpace = inlineImage.getColorSpace();
+
+        // Assertions:
+        Assertions.assertNotNull(resultColorSpace);
+        Assertions.assertSame(PDDeviceGray.INSTANCE, resultColorSpace);
+    }
+
+    @Test
+    void getColorSpaceThrowsIOExceptionWhenNoColorSpaceAndNotStencil() {
+        // Setup:
+        COSDictionary parameters = new COSDictionary(); // No CS, no SMask/IMask
+        InputStream input = new ByteArrayInputStream(new byte[0]);
+        PDInlineImage inlineImage;
+        try {
+            inlineImage = new TestPDInlineImage(parameters, input);
+        } catch (IOException e) {
+            Assertions.fail("Test setup failed: " + e.getMessage());
+            return;
+        }
+
+        // Assertions:
+        Assertions.assertThrows(IOException.class, () -> inlineImage.getColorSpace());
+    }
+}

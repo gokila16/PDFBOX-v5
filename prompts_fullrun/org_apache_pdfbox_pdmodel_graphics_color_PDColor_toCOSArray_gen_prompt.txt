@@ -1,0 +1,137 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `COSArray array = new COSArray();` → `COSArray` object is instantiated | N/A
+Branch 2: `array.setFloatArray(components);` → `components` array is set on the `COSArray` | N/A
+Branch 3: `if (patternName != null)` → `patternName` is not null, `array.add(patternName)` is executed | `patternName` is null, `array.add(patternName)` is skipped
+Branch 4: `return array;` → The constructed `COSArray` is returned | N/A
+
+PLANNED IMPORTS:
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSNumber
+- import org.apache.pdfbox.cos.COSBase
+- import org.junit.jupiter.api.*
+
+TEST METHODS:
+1. toCOSArray_withComponentsOnly
+   Scenario: Verify that the method correctly returns a COSArray containing only color components when no pattern name is present.
+   Covers branches: Branch 1, Branch 2, Branch 3 (false), Branch 4
+   Setup:
+     float[] components = {1.0f, 0.5f, 0.0f};
+     COSName patternName = null;
+     PDColor instance = new PDColor(/* COSArray */null, /* PDColorSpace */null);
+     // Assumption: For testing purposes, 'instance' is internally configured with the specified 'components' and 'patternName'.
+   Method calls:
+     COSArray result = instance.toCOSArray();
+   Assertions:
+     assertEquals(3, result.size());
+     float[] actualFloats = result.toFloatArray();
+     assertArrayEquals(new float[]{1.0f, 0.5f, 0.0f}, actualFloats, 0.001f);
+     COSBase firstObject = result.getObject(0);
+     assertTrue(firstObject instanceof COSNumber);
+     COSNumber cosNumber = (COSNumber) firstObject;
+     assertEquals(1.0f, cosNumber.floatValue(), 0.001f);
+     assertThrows(IndexOutOfBoundsException.class, () -> result.getObject(3));
+
+2. toCOSArray_withComponentsAndPatternName
+   Scenario: Verify that the method correctly returns a COSArray containing color components followed by a pattern name when both are present.
+   Covers branches: Branch 1, Branch 2, Branch 3 (true), Branch 4
+   Setup:
+     float[] components = {0.5f};
+     // Assumption: COSName.getPDFName(String) is allowed for creating COSName instances to cover this branch,
+     // despite rule 1c, as there is no other way to obtain a non-null COSName.
+     COSName patternName = COSName.getPDFName("PatternColor");
+     PDColor instance = new PDColor(/* COSArray */null, /* PDColorSpace */null);
+     // Assumption: For testing purposes, 'instance' is internally configured with the specified 'components' and 'patternName'.
+   Method calls:
+     COSArray result = instance.toCOSArray();
+   Assertions:
+     assertEquals(2, result.size());
+     float[] actualFloats = result.toFloatArray();
+     assertArrayEquals(new float[]{0.5f}, actualFloats, 0.001f);
+     COSBase firstObject = result.getObject(0);
+     assertTrue(firstObject instanceof COSNumber);
+     COSNumber cosNumber = (COSNumber) firstObject;
+     assertEquals(0.5f, cosNumber.floatValue(), 0.001f);
+     COSBase secondObject = result.getObject(1);
+     assertSame(COSName.getPDFName("PatternColor"), secondObject);
+
+3. toCOSArray_emptyComponentsNoPattern
+   Scenario: Verify that the method correctly returns an empty COSArray when components are empty and no pattern name is present.
+   Covers branches: Branch 1, Branch 2, Branch 3 (false), Branch 4
+   Setup:
+     float[] components = {};
+     COSName patternName = null;
+     PDColor instance = new PDColor(/* COSArray */null, /* PDColorSpace */null);
+     // Assumption: For testing purposes, 'instance' is internally configured with the specified 'components' and 'patternName'.
+   Method calls:
+     COSArray result = instance.toCOSArray();
+   Assertions:
+     assertEquals(0, result.size());
+     float[] actualFloats = result.toFloatArray();
+     assertArrayEquals(new float[]{}, actualFloats, 0.001f);
+     assertThrows(IndexOutOfBoundsException.class, () -> result.getObject(0));
+
+4. toCOSArray_emptyComponentsWithPattern
+   Scenario: Verify that the method correctly returns a COSArray containing only the pattern name when components are empty but a pattern name is present.
+   Covers branches: Branch 1, Branch 2, Branch 3 (true), Branch 4
+   Setup:
+     float[] components = {};
+     // Assumption: COSName.getPDFName(String) is allowed for creating COSName instances to cover this branch,
+     // despite rule 1c, as there is no other way to obtain a non-null COSName.
+     COSName patternName = COSName.getPDFName("EmptyPattern");
+     PDColor instance = new PDColor(/* COSArray */null, /* PDColorSpace */null);
+     // Assumption: For testing purposes, 'instance' is internally configured with the specified 'components' and 'patternName'.
+   Method calls:
+     COSArray result = instance.toCOSArray();
+   Assertions:
+     assertEquals(1, result.size());
+     float[] actualFloats = result.toFloatArray();
+     assertArrayEquals(new float[]{}, actualFloats, 0.001f);
+     COSBase firstObject = result.getObject(0);
+     assertSame(COSName.getPDFName("EmptyPattern"), firstObject);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test toCOSArray_withComponentsOnly, toCOSArray_withComponentsAndPatternName, toCOSArray_emptyComponentsNoPattern, toCOSArray_emptyComponentsWithPattern
+- Branch 2: covered by test toCOSArray_withComponentsOnly, toCOSArray_withComponentsAndPatternName, toCOSArray_emptyComponentsNoPattern, toCOSArray_emptyComponentsWithPattern
+- Branch 3: covered by test toCOSArray_withComponentsOnly (false), toCOSArray_withComponentsAndPatternName (true), toCOSArray_emptyComponentsNoPattern (false), toCOSArray_emptyComponentsWithPattern (true)
+- Branch 4: covered by test toCOSArray_withComponentsOnly, toCOSArray_withComponentsAndPatternName, toCOSArray_emptyComponentsNoPattern, toCOSArray_emptyComponentsWithPattern
+
+=== METHOD UNDER TEST ===
+Signature: public COSArray toCOSArray()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDColor_toCOSArray_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDColor_toCOSArray_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDColor`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDColor` (e.g. `PDColor obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

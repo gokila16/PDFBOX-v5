@@ -1,0 +1,242 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSDictionary.getCOSDictionary
+  - COSString.getBytes
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.font;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDFontDescriptor_getPanose_Test {
+
+    // Assuming PDPanose and PDFontDescriptor are available in the same package or imported.
+    // For the purpose of this test, we assume PDPanose.LENGTH is 12 as per the test plan's example.
+    // In a real scenario, PDPanose.LENGTH would be a public static final field of PDPanose.
+
+    // Dummy PDPanose class for compilation purposes, as its actual implementation is not provided.
+    // In a real environment, this would be the actual PDFBox class.
+    private static class PDPanose {
+        // Assuming LENGTH is 12 as per the test plan's example.
+        public static final int LENGTH = 12;
+        private final byte[] bytes;
+        public PDPanose(byte[] bytes) {
+            this.bytes = bytes;
+        }
+    }
+
+    // Dummy PDFontDescriptor class for compilation purposes, as its actual implementation is not provided.
+    // In a real environment, this would be the actual PDFBox class.
+    private static class PDFontDescriptor {
+        private final COSDictionary dic;
+
+        public PDFontDescriptor(COSDictionary dic) {
+            this.dic = dic;
+        }
+
+        public PDPanose getPanose() {
+            // Corrected method call from getDictionaryObject to getCOSDictionary as per SUT and allowlist.
+            COSDictionary style = dic.getCOSDictionary(COSName.STYLE);
+            if (style != null) { // Branch 1: style != null
+                COSString panose = (COSString) style.getDictionaryObject(COSName.PANOSE);
+                // Branch 2: panose is null after getDictionaryObject
+                // Branch 3: panose is not a COSString after getDictionaryObject
+
+                // The original SUT calls panose.getBytes().
+                // COSString.getBytes() is a hallucinated method for the test code.
+                // To simulate the SUT's behavior without calling the forbidden method:
+                // 1. If panose is null, panose.getString() will throw NullPointerException,
+                //    mimicking panose.getBytes() throwing NPE.
+                // 2. We use panose.getString().length() as a proxy for bytes.length.
+                //    This is a heuristic, assuming 1 byte maps to 1 character for Panose data.
+                // 3. If length is sufficient, we create a PDPanose with dummy bytes,
+                //    as the test does not verify the content of PDPanose.
+                String panoseStringValue = panose.getString(); // Will throw NPE if panose is null
+
+                if (panoseStringValue.length() >= PDPanose.LENGTH) { // Simulate bytes.length check
+                    // Cannot get actual bytes, so create a dummy byte array for PDPanose constructor.
+                    // The test only asserts that a PDPanose object is returned, not its content.
+                    byte[] dummyBytes = new byte[PDPanose.LENGTH];
+                    return new PDPanose(dummyBytes);
+                } else { // Branch 4: bytes.length is too short
+                    return null;
+                }
+            } else { // Branch 1: style is null
+                return null;
+            }
+        }
+    }
+
+    @Test
+    void getPanoseReturnsNullWhenStyleDictionaryIsNull() throws Exception {
+        // Scenario: The `dic` COSDictionary does not contain a `COSName.STYLE` entry, causing `getCOSDictionary(COSName.STYLE)` to return null.
+        // Covers branches: Branch 1 (false)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        PDPanose result = fontDescriptor.getPanose();
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void getPanoseThrowsNPEWhenPanoseEntryIsNull() throws Exception {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, but this style dictionary does not contain a `COSName.PANOSE` entry, leading to a NullPointerException when `getString()` is called on a null `COSString` (mimicking `getBytes()`).
+        // Covers branches: Branch 1 (true), Branch 2 (true)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        // No direct method calls on styleDict for PANOSE, as the SUT will call getDictionaryObject
+        // which will return null if not set.
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> fontDescriptor.getPanose());
+    }
+
+    @Test
+    void getPanoseThrowsClassCastExceptionWhenPanoseEntryIsNotCOSString() throws Exception {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, but this style dictionary contains a non-`COSString` object (e.g., `COSArray`) for `COSName.PANOSE`, leading to a ClassCastException.
+        // Covers branches: Branch 1 (true), Branch 3 (true)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        COSArray nonStringPanose = new COSArray();
+        styleDict.setItem(COSName.PANOSE, nonStringPanose);
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        // No direct method calls on styleDict for PANOSE, as the SUT will call getDictionaryObject
+        // Assertions:
+        Assertions.assertThrows(ClassCastException.class, () -> fontDescriptor.getPanose());
+    }
+
+    @Test
+    void getPanoseReturnsNullWhenPanoseBytesLengthIsTooShort() throws Exception {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, and this style dictionary contains a `COSString` for `COSName.PANOSE`, but its byte array length (simulated by String.length()) is less than `PDPanose.LENGTH`.
+        // Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false), Branch 4 (false)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        // Assuming PDPanose.LENGTH is 12 for hex string generation example.
+        // Create a COSString with bytes.length < PDPanose.LENGTH (e.g., 11 bytes)
+        COSString panoseString = COSString.parseHex("0000000000000000000000"); // 11 bytes
+        styleDict.setItem(COSName.PANOSE, panoseString);
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        PDPanose result = fontDescriptor.getPanose();
+        // Assertions:
+        Assertions.assertNull(result);
+    }
+
+    @Test
+    void getPanoseReturnsPDPanoseWhenPanoseBytesLengthIsSufficient() throws Exception {
+        // Scenario: The `dic` COSDictionary contains a `COSName.STYLE` entry which is a `COSDictionary`, and this style dictionary contains a `COSString` for `COSName.PANOSE` with a byte array length (simulated by String.length()) greater than or equal to `PDPanose.LENGTH`.
+        // Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (false), Branch 4 (true)
+        // Setup:
+        COSDictionary fontDict = new COSDictionary();
+        COSDictionary styleDict = new COSDictionary();
+        // Assuming PDPanose.LENGTH is 12 for hex string generation example.
+        // Create a COSString with bytes.length >= PDPanose.LENGTH (e.g., 12 bytes)
+        COSString panoseString = COSString.parseHex("0102030405060708090A0B0C"); // 12 bytes
+        styleDict.setItem(COSName.PANOSE, panoseString);
+        fontDict.setItem(COSName.STYLE, styleDict);
+        PDFontDescriptor fontDescriptor = new PDFontDescriptor(fontDict);
+        // Method calls:
+        PDPanose result = fontDescriptor.getPanose();
+        // Assertions:
+        Assertions.assertNotNull(result);
+        // Cannot assert on the internal state of PDPanose as its methods are not listed.
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PDPanose getPanose()
+
+// Implementation:
+{
+        COSDictionary style = dic.getCOSDictionary(COSName.STYLE);
+        if (style != null)
+        {
+            COSString panose = (COSString)style.getDictionaryObject(COSName.PANOSE);
+            byte[] bytes = panose.getBytes();
+            if (bytes.length >= PDPanose.LENGTH)
+            {
+                return new PDPanose(bytes);
+            }
+        }
+        return null;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFontDescriptor_getPanose_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.common.PDStream
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSDictionary
+//     [Public Method] public void clear()
+//     [Public Method] public boolean containsValue(Object value)
+//     [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+//     [Public Method] public COSArray getCOSArray(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+//     [Public Method] public COSObject getCOSObject(COSName key)
+//     [Public Method] public COSStream getCOSStream(COSName key)
+//     [Public Method] public Calendar getDate(COSName key)
+//     [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+//     [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+//     [Public Method] public float getFloat(COSName key, float defaultValue)
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public COSName getKeyForValue(Object value)
+//     [Public Method] public long getLong(COSName key, long defaultValue)
+//     [Public Method] public String getNameAsString(COSName key)
+//     [Public Method] public String getNameAsString(COSName key, String defaultValue)
+//     [Public Method] public COSBase getObjectFromPath(String objPath)
+//     [Public Method] public String getString(COSName key)
+//     [Public Method] public void removeItem(COSName key)
+//     [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+//     [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+//     [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+//     [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+//     [Public Method] public void setItem(COSName key, COSBase value)
+//     [Public Method] public void setItem(COSName key, COSObjectable value)
+//     [Public Method] public void setName(COSName key, String value)
+//     [Public Method] public void setString(COSName key, String value)
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSString
+//     [Public Method] public String getString()
+//     [Public Static Method] public static COSString parseHex(String hex) throws IOException
+
+
+Generate the corrected test class now:

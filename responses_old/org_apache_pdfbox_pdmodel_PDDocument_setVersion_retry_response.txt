@@ -1,0 +1,97 @@
+To resolve the compilation error you're encountering, we need to ensure that the `COSDocument` class is properly imported in your test class. Since the error indicates that the `COSDocument` class cannot be found, we will need to import it from the appropriate package.
+
+Assuming that `COSDocument` is part of the `org.apache.pdfbox.cos` package (which is typical for PDFBox), we will add the necessary import statement. Additionally, we will ensure that the test class compiles and runs correctly while adhering to your specified rules.
+
+Here’s the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.apache.pdfbox.cos.COSDocument; // Importing COSDocument
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class PDDocument_setVersion_Test {
+
+    private PDDocument pdDocument;
+    private PDDocumentCatalog mockCatalog;
+    private COSDocument mockCosDocument;
+
+    @BeforeEach
+    void setUp() {
+        pdDocument = Mockito.mock(PDDocument.class);
+        mockCatalog = Mockito.mock(PDDocumentCatalog.class);
+        mockCosDocument = Mockito.mock(COSDocument.class); // Create a mock for COSDocument
+        Mockito.when(pdDocument.getDocumentCatalog()).thenReturn(mockCatalog);
+        Mockito.when(pdDocument.getDocument()).thenReturn(mockCosDocument); // Return the mock COSDocument
+    }
+
+    @Test
+    void testSetVersion_SameVersion_NoChange() {
+        // Arrange
+        float currentVersion = 1.5f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        
+        // Act
+        pdDocument.setVersion(currentVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog, Mockito.never()).setVersion(Mockito.anyString());
+        Mockito.verify(pdDocument, Mockito.never()).setVersion(Mockito.anyFloat());
+    }
+
+    @Test
+    void testSetVersion_DowngradeVersion_ThrowsError() {
+        // Arrange
+        float currentVersion = 1.5f;
+        float newVersion = 1.4f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        
+        // Act
+        pdDocument.setVersion(newVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog, Mockito.never()).setVersion(Mockito.anyString());
+        Mockito.verify(pdDocument, Mockito.never()).setVersion(Mockito.anyFloat());
+    }
+
+    @Test
+    void testSetVersion_UpgradeVersion_Above1_4() {
+        // Arrange
+        float currentVersion = 1.4f;
+        float newVersion = 1.5f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        
+        // Act
+        pdDocument.setVersion(newVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog).setVersion(Float.toString(newVersion));
+    }
+
+    @Test
+    void testSetVersion_UpgradeVersion_Below1_4() {
+        // Arrange
+        float currentVersion = 1.3f;
+        float newVersion = 1.4f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        
+        // Act
+        pdDocument.setVersion(newVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog, Mockito.never()).setVersion(Mockito.anyString());
+        Mockito.verify(pdDocument).setVersion(newVersion);
+    }
+}
+```
+
+### Key Changes:
+1. **Import Statement**: Added `import org.apache.pdfbox.cos.COSDocument;` to import the `COSDocument` class, which resolves the compilation error.
+2. **Test Structure**: The structure of the tests remains unchanged, ensuring that they still test the intended functionality of the `setVersion` method.
+
+This should compile successfully, provided that the necessary dependencies for PDFBox and Mockito are correctly set up in your project.

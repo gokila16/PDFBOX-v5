@@ -1,0 +1,160 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public String toUnicode(int code)
+Javadoc: /**
+     * Returns the Unicode character sequence which corresponds to the given character code.
+     *
+     * @param code character code
+     * @return Unicode character(s)
+     */
+
+Implementation:
+{
+        // if the font dictionary containsName a ToUnicode CMap, use that CMap
+        if (toUnicodeCMap != null)
+        {
+            if (toUnicodeCMap.getName() != null &&
+                toUnicodeCMap.getName().startsWith("Identity-") &&
+                    (dict.getCOSName(COSName.TO_UNICODE) != null
+                            || !toUnicodeCMap.hasUnicodeMappings()))
+            {
+                // handle the undocumented case of using Identity-H/V as a ToUnicode CMap, this
+                // isn't actually valid as the Identity-x CMaps are code->CID maps, not
+                // code->Unicode maps. See sample_fonts_solidconvertor.pdf for an example.
+                // PDFBOX-3123: do this only if the /ToUnicode entry is a name
+                // PDFBOX-4322: identity streams are OK too
+                return new String(new char[] { (char) code });
+            }
+            else
+            {
+                if (code < 256 && !(this instanceof PDType0Font))
+                {
+                    COSName encoding = dict.getCOSName(COSName.ENCODING);
+                    if (encoding != null && !encoding.getName().startsWith("Identity"))
+                    {
+                        // due to the conversion to an int it is no longer possible to determine
+                        // if the code is based on a one or two byte value. We should consider to
+                        // refactor that part of the code.
+                        // However, simple fonts with a predefined encoding are using one byte codes so that
+                        // we can limit the CMap mappings to one byte codes by passing the origin length
+                        return toUnicodeCMap.toUnicode(code, 1);
+                    }
+                }
+                return toUnicodeCMap.toUnicode(code);
+            }
+        }
+
+        // if no value has been produced, there is no way to obtain Unicode for the character.
+        // this behaviour can be overridden is subclasses, but this method *must* return null here
+        return null;
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayInputStream
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.util.Collections
+//   import java.util.HashMap
+//   import java.util.List
+//   import java.util.Map
+//   import java.util.concurrent.ConcurrentHashMap
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.fontbox.afm.FontMetrics
+//   import org.apache.fontbox.cmap.CMap
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName
+//   import org.apache.pdfbox.pdmodel.font.encoding.GlyphList
+//   import org.apache.pdfbox.util.Matrix
+//   import org.apache.pdfbox.util.Vector
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: PDType0Font
+    [Public Method] public void addGlyphsToSubset(Set<Integer> glyphIds)
+    [Public Method] public void addToSubset(int codePoint)
+    [Public Method] public Vector getDisplacement(int code) throws IOException
+    [Public Static Method] public static PDType0Font load(PDDocument doc, RandomAccessRead randomAccessRead,
+            boolean embedSubset, boolean vertical) throws IOException
+    [Public Method] public int readCode(InputStream in) throws IOException
+    [Public Method] public void subset() throws IOException
+    [Public Method] public String toUnicode(int code)
+
+## REAL USAGE EXAMPLES FROM CODEBASE
+The following snippets show how this method is actually called in the PDFBox codebase.
+Use these as reference for realistic test inputs and assertions.
+
+Example 1 (from org.apache.pdfbox.pdmodel.font.PDFont.toUnicode, line 450):
+* @param customGlyphList a custom glyph list to use instead of the Adobe Glyph List
+     * @return Unicode character(s)
+     */
+    public String toUnicode(int code, GlyphList customGlyphList)
+    {
+        return toUnicode(code);
+    }
+
+    /**
+     * Returns the Unicode character sequence which corresponds to the given character code.
+     *
+
+Example 2 (from org.apache.pdfbox.pdmodel.font.PDSimpleFont.toUnicode, line 292):
+{
+            unicodeGlyphList = this.glyphList;
+        }
+
+        // first try to use a ToUnicode CMap
+        String unicode = super.toUnicode(code);
+        if (unicode != null)
+        {
+            return unicode;
+        }
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

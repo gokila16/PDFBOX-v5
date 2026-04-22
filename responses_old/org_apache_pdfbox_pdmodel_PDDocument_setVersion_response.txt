@@ -1,0 +1,97 @@
+Here is a JUnit 5 test class named `PDDocument_setVersion_Test` that tests the `setVersion` method based on the provided implementation. The test covers typical usage scenarios, including setting the version to the same value, attempting to downgrade the version, and setting a new version for both cases where the document version is below and above 1.4.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class PDDocument_setVersion_Test {
+
+    private PDDocument pdDocument;
+    private PDDocumentCatalog mockCatalog;
+
+    @BeforeEach
+    void setUp() {
+        pdDocument = Mockito.mock(PDDocument.class);
+        mockCatalog = Mockito.mock(PDDocumentCatalog.class);
+        Mockito.when(pdDocument.getDocumentCatalog()).thenReturn(mockCatalog);
+    }
+
+    @Test
+    void testSetVersion_SameVersion_NoChange() {
+        // Arrange
+        float currentVersion = 1.5f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        
+        // Act
+        pdDocument.setVersion(currentVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog, Mockito.never()).setVersion(Mockito.anyString());
+        Mockito.verify(pdDocument, Mockito.never()).setVersion(Mockito.anyFloat());
+    }
+
+    @Test
+    void testSetVersion_DowngradeVersion_ThrowsError() {
+        // Arrange
+        float currentVersion = 1.5f;
+        float newVersion = 1.4f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        
+        // Act
+        pdDocument.setVersion(newVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog, Mockito.never()).setVersion(Mockito.anyString());
+        Mockito.verify(pdDocument, Mockito.never()).setVersion(Mockito.anyFloat());
+    }
+
+    @Test
+    void testSetVersion_UpgradeVersion_Above1_4() {
+        // Arrange
+        float currentVersion = 1.4f;
+        float newVersion = 1.5f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        Mockito.when(pdDocument.getDocument()).thenReturn(pdDocument);
+        
+        // Act
+        pdDocument.setVersion(newVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog).setVersion(Float.toString(newVersion));
+    }
+
+    @Test
+    void testSetVersion_UpgradeVersion_Below1_4() {
+        // Arrange
+        float currentVersion = 1.3f;
+        float newVersion = 1.4f;
+        Mockito.when(pdDocument.getVersion()).thenReturn(currentVersion);
+        Mockito.when(pdDocument.getDocument()).thenReturn(pdDocument);
+        
+        // Act
+        pdDocument.setVersion(newVersion);
+        
+        // Assert
+        Mockito.verify(mockCatalog, Mockito.never()).setVersion(Mockito.anyString());
+        Mockito.verify(pdDocument).setVersion(newVersion);
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a mock `PDDocument` and `PDDocumentCatalog` using Mockito.
+2. **Test Cases**:
+   - **testSetVersion_SameVersion_NoChange**: Verifies that if the same version is set, no changes are made.
+   - **testSetVersion_DowngradeVersion_ThrowsError**: Ensures that if a downgrade is attempted, no changes are made.
+   - **testSetVersion_UpgradeVersion_Above1_4**: Tests that when upgrading to a version above 1.4, the catalog's version is updated.
+   - **testSetVersion_UpgradeVersion_Below1_4**: Tests that when upgrading to a version below 1.4, the document's version is updated directly.
+
+### Note:
+- The test uses Mockito to mock the behavior of the `PDDocument` and `PDDocumentCatalog` classes, allowing for verification of interactions without needing a full implementation of those classes.
+- Ensure that you have the necessary dependencies for JUnit 5 and Mockito in your project to run this test.

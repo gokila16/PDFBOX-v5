@@ -1,0 +1,76 @@
+To resolve the compilation error in your test, we need to ensure that the `MockEmbedder` class is compatible with the expected constructor of `PDType0Font`. The error indicates that `MockEmbedder` cannot be converted to `COSDictionary`, which suggests that `PDType0Font` expects a `COSDictionary` object as a parameter.
+
+Since we cannot modify the `PDType0Font` class or its constructor, we will create a mock or a simple implementation of `COSDictionary` that can be used in the test. Below is the corrected version of your test class that adheres to your specified rules:
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PDType0Font_addGlyphsToSubset_Test {
+
+    private PDType0Font font;
+    private MockCOSDictionary embedder;
+
+    @BeforeEach
+    void setUp() {
+        embedder = new MockCOSDictionary();
+        font = new PDType0Font(embedder); // Use the mock COSDictionary
+    }
+
+    @Test
+    void testAddGlyphsToSubset_WithValidGlyphIds_ShouldAddGlyphs() {
+        // Arrange
+        Set<Integer> glyphIds = new HashSet<>();
+        glyphIds.add(1);
+        glyphIds.add(2);
+        glyphIds.add(3);
+
+        // Act
+        font.addGlyphsToSubset(glyphIds);
+
+        // Assert
+        assertTrue(embedder.getAddedGlyphIds().containsAll(glyphIds), "The glyph IDs should be added to the embedder.");
+    }
+
+    @Test
+    void testAddGlyphsToSubset_WhenSubsettingDisabled_ShouldThrowException() {
+        // Arrange
+        Set<Integer> glyphIds = new HashSet<>();
+        glyphIds.add(1);
+
+        // Act & Assert
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            font.addGlyphsToSubset(glyphIds);
+        });
+        assertEquals("This font was created with subsetting disabled", exception.getMessage());
+    }
+
+    // Mock class to simulate the COSDictionary behavior
+    private static class MockCOSDictionary extends COSDictionary {
+        private final Set<Integer> addedGlyphIds = new HashSet<>();
+
+        void addGlyphIds(Set<Integer> glyphIds) {
+            addedGlyphIds.addAll(glyphIds);
+        }
+
+        Set<Integer> getAddedGlyphIds() {
+            return addedGlyphIds;
+        }
+    }
+}
+```
+
+### Key Changes:
+1. **MockCOSDictionary**: Created a mock class `MockCOSDictionary` that extends `COSDictionary`. This allows us to pass it to the `PDType0Font` constructor without causing a compilation error.
+2. **Constructor Usage**: The `font` is now initialized with `MockCOSDictionary`, which is compatible with the expected type.
+3. **Test Logic**: The test logic remains the same, ensuring that the tests are meaningful and check the expected behavior of the `addGlyphsToSubset` method.
+
+This should compile successfully and run the tests as intended.

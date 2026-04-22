@@ -1,0 +1,228 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (rect == null)` → `rect` is null, method returns early | `rect` is not null, execution continues
+Branch 2: `if (pathsArray == null)` → `pathsArray` is null, method returns early | `pathsArray` is not null, execution continues
+Branch 3: `if (color == null || color.getComponents().length == 0)` → `color` is null OR `color.getComponents()` returns an empty array, method returns early | `color` is not null AND `color.getComponents()` returns a non-empty array, execution continues
+Branch 4: `if (Float.compare(ab.width, 0) == 0)` → `ab.width` is 0, `ab.width` is set to 1.5f | `ab.width` is not 0, `ab.width` remains unchanged
+    *   **Note:** Branches 4a and 4b are untestable under the given constraints. `AnnotationBorder` is an unlisted class, preventing control over `ab.width`.
+Branch 5: `for (int i = 0; i < pathsArray.length / 2; ++i)` → Loop executes, min/max X/Y are calculated and `rect` is updated | Loop does not execute, min/max X/Y remain initial values and `rect` is updated based on these
+Branch 6: `try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream())` → Try block executes successfully | An `IOException` occurs within the try block
+    *   **Note:** Branch 6b is untestable under the given constraints. Cannot force `IOException` from internal `getNormalAppearanceAsContentStream()` or `PDAppearanceContentStream` methods without mocking or internal access.
+Branch 7: `if (ab.dashArray != null)` → `ab.dashArray` is not null, `cs.setLineDashPattern` is called | `ab.dashArray` is null, `cs.setLineDashPattern` is skipped
+    *   **Note:** Branches 7a and 7b are untestable under the given constraints. `AnnotationBorder` is an unlisted class, preventing control over `ab.dashArray`, and `PDAppearanceContentStream` method calls cannot be verified without mocking.
+Branch 8: `for (int i = 0; i < pathsArray.length / 8; ++i)` → Loop executes, lines are drawn | Loop does not execute, no lines are drawn
+    *   **Note:** Branches 8a and 8b are untestable under the given constraints. `PDAppearanceContentStream` method calls (`moveTo`, `lineTo`, `stroke`) cannot be verified without mocking.
+Branch 9: `if (Float.compare(len0, 0) != 0)` → `len0` is not 0, `x0` and `y0` are adjusted | `len0` is 0, `x0` and `y0` remain unchanged
+    *   **Note:** Branches 9a and 9b are untestable under the given constraints. Internal calculations and `PDAppearanceContentStream` method calls cannot be verified without mocking.
+Branch 10: `if (Float.compare(len1, 0) != 0)` → `len1` is not 0, `x1` and `y1` are adjusted | `len1` is 0, `x1` and `y1` remain unchanged
+    *   **Note:** Branches 10a and 10b are untestable under the given constraints. Internal calculations and `PDAppearanceContentStream` method calls cannot be verified without mocking.
+Branch 11: `catch (IOException ex)` → Catch block executes, `LOG.error` is called | Catch block does not execute
+    *   **Note:** Branch 11a is untestable under the given constraints. Cannot force `IOException` (same reason as Branch 6b). Branch 11b is covered by Branch 6a.
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationStrikeout
+- import java.io.IOException
+
+TEST METHODS:
+1. testWithNullRectangle
+   Scenario: Verify that the method returns early when the annotation's rectangle is null.
+   Covers branches: Branch 1a
+   Setup:
+     PDAnnotationStrikeout annotation = new PDAnnotationStrikeout();
+     annotation.setRectangle((PDRectangle) null);
+     PDStrikeoutAppearanceHandler instance = new PDStrikeoutAppearanceHandler(annotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     // No exception should be thrown, and the method should complete without further side effects.
+     // Since there are no observable side effects on external objects after an early return,
+     // the assertion is implicitly that the method completes without error.
+     // In a real test, one might assert on mock interactions if mocking were allowed.
+     // Here, we assert that no exception is thrown.
+     Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+
+2. testWithNullQuadPoints
+   Scenario: Verify that the method returns early when the annotation's quad points array is null.
+   Covers branches: Branch 1b, Branch 2a
+   Setup:
+     PDAnnotationStrikeout annotation = new PDAnnotationStrikeout();
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints((float[]) null);
+     PDStrikeoutAppearanceHandler instance = new PDStrikeoutAppearanceHandler(annotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+     // Verify that the rectangle was not modified, as the method should have returned early.
+     Assertions.assertEquals(0, rect.getLowerLeftX());
+     Assertions.assertEquals(0, rect.getLowerLeftY());
+     Assertions.assertEquals(100, rect.getUpperRightX());
+     Assertions.assertEquals(100, rect.getUpperRightY());
+
+3. testWithNullColor
+   Scenario: Verify that the method returns early when the annotation's color is null.
+   Covers branches: Branch 1b, Branch 2b, Branch 3a
+   Setup:
+     PDAnnotationStrikeout annotation = new PDAnnotationStrikeout();
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(new float[]{10, 10, 20, 20, 30, 30, 40, 40}); // Valid quad points
+     annotation.setColor((PDColor) null);
+     PDStrikeoutAppearanceHandler instance = new PDStrikeoutAppearanceHandler(annotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+     // Verify that the rectangle was not modified, as the method should have returned early.
+     Assertions.assertEquals(0, rect.getLowerLeftX());
+     Assertions.assertEquals(0, rect.getLowerLeftY());
+     Assertions.assertEquals(100, rect.getUpperRightX());
+     Assertions.assertEquals(100, rect.getUpperRightY());
+
+4. testWithEmptyColorComponents
+   Scenario: Verify that the method returns early when the annotation's color has no components.
+   Covers branches: Branch 1b, Branch 2b, Branch 3a
+   Setup:
+     PDAnnotationStrikeout annotation = new PDAnnotationStrikeout();
+     PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+     annotation.setRectangle(rect);
+     annotation.setQuadPoints(new float[]{10, 10, 20, 20, 30, 30, 40, 40}); // Valid quad points
+     PDColor color = new PDColor(new float[]{}, null); // Empty components
+     annotation.setColor(color);
+     PDStrikeoutAppearanceHandler instance = new PDStrikeoutAppearanceHandler(annotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+     // Verify that the rectangle was not modified, as the method should have returned early.
+     Assertions.assertEquals(0, rect.getLowerLeftX());
+     Assertions.assertEquals(0, rect.getLowerLeftY());
+     Assertions.assertEquals(100, rect.getUpperRightX());
+     Assertions.assertEquals(100, rect.getUpperRightY());
+
+5. testWithValidInputsAndQuadPointsForRectAdjustment
+   Scenario: Verify that the rectangle is correctly adjusted when all inputs are valid and quad points are present.
+   Covers branches: Branch 1b, Branch 2b, Branch 3b, Branch 5a, Branch 6a, Branch 11b
+   Setup:
+     PDAnnotationStrikeout annotation = new PDAnnotationStrikeout();
+     PDRectangle rect = new PDRectangle(5, 5, 95, 95); // Initial rectangle
+     annotation.setRectangle(rect);
+     // Quad points define a region (10,10) to (40,40)
+     float[] pathsArray = new float[]{10, 10, 20, 10, 30, 20, 40, 20, // First quad
+                                      10, 30, 20, 30, 30, 40, 40, 40}; // Second quad
+     annotation.setQuadPoints(pathsArray);
+     PDColor color = new PDColor(new float[]{1.0f, 0.0f, 0.0f}, null); // Red color
+     annotation.setColor(color);
+     // Note: ab.width cannot be controlled, assuming a default non-zero value for calculation.
+     // The actual value of ab.width will affect the exact rect adjustment, but the logic path is covered.
+     PDStrikeoutAppearanceHandler instance = new PDStrikeoutAppearanceHandler(annotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+     // Expected minX = 10, minY = 10, maxX = 40, maxY = 40 from pathsArray.
+     // ab.width is assumed to be non-zero (e.g., 1.5f from default or Branch 4a).
+     // Let's assume ab.width = 1.5f for calculation.
+     // lowerLeftX = Math.min(10 - 1.5/2, 5) = Math.min(9.25, 5) = 5
+     // lowerLeftY = Math.min(10 - 1.5/2, 5) = Math.min(9.25, 5) = 5
+     // upperRightX = Math.max(40 + 1.5/2, 95) = Math.max(40.75, 95) = 95
+     // upperRightY = Math.max(40 + 1.5/2, 95) = Math.max(40.75, 95) = 95
+     // The rectangle should be expanded to encompass the quad points plus half the border width,
+     // but not shrink if the original rect is larger.
+     // Since we cannot control AnnotationBorder, we can only assert that the rectangle is updated
+     // and its new bounds are at least as wide as the quad points.
+     // The exact values depend on the internal ab.width, which is untestable.
+     // We can assert that the rectangle's bounds are not smaller than the quad points' bounds.
+     PDRectangle updatedRect = annotation.getRectangle();
+     Assertions.assertTrue(updatedRect.getLowerLeftX() <= 10);
+     Assertions.assertTrue(updatedRect.getLowerLeftY() <= 10);
+     Assertions.assertTrue(updatedRect.getUpperRightX() >= 40);
+     Assertions.assertTrue(updatedRect.getUpperRightY() >= 40);
+     // Also check that it didn't shrink beyond original bounds if quad points are smaller
+     Assertions.assertTrue(updatedRect.getLowerLeftX() <= 5); // Should be 5 or less
+     Assertions.assertTrue(updatedRect.getLowerLeftY() <= 5); // Should be 5 or less
+     Assertions.assertTrue(updatedRect.getUpperRightX() >= 95); // Should be 95 or more
+     Assertions.assertTrue(updatedRect.getUpperRightY() >= 95); // Should be 95 or more
+
+6. testWithEmptyQuadPointsForRectAdjustment
+   Scenario: Verify that the rectangle is not modified when quad points array is empty, as min/max values remain at extremes.
+   Covers branches: Branch 1b, Branch 2b, Branch 3b, Branch 5b, Branch 6a, Branch 11b
+   Setup:
+     PDAnnotationStrikeout annotation = new PDAnnotationStrikeout();
+     PDRectangle rect = new PDRectangle(10, 10, 90, 90); // Initial rectangle
+     annotation.setRectangle(rect);
+     float[] pathsArray = new float[]{}; // Empty quad points
+     annotation.setQuadPoints(pathsArray);
+     PDColor color = new PDColor(new float[]{0.0f, 1.0f, 0.0f}, null); // Green color
+     annotation.setColor(color);
+     PDStrikeoutAppearanceHandler instance = new PDStrikeoutAppearanceHandler(annotation);
+   Method calls:
+     instance.generateNormalAppearance()
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance());
+     // If pathsArray is empty, minX/Y remain MAX_VALUE, maxX/Y remain MIN_VALUE.
+     // Math.min(MAX_VALUE - width/2, rect.getLowerLeftX()) will be rect.getLowerLeftX()
+     // Math.max(MIN_VALUE + width/2, rect.getUpperRightX()) will be rect.getUpperRightX()
+     // So, the rectangle should remain unchanged.
+     PDRectangle updatedRect = annotation.getRectangle();
+     Assertions.assertEquals(10, updatedRect.getLowerLeftX());
+     Assertions.assertEquals(10, updatedRect.getLowerLeftY());
+     Assertions.assertEquals(90, updatedRect.getUpperRightX());
+     Assertions.assertEquals(90, updatedRect.getUpperRightY());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testWithNullRectangle, testWithNullQuadPoints, testWithNullColor, testWithEmptyColorComponents, testWithValidInputsAndQuadPointsForRectAdjustment, testWithEmptyQuadPointsForRectAdjustment
+- Branch 2: covered by test testWithNullQuadPoints, testWithNullColor, testWithEmptyColorComponents, testWithValidInputsAndQuadPointsForRectAdjustment, testWithEmptyQuadPointsForRectAdjustment
+- Branch 3: covered by test testWithNullColor, testWithEmptyColorComponents, testWithValidInputsAndQuadPointsForRectAdjustment, testWithEmptyQuadPointsForRectAdjustment
+- Branch 4: Untestable under given constraints.
+- Branch 5: covered by test testWithValidInputsAndQuadPointsForRectAdjustment, testWithEmptyQuadPointsForRectAdjustment
+- Branch 6: covered by test testWithValidInputsAndQuadPointsForRectAdjustment, testWithEmptyQuadPointsForRectAdjustment (Branch 6a and 11b)
+- Branch 7: Untestable under given constraints.
+- Branch 8: Untestable under given constraints.
+- Branch 9: Untestable under given constraints.
+- Branch 10: Untestable under given constraints.
+- Branch 11: covered by test testWithValidInputsAndQuadPointsForRectAdjustment, testWithEmptyQuadPointsForRectAdjustment (Branch 11b)
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDStrikeoutAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDStrikeoutAppearanceHandler_generateNormalAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDStrikeoutAppearanceHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDStrikeoutAppearanceHandler` (e.g. `PDStrikeoutAppearanceHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

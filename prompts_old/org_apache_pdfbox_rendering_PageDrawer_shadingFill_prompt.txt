@@ -1,0 +1,71 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: PageDrawer_shadingFill_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.rendering
+
+// Method Signature:
+public void shadingFill(COSName shadingName) throws IOException
+
+// Method Implementation:
+{
+        if (!isContentRendered())
+        {
+            return;
+        }
+        PDShading shading = getResources().getShading(shadingName);
+        if (shading == null)
+        {
+            LOG.error("shading " + shadingName + " does not exist in resources dictionary");
+            return;
+        }
+        Matrix ctm = getGraphicsState().getCurrentTransformationMatrix();
+
+        graphics.setComposite(getGraphicsState().getNonStrokingJavaComposite());
+        Shape savedClip = graphics.getClip();
+        graphics.setClip(null);
+        lastClips = null;
+
+        // get the transformed BBox and intersect with current clipping path
+        // need to do it here and not in shading getRaster() because it may have been rotated
+        PDRectangle bbox = shading.getBBox();
+        Area area;
+        if (bbox != null)
+        {
+            area = new Area(bbox.transform(ctm));
+            area.intersect(getGraphicsState().getCurrentClippingPath());
+        }
+        else
+        {
+            Rectangle2D bounds = shading.getBounds(new AffineTransform(), ctm);
+            if (bounds != null)
+            {
+                bounds.add(new Point2D.Double(Math.floor(bounds.getMinX() - 1),
+                        Math.floor(bounds.getMinY() - 1)));
+                bounds.add(new Point2D.Double(Math.ceil(bounds.getMaxX() + 1),
+                        Math.ceil(bounds.getMaxY() + 1)));
+                area = new Area(bounds);
+                area.intersect(getGraphicsState().getCurrentClippingPath());
+            }
+            else
+            {
+                area = getGraphicsState().getCurrentClippingPath();
+            }
+        }
+        if (!area.isEmpty())
+        {
+            // creating Paint is sometimes a costly operation, so avoid if possible
+            Paint paint = shading.toPaint(ctm);
+            paint = applySoftMaskToPaint(paint, getGraphicsState().getSoftMask());
+            graphics.setPaint(paint);
+            graphics.fill(area);
+        }
+        graphics.setClip(savedClip);
+    }
+
+Now generate the JUnit 5 test:

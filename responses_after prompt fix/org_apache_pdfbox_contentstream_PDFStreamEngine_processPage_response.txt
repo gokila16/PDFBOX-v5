@@ -1,0 +1,176 @@
+package org.apache.pdfbox.contentstream;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.text.PDFTextStripper;
+
+// Custom Testable classes to control behavior and track calls without a mocking framework
+class TestablePDPage extends PDPage {
+    private boolean hasContentsResult = false;
+    public boolean hasContentsCalled = false;
+
+    public void setHasContentsResult(boolean result) {
+        this.hasContentsResult = result;
+    }
+
+    @Override
+    public boolean hasContents() throws IOException {
+        hasContentsCalled = true;
+        return hasContentsResult;
+    }
+}
+
+class TestablePDFTextStripper extends PDFTextStripper {
+    public boolean initPageCalled = false;
+    public boolean processStreamCalled = false;
+    public boolean initPageShouldThrow = false;
+    public boolean processStreamShouldThrow = false;
+    public boolean isProcessingPageBeforeProcessStream = false;
+
+    // Constructor required by PDFTextStripper
+    public TestablePDFTextStripper() throws IOException {
+        super();
+    }
+
+    @Override
+    protected void initPage(PDPage page) throws IOException {
+        initPageCalled = true;
+        if (initPageShouldThrow) {
+            throw new IOException("Simulated initPage IOException");
+        }
+    }
+
+    @Override
+    protected void processStream(PDPage page) throws IOException {
+        processStreamCalled = true;
+        // Capture the state of isProcessingPage just before/during processStream
+        // The actual field is protected in PDFStreamEngine, so we can access it.
+        isProcessingPageBeforeProcessStream = isProcessingPage;
+        if (processStreamShouldThrow) {
+            throw new IOException("Simulated processStream IOException");
+        }
+    }
+
+    // Helper to expose the protected field for assertions
+    public boolean getIsProcessingPage() {
+        return isProcessingPage;
+    }
+}
+
+public class PDFStreamEngine_processPage_Test {
+
+    // Test method 1: processPage_withContents_success
+    // Covers branches: Branch 1, Branch 3, Branch 5
+    @Test
+    @DisplayName("processPage_withContents_success: Verifies that processPage executes successfully when the page has contents and internal processing completes without errors.")
+    void processPage_withContents_success() throws IOException {
+        // Setup
+        TestablePDFTextStripper instance = new TestablePDFTextStripper();
+        TestablePDPage page = new TestablePDPage();
+
+        page.setHasContentsResult(true); // Branch 3: page.hasContents() evaluates to true
+        instance.initPageShouldThrow = false; // Branch 1: initPage(page) call completes normally
+        instance.processStreamShouldThrow = false; // Branch 5: processStream(page) call completes normally
+
+        // Execution
+        instance.processPage(page);
+
+        // Assertions
+        Assertions.assertTrue(instance.initPageCalled, "initPage should have been called.");
+        Assertions.assertTrue(page.hasContentsCalled, "page.hasContents() should have been called.");
+        Assertions.assertTrue(instance.processStreamCalled, "processStream should have been called.");
+        Assertions.assertTrue(instance.isProcessingPageBeforeProcessStream, "isProcessingPage should be true before processStream.");
+        Assertions.assertFalse(instance.getIsProcessingPage(), "isProcessingPage should be false after successful processing.");
+    }
+
+    // Test method 2: processPage_initPageThrowsIOException
+    // Covers branch: Branch 2
+    @Test
+    @DisplayName("processPage_initPageThrowsIOException: Verifies that processPage re-throws IOException when initPage throws it.")
+    void processPage_initPageThrowsIOException() {
+        // Setup
+        TestablePDFTextStripper instance;
+        try {
+            instance = new TestablePDFTextStripper();
+        } catch (IOException e) {
+            Assertions.fail("Failed to instantiate TestablePDFTextStripper: " + e.getMessage());
+            return;
+        }
+        TestablePDPage page = new TestablePDPage();
+
+        instance.initPageShouldThrow = true; // Branch 2: initPage(page) call throws IOException
+        page.setHasContentsResult(true); // This value doesn't matter as hasContents won't be called
+        instance.processStreamShouldThrow = false; // This value doesn't matter as processStream won't be called
+
+        // Execution & Assertions
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> {
+            instance.processPage(page);
+        }, "IOException should be thrown when initPage throws an exception.");
+
+        Assertions.assertEquals("Simulated initPage IOException", thrown.getMessage());
+        Assertions.assertTrue(instance.initPageCalled, "initPage should have been called.");
+        Assertions.assertFalse(page.hasContentsCalled, "page.hasContents() should NOT have been called.");
+        Assertions.assertFalse(instance.processStreamCalled, "processStream should NOT have been called.");
+        Assertions.assertFalse(instance.getIsProcessingPage(), "isProcessingPage should remain false.");
+    }
+
+    // Test method 3: processPage_noContents_success
+    // Covers branches: Branch 1, Branch 4
+    @Test
+    @DisplayName("processPage_noContents_success: Verifies that processPage completes successfully when the page has no contents.")
+    void processPage_noContents_success() throws IOException {
+        // Setup
+        TestablePDFTextStripper instance = new TestablePDFTextStripper();
+        TestablePDPage page = new TestablePDPage();
+
+        page.setHasContentsResult(false); // Branch 4: page.hasContents() evaluates to false
+        instance.initPageShouldThrow = false; // Branch 1: initPage(page) call completes normally
+        instance.processStreamShouldThrow = false; // This value doesn't matter as processStream won't be called
+
+        // Execution
+        instance.processPage(page);
+
+        // Assertions
+        Assertions.assertTrue(instance.initPageCalled, "initPage should have been called.");
+        Assertions.assertTrue(page.hasContentsCalled, "page.hasContents() should have been called.");
+        Assertions.assertFalse(instance.processStreamCalled, "processStream should NOT have been called.");
+        Assertions.assertFalse(instance.getIsProcessingPage(), "isProcessingPage should remain false.");
+    }
+
+    // Test method 4: processPage_processStreamThrowsIOException
+    // Covers branches: Branch 1, Branch 3, Branch 6
+    @Test
+    @DisplayName("processPage_processStreamThrowsIOException: Verifies that processPage re-throws IOException when processStream throws it, and isProcessingPage is not reset.")
+    void processPage_processStreamThrowsIOException() {
+        // Setup
+        TestablePDFTextStripper instance;
+        try {
+            instance = new TestablePDFTextStripper();
+        } catch (IOException e) {
+            Assertions.fail("Failed to instantiate TestablePDFTextStripper: " + e.getMessage());
+            return;
+        }
+        TestablePDPage page = new TestablePDPage();
+
+        page.setHasContentsResult(true); // Branch 3: page.hasContents() evaluates to true
+        instance.initPageShouldThrow = false; // Branch 1: initPage(page) call completes normally
+        instance.processStreamShouldThrow = true; // Branch 6: processStream(page) call throws IOException
+
+        // Execution & Assertions
+        IOException thrown = Assertions.assertThrows(IOException.class, () -> {
+            instance.processPage(page);
+        }, "IOException should be thrown when processStream throws an exception.");
+
+        Assertions.assertEquals("Simulated processStream IOException", thrown.getMessage());
+        Assertions.assertTrue(instance.initPageCalled, "initPage should have been called.");
+        Assertions.assertTrue(page.hasContentsCalled, "page.hasContents() should have been called.");
+        Assertions.assertTrue(instance.processStreamCalled, "processStream should have been called.");
+        Assertions.assertTrue(instance.isProcessingPageBeforeProcessStream, "isProcessingPage should be true before processStream.");
+        // Crucial assertion for Branch 6: isProcessingPage is NOT reset to false
+        Assertions.assertTrue(instance.getIsProcessingPage(), "isProcessingPage should remain true after processStream throws an exception.");
+    }
+}

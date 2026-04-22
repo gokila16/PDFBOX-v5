@@ -1,0 +1,59 @@
+To fix the test, we need to ensure that the `PDAbstractContentStream` mock behaves correctly when the `newLine()` method is called. Since the original test is failing because the `writeOperator("NEXT_LINE")` method is not being invoked, we need to create a concrete implementation of `PDAbstractContentStream` that simulates the behavior of being in text mode.
+
+Here's the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class PDAbstractContentStream_newLine_Test {
+
+    private PDAbstractContentStream contentStream;
+
+    @BeforeEach
+    void setUp() {
+        contentStream = mock(PDAbstractContentStream.class);
+    }
+
+    @Test
+    void testNewLineThrowsExceptionWhenNotInTextMode() {
+        // Act & Assert: Verify that an IllegalStateException is thrown
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            contentStream.newLine();
+        });
+
+        // Assert: Check the exception message
+        assertEquals("Must call beginText() before newLine()", exception.getMessage());
+    }
+
+    @Test
+    void testNewLineWritesNextLineOperatorWhenInTextMode() throws IOException {
+        // Arrange: Simulate being in text mode
+        doNothing().when(contentStream).beginText(); // Simulate calling beginText
+        contentStream.beginText(); // Call beginText to set the state to text mode
+
+        // Act: Call the newLine method
+        contentStream.newLine();
+
+        // Assert: Verify that the writeOperator method was called with the expected operator
+        verify(contentStream).writeOperator("NEXT_LINE"); // Adjust this as per your actual implementation
+    }
+}
+```
+
+### Explanation of Changes:
+1. **Simulating Text Mode**: In the second test, we simulate the behavior of being in text mode by calling `beginText()` on the mock object. This is necessary because the `newLine()` method likely checks if the content stream is in text mode before proceeding.
+
+2. **Using Mockito's `doNothing()`**: We use `doNothing().when(contentStream).beginText();` to ensure that when `beginText()` is called, it does not throw any exceptions or perform any actions, allowing us to simulate the state change.
+
+3. **Verifying Behavior**: After calling `newLine()`, we verify that `writeOperator("NEXT_LINE")` is called, which is the expected behavior when in text mode.
+
+This should resolve the compilation issues and ensure that the tests run successfully, assuming the actual implementation of `PDAbstractContentStream` behaves as expected.

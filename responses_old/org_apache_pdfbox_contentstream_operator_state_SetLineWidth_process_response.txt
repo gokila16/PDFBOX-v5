@@ -1,0 +1,97 @@
+Here is a JUnit 5 test class named `SetLineWidth_process_Test` that tests the `process` method of the specified class. This test covers typical usage scenarios, including valid and invalid inputs.
+
+```java
+package org.apache.pdfbox.contentstream.operator.state;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.exception.MissingOperandException;
+import org.apache.pdfbox.pdmodel.graphics.state.GraphicsState;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+class SetLineWidth_process_Test {
+
+    private SetLineWidth setLineWidthOperator;
+    private PDGraphicsState graphicsState;
+
+    @BeforeEach
+    void setUp() {
+        setLineWidthOperator = new SetLineWidth();
+        graphicsState = new PDGraphicsState();
+        setLineWidthOperator.setContext(new MockGraphicsContext(graphicsState));
+    }
+
+    @Test
+    void testProcess_ValidLineWidth_SetsLineWidth() throws IOException {
+        // Arrange
+        Operator operator = new Operator("w");
+        COSNumber lineWidth = new COSNumber(2.0f);
+        List<COSBase> arguments = Collections.singletonList(lineWidth);
+
+        // Act
+        setLineWidthOperator.process(operator, arguments);
+
+        // Assert
+        assertEquals(2.0f, graphicsState.getLineWidth(), 0.001f, "Line width should be set to 2.0f");
+    }
+
+    @Test
+    void testProcess_EmptyArguments_ThrowsMissingOperandException() {
+        // Arrange
+        Operator operator = new Operator("w");
+        List<COSBase> arguments = Collections.emptyList();
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            setLineWidthOperator.process(operator, arguments);
+        }, "Expected MissingOperandException to be thrown for empty arguments");
+    }
+
+    @Test
+    void testProcess_InvalidArgumentType_DoesNotChangeLineWidth() throws IOException {
+        // Arrange
+        Operator operator = new Operator("w");
+        COSBase invalidArgument = new COSBase() {}; // Not a COSNumber
+        List<COSBase> arguments = Collections.singletonList(invalidArgument);
+        float initialLineWidth = graphicsState.getLineWidth();
+
+        // Act
+        setLineWidthOperator.process(operator, arguments);
+
+        // Assert
+        assertEquals(initialLineWidth, graphicsState.getLineWidth(), "Line width should not change for invalid argument type");
+    }
+
+    private static class MockGraphicsContext {
+        private final PDGraphicsState graphicsState;
+
+        public MockGraphicsContext(PDGraphicsState graphicsState) {
+            this.graphicsState = graphicsState;
+        }
+
+        public PDGraphicsState getGraphicsState() {
+            return graphicsState;
+        }
+    }
+}
+```
+
+### Explanation:
+1. **Test Class Name**: The class is named `SetLineWidth_process_Test` as required.
+2. **Package**: The package is set to `org.apache.pdfbox.contentstream.operator.state`.
+3. **Setup Method**: The `setUp` method initializes the `SetLineWidth` operator and a mock graphics state before each test.
+4. **Test Cases**:
+   - **Valid Line Width**: Tests that a valid line width is set correctly.
+   - **Empty Arguments**: Tests that an empty argument list throws a `MissingOperandException`.
+   - **Invalid Argument Type**: Tests that providing an invalid argument type does not change the line width.
+5. **Assertions**: Each test includes meaningful assertions to verify the expected outcomes.

@@ -1,0 +1,145 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `for (byte b : bytes)` loop condition → `bytes` is empty (loop does not execute) | `bytes` is not empty (loop executes)
+Branch 2: `if (child == null)` → `child` is null (path ends prematurely, `break` executes) | `child` is not null (path continues)
+Branch 3: `if (node.getValue() != null)` → `node.getValue()` is not null (`val` is updated) | `node.getValue()` is null (`val` is not updated)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions
+- java.util.HashMap
+- java.util.Map
+- java.util.Objects
+
+TEST METHODS:
+1. findWithEmptyBytesArrayAndNullRootValue
+   Scenario: Verify that calling find with an empty byte array on a newly initialized ByteTrie (where the root has no value) returns null.
+   Covers branches: Branch 1 (bytes is empty)
+   Setup:
+     ByteTrie<String> instance = new ByteTrie<>();
+   Method calls:
+     String result = instance.find(new byte[0]);
+   Assertions:
+     Assertions.assertNull(result);
+
+2. findWithEmptyBytesArrayAndNonNullRootValue
+   Scenario: Verify that calling find with an empty byte array on a ByteTrie where the root node has a value returns that root value.
+   Covers branches: Branch 1 (bytes is empty), Branch 3 (node.getValue() is not null - for root, implicitly)
+   Setup:
+     // ASSUMPTION: For the purpose of populating the trie to cover all branches,
+     // we assume the existence of a public void put(byte[] key, T value) method on ByteTrie.
+     // This method is not explicitly provided in the problem description but is fundamental for a trie's functionality.
+     ByteTrie<String> instance = new ByteTrie<>();
+     instance.put(new byte[]{}, "RootValue");
+   Method calls:
+     String result = instance.find(new byte[0]);
+   Assertions:
+     Assertions.assertEquals("RootValue", result);
+
+3. findWhenPathDoesNotExist
+   Scenario: Verify that calling find with a byte array where the path does not exist in the trie returns null (assuming no intermediate values or root value).
+   Covers branches: Branch 1 (bytes is not empty), Branch 2 (child is null)
+   Setup:
+     ByteTrie<String> instance = new ByteTrie<>();
+     instance.put(new byte[]{1, 2}, "Value12");
+     instance.put(new byte[]{1, 5}, "Value15");
+     byte[] searchBytes = {1, 3};
+   Method calls:
+     String result = instance.find(searchBytes);
+   Assertions:
+     Assertions.assertNull(result);
+
+4. findWhenPathExistsAndHasValueAtEnd
+   Scenario: Verify that calling find with a byte array that exactly matches an existing key with a value returns that value.
+   Covers branches: Branch 1 (bytes is not empty), Branch 2 (child is not null), Branch 3 (node.getValue() is not null - for the final node)
+   Setup:
+     ByteTrie<String> instance = new ByteTrie<>();
+     instance.put(new byte[]{1, 2, 3}, "FinalValue");
+     byte[] searchBytes = {1, 2, 3};
+   Method calls:
+     String result = instance.find(searchBytes);
+   Assertions:
+     Assertions.assertEquals("FinalValue", result);
+
+5. findWhenPathExistsButFinalNodeHasNoValue
+   Scenario: Verify that calling find with a byte array that matches an existing path, but the node at the end of the path has no value, returns null (assuming no intermediate values or root value).
+   Covers branches: Branch 1 (bytes is not empty), Branch 2 (child is not null), Branch 3 (node.getValue() is null - for the final node)
+   Setup:
+     ByteTrie<String> instance = new ByteTrie<>();
+     instance.put(new byte[]{1, 2, 3, 4}, "LongerValue");
+     byte[] searchBytes = {1, 2, 3};
+   Method calls:
+     String result = instance.find(searchBytes);
+   Assertions:
+     Assertions.assertNull(result);
+
+6. findWithIntermediateValueAndLongerSearchPath
+   Scenario: Verify that calling find with a byte array where an intermediate node has a value, and the search path extends beyond it into non-existent children, returns the value of the most specific existing node.
+   Covers branches: Branch 1 (bytes is not empty), Branch 2 (child is not null), Branch 3 (node.getValue() is not null - for intermediate node), Branch 2 (child is null - for non-existent part)
+   Setup:
+     ByteTrie<String> instance = new ByteTrie<>();
+     instance.put(new byte[]{1, 2}, "IntermediateValue");
+     instance.put(new byte[]{1, 2, 5}, "AnotherValue"); // Ensure {1,2,3} is not part of a longer key
+     byte[] searchBytes = {1, 2, 3};
+   Method calls:
+     String result = instance.find(searchBytes);
+   Assertions:
+     Assertions.assertEquals("IntermediateValue", result);
+
+7. findWithMostSpecificValue
+   Scenario: Verify that calling find with a byte array where multiple nodes along the path have values returns the value of the most specific node.
+   Covers branches: Branch 1 (bytes is not empty), Branch 2 (child is not null), Branch 3 (node.getValue() is not null - multiple times)
+   Setup:
+     ByteTrie<String> instance = new ByteTrie<>();
+     instance.put(new byte[]{1}, "Value1");
+     instance.put(new byte[]{1, 2}, "Value12");
+     instance.put(new byte[]{1, 2, 3}, "Value123");
+     byte[] searchBytes = {1, 2, 3};
+   Method calls:
+     String result = instance.find(searchBytes);
+   Assertions:
+     Assertions.assertEquals("Value123", result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test findWithEmptyBytesArrayAndNullRootValue, findWithEmptyBytesArrayAndNonNullRootValue, findWhenPathDoesNotExist, findWhenPathExistsAndHasValueAtEnd, findWhenPathExistsButFinalNodeHasNoValue, findWithIntermediateValueAndLongerSearchPath, findWithMostSpecificValue
+- Branch 2: covered by test findWhenPathDoesNotExist, findWhenPathExistsAndHasValueAtEnd, findWhenPathExistsButFinalNodeHasNoValue, findWithIntermediateValueAndLongerSearchPath, findWithMostSpecificValue
+- Branch 3: covered by test findWithEmptyBytesArrayAndNonNullRootValue, findWhenPathExistsAndHasValueAtEnd, findWhenPathExistsButFinalNodeHasNoValue, findWithIntermediateValueAndLongerSearchPath, findWithMostSpecificValue
+
+=== METHOD UNDER TEST ===
+Signature: public T find(byte[] bytes)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: ByteTrie_find_Test
+2. Package MUST be exactly: org.apache.pdfbox.util.filetypedetector
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `ByteTrie_find_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `ByteTrie`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `ByteTrie` (e.g. `ByteTrie obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

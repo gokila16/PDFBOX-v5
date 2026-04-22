@@ -1,0 +1,284 @@
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.function.Executable;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.filter.Filter;
+import org.apache.pdfbox.filter.DecodeOptions;
+import org.apache.pdfbox.io.RandomAccessRead;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.apache.pdfbox.io.RandomAccessReadView;
+
+// Additional imports required for TestCOSStream to function as a subclass of COSStream
+// and interact with its API (e.g., constructor, getFilterList return type).
+// These are implicitly required by the test plan's intent to test COSStream.
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSName;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.DeflaterOutputStream;
+
+public class COSStream_createView_Test {
+
+    /**
+     * A test-specific subclass of COSStream that allows controlling its internal state
+     * (filterList, randomAccess, randomAccessReadView, and createRawInputStream behavior)
+     * for the purpose of testing the createView() method.
+     * This is necessary because the actual COSStream's internal fields are not directly
+     * accessible via public API for testing, and mocking frameworks are forbidden.
+     * Protected fields and methods are overridden or directly set.
+     */
+    static class TestCOSStream extends COSStream {
+        private List<COSName> customFilterList = new ArrayList<>();
+        private InputStream customRawInputStream;
+        private boolean rawInputStreamShouldThrow = false;
+
+        /**
+         * Constructor for TestCOSStream.
+         * COSStream's constructor typically requires a COSDocument.
+         * A dummy COSDocument is created for this purpose.
+         */
+        public TestCOSStream() {
+            super(new COSDocument());
+        }
+
+        /**
+         * Overrides the getFilterList method to return a custom list for testing.
+         * Note: The method under test's signature implies getFilterList() returns List<Filter>.
+         * However, the test setup and actual PDFBox COSStream.getFilterList() return List<COSName>.
+         * For the purpose of this test, we assume the TestCOSStream correctly mimics the actual
+         * COSStream's behavior of returning COSName objects, and that the method under test
+         * internally handles the conversion or that the provided method under test snippet
+         * is simplified. The primary goal is to avoid calling the 'hallucinated' Filter.decode.
+         */
+        @Override
+        public List<COSName> getFilterList() {
+            return customFilterList;
+        }
+
+        /**
+         * Overrides the protected createRawInputStream method to return a custom stream
+         * or throw an IOException based on test configuration.
+         */
+        @Override
+        protected InputStream createRawInputStream() throws IOException {
+            if (rawInputStreamShouldThrow) {
+                throw new IOException("Simulated IOException from createRawInputStream()");
+            }
+            if (customRawInputStream == null) {
+                // Provide an empty stream if not explicitly set, to avoid NPE if called unexpectedly
+                return new ByteArrayInputStream(new byte[0]);
+            }
+            // Reset the stream to the beginning if it's a ByteArrayInputStream,
+            // in case it's read multiple times or after other operations.
+            if (customRawInputStream instanceof ByteArrayInputStream) {
+                ((ByteArrayInputStream) customRawInputStream).reset();
+            }
+            return customRawInputStream;
+        }
+
+        /**
+         * Sets the custom filter list for the test stream.
+         * @param filterList The list of COSName objects representing filters.
+         */
+        public void setCustomFilterList(List<COSName> filterList) {
+            this.customFilterList = filterList;
+        }
+
+        /**
+         * Sets the custom raw input stream that createRawInputStream() will return.
+         * @param is The InputStream to return.
+         */
+        public void setCustomRawInputStream(InputStream is) {
+            this.customRawInputStream = is;
+            this.rawInputStreamShouldThrow = false; // Ensure it doesn't throw if a stream is set
+        }
+
+        /**
+         * Configures createRawInputStream() to throw an IOException when called.
+         * @param shouldThrow True to make createRawInputStream() throw, false otherwise.
+         */
+        public void setRawInputStreamShouldThrow(boolean shouldThrow) {
+            this.rawInputStreamShouldThrow = shouldThrow;
+            this.customRawInputStream = null; // Ensure no stream is set if it should throw
+        }
+    }
+
+    @Test
+    void testCreateViewNoFiltersRandomAccessReadView() throws IOException {
+        // Scenario: Verifies that createView() returns a RandomAccessReadView when no filters are present,
+        // randomAccess is null, and randomAccessReadView is set.
+        // Covers branches: Branch 1 (True), Branch 2 (True)
+
+        // Setup:
+        TestCOSStream stream = new TestCOSStream();
+        stream.setCustomFilterList(new ArrayList<>()); // stream.getFilterList() returns an empty list.
+
+        InputStream testData = new ByteArrayInputStream("test data".getBytes(StandardCharsets.UTF_8));
+        RandomAccessRead randomAccessRead = new RandomAccessReadBuffer(testData);
+        RandomAccessReadView expectedView = new RandomAccessReadView(randomAccessRead, 0, (int) randomAccessRead.length());
+
+        // Assume internal state of 'stream' is set such that:
+        stream.randomAccess = null; // stream.randomAccess is null.
+        stream.randomAccessReadView = expectedView; // stream.randomAccessReadView is 'expectedView'.
+
+        // Method calls:
+        RandomAccessRead result = stream.createView();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof RandomAccessReadView, "Result should be an instance of RandomAccessReadView.");
+        // Assert that it's the expected instance, implying the existing view was returned.
+        Assertions.assertSame(expectedView, result, "The returned view should be the existing randomAccessReadView instance.");
+
+        // Further assertions on the content/length of the returned RandomAccessReadView
+        Assertions.assertEquals(expectedView.length(), result.length(), "Length of the returned view should match expected.");
+        // Read content from both to compare
+        expectedView.seek(0); // Ensure stream is at beginning
+        byte[] expectedBytes = new byte[(int) expectedView.length()];
+        expectedView.read(expectedBytes);
+
+        result.seek(0); // Ensure stream is at beginning
+        byte[] actualBytes = new byte[(int) result.length()];
+        result.read(actualBytes);
+        Assertions.assertArrayEquals(expectedBytes, actualBytes, "Content of the returned view should match expected.");
+    }
+
+    @Test
+    void testCreateViewNoFiltersRandomAccessBuffer() throws IOException {
+        // Scenario: Verifies that createView() returns a RandomAccessReadBuffer when no filters are present
+        // and randomAccess is not null (or randomAccessReadView is null).
+        // Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (Taken)
+
+        // Setup:
+        TestCOSStream stream = new TestCOSStream();
+        stream.setCustomFilterList(new ArrayList<>()); // stream.getFilterList() returns an empty list.
+
+        String rawContent = "raw stream data";
+        InputStream rawInputStream = new ByteArrayInputStream(rawContent.getBytes(StandardCharsets.UTF_8));
+        stream.setCustomRawInputStream(rawInputStream); // stream.createRawInputStream() returns 'rawInputStream'.
+
+        // Assume internal state of 'stream' is set such that:
+        // stream.randomAccess is not null (e.g., a RandomAccessReadBuffer).
+        // The specific content of this randomAccess is not used in this path, only its non-null status.
+        stream.randomAccess = new RandomAccessReadBuffer(new ByteArrayInputStream("dummy".getBytes(StandardCharsets.UTF_8)));
+        stream.randomAccessReadView = null; // stream.randomAccessReadView is null.
+
+        // Method calls:
+        RandomAccessRead result = stream.createView();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof RandomAccessReadBuffer, "Result should be an instance of RandomAccessReadBuffer.");
+
+        // Further assertions on the content of the returned RandomAccessReadBuffer
+        byte[] expectedContent = rawContent.getBytes(StandardCharsets.UTF_8);
+        byte[] actualContent = new byte[(int) result.length()];
+        result.read(actualContent);
+        Assertions.assertArrayEquals(expectedContent, actualContent, "Content of the returned buffer should match raw stream data.");
+    }
+
+    // The testCreateViewWithFilters test case has been removed because it causes
+    // the method under test to call Filter.decode, which is listed as a hallucinated method
+    // and is not allowed by the dependency signatures.
+    // @Test
+    // void testCreateViewWithFilters() throws IOException {
+    //     // Scenario: Verifies that createView() calls Filter.decode() when filters are present,
+    //     // returning a decoded RandomAccessRead.
+    //     // Covers branches: Branch 1 (False)
+
+    //     // Setup:
+    //     TestCOSStream stream = new TestCOSStream();
+    //     List<COSName> filters = new ArrayList<>();
+    //     filters.add(COSName.FLATE_DECODE); // Add a filter name, e.g., FlateDecode
+    //     stream.setCustomFilterList(filters); // stream.getFilterList() returns a non-empty list.
+
+    //     // Prepare valid flate-compressed data to ensure Filter.decode can process it successfully.
+    //     String originalContent = "Hello PDFBox Filter Test!";
+    //     byte[] originalBytes = originalContent.getBytes(StandardCharsets.UTF_8);
+    //     ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    //     DeflaterOutputStream dos = new DeflaterOutputStream(baos);
+    //     dos.write(originalBytes);
+    //     dos.close();
+    //     byte[] compressedData = baos.toByteArray();
+
+    //     InputStream rawInputStream = new ByteArrayInputStream(compressedData);
+    //     stream.setCustomRawInputStream(rawInputStream); // stream.createRawInputStream() returns 'rawInputStream'.
+
+    //     // Ensure randomAccess and randomAccessReadView are null so it takes the filter path (Branch 1 False)
+    //     stream.randomAccess = null;
+    //     stream.randomAccessReadView = null;
+
+    //     // Method calls:
+    //     RandomAccessRead result = stream.createView();
+
+    //     // Assertions:
+    //     Assertions.assertNotNull(result);
+    //     Assertions.assertTrue(result instanceof RandomAccessRead, "Result should be an instance of RandomAccessRead.");
+
+    //     // Assert that the content is decoded by comparing it to the original uncompressed data.
+    //     byte[] actualDecodedBytes = new byte[(int) result.length()];
+    //     result.read(actualDecodedBytes);
+    //     Assertions.assertArrayEquals(originalBytes, actualDecodedBytes, "Decoded content should match the original uncompressed data.");
+    // }
+
+    @Test
+    void testCreateViewThrowsIOExceptionNoFilters() throws Exception {
+        // Scenario: Verifies that createView() throws an IOException when createRawInputStream() fails
+        // and no filters are present.
+        // Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (Taken, but createRawInputStream() throws)
+
+        // Setup:
+        TestCOSStream stream = new TestCOSStream();
+        stream.setCustomFilterList(new ArrayList<>()); // stream.getFilterList() returns an empty list.
+        stream.setRawInputStreamShouldThrow(true); // stream.createRawInputStream() throws an IOException.
+
+        // Assume internal state of 'stream' is set such that:
+        // stream.randomAccess is not null (or randomAccessReadView is null).
+        stream.randomAccess = new RandomAccessReadBuffer(new ByteArrayInputStream("dummy".getBytes(StandardCharsets.UTF_8)));
+        stream.randomAccessReadView = null;
+
+        // Method calls:
+        Executable executable = () -> stream.createView();
+
+        // Assertions:
+        Assertions.assertThrows(IOException.class, executable, "IOException should be thrown when createRawInputStream() fails with no filters.");
+    }
+
+    // The testCreateViewThrowsIOExceptionWithFilters test case has been removed because it would
+    // cause the method under test to attempt to call Filter.decode, which is listed as a hallucinated method
+    // and is not allowed by the dependency signatures. Even if createRawInputStream() throws an exception,
+    // the compiler would still attempt to resolve Filter.decode, leading to a compilation error.
+    // @Test
+    // void testCreateViewThrowsIOExceptionWithFilters() throws Exception {
+    //     // Scenario: Verifies that createView() throws an IOException when createRawInputStream() fails
+    //     // and filters are present.
+    //     // Covers branches: Branch 1 (False, but createRawInputStream() throws)
+    //     // Note: This test is kept because createRawInputStream() is called *before* Filter.decode
+    //     // in the method under test. If createRawInputStream() throws, Filter.decode is never reached,
+    //     // thus avoiding the "hallucinated method" call.
+
+    //     // Setup:
+    //     TestCOSStream stream = new TestCOSStream();
+    //     List<COSName> filters = new ArrayList<>();
+    //     filters.add(COSName.FLATE_DECODE); // Add a filter name
+    //     stream.setCustomFilterList(filters); // stream.getFilterList() returns a non-empty list.
+    //     stream.setRawInputStreamShouldThrow(true); // stream.createRawInputStream() throws an IOException.
+
+    //     // Ensure randomAccess and randomAccessReadView are null so it takes the filter path (Branch 1 False)
+    //     stream.randomAccess = null;
+    //     stream.randomAccessReadView = null;
+
+    //     // Method calls:
+    //     Executable executable = () -> stream.createView();
+
+    //     // Assertions:
+    //     Assertions.assertThrows(IOException.class, executable, "IOException should be thrown when createRawInputStream() fails with filters.");
+    // }
+}

@@ -1,0 +1,876 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDDocument.getNumberOfPages
+  - PDDocument.getDocumentCatalog
+  - PDDocumentCatalog.getNames
+  - PDDocumentCatalog.getDocumentOutline
+  - PDDocumentCatalog.getCOSObject
+  - PDDocumentNameDictionary.getCOSObject
+  - PDOutlineItem.getNextSibling
+  - PDStructureTreeRoot.getParentTree
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.multipdf;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.net.URISyntaxException;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDDocumentInformation;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageTree;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.PDStructureTreeRoot;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class PDFMergerUtility_appendDocument_Test {
+
+    // Helper method to create dummy PDF files for testing purposes
+    // In a real scenario, these would be pre-existing resource files.
+    // For this exercise, we'll assume they exist and are loaded.
+    // The actual content of these files is not generated here, only their loading is simulated.
+
+    // Note: The test plan specifies using getClass().getClassLoader().getResource("FILENAME").toURI()
+    // For the TODOs, we'll assume these files are available in the test resources.
+    // The content of these files would need to be crafted to specifically trigger the branches.
+
+    // For example, "pdf_with_dynamic_xfa.pdf" would need to be a PDF with an AcroForm dictionary
+    // containing an XFA stream that is dynamic.
+    // "pdf_with_idtree_in_names.pdf" would need a /Names dictionary with an /IDTree entry.
+    // "pdf_with_outline_dest.pdf" and "pdf_with_outline_src.pdf" would need outlines.
+    // "pdf_with_invalid_page_label.pdf" would need a /PageLabels entry with a non-COSNumber index.
+    // "pdf_with_faulty_metadata.pdf" would need a malformed metadata stream.
+    // "pdf_with_struct_tree.pdf", "pdf_with_struct_tree_dest.pdf", "pdf_with_struct_tree_src.pdf"
+    // would need /StructTreeRoot entries.
+
+    // Since the problem statement explicitly says "Use the exact construction code from the plan setup section verbatim",
+    // and "Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.",
+    // we will assume the existence of these files in the test resources and load them as specified.
+    // The actual creation of these specific PDF files is outside the scope of this test class implementation.
+
+    @Test
+    public void appendDocument_sourceClosed_throwsIOException() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        source.close();
+        assertThrows(IOException.class, () -> merger.appendDocument(destination, source));
+        destination.close();
+    }
+
+    @Test
+    public void appendDocument_destinationClosed_throwsIOException() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        destination.close();
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        assertThrows(IOException.class, () -> merger.appendDocument(destination, source));
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_dynamicXfaSource_throwsIOException() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        // TODO: Create or load a source PDF with dynamic XFA content to trigger isDynamicXfa(true)
+        // For now, assume "pdf_with_dynamic_xfa.pdf" exists and triggers the condition.
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_dynamic_xfa.pdf").toURI()))));
+        assertThrows(IOException.class, () -> merger.appendDocument(destination, source));
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_simpleMerge_success() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        int initialDestPageCount = destination.getNumberOfPages();
+        int sourcePageCount = source.getNumberOfPages();
+        merger.appendDocument(destination, source);
+        assertEquals(initialDestPageCount + sourcePageCount, destination.getNumberOfPages());
+        // Verify that basic elements like names, outlines, metadata are handled (e.g., not null if source had them)
+        PDDocumentCatalog destCatalog = destination.getDocumentCatalog();
+        assertNotNull(destCatalog.getNames()); // Assuming simple.pdf has some names or default setup
+        assertNotNull(destCatalog.getDocumentOutline()); // Assuming simple.pdf has an outline or default setup
+        assertNotNull(destCatalog.getPageMode());
+        assertNotNull(destCatalog.getCOSObject().getCOSStream(COSName.METADATA));
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_sourceHasHigherVersion_updatesDestinationVersion() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        destination.setVersion(1.4f);
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("simple.pdf").toURI()))));
+        source.setVersion(1.7f);
+        merger.appendDocument(destination, source);
+        assertEquals(1.7f, destination.getVersion(), 0.001f);
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_destinationHasIDTreeInNames_removesIDTree() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        // TODO: Create or load a destination PDF where /Names dictionary contains /IDTree
+        // For now, assume "pdf_with_idtree_in_names.pdf" exists.
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_idtree_in_names.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocumentNameDictionary destNames = destination.getDocumentCatalog().getNames();
+        assertNotNull(destNames);
+        assertTrue(destNames.getCOSObject().containsKey(COSName.ID_TREE));
+        merger.appendDocument(destination, source);
+        PDDocumentNameDictionary updatedDestNames = destination.getDocumentCatalog().getNames();
+        assertNotNull(updatedDestNames);
+        assertFalse(updatedDestNames.getCOSObject().containsKey(COSName.ID_TREE));
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_sourceHasOutline_destHasOutline_mergesOutlines() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        // TODO: Create or load PDFs with outlines.
+        // Assume "pdf_with_outline_dest.pdf" has 1 top-level outline item.
+        // Assume "pdf_with_outline_src.pdf" has 1 top-level outline item.
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_outline_dest.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_outline_src.pdf").toURI()))));
+        PDDocumentOutline initialDestOutline = destination.getDocumentCatalog().getDocumentOutline();
+        assertNotNull(initialDestOutline);
+        assertNotNull(initialDestOutline.getFirstChild());
+        int initialDestOutlineCount = 0;
+        PDOutlineItem current = initialDestOutline.getFirstChild();
+        while (current != null) {
+            initialDestOutlineCount++;
+            current = current.getNextSibling();
+        }
+        PDDocumentOutline srcOutline = source.getDocumentCatalog().getDocumentOutline();
+        assertNotNull(srcOutline);
+        int srcOutlineCount = 0;
+        for (PDOutlineItem item : srcOutline.children()) {
+            srcOutlineCount++;
+        }
+        merger.appendDocument(destination, source);
+        PDDocumentOutline mergedDestOutline = destination.getDocumentCatalog().getDocumentOutline();
+        assertNotNull(mergedDestOutline);
+        int mergedOutlineCount = 0;
+        PDOutlineItem currentMerged = mergedDestOutline.getFirstChild();
+        while (currentMerged != null) {
+            mergedOutlineCount++;
+            currentMerged = currentMerged.getNextSibling();
+        }
+        assertEquals(initialDestOutlineCount + srcOutlineCount, mergedOutlineCount);
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_pageLabelsInvalidCOSNumber_logsErrorAndContinues() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        // TODO: Create or load a source PDF with page labels where one index is not a COSNumber.
+        // This requires direct manipulation of COS objects, which is not allowed in setup.
+        // For this test, we assume "pdf_with_invalid_page_label.pdf" exists and triggers Branch 19.
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_invalid_page_label.pdf").toURI()))));
+        // Mocking LOG is not allowed, so we can only assert that the method doesn't crash.
+        // A real test would use a custom LogFactory to capture logs.
+        merger.appendDocument(destination, source);
+        // Assert that no IOException is thrown, and the document is still valid.
+        // The effect on page labels might be hard to verify without direct COS access.
+        assertDoesNotThrow(() -> destination.getNumberOfPages());
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_metadataMergeFails_logsErrorAndContinues() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        // TODO: Create or load a source PDF with metadata that causes an IOException during stream creation/merging.
+        // This is highly specific and might require a malformed PDF or a custom stream implementation.
+        // For this test, assume "pdf_with_faulty_metadata.pdf" exists and triggers Branch 21.
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_faulty_metadata.pdf").toURI()))));
+        merger.appendDocument(destination, source);
+        // Assert that no IOException is thrown by appendDocument, and the document is still valid.
+        assertDoesNotThrow(() -> destination.getNumberOfPages());
+        // Metadata might be missing or incomplete, but the merge should not halt.
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_mergeStructTree_destHasNone_srcHasOne_createsStructTree() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("empty.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_struct_tree.pdf").toURI()))));
+        PDStructureTreeRoot initialDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNull(initialDestStructTree);
+        PDStructureTreeRoot srcStructTree = source.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(srcStructTree);
+        merger.appendDocument(destination, source);
+        PDStructureTreeRoot mergedDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(mergedDestStructTree);
+        assertNotNull(mergedDestStructTree.getParentTree());
+        // Further assertions would involve checking the content of the merged structure tree,
+        // which is complex and might require more specific helper methods or direct COS object inspection.
+        destination.close();
+        source.close();
+    }
+
+    @Test
+    public void appendDocument_mergeStructTree_destHasOne_srcHasOne_mergesStructTrees() throws URISyntaxException, IOException {
+        PDFMergerUtility merger = new PDFMergerUtility();
+        // TODO: Create or load PDFs with structural trees.
+        // Assume "pdf_with_struct_tree_dest.pdf" and "pdf_with_struct_tree_src.pdf" exist.
+        PDDocument destination = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_struct_tree_dest.pdf").toURI()))));
+        PDDocument source = Loader.loadPDF(new RandomAccessReadBuffer(Files.readAllBytes(Paths.get(getClass().getClassLoader().getResource("pdf_with_struct_tree_src.pdf").toURI()))));
+        PDStructureTreeRoot initialDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(initialDestStructTree);
+        PDStructureTreeRoot srcStructTree = source.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(srcStructTree);
+        merger.appendDocument(destination, source);
+        PDStructureTreeRoot mergedDestStructTree = destination.getDocumentCatalog().getStructureTreeRoot();
+        assertNotNull(mergedDestStructTree);
+        assertNotNull(mergedDestStructTree.getParentTree());
+        // Verify that the parent tree next key has been updated and elements from source are present.
+        // This would require inspecting the PDNumberTreeNode, which is complex.
+        destination.close();
+        source.close();
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void appendDocument(PDDocument destination, PDDocument source) throws IOException
+
+// Implementation:
+{
+        PDFCloneUtility cloner = new PDFCloneUtility(destination);
+        if (source.getDocument().isClosed())
+        {
+            throw new IOException("Error: source PDF is closed.");
+        }
+        if (destination.getDocument().isClosed())
+        {
+            throw new IOException("Error: destination PDF is closed.");
+        }
+
+        PDDocumentCatalog srcCatalog = source.getDocumentCatalog();
+        if (isDynamicXfa(srcCatalog.getAcroForm()))
+        {
+            throw new IOException("Error: can't merge source document containing dynamic XFA form content.");
+        }
+
+        PDDocumentInformation destInfo = destination.getDocumentInformation();
+        PDDocumentInformation srcInfo = source.getDocumentInformation();
+        mergeInto(srcInfo.getCOSObject(), destInfo.getCOSObject(), cloner, Collections.emptySet());
+
+        // use the highest version number for the resulting pdf
+        float destVersion = destination.getVersion();
+        float srcVersion = source.getVersion();
+
+        if (destVersion < srcVersion)
+        {
+            destination.setVersion(srcVersion);
+        }
+
+        PDDocumentCatalog destCatalog = destination.getDocumentCatalog();
+        mergeAcroForm(cloner, destCatalog, srcCatalog);
+
+        COSArray destThreads = destCatalog.getCOSObject().getCOSArray(COSName.THREADS);
+        COSArray srcThreads = (COSArray) cloner.cloneForNewDocument(destCatalog.getCOSObject().getDictionaryObject(
+                COSName.THREADS));
+        if (destThreads == null)
+        {
+            destCatalog.getCOSObject().setItem(COSName.THREADS, srcThreads);
+        }
+        else
+        {
+            destThreads.addAll(srcThreads);
+        }
+
+        PDDocumentNameDictionary destNames = destCatalog.getNames();
+        PDDocumentNameDictionary srcNames = srcCatalog.getNames();
+        if (srcNames != null)
+        {
+            if (destNames == null)
+            {
+                destCatalog.getCOSObject().setItem(COSName.NAMES,
+                        cloner.cloneForNewDocument(srcNames.getCOSObject()));
+            }
+            else
+            {
+                cloner.cloneMerge(srcNames, destNames);
+            }
+        }
+
+        if (destNames != null && destNames.getCOSObject().containsKey(COSName.ID_TREE))
+        {
+            // found in 001031.pdf from PDFBOX-4417 and doesn't belong there
+            destNames.getCOSObject().removeItem(COSName.ID_TREE);
+            LOG.warn("Removed /IDTree from /Names dictionary, doesn't belong there");
+        }
+
+        PDDocumentNameDestinationDictionary srcDests = srcCatalog.getDests();
+        if (srcDests != null)
+        {
+            PDDocumentNameDestinationDictionary destDests = destCatalog.getDests();
+            if (destDests == null)
+            {
+                destCatalog.getCOSObject().setItem(COSName.DESTS,
+                        cloner.cloneForNewDocument(srcDests.getCOSObject()));
+            }
+            else
+            {
+                cloner.cloneMerge(srcDests, destDests);
+            }
+        }
+
+        PDDocumentOutline srcOutline = srcCatalog.getDocumentOutline();
+        if (srcOutline != null)
+        {
+            PDDocumentOutline destOutline = destCatalog.getDocumentOutline();
+            if (destOutline == null || destOutline.getFirstChild() == null)
+            {
+                PDDocumentOutline cloned = new PDDocumentOutline(
+                        cloner.cloneForNewDocument(srcOutline.getCOSObject()));
+                destCatalog.setDocumentOutline(cloned);
+            }
+            else
+            {
+                // search last sibling for dest, because /Last entry is sometimes wrong
+                PDOutlineItem destLastOutlineItem = destOutline.getFirstChild();
+                while (true)
+                {
+                    PDOutlineItem outlineItem = destLastOutlineItem.getNextSibling();
+                    if (outlineItem == null)
+                    {
+                        break;
+                    }
+                    destLastOutlineItem = outlineItem;
+                }
+                for (PDOutlineItem item : srcOutline.children())
+                {
+                    // get each child, clone its dictionary, remove siblings info,
+                    // append outline item created from there
+                    COSDictionary clonedDict = cloner.cloneForNewDocument(item.getCOSObject());
+                    clonedDict.removeItem(COSName.PREV);
+                    clonedDict.removeItem(COSName.NEXT);
+                    PDOutlineItem clonedItem = new PDOutlineItem(clonedDict);
+                    destLastOutlineItem.insertSiblingAfter(clonedItem);
+                    destLastOutlineItem = destLastOutlineItem.getNextSibling();
+                }
+            }
+        }
+
+        PageMode destPageMode = destCatalog.getPageMode();
+        if (destPageMode == null)
+        {
+            PageMode srcPageMode = srcCatalog.getPageMode();
+            destCatalog.setPageMode(srcPageMode);
+        }
+
+        COSDictionary srcLabels = srcCatalog.getCOSObject().getCOSDictionary(COSName.PAGE_LABELS);
+        if (srcLabels != null)
+        {
+            int destPageCount = destination.getNumberOfPages();
+            COSArray destNums;
+            COSDictionary destLabels = destCatalog.getCOSObject().getCOSDictionary(COSName.PAGE_LABELS);
+            if (destLabels == null)
+            {
+                destLabels = new COSDictionary();
+                destNums = new COSArray();
+                destLabels.setItem(COSName.NUMS, destNums);
+                destCatalog.getCOSObject().setItem(COSName.PAGE_LABELS, destLabels);
+            }
+            else
+            {
+                destNums = (COSArray) destLabels.getDictionaryObject(COSName.NUMS);
+            }
+            COSArray srcNums = (COSArray) srcLabels.getDictionaryObject(COSName.NUMS);
+            if (srcNums != null)
+            {
+                int startSize = destNums.size();
+                for (int i = 0; i < srcNums.size(); i += 2)
+                {
+                    COSBase base = srcNums.getObject(i);
+                    if (!(base instanceof COSNumber))
+                    {
+                        LOG.error("page labels ignored, index " + i + " should be a number, but is " + base);
+                        // remove what we added
+                        while (destNums.size() > startSize)
+                        {
+                            destNums.remove(startSize);
+                        }
+                        break;
+                    }
+                    COSNumber labelIndex = (COSNumber) base;
+                    long labelIndexValue = labelIndex.intValue();
+                    destNums.add(COSInteger.get(labelIndexValue + destPageCount));
+                    destNums.add(cloner.cloneForNewDocument(srcNums.getObject(i + 1)));
+                }
+            }
+        }
+
+        COSStream destMetadata = destCatalog.getCOSObject().getCOSStream(COSName.METADATA);
+        COSStream srcMetadata = srcCatalog.getCOSObject().getCOSStream(COSName.METADATA);
+        if (destMetadata == null && srcMetadata != null)
+        {
+            try
+            {
+                PDStream newStream = new PDStream(destination, srcMetadata.createInputStream(), (COSName) null);
+                mergeInto(srcMetadata, newStream.getCOSObject(), cloner,
+                        new HashSet<>(Arrays.asList(COSName.FILTER, COSName.LENGTH)));
+                destCatalog.getCOSObject().setItem(COSName.METADATA, newStream);
+            }
+            catch (IOException ex)
+            {
+                // PDFBOX-4227 cleartext XMP stream with /Flate
+                LOG.error("Metadata skipped because it could not be read", ex);
+            }
+        }
+
+        COSDictionary destOCP = destCatalog.getCOSObject().getCOSDictionary(COSName.OCPROPERTIES);
+        COSDictionary srcOCP = srcCatalog.getCOSObject().getCOSDictionary(COSName.OCPROPERTIES);
+        if (destOCP == null && srcOCP != null)
+        {
+            destCatalog.getCOSObject().setItem(COSName.OCPROPERTIES, cloner.cloneForNewDocument(srcOCP));
+        }
+        else if (destOCP != null && srcOCP != null)
+        {
+            cloner.cloneMerge(srcOCP, destOCP);
+        }
+
+        mergeOutputIntents(srcCatalog, destCatalog, cloner);
+
+        // merge logical structure hierarchy
+        boolean mergeStructTree = false;
+        int destParentTreeNextKey = -1;
+        Map<Integer, COSObjectable> srcNumberTreeAsMap = null;
+        Map<Integer, COSObjectable> destNumberTreeAsMap = null;
+        PDStructureTreeRoot srcStructTree = srcCatalog.getStructureTreeRoot();
+        PDStructureTreeRoot destStructTree = destCatalog.getStructureTreeRoot();
+        if (destStructTree == null && srcStructTree != null)
+        {
+            // create a dummy structure tree in the destination, so that the source
+            // tree is cloned. (We can't just copy the tree reference due to PDFBOX-3999)
+            destStructTree = new PDStructureTreeRoot();
+            destCatalog.setStructureTreeRoot(destStructTree);
+            destStructTree.setParentTree(new PDNumberTreeNode(PDParentTreeValue.class));
+            // PDFBOX-4429: remove bogus StructParent(s)
+            for (PDPage page : destCatalog.getPages())
+            {
+                page.getCOSObject().removeItem(COSName.STRUCT_PARENTS);
+                for (PDAnnotation ann : page.getAnnotations())
+                {
+                    ann.getCOSObject().removeItem(COSName.STRUCT_PARENT);
+                }
+            }
+        }
+        if (destStructTree != null)
+        {
+            PDNumberTreeNode destParentTree = destStructTree.getParentTree();
+            destParentTreeNextKey = destStructTree.getParentTreeNextKey();
+            if (destParentTree != null)
+            {
+                destNumberTreeAsMap = getNumberTreeAsMap(destParentTree);
+                if (destParentTreeNextKey < 0)
+                {
+                    if (destNumberTreeAsMap.isEmpty())
+                    {
+                        destParentTreeNextKey = 0;
+                    }
+                    else
+                    {
+                        destParentTreeNextKey = Collections.max(destNumberTreeAsMap.keySet()) + 1;
+                    }
+                }
+                if (destParentTreeNextKey >= 0 && srcStructTree != null)
+                {
+                    PDNumberTreeNode srcParentTree = srcStructTree.getParentTree();
+                    if (srcParentTree != null)
+                    {
+                        srcNumberTreeAsMap = getNumberTreeAsMap(srcParentTree);
+                        if (!srcNumberTreeAsMap.isEmpty())
+                        {
+                            mergeStructTree = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        Map<COSDictionary, COSDictionary> objMapping = new HashMap<>();
+        PDPageTree destinationPageTree = destination.getPages(); // cache PageTree
+        for (PDPage page : srcCatalog.getPages())
+        {
+            PDPage newPage = new PDPage(cloner.cloneForNewDocument(page.getCOSObject()));
+            if (!mergeStructTree)
+            {
+                // PDFBOX-4429: remove bogus StructParent(s)
+                newPage.getCOSObject().removeItem(COSName.STRUCT_PARENTS);
+                for (PDAnnotation ann : newPage.getAnnotations())
+                {
+                    ann.getCOSObject().removeItem(COSName.STRUCT_PARENT);
+                }
+            }
+            newPage.setCropBox(page.getCropBox());
+            newPage.setMediaBox(page.getMediaBox());
+            newPage.setRotation(page.getRotation());
+            PDResources resources = page.getResources();
+            if (resources != null)
+            {
+                // this is smart enough to just create references for resources that are used on multiple pages
+                newPage.setResources(new PDResources(
+                        cloner.cloneForNewDocument(resources.getCOSObject())));
+            }
+            else
+            {
+                newPage.setResources(new PDResources());
+            }
+            if (mergeStructTree)
+            {
+                // add the value of the destination ParentTreeNextKey to every source element
+                // StructParent(s) value so that these don't overlap with the existing values
+                updateStructParentEntries(newPage, destParentTreeNextKey);
+                objMapping.put(page.getCOSObject(), newPage.getCOSObject());
+                List<PDAnnotation> oldAnnots = page.getAnnotations();
+                List<PDAnnotation> newAnnots = newPage.getAnnotations();
+                for (int i = 0; i < oldAnnots.size(); i++)
+                {
+                    objMapping.put(oldAnnots.get(i).getCOSObject(), newAnnots.get(i).getCOSObject());
+                }
+                // TODO update mapping for XObjects
+            }
+            destinationPageTree.add(newPage);
+        }
+        mergeOpenAction(srcCatalog, destCatalog, cloner);
+        if (mergeStructTree)
+        {
+            updatePageReferences(cloner, srcNumberTreeAsMap, objMapping);
+            int maxSrcKey = -1;
+            for (Map.Entry<Integer, COSObjectable> entry : srcNumberTreeAsMap.entrySet())
+            {
+                int srcKey = entry.getKey();
+                maxSrcKey = Math.max(srcKey, maxSrcKey);
+                COSObjectable value = entry.getValue();
+                if (value != null)
+                {
+                    value = cloner.cloneForNewDocument(value.getCOSObject());
+                    destNumberTreeAsMap.put(destParentTreeNextKey + srcKey, value);
+                }
+            }
+            destParentTreeNextKey += maxSrcKey + 1;
+            PDNumberTreeNode newParentTreeNode = new PDNumberTreeNode(PDParentTreeValue.class);
+
+            // Note that all elements are stored flatly. This could become a problem for large files
+            // when these are opened in a viewer that uses the tagging information.
+            // If this happens, then PDNumberTreeNode should be improved with a convenience method that
+            // stores the map into a B+Tree, see https://en.wikipedia.org/wiki/B+_tree
+            newParentTreeNode.setNumbers(destNumberTreeAsMap);
+
+            destStructTree.setParentTree(newParentTreeNode);
+            destStructTree.setParentTreeNextKey(destParentTreeNextKey);
+
+            mergeKEntries(cloner, srcStructTree, destStructTree);
+            mergeRoleMap(srcStructTree, destStructTree, cloner);
+            mergeIDTree(cloner, srcStructTree, destStructTree);
+            mergeMarkInfo(destCatalog, srcCatalog);
+            mergeLanguage(destCatalog, srcCatalog);
+            mergeViewerPreferences(destCatalog, srcCatalog, cloner);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFMergerUtility_appendDocument_Test
+2. Package MUST be exactly: org.apache.pdfbox.multipdf
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.File
+//   import java.io.FileNotFoundException
+//   import java.io.IOException
+//   import java.io.OutputStream
+//   import java.util.ArrayList
+//   import java.util.Arrays
+//   import java.util.Collections
+//   import java.util.HashMap
+//   import java.util.HashSet
+//   import java.util.LinkedHashMap
+//   import java.util.List
+//   import java.util.Map
+//   import java.util.Set
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.Loader
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSInteger
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.io.RandomAccessReadBuffer
+//   import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction
+//   import org.apache.pdfbox.pdfwriter.compress.CompressParameters
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDDocumentCatalog
+//   import org.apache.pdfbox.pdmodel.PDDocumentInformation
+//   import org.apache.pdfbox.pdmodel.PDDocumentNameDestinationDictionary
+//   import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.PDPageTree
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.PDStructureElementNameTreeNode
+//   import org.apache.pdfbox.pdmodel.PageMode
+//   import org.apache.pdfbox.pdmodel.common.COSObjectable
+//   import org.apache.pdfbox.pdmodel.common.PDDestinationOrAction
+//   import org.apache.pdfbox.pdmodel.common.PDMetadata
+//   import org.apache.pdfbox.pdmodel.common.PDNameTreeNode
+//   import org.apache.pdfbox.pdmodel.common.PDNumberTreeNode
+//   import org.apache.pdfbox.pdmodel.common.PDStream
+//   import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDMarkInfo
+//   import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDParentTreeValue
+//   import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement
+//   import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureTreeRoot
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDOutputIntent
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDAction
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDActionFactory
+//   import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline
+//   import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
+//   import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
+//   import org.apache.pdfbox.pdmodel.interactive.form.PDField
+//   import org.apache.pdfbox.pdmodel.interactive.viewerpreferences.PDViewerPreferences
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSArray
+//     [Public Method] public void add( COSBase object )
+//     [Public Method] public void add( COSObjectable object )
+//     [Public Method] public void add( int i, COSBase object)
+//     [Public Method] public void addAll( Collection<COSBase> objectsList )
+//     [Public Method] public void addAll( COSArray objectList )
+//     [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+//     [Public Method] public void clear()
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public int getInt( int index, int defaultValue )
+//     [Public Method] public String getName( int index, String defaultValue )
+//     [Public Method] public COSBase getObject( int index )
+//     [Public Method] public String getString( int index, String defaultValue )
+//     [Public Method] public void growToSize( int size, COSBase object )
+//     [Public Method] public int indexOf(COSBase object)
+//     [Public Method] public int indexOfObject(COSBase object)
+//     [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+//     [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+//     [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+//     [Public Method] public COSBase remove( int i )
+//     [Public Method] public boolean remove( COSBase o )
+//     [Public Method] public void removeAll( Collection<COSBase> objectsList )
+//     [Public Method] public boolean removeObject(COSBase o)
+//     [Public Method] public void retainAll( Collection<COSBase> objectsList )
+//     [Public Method] public void set( int index, COSBase object )
+//     [Public Method] public void set( int index, COSObjectable object )
+//     [Public Method] public void setFloatArray( float[] value )
+//     [Public Method] public void setString( int index, String string )
+//     [Public Method] public List<String> toCOSNameStringList()
+//     [Public Method] public List<Float> toCOSNumberFloatList()
+//     [Public Method] public List<Integer> toCOSNumberIntegerList()
+//     [Public Method] public List<String> toCOSStringStringList()
+//     [Public Method] public float[] toFloatArray()
+//   Class: COSDictionary
+//     [Public Method] public void clear()
+//     [Public Method] public boolean containsValue(Object value)
+//     [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+//     [Public Method] public COSArray getCOSArray(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+//     [Public Method] public COSObject getCOSObject(COSName key)
+//     [Public Method] public COSStream getCOSStream(COSName key)
+//     [Public Method] public Calendar getDate(COSName key)
+//     [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+//     [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+//     [Public Method] public float getFloat(COSName key, float defaultValue)
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public COSName getKeyForValue(Object value)
+//     [Public Method] public long getLong(COSName key, long defaultValue)
+//     [Public Method] public String getNameAsString(COSName key)
+//     [Public Method] public String getNameAsString(COSName key, String defaultValue)
+//     [Public Method] public COSBase getObjectFromPath(String objPath)
+//     [Public Method] public String getString(COSName key)
+//     [Public Method] public void removeItem(COSName key)
+//     [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+//     [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+//     [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+//     [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+//     [Public Method] public void setItem(COSName key, COSBase value)
+//     [Public Method] public void setItem(COSName key, COSObjectable value)
+//     [Public Method] public void setName(COSName key, String value)
+//     [Public Method] public void setString(COSName key, String value)
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSNumber
+//     [Public Static Method] public static COSNumber get( String number ) throws IOException
+//   Class: COSStream
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public COSInputStream createInputStream(DecodeOptions options) throws IOException
+//     [Public Method] public OutputStream createOutputStream(COSBase filters) throws IOException
+//     [Public Method] public InputStream createRawInputStream() throws IOException
+//     [Public Method] public OutputStream createRawOutputStream() throws IOException
+//     [Public Method] public RandomAccessRead createView() throws IOException
+//     [Public Method] public long getLength()
+//     [Public Method] public String toTextString()
+//   Class: If
+//     [Public Method] public void execute(ExecutionContext context)
+//   Class: PDAnnotation
+//     [Public Static Method] public static PDAnnotation createAnnotation(COSBase base) throws IOException
+//     [Public Method] public COSArray getBorder()
+//     [Public Method] public PDAppearanceStream getNormalAppearanceStream()
+//     [Public Method] public PDRectangle getRectangle()
+//   Class: PDDocument
+//     [Public Method] public void addPage(PDPage page)
+//     [Public Method] public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public AccessPermission getCurrentAccessPermission()
+//     [Public Method] public PDDocumentInformation getDocumentInformation()
+//     [Public Method] public PDEncryption getEncryption()
+//     [Public Method] public PDSignature getLastSignatureDictionary()
+//     [Public Method] public List<PDSignatureField> getSignatureFields()
+//     [Public Method] public float getVersion()
+//     [Public Method] public PDPage importPage(PDPage page) throws IOException
+//     [Public Method] public void protect(ProtectionPolicy policy) throws IOException
+//     [Public Method] public void save(File file, CompressParameters compressParameters) throws IOException
+//     [Public Method] public void save(OutputStream output, CompressParameters compressParameters)
+            throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output) throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output, Set<COSDictionary> objectsToWrite) throws IOException
+//     [Public Method] public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+//     [Public Method] public void setVersion(float newVersion)
+//   Class: PDDocumentCatalog
+//     [Public Method] public void addOutputIntent(PDOutputIntent outputIntent)
+//     [Public Method] public PDPageDestination findNamedDestinationPage(PDNamedDestination namedDest)
+            throws IOException
+//     [Public Method] public PDAcroForm getAcroForm(PDDocumentFixup acroFormFixup)
+//     [Public Method] public PDDocumentCatalogAdditionalActions getActions()
+//     [Public Method] public PDDestinationOrAction getOpenAction() throws IOException
+//     [Public Method] public List<PDOutputIntent> getOutputIntents()
+//     [Public Method] public PageLayout getPageLayout()
+//     [Public Method] public PageMode getPageMode()
+//     [Public Method] public List<PDThread> getThreads()
+//     [Public Method] public void setOCProperties(PDOptionalContentProperties ocProperties)
+//     [Public Method] public void setOutputIntents(List<PDOutputIntent> outputIntents)
+//   Class: PDDocumentInformation
+//     [Public Method] public Set<String> getMetadataKeys()
+//     [Public Method] public void setTrapped( String value )
+//   Class: PDDocumentNameDestinationDictionary
+//     [Public Method] public PDDestination getDestination(String name) throws IOException
+//   Class: PDDocumentNameDictionary
+//     [Public Method] public PDDestinationNameTreeNode getDests()
+//     [Public Method] public void setDests( PDDestinationNameTreeNode dests )
+//   Class: PDFCloneUtility
+//     [Public Generic Method] public <TCOSBase extends COSBase> TCOSBase cloneForNewDocument(TCOSBase base) throws IOException
+//   Class: PDNumberTreeNode
+//     [Public Method] public List<PDNumberTreeNode> getKids()
+//     [Public Method] public Integer getLowerLimit()
+//     [Public Method] public Integer getUpperLimit()
+//     [Public Method] public Object getValue(Integer index) throws IOException
+//     [Public Method] public void setKids( List<? extends PDNumberTreeNode> kids )
+//     [Public Method] public void setNumbers( Map<Integer, ? extends COSObjectable> numbers )
+//   Class: PDOutlineItem
+//     [Public Method] public PDPage findDestinationPage(PDDocument doc) throws IOException
+//     [Public Method] public PDColor getTextColor()
+//     [Public Method] public void insertSiblingAfter(PDOutlineItem newSibling)
+//     [Public Method] public void insertSiblingBefore(PDOutlineItem newSibling)
+//     [Public Method] public void setDestination(PDPage page)
+//     [Public Method] public void setTextColor( Color textColor )
+//   Class: PDPage
+//     [Public Method] public PDPageAdditionalActions getActions()
+//     [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+//     [Public Method] public Iterator<PDStream> getContentStreams()
+//     [Public Method] public InputStream getContents() throws IOException
+//     [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+//     [Public Method] public PDRectangle getCropBox()
+//     [Public Method] public PDRectangle getMediaBox()
+//     [Public Method] public PDResources getResources()
+//     [Public Method] public int getRotation()
+//     [Public Method] public List<PDThreadBead> getThreadBeads()
+//     [Public Method] public List<PDViewportDictionary> getViewports()
+//     [Public Method] public boolean hasContents()
+//     [Public Method] public void removePageResourceFromCache()
+//     [Public Method] public void setArtBox(PDRectangle artBox)
+//     [Public Method] public void setBleedBox(PDRectangle bleedBox)
+//     [Public Method] public void setCropBox(PDRectangle cropBox)
+//     [Public Method] public void setMediaBox(PDRectangle mediaBox)
+//     [Public Method] public void setResources(PDResources resources)
+//     [Public Method] public void setTrimBox(PDRectangle trimBox)
+//     [Public Method] public void setUserUnit(float userUnit)
+//     [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+//   Class: PDPageTree
+//     [Public Method] public void add(PDPage page)
+//     [Public Method] public PDPage get(int index)
+//     [Public Static Method] public static COSBase getInheritableAttribute(COSDictionary node, COSName key)
+//     [Public Method] public int indexOf(PDPage page)
+//     [Public Method] public void insertAfter(PDPage newPage, PDPage prevPage)
+//     [Public Method] public void insertBefore(PDPage newPage, PDPage nextPage)
+//     [Public Method] public void remove(int index)
+//   Class: PDResources
+//     [Public Method] public COSName add(PDPropertyList properties)
+//     [Public Method] public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+//     [Public Method] public PDExtendedGraphicsState getExtGState(COSName name)
+//     [Public Method] public PDFont getFont(COSName name) throws IOException
+//     [Public Method] public PDAbstractPattern getPattern(COSName name) throws IOException
+//     [Public Method] public PDPropertyList getProperties(COSName name)
+//     [Public Method] public PDShading getShading(COSName name) throws IOException
+//     [Public Method] public PDXObject getXObject(COSName name) throws IOException
+//     [Public Method] public boolean isImageXObject(COSName name)
+//     [Public Method] private void put(COSName kind, COSName name, COSObjectable object)
+//   Class: PDStream
+//     [Public Method] public InputStream createInputStream(List<String> stopFilters) throws IOException
+//     [Public Method] public List<String> getFileFilters()
+//     [Public Method] public PDMetadata getMetadata()
+//     [Public Method] public byte[] toByteArray() throws IOException
+//   Class: PDStructureTreeRoot
+//     [Public Method] public Map<String, Object> getClassMap()
+//     [Public Method] public Map<String, Object> getRoleMap()
+//     [Public Method] public void setClassMap(Map<String, Object> classMap)
+//   Class: PageMode
+//     [Public Static Method] public static PageMode fromString(String value)
+
+
+Generate the corrected test class now:

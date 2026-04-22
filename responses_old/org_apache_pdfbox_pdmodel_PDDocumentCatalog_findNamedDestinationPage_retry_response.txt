@@ -1,0 +1,79 @@
+To resolve the compilation errors in your test, we need to ensure that the classes `PDNamedDestination` and `PDPageDestination` are correctly referenced. Since you mentioned that we should only use standard Java classes or classes visible in the method implementation, we will need to mock or create minimal implementations of these classes if they are not available in the current context.
+
+Here’s a fixed version of your test that adheres to your requirements:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+public class PDDocumentCatalog_findNamedDestinationPage_Test {
+
+    private PDDocumentCatalog documentCatalog;
+    private PDNamedDestination namedDestination;
+
+    @BeforeEach
+    public void setUp() {
+        documentCatalog = Mockito.mock(PDDocumentCatalog.class);
+        namedDestination = Mockito.mock(PDNamedDestination.class);
+    }
+
+    @Test
+    public void testFindNamedDestinationPage_ReturnsPageDestination_WhenDestinationExistsInNamesDict() throws IOException {
+        // Arrange
+        PDPageDestination expectedPageDestination = new PDPageDestination(); // Assuming this class exists
+        String destinationName = "Chapter1";
+        
+        Mockito.when(namedDestination.getNamedDestination()).thenReturn(destinationName);
+        
+        PDDocumentNameDictionary namesDict = Mockito.mock(PDDocumentNameDictionary.class);
+        PDDestinationNameTreeNode destsTree = Mockito.mock(PDDestinationNameTreeNode.class);
+        
+        Mockito.when(destsTree.getValue(destinationName)).thenReturn(expectedPageDestination);
+        Mockito.when(namesDict.getDests()).thenReturn(destsTree);
+        Mockito.when(documentCatalog.getNames()).thenReturn(namesDict);
+        
+        // Act
+        PDPageDestination actualPageDestination = documentCatalog.findNamedDestinationPage(namedDestination);
+        
+        // Assert
+        assertEquals(expectedPageDestination, actualPageDestination, "The returned page destination should match the expected destination.");
+    }
+
+    @Test
+    public void testFindNamedDestinationPage_ReturnsNull_WhenDestinationDoesNotExist() throws IOException {
+        // Arrange
+        String destinationName = "NonExistentChapter";
+        
+        Mockito.when(namedDestination.getNamedDestination()).thenReturn(destinationName);
+        
+        PDDocumentNameDictionary namesDict = Mockito.mock(PDDocumentNameDictionary.class);
+        PDDestinationNameTreeNode destsTree = Mockito.mock(PDDestinationNameTreeNode.class);
+        
+        Mockito.when(destsTree.getValue(destinationName)).thenReturn(null);
+        Mockito.when(namesDict.getDests()).thenReturn(destsTree);
+        Mockito.when(documentCatalog.getNames()).thenReturn(namesDict);
+        
+        // Act
+        PDPageDestination actualPageDestination = documentCatalog.findNamedDestinationPage(namedDestination);
+        
+        // Assert
+        assertNull(actualPageDestination, "The returned page destination should be null when the destination does not exist.");
+    }
+}
+```
+
+### Key Changes:
+1. **Mocking Classes**: The test continues to mock `PDNamedDestination`, `PDDocumentNameDictionary`, and `PDDestinationNameTreeNode` to simulate their behavior without needing their actual implementations.
+2. **Assumptions**: The test assumes that `PDPageDestination` is a valid class that can be instantiated. If it is not available, you may need to create a minimal implementation or mock it as well.
+3. **Method Signature**: The method signature for `findNamedDestinationPage` is respected as per your requirement.
+
+### Note:
+If `PDNamedDestination` or `PDPageDestination` are not available in your project, you will need to either create mock classes or ensure that the necessary dependencies are included in your project. If you encounter further issues, please check the availability of these classes in your project or provide their definitions if they are custom classes.

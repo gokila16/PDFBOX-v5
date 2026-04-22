@@ -1,0 +1,265 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (value instanceof String)` → `value` is a `String` | `value` is not a `String`
+Branch 2: `else if (value instanceof List)` → `value` is a `List` | `value` is not a `List` (i.e., `value` is `null` or other type)
+Branch 3: `for (String item : items)` (when `value` is `List`) → `items` list is not empty (loop body executes) | `items` list is empty (loop body does not execute)
+Branch 4: `if (rt != null)` → `rt` is not `null` | `rt` is `null`
+Branch 5: `if (kids != null)` → `kids` list is not `null` | `kids` list is `null`
+Branch 6: `for (FDFField kid : kids)` (when `kids` is not `null`) → `kids` list is not empty (loop body executes) | `kids` list is empty (loop body does not execute)
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import java.io.IOException
+- import java.io.StringWriter
+- import java.io.Writer
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.pdmodel.fdf.FDFField
+- import org.apache.pdfbox.util.XMLUtil
+
+TEST METHODS:
+1. writeXML_noValueNoRichTextNoKids
+   Scenario: Verifies XML output for a field with no value, no rich text, and no child fields.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 4 (false), Branch 5 (false)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     // Custom FDFField subclass to control protected method returns
+     FDFField field = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "fieldName"; }
+         @Override protected Object getValue() { return null; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: field.writeXML(output)
+   Assertions: assertEquals("<field name=\"fieldName\">\n</field>\n", output.toString())
+
+2. writeXML_stringValue
+   Scenario: Verifies XML output for a field with a String value.
+   Covers branches: Branch 1 (true), Branch 4 (false), Branch 5 (false)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     // Custom FDFField subclass to control protected method returns
+     FDFField field = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "fieldName"; }
+         @Override protected Object getValue() { return "stringValue"; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: field.writeXML(output)
+   Assertions: assertEquals("<field name=\"fieldName\">\n<value>stringValue</value>\n</field>\n", output.toString())
+
+3. writeXML_listValue_nonEmpty
+   Scenario: Verifies XML output for a field with a non-empty List of String values.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 5 (false)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     List<String> valueList = new ArrayList<String>()
+     valueList.add("item1")
+     valueList.add("item2")
+     // Custom FDFField subclass to control protected method returns
+     FDFField field = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "fieldName"; }
+         @Override protected Object getValue() { return valueList; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: field.writeXML(output)
+   Assertions: assertEquals("<field name=\"fieldName\">\n<value>item1</value>\n<value>item2</value>\n</field>\n", output.toString())
+
+4. writeXML_listValue_empty
+   Scenario: Verifies XML output for a field with an empty List of String values.
+   Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (false), Branch 4 (false), Branch 5 (false)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     List<String> valueList = new ArrayList<String>()
+     // Custom FDFField subclass to control protected method returns
+     FDFField field = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "fieldName"; }
+         @Override protected Object getValue() { return valueList; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: field.writeXML(output)
+   Assertions: assertEquals("<field name=\"fieldName\">\n</field>\n", output.toString())
+
+5. writeXML_richTextValue
+   Scenario: Verifies XML output for a field with rich text.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 4 (true), Branch 5 (false)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     // Custom FDFField subclass to control protected method returns
+     FDFField field = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "fieldName"; }
+         @Override protected Object getValue() { return null; }
+         @Override protected String getRichText() { return "richTextValue"; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: field.writeXML(output)
+   Assertions: assertEquals("<field name=\"fieldName\">\n<value-richtext>richTextValue</value-richtext>\n</field>\n", output.toString())
+
+6. writeXML_withKids_nonEmpty
+   Scenario: Verifies XML output for a field with non-empty child fields.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 4 (false), Branch 5 (true), Branch 6 (true)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     // Custom FDFField subclass for child field
+     FDFField childField = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "childField"; }
+         @Override protected Object getValue() { return null; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     List<FDFField> kidsList = new ArrayList<FDFField>()
+     kidsList.add(childField)
+     // Custom FDFField subclass for parent field
+     FDFField parentField = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "parentField"; }
+         @Override protected Object getValue() { return null; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return kidsList; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: parentField.writeXML(output)
+   Assertions: assertEquals("<field name=\"parentField\">\n<field name=\"childField\">\n</field>\n</field>\n", output.toString())
+
+7. writeXML_withKids_empty
+   Scenario: Verifies XML output for a field with an empty list of child fields.
+   Covers branches: Branch 1 (false), Branch 2 (false), Branch 4 (false), Branch 5 (true), Branch 6 (false)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     List<FDFField> kidsList = new ArrayList<FDFField>()
+     // Custom FDFField subclass to control protected method returns
+     FDFField field = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "parentField"; }
+         @Override protected Object getValue() { return null; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return kidsList; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: field.writeXML(output)
+   Assertions: assertEquals("<field name=\"parentField\">\n</field>\n", output.toString())
+
+8. writeXML_allElementsPresent
+   Scenario: Verifies XML output for a field with a String value, rich text, and child fields.
+   Covers branches: Branch 1 (true), Branch 4 (true), Branch 5 (true), Branch 6 (true)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     // Custom FDFField subclass for child field
+     FDFField childField = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "childField"; }
+         @Override protected Object getValue() { return null; }
+         @Override protected String getRichText() { return null; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     List<FDFField> kidsList = new ArrayList<FDFField>()
+     kidsList.add(childField)
+     // Custom FDFField subclass for parent field
+     FDFField parentField = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "allField"; }
+         @Override protected Object getValue() { return "stringValue"; }
+         @Override protected String getRichText() { return "richTextValue"; }
+         @Override protected List<FDFField> getKids() { return kidsList; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: parentField.writeXML(output)
+   Assertions: assertEquals("<field name=\"allField\">\n<value>stringValue</value>\n<value-richtext>richTextValue</value-richtext>\n<field name=\"childField\">\n</field>\n</field>\n", output.toString())
+
+9. writeXML_withSpecialCharacters
+   Scenario: Verifies XML output correctly escapes special characters in values and rich text, but not in the field name.
+   Covers branches: Branch 1 (true), Branch 4 (true), Branch 5 (false)
+   Setup:
+     COSDictionary dict = new COSDictionary()
+     // Custom FDFField subclass to control protected method returns
+     FDFField field = new FDFField(dict) {
+         @Override protected String getPartialFieldName() { return "field&<Name>"; }
+         @Override protected Object getValue() { return "value&<>"; }
+         @Override protected String getRichText() { return "rich&<Text>"; }
+         @Override protected List<FDFField> getKids() { return null; }
+     }
+     StringWriter output = new StringWriter()
+   Method calls: field.writeXML(output)
+   Assertions: assertEquals("<field name=\"field&<Name>\">\n<value>value&amp;&lt;&gt;</value>\n<value-richtext>rich&amp;&lt;Text></value-richtext>\n</field>\n", output.toString())
+
+10. writeXML_throwsIOException
+    Scenario: Verifies that an IOException thrown by the Writer is propagated.
+    Covers branches: Branch 1 (false), Branch 2 (false), Branch 4 (false), Branch 5 (false)
+    Setup:
+      COSDictionary dict = new COSDictionary()
+      // Custom FDFField subclass to control protected method returns
+      FDFField field = new FDFField(dict) {
+          @Override protected String getPartialFieldName() { return "fieldName"; }
+          @Override protected Object getValue() { return null; }
+          @Override protected String getRichText() { return null; }
+          @Override protected List<FDFField> getKids() { return null; }
+      }
+      // Custom Writer subclass that throws IOException on its first write operation
+      Writer output = new Writer() {
+          private int writeCount = 0;
+          @Override public void write(char[] cbuf, int off, int len) throws IOException {
+              writeCount++;
+              if (writeCount == 1) throw new IOException("Simulated IOException");
+          }
+          @Override public void flush() throws IOException {}
+          @Override public void close() throws IOException {}
+          @Override public void write(String str) throws IOException {
+              writeCount++;
+              if (writeCount == 1) throw new IOException("Simulated IOException");
+          }
+      }
+    Method calls: assertThrows(IOException.class, () -> field.writeXML(output))
+    Assertions: assertThrows(IOException.class, () -> field.writeXML(output))
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test writeXML_noValueNoRichTextNoKids, writeXML_stringValue, writeXML_listValue_nonEmpty, writeXML_listValue_empty, writeXML_richTextValue, writeXML_withKids_nonEmpty, writeXML_withKids_empty, writeXML_allElementsPresent, writeXML_withSpecialCharacters, writeXML_throwsIOException
+- Branch 2: covered by test writeXML_noValueNoRichTextNoKids, writeXML_stringValue, writeXML_listValue_nonEmpty, writeXML_listValue_empty, writeXML_richTextValue, writeXML_withKids_nonEmpty, writeXML_withKids_empty, writeXML_allElementsPresent, writeXML_withSpecialCharacters, writeXML_throwsIOException
+- Branch 3: covered by test writeXML_listValue_nonEmpty, writeXML_listValue_empty
+- Branch 4: covered by test writeXML_noValueNoRichTextNoKids, writeXML_stringValue, writeXML_listValue_nonEmpty, writeXML_listValue_empty, writeXML_richTextValue, writeXML_withKids_nonEmpty, writeXML_withKids_empty, writeXML_allElementsPresent, writeXML_withSpecialCharacters, writeXML_throwsIOException
+- Branch 5: covered by test writeXML_noValueNoRichTextNoKids, writeXML_stringValue, writeXML_listValue_nonEmpty, writeXML_listValue_empty, writeXML_richTextValue, writeXML_withKids_nonEmpty, writeXML_withKids_empty, writeXML_allElementsPresent, writeXML_withSpecialCharacters, writeXML_throwsIOException
+- Branch 6: covered by test writeXML_withKids_nonEmpty, writeXML_withKids_empty, writeXML_allElementsPresent
+
+=== METHOD UNDER TEST ===
+Signature: public void writeXML(Writer output) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: FDFField_writeXML_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.fdf
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `FDFField_writeXML_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `FDFField`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `FDFField` (e.g. `FDFField obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

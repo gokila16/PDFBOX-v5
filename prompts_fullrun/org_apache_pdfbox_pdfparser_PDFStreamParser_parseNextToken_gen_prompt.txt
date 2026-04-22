@@ -1,0 +1,511 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `source.isClosed()` → `return null;` | continue
+Branch 2: `source.isEOF()` → `close(); return null;` | continue
+Branch 3: `c == '<'` (first peek) → `source.read(); c = (char) source.peek(); source.rewind(1); if (c == '<')` | `case '['`
+Branch 4: `c == '<'` (second peek, for `<<`) → `try { return parseCOSDictionary(true); } catch (IOException exception) { ... }` | `return parseCOSString();`
+Branch 5: `parseCOSDictionary(true)` succeeds → `return COSDictionary` | `parseCOSDictionary(true)` throws `IOException`
+Branch 6: `parseCOSDictionary(true)` throws `IOException` → `LOG.warn(...); close(); return null;` | (handled by Branch 5)
+Branch 7: `c == '['` → `try { return parseCOSArray(); } catch (IOException exception) { ... }` | `case '('`
+Branch 8: `parseCOSArray()` succeeds → `return COSArray` | `parseCOSArray()` throws `IOException`
+Branch 9: `parseCOSArray()` throws `IOException` → `LOG.warn(...); close(); return null;` | (handled by Branch 8)
+Branch 10: `c == '('` → `return parseCOSString();` | `case '/'`
+Branch 11: `c == '/'` → `return parseCOSName();` | `case 'n'`
+Branch 12: `c == 'n'` → `String nullString = readString(); if( nullString.equals( "null") )` | `case 't'`
+Branch 13: `nullString.equals("null")` is true → `return COSNull.NULL;` | `return Operator.getOperator(nullString);`
+Branch 14: `c == 't'` or `c == 'f'` → `String next = readString(); if( next.equals( "true" ) )` | `case '0'...'9'`
+Branch 15: `next.equals("true")` is true → `return COSBoolean.TRUE;` | `else if( next.equals( "false" ) )`
+Branch 16: `next.equals("false")` is true → `return COSBoolean.FALSE;` | `return Operator.getOperator(next);`
+Branch 17: `c == '-' && source.peek() == c` (number parsing, double negative) → `source.read();` | continue
+Branch 18: `while (Character.isDigit(c = (char) source.peek()) || dotNotRead && c == '.' || c == '-')` loop condition is true → loop body executes | loop terminates
+Branch 19: `c != '-'` (number parsing, ignore '-' in middle) → `buf.append(c);` | continue
+Branch 20: `dotNotRead && c == '.'` → `dotNotRead = false;` | continue
+Branch 21: `"+".equals(s)` (number parsing, isolated '+') → `LOG.warn(...); return COSNull.NULL;` | `return COSNumber.get(s);`
+Branch 22: `nextOperator.equals(OperatorName.BEGIN_INLINE_IMAGE)` → inline image parsing | `return beginImageOP;`
+Branch 23: `while( (nextToken = parseNextToken()) instanceof COSName )` loop condition is true → loop body executes | loop terminates
+Branch 24: `!(value instanceof COSBase)` (inline image param value) → `LOG.warn(...); break;` | `imageParams.setItem( (COSName)nextToken, (COSBase)value );`
+Branch 25: `nextToken instanceof Operator` (after inline image params loop) → `if (imageData.getImageData() == null || imageData.getImageData().length == 0)` | continue
+Branch 26: `imageData.getImageData() == null || imageData.getImageData().length == 0` → `LOG.warn(...);` | continue
+Branch 27: `!id.equals(OperatorName.BEGIN_INLINE_IMAGE_DATA)` → `close(); throw new IOException(...);` | continue
+Branch 28: `isWhitespace()` (inline image data, after ID) → `source.read();` | continue
+Branch 29: `while( !(lastByte == 'E' && currentByte == 'I' && hasNextSpaceOrReturn() && hasNoFollowingBinData()) && !isEOF())` loop condition is true → loop body executes | loop terminates
+Branch 30: `c == ']'` → `source.read(); return COSNull.NULL;` | `default`
+Branch 31: `operator.length() > 0` (default case) → `return Operator.getOperator(operator);` | continue
+Branch 32: Final `return null;` (if default case's `if` is false) → `return null;` | (not applicable)
+
+PLANNED IMPORTS:
+- import java.io.ByteArrayInputStream;
+- import java.io.ByteArrayOutputStream;
+- import java.io.IOException;
+- import java.nio.charset.StandardCharsets;
+- import java.util.ArrayList;
+- import java.util.List;
+- import org.apache.pdfbox.contentstream.operator.Operator;
+- import org.apache.pdfbox.contentstream.operator.OperatorName;
+- import org.apache.pdfbox.cos.COSBase;
+- import org.apache.pdfbox.cos.COSBoolean;
+- import org.apache.pdfbox.cos.COSDictionary;
+- import org.apache.pdfbox.cos.COSName;
+- import org.apache.pdfbox.cos.COSNull;
+- import org.apache.pdfbox.cos.COSNumber;
+- import org.apache.pdfbox.io.RandomAccessReadBuffer;
+- import org.junit.jupiter.api.Test;
+- import static org.junit.jupiter.api.Assertions.*;
+
+TEST METHODS:
+1. testParseNextToken_SourceClosed
+   Scenario: Verifies that null is returned when the source stream is closed.
+   Covers branches: Branch 1
+   Setup:
+     String input = "any content";
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     source.close(); // Simulate closed stream
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNull(result);
+
+2. testParseNextToken_SourceEOF
+   Scenario: Verifies that null is returned when the source stream is at EOF.
+   Covers branches: Branch 2
+   Setup:
+     String input = ""; // Empty stream
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNull(result);
+
+3. testParseNextToken_Dictionary
+   Scenario: Parses a valid COS dictionary (<< /Key /Value >>).
+   Covers branches: Branch 3, Branch 4 (true), Branch 5
+   Setup:
+     String input = "<< /Key /Value >>";
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof COSDictionary);
+
+4. testParseNextToken_Dictionary_IOException
+   Scenario: Handles IOException during dictionary parsing by returning null.
+   Covers branches: Branch 3, Branch 4 (true), Branch 6
+   Setup:
+     String input = "<< /Key /Value"; // Malformed dictionary, parseCOSDictionary would throw
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNull(result);
+
+5. testParseNextToken_String_AngleBrackets
+   Scenario: Parses a COS string enclosed in angle brackets (<abc>).
+   Covers branches: Branch 3, Branch 4 (false)
+   Setup:
+     String input = "<abc>";
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNotNull(result);
+     // Cannot assert specific string content without COSString.getString() which is not allowed.
+     assertTrue(result instanceof org.apache.pdfbox.cos.COSString);
+
+6. testParseNextToken_Array
+   Scenario: Parses a valid COS array ([1 2]).
+   Covers branches: Branch 7, Branch 8
+   Setup:
+     String input = "[1 2]";
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof org.apache.pdfbox.cos.COSArray);
+
+7. testParseNextToken_Array_IOException
+   Scenario: Handles IOException during array parsing by returning null.
+   Covers branches: Branch 7, Branch 9
+   Setup:
+     String input = "[1 2"; // Malformed array, parseCOSArray would throw
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNull(result);
+
+8. testParseNextToken_String_Parentheses
+   Scenario: Parses a COS string enclosed in parentheses ((abc)).
+   Covers branches: Branch 10
+   Setup:
+     String input = "(abc)";
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof org.apache.pdfbox.cos.COSString);
+
+9. testParseNextToken_Name
+   Scenario: Parses a COS name (/Name).
+   Covers branches: Branch 11
+   Setup:
+     String input = "/Name";
+     RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+     PDFStreamParser parser = new PDFStreamParser(source);
+   Method calls:
+     Object result = parser.parseNextToken();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof COSName);
+     assertEquals("Name", ((COSName) result).getName()); // Assuming COSName.getName() is allowed or implied by common usage
+
+10. testParseNextToken_NullKeyword
+    Scenario: Parses the "null" keyword.
+    Covers branches: Branch 12, Branch 13 (true)
+    Setup:
+      String input = "null ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertSame(COSNull.NULL, result);
+
+11. testParseNextToken_OperatorStartingWithN
+    Scenario: Parses an operator starting with 'n' but not "null".
+    Covers branches: Branch 12, Branch 13 (false)
+    Setup:
+      String input = "new ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals("new", ((Operator) result).getName());
+
+12. testParseNextToken_TrueKeyword
+    Scenario: Parses the "true" keyword.
+    Covers branches: Branch 14, Branch 15 (true)
+    Setup:
+      String input = "true ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertSame(COSBoolean.TRUE, result);
+
+13. testParseNextToken_FalseKeyword
+    Scenario: Parses the "false" keyword.
+    Covers branches: Branch 14, Branch 15 (false), Branch 16 (true)
+    Setup:
+      String input = "false ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertSame(COSBoolean.FALSE, result);
+
+14. testParseNextToken_OperatorStartingWithT
+    Scenario: Parses an operator starting with 't' but not "true" or "false".
+    Covers branches: Branch 14, Branch 15 (false), Branch 16 (false)
+    Setup:
+      String input = "text ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals("text", ((Operator) result).getName());
+
+15. testParseNextToken_Integer
+    Scenario: Parses a positive integer number.
+    Covers branches: Branch 14 (default), Branch 17 (false), Branch 18 (true), Branch 19 (true), Branch 20 (false), Branch 21 (false)
+    Setup:
+      String input = "123 ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof COSNumber);
+      assertEquals(123, ((COSNumber) result).intValue());
+
+16. testParseNextToken_NegativeInteger
+    Scenario: Parses a negative integer number.
+    Covers branches: Branch 14 (default), Branch 17 (false), Branch 18 (true), Branch 19 (true), Branch 20 (false), Branch 21 (false)
+    Setup:
+      String input = "-123 ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof COSNumber);
+      assertEquals(-123, ((COSNumber) result).intValue());
+
+17. testParseNextToken_Float
+    Scenario: Parses a floating-point number.
+    Covers branches: Branch 14 (default), Branch 17 (false), Branch 18 (true), Branch 19 (true), Branch 20 (true), Branch 21 (false)
+    Setup:
+      String input = "12.34 ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof COSNumber);
+      assertEquals(12.34f, ((COSNumber) result).floatValue(), 0.001f);
+
+18. testParseNextToken_Number_DoubleNegativeIgnored
+    Scenario: Parses a number with a double negative, where the second negative is ignored.
+    Covers branches: Branch 14 (default), Branch 17 (true), Branch 18 (true), Branch 19 (true), Branch 20 (false), Branch 21 (false)
+    Setup:
+      String input = "--123 ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof COSNumber);
+      assertEquals(-123, ((COSNumber) result).intValue());
+
+19. testParseNextToken_Number_PlusOnly
+    Scenario: Parses an isolated '+' character, which should result in COSNull.NULL.
+    Covers branches: Branch 14 (default), Branch 17 (false), Branch 18 (false), Branch 21 (true)
+    Setup:
+      String input = "+ ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertSame(COSNull.NULL, result);
+
+20. testParseNextToken_Number_MinusInMiddleIgnored
+    Scenario: Parses a number with a minus sign in the middle, which should be ignored.
+    Covers branches: Branch 14 (default), Branch 17 (false), Branch 18 (true), Branch 19 (false), Branch 20 (false), Branch 21 (false)
+    Setup:
+      String input = "1-23 "; // Should parse as 123
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof COSNumber);
+      assertEquals(123, ((COSNumber) result).intValue());
+
+21. testParseNextToken_Operator_BeginImage
+    Scenario: Parses a 'BI' operator with image parameters and image data.
+    Covers branches: Branch 14 (default), Branch 22 (true), Branch 23 (true), Branch 24 (false), Branch 25 (true), Branch 26 (false)
+    Setup:
+      String input = "BI /W 10 /H 10 ID abc EI "; // Simplified inline image
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals(OperatorName.BEGIN_INLINE_IMAGE, ((Operator) result).getName());
+      assertNotNull(((Operator) result).getImageParameters());
+      assertNotNull(((Operator) result).getImageData());
+      assertEquals(3, ((Operator) result).getImageData().length); // "abc"
+
+22. testParseNextToken_Operator_BeginImage_EmptyImageData
+    Scenario: Parses a 'BI' operator with image parameters but empty image data.
+    Covers branches: Branch 14 (default), Branch 22 (true), Branch 23 (true), Branch 24 (false), Branch 25 (true), Branch 26 (true)
+    Setup:
+      String input = "BI /W 10 /H 10 ID EI "; // Empty image data
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals(OperatorName.BEGIN_INLINE_IMAGE, ((Operator) result).getName());
+      assertNotNull(((Operator) result).getImageParameters());
+      assertNotNull(((Operator) result).getImageData());
+      assertEquals(0, ((Operator) result).getImageData().length);
+
+23. testParseNextToken_Operator_BeginImage_InvalidParamValue
+    Scenario: Parses a 'BI' operator where an image parameter value is not a COSBase, breaking the loop.
+    Covers branches: Branch 14 (default), Branch 22 (true), Branch 23 (true), Branch 24 (true)
+    Setup:
+      String input = "BI /W (invalid) ID abc EI "; // (invalid) is a COSString, but if parseNextToken() returned something else, this would trigger.
+                                                  // To trigger Branch 24, parseNextToken() for 'value' must return something NOT COSBase.
+                                                  // This is hard to simulate without mocking parseNextToken itself.
+                                                  // Assuming 'invalid' is a string that parseNextToken would return as a non-COSBase object.
+                                                  // For this test, I'll use a malformed string that would cause parseCOSString to fail,
+                                                  // leading to a non-COSBase return or null, which would then be caught by the check.
+                                                  // However, parseCOSString returns COSString, which IS COSBase.
+                                                  // The only way to hit Branch 24 is if parseNextToken() returns something like an Operator here.
+                                                  // Let's simulate: BI /W BT ID ... EI
+      String input = "BI /W BT ID abc EI "; // BT is an Operator, not a COSBase
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals(OperatorName.BEGIN_INLINE_IMAGE, ((Operator) result).getName());
+      assertNotNull(((Operator) result).getImageParameters());
+      // The image parameters dictionary should be empty or partially filled before the break.
+      // Cannot assert specific content of imageParameters without COSDictionary.size() or similar.
+
+24. testParseNextToken_Operator_OtherB
+    Scenario: Parses an operator starting with 'B' but not 'BI'.
+    Covers branches: Branch 14 (default), Branch 22 (false)
+    Setup:
+      String input = "BT ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals("BT", ((Operator) result).getName());
+
+25. testParseNextToken_InlineImageData
+    Scenario: Parses 'ID' operator with image data and 'EI' terminator.
+    Covers branches: Branch 14 (default), Branch 27 (false), Branch 28 (false), Branch 29 (true), Branch 29 (false)
+    Setup:
+      String input = "ID abc EI ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals(OperatorName.BEGIN_INLINE_IMAGE_DATA, ((Operator) result).getName());
+      assertNotNull(((Operator) result).getImageData());
+      assertEquals(3, ((Operator) result).getImageData().length); // "abc"
+
+26. testParseNextToken_InlineImageData_WithWhitespace
+    Scenario: Parses 'ID' operator with leading whitespace before image data.
+    Covers branches: Branch 14 (default), Branch 27 (false), Branch 28 (true), Branch 29 (true), Branch 29 (false)
+    Setup:
+      String input = "ID\n abc EI "; // Newline after ID
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals(OperatorName.BEGIN_INLINE_IMAGE_DATA, ((Operator) result).getName());
+      assertNotNull(((Operator) result).getImageData());
+      assertEquals(3, ((Operator) result).getImageData().length); // "abc"
+
+27. testParseNextToken_InlineImageData_InvalidID
+    Scenario: Throws IOException if the token after 'I' is not 'D'.
+    Covers branches: Branch 14 (default), Branch 27 (true)
+    Setup:
+      String input = "IX abc EI "; // Invalid ID
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Executable executable = () -> parser.parseNextToken();
+   Assertions:
+     assertThrows(IOException.class, executable);
+
+28. testParseNextToken_ClosingBracket
+    Scenario: Parses a standalone ']' character, returning COSNull.NULL.
+    Covers branches: Branch 30
+    Setup:
+      String input = "] ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertSame(COSNull.NULL, result);
+
+29. testParseNextToken_Operator_Default
+    Scenario: Parses a generic operator (e.g., 'Q').
+    Covers branches: Branch 14 (default), Branch 31 (true)
+    Setup:
+      String input = "Q ";
+      RandomAccessReadBuffer source = new RandomAccessReadBuffer(new ByteArrayInputStream(input.getBytes(StandardCharsets.US_ASCII)));
+      PDFStreamParser parser = new PDFStreamParser(source);
+    Method calls:
+      Object result = parser.parseNextToken();
+    Assertions:
+      assertNotNull(result);
+      assertTrue(result instanceof Operator);
+      assertEquals("Q", ((Operator) result).getName());
+
+30. testParseNextToken_Operator_EmptyString
+    Scenario: Handles a default case where `readOperator().trim()` results in an empty string.
+    Covers branches: Branch 14 (default), Branch 31 (false), Branch 32
+    Setup:
+      // To simulate readOperator() returning an empty string after trim,
+      // the input must be such that readOperator() reads only whitespace or nothing.
+      // This is difficult to achieve without mocking readOperator().
+      // Assuming readOperator() reads until a non-whitespace/non-special char.
+      // If the input is just whitespace, readOperator() might return an empty string.
+      String input = "   "; // Assuming readOperator() would return "   " which trims to ""
+      RandomAccessReadBuffer source = new RandomAccessRead
+
+=== METHOD UNDER TEST ===
+Signature: public Object parseNextToken() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDFStreamParser_parseNextToken_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDFStreamParser_parseNextToken_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDFStreamParser`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDFStreamParser` (e.g. `PDFStreamParser obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

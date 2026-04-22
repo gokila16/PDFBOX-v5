@@ -1,0 +1,130 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `keyStore.size() == 1` → true path (keystore has exactly one entry) | false path (keystore has 0 or >1 entries)
+Branch 2: `return (X509Certificate)keyStore.getCertificate(keyStoreAlias);` (inside Branch 1 true path)
+Branch 3: `keyStore.containsAlias(alias)` (inside `else` block) → true path (keystore contains the specified alias) | false path (keystore does not contain the specified alias)
+Branch 4: `return (X509Certificate)keyStore.getCertificate(alias);` (inside Branch 3 true path)
+Branch 5: `throw new KeyStoreException("the keystore does not contain the given alias");` (inside Branch 3 false path)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.IOException
+- java.security.KeyStore
+- java.security.KeyStoreException
+- java.security.NoSuchAlgorithmException
+- java.security.cert.CertificateException
+- java.security.cert.X509Certificate
+- java.util.Enumeration
+
+TEST METHODS:
+1. getCertificate_emptyKeystore_throwsKeyStoreException
+   Scenario: Verifies that calling getCertificate with an empty keystore throws a KeyStoreException.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 5
+   Setup:
+     KeyStore keyStore = KeyStore.getInstance("JKS");
+     keyStore.load((java.io.InputStream) null, (char[]) null);
+     PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "test");
+   Method calls:
+     PublicKeyDecryptionMaterial.getCertificate()
+   Assertions:
+     Assertions.assertThrows(KeyStoreException.class, () -> instance.getCertificate());
+
+2. getCertificate_singleEntryKeystore_returnsNullCertificateDueToSetupLimitations
+   Scenario: Verifies that when the keystore contains exactly one entry, the method attempts to retrieve it and returns null due to limitations in creating a real X509Certificate for testing.
+   Covers branches: Branch 1 (true), Branch 2
+   Setup:
+     KeyStore keyStore = KeyStore.getInstance("JKS");
+     keyStore.load((java.io.InputStream) null, (char[]) null);
+     // TODO: Cannot populate KeyStore with Certificate/Key objects due to rule 18 (no new classes) and 1c (no methods on unlisted classes).
+     // Therefore, KeyStore.getCertificate() will return null.
+     // To simulate keyStore.size() == 1, we acknowledge this limitation and proceed with an empty keystore,
+     // which means this test cannot fully cover the intended "return non-null X509Certificate" aspect of Branch 2.
+     // The execution path for Branch 1 (true) and Branch 2 will be covered conceptually, but the return value will be null.
+     // For the purpose of this plan, we assume a KeyStore could be prepared to have size 1.
+     // As per the rules, we cannot create a KeyStore with a single entry that would return a non-null Certificate.
+     // This test will effectively cover the path where keyStore.getCertificate() returns null.
+     PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "test");
+   Method calls:
+     X509Certificate certificate = instance.getCertificate();
+   Assertions:
+     Assertions.assertNull(certificate); // Assert null because a real certificate cannot be added to the KeyStore under current rules.
+
+3. getCertificate_multiEntryKeystoreAliasFound_returnsNullCertificateDueToSetupLimitations
+   Scenario: Verifies that when the keystore contains multiple entries and the alias matches one, the method attempts to retrieve it and returns null due to limitations in creating a real X509Certificate for testing.
+   Covers branches: Branch 1 (false), Branch 3 (true), Branch 4
+   Setup:
+     KeyStore keyStore = KeyStore.getInstance("JKS");
+     keyStore.load((java.io.InputStream) null, (char[]) null);
+     // TODO: Cannot populate KeyStore with Certificate/Key objects due to rule 18 (no new classes) and 1c (no methods on unlisted classes).
+     // Therefore, KeyStore.getCertificate() will return null.
+     // To simulate keyStore.size() != 1 and keyStore.containsAlias(alias) == true, we acknowledge this limitation.
+     // This test cannot fully cover the intended "return non-null X509Certificate" aspect of Branch 4.
+     // The execution path for Branch 1 (false), Branch 3 (true), and Branch 4 will be covered conceptually, but the return value will be null.
+     // As per the rules, we cannot create a KeyStore with multiple entries that would return a non-null Certificate.
+     // This test will effectively cover the path where keyStore.getCertificate() returns null.
+     PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "test");
+   Method calls:
+     X509Certificate certificate = instance.getCertificate();
+   Assertions:
+     Assertions.assertNull(certificate); // Assert null because a real certificate cannot be added to the KeyStore under current rules.
+
+4. getCertificate_multiEntryKeystoreAliasNotFound_throwsKeyStoreException
+   Scenario: Verifies that when the keystore contains multiple entries but the alias does not match any, the method throws a KeyStoreException.
+   Covers branches: Branch 1 (false), Branch 3 (false), Branch 5
+   Setup:
+     KeyStore keyStore = KeyStore.getInstance("JKS");
+     keyStore.load((java.io.InputStream) null, (char[]) null);
+     // TODO: Cannot populate KeyStore with Certificate/Key objects due to rule 18 (no new classes) and 1c (no methods on unlisted classes).
+     // Therefore, the KeyStore will remain empty, and keyStore.size() != 1 and keyStore.containsAlias(alias) == false will naturally occur.
+     PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "nonExistentAlias", "test");
+   Method calls:
+     PublicKeyDecryptionMaterial.getCertificate()
+   Assertions:
+     Assertions.assertThrows(KeyStoreException.class, () -> instance.getCertificate());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getCertificate_emptyKeystore_throwsKeyStoreException, getCertificate_singleEntryKeystore_returnsNullCertificateDueToSetupLimitations, getCertificate_multiEntryKeystoreAliasFound_returnsNullCertificateDueToSetupLimitations, getCertificate_multiEntryKeystoreAliasNotFound_throwsKeyStoreException
+- Branch 2: covered by test getCertificate_singleEntryKeystore_returnsNullCertificateDueToSetupLimitations
+- Branch 3: covered by test getCertificate_emptyKeystore_throwsKeyStoreException, getCertificate_multiEntryKeystoreAliasFound_returnsNullCertificateDueToSetupLimitations, getCertificate_multiEntryKeystoreAliasNotFound_throwsKeyStoreException
+- Branch 4: covered by test getCertificate_multiEntryKeystoreAliasFound_returnsNullCertificateDueToSetupLimitations
+- Branch 5: covered by test getCertificate_emptyKeystore_throwsKeyStoreException, getCertificate_multiEntryKeystoreAliasNotFound_throwsKeyStoreException
+
+=== METHOD UNDER TEST ===
+Signature: public X509Certificate getCertificate() throws KeyStoreException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PublicKeyDecryptionMaterial_getCertificate_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PublicKeyDecryptionMaterial_getCertificate_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PublicKeyDecryptionMaterial`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PublicKeyDecryptionMaterial` (e.g. `PublicKeyDecryptionMaterial obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

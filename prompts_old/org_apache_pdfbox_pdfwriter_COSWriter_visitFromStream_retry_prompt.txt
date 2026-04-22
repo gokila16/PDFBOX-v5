@@ -1,0 +1,114 @@
+The test you generated previously failed to compile with the following error:
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfwriter/COSWriter_visitFromStream_Test.java:[30,21] reference to COSWriter is ambiguous
+  both constructor COSWriter(java.io.OutputStream,org.apache.pdfbox.pdfwriter.compress.CompressParameters) in org.apache.pdfbox.pdfwriter.COSWriter and constructor COSWriter(java.io.OutputStream,org.apache.pdfbox.io.RandomAccessRead) in org.apache.pdfbox.pdfwriter.COSWriter match
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfwriter/COSWriter_visitFromStream_Test.java:[68,62] no suitable method found for thenReturn(org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler)
+    method org.mockito.stubbing.OngoingStubbing.thenReturn(org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>) is not applicable
+      (argument mismatch; org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler cannot be converted to org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>)
+    method org.mockito.stubbing.OngoingStubbing.thenReturn(org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>,org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>...) is not applicable
+      (argument mismatch; org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler cannot be converted to org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>)
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure: Compilation failure: 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfwriter/COSWriter_visitFromStream_Test.java:[30,21] reference to COSWriter is ambiguous
+[ERROR]   both constructor COSWriter(java.io.OutputStream,org.apache.pdfbox.pdfwriter.compress.CompressParameters) in org.apache.pdfbox.pdfwriter.COSWriter and constructor COSWriter(java.io.OutputStream,org.apache.pdfbox.io.RandomAccessRead) in org.apache.pdfbox.pdfwriter.COSWriter match
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdfwriter/COSWriter_visitFromStream_Test.java:[68,62] no suitable method found for thenReturn(org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler)
+[ERROR]     method org.mockito.stubbing.OngoingStubbing.thenReturn(org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>) is not applicable
+[ERROR]       (argument mismatch; org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler cannot be converted to org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>)
+[ERROR]     method org.mockito.stubbing.OngoingStubbing.thenReturn(org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>,org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>...) is not applicable
+[ERROR]       (argument mismatch; org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler cannot be converted to org.apache.pdfbox.pdmodel.encryption.SecurityHandler<org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy>)
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+Here is the failing test:
+package org.apache.pdfbox.pdfwriter;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdfwriter.COSWriter;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+class COSWriter_visitFromStream_Test {
+
+    private COSWriter cosWriter;
+    private PDDocument pdDocument;
+    private ByteArrayOutputStream outputStream;
+    private COSStream mockCOSStream;
+
+    @BeforeEach
+    void setUp() {
+        pdDocument = mock(PDDocument.class);
+        outputStream = new ByteArrayOutputStream();
+        // Assuming the constructor takes an OutputStream and a RandomAccessRead object
+        // You may need to adjust this based on the actual constructor available
+        cosWriter = new COSWriter(outputStream, null); // Replace null with a valid RandomAccessRead if needed
+        mockCOSStream = mock(COSStream.class);
+    }
+
+    @Test
+    void testVisitFromStream_withData() throws IOException {
+        // Arrange
+        byte[] streamData = "Hello, PDF!".getBytes();
+        when(mockCOSStream.hasData()).thenReturn(true);
+        when(mockCOSStream.createRawInputStream()).thenReturn(new java.io.ByteArrayInputStream(streamData));
+
+        // Act
+        cosWriter.visitFromStream(mockCOSStream);
+
+        // Assert
+        byte[] expectedOutput = "stream\r\nHello, PDF!\r\nendstream\n".getBytes();
+        assertArrayEquals(expectedOutput, outputStream.toByteArray());
+    }
+
+    @Test
+    void testVisitFromStream_withoutData() throws IOException {
+        // Arrange
+        when(mockCOSStream.hasData()).thenReturn(false);
+
+        // Act
+        cosWriter.visitFromStream(mockCOSStream);
+
+        // Assert
+        byte[] expectedOutput = "stream\r\nendstream\n".getBytes();
+        assertArrayEquals(expectedOutput, outputStream.toByteArray());
+    }
+
+    @Test
+    void testVisitFromStream_withEncryption() throws IOException {
+        // Arrange
+        when(mockCOSStream.hasData()).thenReturn(true);
+        when(mockCOSStream.createRawInputStream()).thenReturn(new java.io.ByteArrayInputStream("Encrypted Data".getBytes()));
+        StandardSecurityHandler securityHandler = mock(StandardSecurityHandler.class);
+        when(pdDocument.getEncryption().getSecurityHandler()).thenReturn(securityHandler);
+
+        // Act
+        cosWriter.visitFromStream(mockCOSStream);
+
+        // Assert
+        // Verify that the encryption method was called
+        verify(securityHandler).encryptStream(mockCOSStream, anyInt(), anyInt());
+    }
+}
+
+Please fix the test. Follow these strict rules:
+- Class name MUST be: COSWriter_visitFromStream_Test
+- Package MUST be: org.apache.pdfbox.pdfwriter
+- Only use standard Java classes or classes visible in the method implementation above
+- Do NOT invent or guess class names
+- If you cannot write a meaningful test, write the simplest possible test that compiles
+- The method signature is: public void visitFromStream(COSStream obj) throws IOException
+
+// Fixed test:

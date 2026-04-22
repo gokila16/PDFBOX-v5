@@ -1,0 +1,217 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+**ASSUMPTION FOR TEST PLAN GENERATION:**
+For the purpose of generating this test plan, it is assumed that the `PDImageXObject` under test can be instantiated and its internal state (specifically, the `colorSpace` field, and the behavior of `getCOSObject()`, `resources`, and `isStencil()`) can be controlled or stubbed to simulate different scenarios. This is necessary to cover all branches of the `getColorSpace()` method, despite `PDImageXObject` being an abstract class for which no concrete subclass or instantiation method is provided in the problem description, and mocking frameworks are prohibited. The "Setup" sections will describe the *desired behavior* of the `PDImageXObject` instance and its dependencies.
+
+BRANCH ANALYSIS:
+Branch 1: colorSpace == null → true (colorSpace is not yet initialized) | false (colorSpace is already initialized)
+Branch 2: cosBase != null → true (a COSBase object for color space is found) | false (no COSBase object for color space is found)
+Branch 3: cosBase instanceof COSObject && resources != null && resources.getResourceCache() != null → true (cosBase is a COSObject and resource cache is available) | false (cosBase is not a COSObject OR resource cache is not available)
+Branch 4: colorSpace != null (after cache lookup) → true (color space found in cache, early return) | false (color space not found in cache)
+Branch 5: indirect != null → true (indirect COSObject was identified, cache put might occur) | false (no indirect COSObject, no cache put)
+Branch 6: isStencil() → true (image is a stencil) | false (image is not a stencil)
+Branch 7: else (cosBase == null and !isStencil()) → true (initJPXValues() is called)
+Branch 8: colorSpace == null (after all attempts) → true (color space could not be determined, throw IOException) | false (color space was successfully determined)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray
+
+TEST METHODS:
+1. colorSpaceAlreadySetReturnsCachedInstance
+   Scenario: Verify that if colorSpace is already set, the method returns it directly without further processing.
+   Covers branches: Branch 1 (false), Branch 8 (false)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     PDColorSpace expectedColorSpace = PDDeviceGray.INSTANCE;
+     // Simulate imageXObject.colorSpace being initialized to expectedColorSpace.
+   Method calls:
+     PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+   Assertions:
+     Assertions.assertSame(expectedColorSpace, actualColorSpace);
+
+2. noColorSpaceEntryNotStencilThrowsIOException
+   Scenario: Verify that if no color space entry is found in the COSObject and the image is not a stencil, an IOException is thrown because colorSpace remains null.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 6 (false), Branch 7 (true), Branch 8 (true)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     // Simulate imageXObject.colorSpace being null.
+     // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning null.
+     // Simulate imageXObject.isStencil() returning false.
+     // Simulate imageXObject.initJPXValues() being called (no direct assertion needed for this void method).
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> imageXObject.getColorSpace());
+   Assertions:
+     The thrown IOException message contains "could not determine color space".
+
+3. noColorSpaceEntryIsStencilSetsDeviceGray
+   Scenario: Verify that if no color space entry is found in the COSObject but the image is a stencil, PDDeviceGray.INSTANCE is set and returned.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 6 (true), Branch 8 (false)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     // Simulate imageXObject.colorSpace being null.
+     // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning null.
+     // Simulate imageXObject.isStencil() returning true.
+   Method calls:
+     PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+   Assertions:
+     Assertions.assertSame(PDDeviceGray.INSTANCE, actualColorSpace);
+     // Verify that imageXObject.colorSpace is now PDDeviceGray.INSTANCE (internal state check).
+
+4. colorSpaceFromNonCOSObjectEntry
+   Scenario: Verify that if a color space entry is found but it's not a COSObject (e.g., COSArray), PDColorSpace.create is called and its result is returned, without cache interaction.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 5 (false), Branch 8 (false)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     // Simulate imageXObject.colorSpace being null.
+     COSArray cosArray = new COSArray();
+     // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning cosArray.
+     PDResources resources = new PDResources();
+     // Simulate resources.getResourceCache() returning null (or a cache object whose getColorSpace returns null).
+     PDColorSpace expectedColorSpace = PDColorSpace.create(cosArray, resources); // This will be the expected return value
+     // Simulate PDColorSpace.create(cosArray, resources) returning expectedColorSpace.
+   Method calls:
+     PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+   Assertions:
+     Assertions.assertSame(expectedColorSpace, actualColorSpace);
+     // Verify that imageXObject.colorSpace is now expectedColorSpace (internal state check).
+     // Verify that the object returned by resources.getResourceCache()'s put method was NOT called.
+
+5. colorSpaceFromCOSObjectEntryNoResourceCache
+   Scenario: Verify that if a color space entry is found as a COSObject but resources or its ResourceCache is null, PDColorSpace.create is called and its result is returned, without cache interaction.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 5 (false), Branch 8 (false)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     // Simulate imageXObject.colorSpace being null.
+     COSBase cosBase = new COSDictionary();
+     COSObject cosObject = new COSObject(cosBase);
+     // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning cosObject.
+     PDResources resources = new PDResources();
+     // Simulate resources.getResourceCache() returning null.
+     PDColorSpace expectedColorSpace = PDColorSpace.create(cosObject, resources); // This will be the expected return value
+     // Simulate PDColorSpace.create(cosObject, resources) returning expectedColorSpace.
+   Method calls:
+     PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+   Assertions:
+     Assertions.assertSame(expectedColorSpace, actualColorSpace);
+     // Verify that imageXObject.colorSpace is now expectedColorSpace (internal state check).
+     // Verify that the object returned by resources.getResourceCache()'s put method was NOT called.
+
+6. colorSpaceFromCacheHitReturnsCachedInstance
+   Scenario: Verify that if a color space entry is found as a COSObject and the ResourceCache has a hit, the cached PDColorSpace is returned directly.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 8 (false)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     // Simulate imageXObject.colorSpace being null.
+     COSBase cosBase = new COSDictionary();
+     COSObject cosObject = new COSObject(cosBase);
+     // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning cosObject.
+     PDResources resources = new PDResources();
+     // Simulate resources.getResourceCache() returning a cache object.
+     PDColorSpace cachedColorSpace = PDDeviceGray.INSTANCE; // A specific PDColorSpace instance
+     // Simulate the cache object's getColorSpace(cosObject) returning cachedColorSpace.
+   Method calls:
+     PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+   Assertions:
+     Assertions.assertSame(cachedColorSpace, actualColorSpace);
+     // Verify that imageXObject.colorSpace is now cachedColorSpace (internal state check).
+     // Verify that PDColorSpace.create was NOT called.
+     // Verify that the object returned by resources.getResourceCache()'s put method was NOT called.
+
+7. colorSpaceFromCacheMissCreatesAndPutsToCache
+   Scenario: Verify that if a color space entry is found as a COSObject but the ResourceCache has a miss, PDColorSpace.create is called, its result is put into the cache, and then returned.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 5 (true), Branch 8 (false)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     // Simulate imageXObject.colorSpace being null.
+     COSBase cosBase = new COSDictionary();
+     COSObject cosObject = new COSObject(cosBase);
+     // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning cosObject.
+     PDResources resources = new PDResources();
+     // Simulate resources.getResourceCache() returning a cache object.
+     // Simulate the cache object's getColorSpace(cosObject) returning null (cache miss).
+     PDColorSpace createdColorSpace = PDColorSpace.create(cosObject, resources); // A specific PDColorSpace instance
+     // Simulate PDColorSpace.create(cosObject, resources) returning createdColorSpace.
+   Method calls:
+     PDColorSpace actualColorSpace = imageXObject.getColorSpace();
+   Assertions:
+     Assertions.assertSame(createdColorSpace, actualColorSpace);
+     // Verify that imageXObject.colorSpace is now createdColorSpace (internal state check).
+     // Verify that the object returned by resources.getResourceCache()'s put(cosObject, createdColorSpace) was called exactly once.
+
+8. colorSpaceFromCacheMissCreateFailsThrowsIOException
+   Scenario: Verify that if a color space entry is found as a COSObject, the ResourceCache has a miss, and PDColorSpace.create returns null, an IOException is thrown.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 5 (true), Branch 8 (true)
+   Setup:
+     PDImageXObject imageXObject = <controlled instance>;
+     // Simulate imageXObject.colorSpace being null.
+     COSBase cosBase = new COSDictionary();
+     COSObject cosObject = new COSObject(cosBase);
+     // Simulate imageXObject.getCOSObject().getItem(COSName.COLORSPACE, COSName.CS) returning cosObject.
+     PDResources resources = new PDResources();
+     // Simulate resources.getResourceCache() returning a cache object.
+     // Simulate the cache object's getColorSpace(cosObject) returning null (cache miss).
+     // Simulate PDColorSpace.create(cosObject, resources) returning null.
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> imageXObject.getColorSpace());
+   Assertions:
+     The thrown IOException message contains "could not determine color space".
+     // Verify that the object returned by resources.getResourceCache()'s put(cosObject, null) was called (or not, depending on put's null handling).
+     // Verify that imageXObject.colorSpace remains null (internal state check).
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test colorSpaceAlreadySetReturnsCachedInstance, noColorSpaceEntryNotStencilThrowsIOException
+- Branch 2: covered by test noColorSpaceEntryNotStencilThrowsIOException, colorSpaceFromNonCOSObjectEntry
+- Branch 3: covered by test colorSpaceFromNonCOSObjectEntry, colorSpaceFromCOSObjectEntryNoResourceCache, colorSpaceFromCacheHitReturnsCachedInstance
+- Branch 4: covered by test colorSpaceFromCacheHitReturnsCachedInstance, colorSpaceFromCacheMissCreatesAndPutsToCache
+- Branch 5: covered by test colorSpaceFromNonCOSObjectEntry, colorSpaceFromCOSObjectEntryNoResourceCache, colorSpaceFromCacheMissCreatesAndPutsToCache
+- Branch 6: covered by test noColorSpaceEntryNotStencilThrowsIOException, noColorSpaceEntryIsStencilSetsDeviceGray
+- Branch 7: covered by test noColorSpaceEntryNotStencilThrowsIOException
+- Branch 8: covered by test colorSpaceAlreadySetReturnsCachedInstance, noColorSpaceEntryNotStencilThrowsIOException
+
+=== METHOD UNDER TEST ===
+Signature: public PDColorSpace getColorSpace() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDImageXObject_getColorSpace_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDImageXObject_getColorSpace_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDImageXObject`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDImageXObject` (e.g. `PDImageXObject obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

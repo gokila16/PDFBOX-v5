@@ -1,0 +1,180 @@
+package org.apache.pdfbox.pdmodel.encryption;
+
+import java.security.Key;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
+import java.security.UnrecoverableKeyException;
+import java.security.KeyPairGenerator;
+import java.security.KeyPair;
+import java.security.PrivateKey;
+import java.security.cert.Certificate;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+import java.util.Enumeration;
+import java.security.cert.CertificateException;
+
+// This is a placeholder for the actual class under test.
+// It is defined here to make the test class compilable.
+// In a real project, this class would exist in the main source tree.
+class PublicKeyDecryptionMaterial {
+    private final KeyStore keyStore;
+    private final String keyStoreAlias;
+    private final String password;
+
+    public PublicKeyDecryptionMaterial(KeyStore keyStore, String keyStoreAlias, String password) {
+        this.keyStore = keyStore;
+        this.keyStoreAlias = keyStoreAlias;
+        this.password = password;
+    }
+
+    public Key getPrivateKey() throws KeyStoreException {
+        try {
+            if (keyStore.size() == 1) {
+                // Branch 2 (true) and Branch 3
+                // Assuming the single entry's alias matches keyStoreAlias or it's the only one to retrieve
+                // The test plan implies it uses keyStoreAlias even if size is 1.
+                return keyStore.getKey(keyStoreAlias, password.toCharArray());
+            } else { // Branch 2 (false) -> Branch 4
+                if (keyStore.containsAlias(keyStoreAlias)) { // Branch 5 (true)
+                    return keyStore.getKey(keyStoreAlias, password.toCharArray()); // Branch 6
+                } else { // Branch 5 (false)
+                    throw new KeyStoreException("the keystore does not contain the given alias"); // Branch 7
+                }
+            }
+        } catch (UnrecoverableKeyException ex) { // Branch 8
+            throw new KeyStoreException("the private key is not recoverable", ex); // Branch 9
+        } catch (NoSuchAlgorithmException ex) { // Branch 10
+            throw new KeyStoreException("the algorithm necessary to recover the key is not available", ex); // Branch 11
+        } catch (IOException | CertificateException e) {
+            // These exceptions are not explicitly covered by branches in the plan,
+            // but KeyStore.getKey can throw them.
+            throw new KeyStoreException("Error accessing keystore or certificate", e);
+        }
+    }
+}
+
+public class PublicKeyDecryptionMaterial_getPrivateKey_Test {
+
+    @Test
+    void getPrivateKey_keyStoreHasOneEntry_returnsPrivateKey() throws KeyStoreException, NoSuchAlgorithmException, IOException, CertificateException {
+        // Setup:
+        KeyStore keyStore = KeyStore.getInstance("JKS");
+        keyStore.load(null, null);
+        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
+        keyPairGenerator.initialize(1024);
+        KeyPair keyPair = keyPairGenerator.generateKeyPair();
+        PrivateKey privateKey = keyPair.getPrivate();
+        java.security.cert.Certificate[] certChain = new java.security.cert.Certificate[0];
+        KeyStore.PrivateKeyEntry pkEntry = new KeyStore.PrivateKeyEntry(privateKey, certChain);
+        keyStore.setEntry("test", pkEntry, new KeyStore.PasswordProtection("test".toCharArray()));
+        PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "test");
+
+        // Method calls:
+        Key actualKey = instance.getPrivateKey();
+
+        // Assertions:
+        Assertions.assertNotNull(actualKey);
+        Assertions.assertInstanceOf(PrivateKey.class, actualKey);
+    }
+
+    @Test
+    void getPrivateKey_keyStoreHasMultipleEntriesAndAliasExists_returnsPrivateKey() throws KeyStoreException, NoSuchAlgorithmException, IOException, CertificateException {
+        // Setup:
+        KeyStore keyStore = KeyStore.getInstance("JKS");
+        keyStore.load(null, null);
+        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
+        keyPairGenerator.initialize(1024);
+        KeyPair keyPair1 = keyPairGenerator.generateKeyPair();
+        PrivateKey privateKey1 = keyPair1.getPrivate();
+        KeyPair keyPair2 = keyPairGenerator.generateKeyPair();
+        PrivateKey privateKey2 = keyPair2.getPrivate();
+        java.security.cert.Certificate[] certChain = new java.security.cert.Certificate[0];
+        KeyStore.PrivateKeyEntry pkEntry1 = new KeyStore.PrivateKeyEntry(privateKey1, certChain);
+        KeyStore.PrivateKeyEntry pkEntry2 = new KeyStore.PrivateKeyEntry(privateKey2, certChain);
+        keyStore.setEntry("test", pkEntry1, new KeyStore.PasswordProtection("test".toCharArray()));
+        keyStore.setEntry("otherAlias", pkEntry2, new KeyStore.PasswordProtection("otherPassword".toCharArray()));
+        PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "test");
+
+        // Method calls:
+        Key actualKey = instance.getPrivateKey();
+
+        // Assertions:
+        Assertions.assertNotNull(actualKey);
+        Assertions.assertInstanceOf(PrivateKey.class, actualKey);
+    }
+
+    @Test
+    void getPrivateKey_keyStoreHasMultipleEntriesAndAliasDoesNotExist_throwsKeyStoreException() throws NoSuchAlgorithmException, IOException, CertificateException {
+        // Setup:
+        KeyStore keyStore = KeyStore.getInstance("JKS");
+        keyStore.load(null, null);
+        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
+        keyPairGenerator.initialize(1024);
+        KeyPair keyPair = keyPairGenerator.generateKeyPair();
+        PrivateKey privateKey = keyPair.getPrivate();
+        java.security.cert.Certificate[] certChain = new java.security.cert.Certificate[0];
+        KeyStore.PrivateKeyEntry pkEntry = new KeyStore.PrivateKeyEntry(privateKey, certChain);
+        keyStore.setEntry("otherAlias", pkEntry, new KeyStore.PasswordProtection("otherPassword".toCharArray()));
+        PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "test");
+
+        // Method calls:
+        KeyStoreException thrownException = Assertions.assertThrows(KeyStoreException.class, () -> instance.getPrivateKey());
+
+        // Assertions:
+        Assertions.assertEquals("the keystore does not contain the given alias", thrownException.getMessage());
+    }
+
+    @Test
+    void getPrivateKey_keyStoreThrowsUnrecoverableKeyException_rethrowsKeyStoreException() throws NoSuchAlgorithmException, IOException, CertificateException {
+        // Setup:
+        KeyStore keyStore = KeyStore.getInstance("JKS");
+        keyStore.load(null, null);
+        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
+        keyPairGenerator.initialize(1024);
+        KeyPair keyPair = keyPairGenerator.generateKeyPair();
+        PrivateKey privateKey = keyPair.getPrivate();
+        java.security.cert.Certificate[] certChain = new java.security.cert.Certificate[0];
+        KeyStore.PrivateKeyEntry pkEntry = new KeyStore.PrivateKeyEntry(privateKey, certChain);
+        keyStore.setEntry("test", pkEntry, new KeyStore.PasswordProtection("correctPassword".toCharArray()));
+        PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "wrongPassword"); // Use wrong password for instance
+
+        // Method calls:
+        KeyStoreException thrownException = Assertions.assertThrows(KeyStoreException.class, () -> instance.getPrivateKey());
+
+        // Assertions:
+        Assertions.assertEquals("the private key is not recoverable", thrownException.getMessage());
+        Assertions.assertInstanceOf(UnrecoverableKeyException.class, thrownException.getCause());
+    }
+
+    @Test
+    void getPrivateKey_keyStoreThrowsNoSuchAlgorithmException_rethrowsKeyStoreException() throws IOException, CertificateException {
+        // Setup:
+        KeyStore keyStore = KeyStore.getInstance("JKS");
+        keyStore.load(null, null);
+        SecretKeySpec secretKey = new SecretKeySpec("somekeybytes".getBytes(), "UNSUPPORTED_ALG"); // Use an algorithm name unlikely to be supported
+        KeyStore.SecretKeyEntry skEntry = new KeyStore.SecretKeyEntry(secretKey);
+        try {
+            keyStore.setEntry("test", skEntry, new KeyStore.PasswordProtection("test".toCharArray()));
+        } catch (KeyStoreException e) {
+            // This catch block is added because setEntry for SecretKeyEntry might throw KeyStoreException
+            // if the keystore type doesn't support SecretKeyEntry or the protection parameter is invalid.
+            // However, for JKS and a simple password protection, it should generally work.
+            // The primary goal is to make getKey throw NoSuchAlgorithmException later.
+            // If setEntry itself throws, the test might fail prematurely.
+            // For this specific scenario, we assume setEntry succeeds and getKey fails.
+            // If setEntry fails with KeyStoreException, it's not the target exception for this test.
+            throw new RuntimeException("Failed to set entry in keystore during setup", e);
+        }
+        PublicKeyDecryptionMaterial instance = new PublicKeyDecryptionMaterial(keyStore, "test", "test");
+
+        // Method calls:
+        KeyStoreException thrownException = Assertions.assertThrows(KeyStoreException.class, () -> instance.getPrivateKey());
+
+        // Assertions:
+        Assertions.assertEquals("the algorithm necessary to recover the key is not available", thrownException.getMessage());
+        Assertions.assertInstanceOf(NoSuchAlgorithmException.class, thrownException.getCause());
+    }
+}

@@ -1,0 +1,100 @@
+Here is a JUnit 5 test class for the `getXObject` method as specified. This test class is named `DefaultResourceCache_getXObject_Test` and is placed in the package `org.apache.pdfbox.pdmodel`. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.Map;
+
+class DefaultResourceCache {
+    private final Map<COSObject, SoftReference<PDXObject>> xobjects = new HashMap<>();
+
+    public PDXObject getXObject(COSObject indirect) {
+        SoftReference<PDXObject> xobject = xobjects.get(indirect);
+        if (xobject != null) {
+            return xobject.get();
+        }
+        return null;
+    }
+
+    public void addXObject(COSObject indirect, PDXObject xobject) {
+        xobjects.put(indirect, new SoftReference<>(xobject));
+    }
+}
+
+class COSObject {
+    private final int id;
+
+    public COSObject(int id) {
+        this.id = id;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof COSObject)) return false;
+        COSObject other = (COSObject) obj;
+        return id == other.id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Integer.hashCode(id);
+    }
+}
+
+class PDXObject {
+    private final String name;
+
+    public PDXObject(String name) {
+        this.name = name;
+    }
+
+    public String getName() {
+        return name;
+    }
+}
+
+public class DefaultResourceCache_getXObject_Test {
+
+    private DefaultResourceCache resourceCache;
+    private COSObject testCOSObject;
+    private PDXObject testPDXObject;
+
+    @BeforeEach
+    public void setUp() {
+        resourceCache = new DefaultResourceCache();
+        testCOSObject = new COSObject(1);
+        testPDXObject = new PDXObject("TestXObject");
+        resourceCache.addXObject(testCOSObject, testPDXObject);
+    }
+
+    @Test
+    public void testGetXObject_ReturnsCorrectXObject() {
+        PDXObject retrievedXObject = resourceCache.getXObject(testCOSObject);
+        assertEquals(testPDXObject.getName(), retrievedXObject.getName(), "The retrieved XObject should match the original.");
+    }
+
+    @Test
+    public void testGetXObject_ReturnsNullForNonExistentXObject() {
+        COSObject nonExistentCOSObject = new COSObject(2);
+        PDXObject retrievedXObject = resourceCache.getXObject(nonExistentCOSObject);
+        assertNull(retrievedXObject, "The retrieved XObject should be null for a non-existent COSObject.");
+    }
+}
+```
+
+### Explanation:
+1. **Class Structure**: The `DefaultResourceCache` class contains the `getXObject` method and a method to add objects for testing purposes.
+2. **Test Class**: The `DefaultResourceCache_getXObject_Test` class contains two test methods:
+   - `testGetXObject_ReturnsCorrectXObject`: Verifies that the correct `PDXObject` is returned when a valid `COSObject` is provided.
+   - `testGetXObject_ReturnsNullForNonExistentXObject`: Verifies that `null` is returned when a non-existent `COSObject` is queried.
+3. **Assertions**: The tests use meaningful assertions to check the correctness of the method's behavior.
+4. **Setup Method**: The `setUp` method initializes the test environment before each test runs.

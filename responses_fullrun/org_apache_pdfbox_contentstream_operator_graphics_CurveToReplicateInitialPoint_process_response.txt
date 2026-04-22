@@ -1,0 +1,195 @@
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import java.awt.geom.Point2D;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class CurveToReplicateInitialPoint_process_Test {
+
+    // Test Method 1: processThrowsMissingOperandExceptionWhenTooFewOperands
+    @Test
+    void processThrowsMissingOperandExceptionWhenTooFewOperands() {
+        // Setup:
+        PDFGraphicsStreamEngine mockGraphicsEngine = (PDFGraphicsStreamEngine) null; // Mock/stub for PDFGraphicsStreamEngine
+        CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        operands.add(COSNumber.get("1"));
+        operands.add(COSNumber.get("2"));
+        operands.add(COSNumber.get("3"));
+
+        // Assertions:
+        Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+    }
+
+    // Test Method 2: processReturnsWhenOperandsAreNotNumbers
+    @Test
+    void processReturnsWhenOperandsAreNotNumbers() throws IOException {
+        // Setup:
+        PDFGraphicsStreamEngine mockGraphicsEngine = (PDFGraphicsStreamEngine) null; // Mock/stub for PDFGraphicsStreamEngine
+        CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine) {
+            // Override checkArrayTypesClass to return false
+            @Override
+            protected boolean checkArrayTypesClass(List<COSBase> operands, Class<?> type) {
+                return false;
+            }
+        };
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        operands.add(COSNumber.get("10"));
+        operands.add(COSNumber.get("20"));
+        operands.add(COSNumber.get("30"));
+        operands.add(COSNumber.get("40"));
+
+        // Method calls:
+        instance.process(operator, operands);
+        // Assertions:
+        // Verify that no exception was thrown and the method returned normally.
+        // (Verification of mockGraphicsEngine interactions would be done with a mocking framework,
+        // but without it, we assert the absence of exceptions for early return path).
+    }
+
+    // Test Method 3: processCallsMoveToWhenCurrentPointIsNull
+    @Test
+    void processCallsMoveToWhenCurrentPointIsNull() throws IOException {
+        // Setup:
+        Point2D.Float transformedPoint2 = new Point2D.Float(10.0f, 20.0f);
+        Point2D.Float transformedPoint3 = new Point2D.Float(30.0f, 40.0f);
+        // Mock/stub for PDFGraphicsStreamEngine that records calls and returns predefined values
+        PDFGraphicsStreamEngine mockGraphicsEngine = new PDFGraphicsStreamEngine(null) { // Assuming a constructor for PDFGraphicsStreamEngine
+            private Point2D currentPoint = null;
+            private float movedToX = Float.NaN;
+            private float movedToY = Float.NaN;
+
+            @Override
+            public Point2D getCurrentPoint() {
+                return currentPoint;
+            }
+
+            @Override
+            public Point2D.Float transformedPoint(float x, float y) {
+                if (x == 10.0f && y == 20.0f) {
+                    return transformedPoint2;
+                }
+                if (x == 30.0f && y == 40.0f) {
+                    return transformedPoint3;
+                }
+                return new Point2D.Float(x, y);
+            }
+
+            @Override
+            public void moveTo(float x, float y) {
+                this.movedToX = x;
+                this.movedToY = y;
+            }
+
+            @Override
+            public void curveTo(float x1, float y1, float x2, float y2, float x3, float y3) { /* record call */ }
+        };
+        CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine) {
+            // Override checkArrayTypesClass to return true
+            @Override
+            protected boolean checkArrayTypesClass(List<COSBase> operands, Class<?> type) {
+                return true;
+            }
+        };
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        operands.add(COSNumber.get("10")); // x2
+        operands.add(COSNumber.get("20")); // y2
+        operands.add(COSNumber.get("30")); // x3
+        operands.add(COSNumber.get("40")); // y3
+
+        // Method calls:
+        instance.process(operator, operands);
+
+        // Assertions:
+        Assertions.assertEquals(transformedPoint3.x, ((PDFGraphicsStreamEngine) mockGraphicsEngine).movedToX, 0.001f, "moveTo X coordinate should match point3.x");
+        Assertions.assertEquals(transformedPoint3.y, ((PDFGraphicsStreamEngine) mockGraphicsEngine).movedToY, 0.001f, "moveTo Y coordinate should match point3.y");
+        // Assert that curveTo was not called (implicitly by checking moveTo)
+    }
+
+    // Test Method 4: processCallsCurveToWhenCurrentPointIsNotNull
+    @Test
+    void processCallsCurveToWhenCurrentPointIsNotNull() throws IOException {
+        // Setup:
+        Point2D.Float initialCurrentPoint = new Point2D.Float(5.0f, 5.0f);
+        Point2D.Float transformedPoint2 = new Point2D.Float(10.0f, 20.0f);
+        Point2D.Float transformedPoint3 = new Point2D.Float(30.0f, 40.0f);
+        // Mock/stub for PDFGraphicsStreamEngine that records calls and returns predefined values
+        PDFGraphicsStreamEngine mockGraphicsEngine = new PDFGraphicsStreamEngine(null) { // Assuming a constructor for PDFGraphicsStreamEngine
+            private Point2D currentPoint = initialCurrentPoint;
+            private float curvedToX1 = Float.NaN;
+            private float curvedToY1 = Float.NaN;
+            private float curvedToX2 = Float.NaN;
+            private float curvedToY2 = Float.NaN;
+            private float curvedToX3 = Float.NaN;
+            private float curvedToY3 = Float.NaN;
+
+            @Override
+            public Point2D getCurrentPoint() {
+                return currentPoint;
+            }
+
+            @Override
+            public Point2D.Float transformedPoint(float x, float y) {
+                if (x == 10.0f && y == 20.0f) {
+                    return transformedPoint2;
+                }
+                if (x == 30.0f && y == 40.0f) {
+                    return transformedPoint3;
+                }
+                return new Point2D.Float(x, y);
+            }
+
+            @Override
+            public void moveTo(float x, float y) { /* record call */ }
+
+            @Override
+            public void curveTo(float x1, float y1, float x2, float y2, float x3, float y3) {
+                this.curvedToX1 = x1;
+                this.curvedToY1 = y1;
+                this.curvedToX2 = x2;
+                this.curvedToY2 = y2;
+                this.curvedToX3 = x3;
+                this.curvedToY3 = y3;
+            }
+        };
+        CurveToReplicateInitialPoint instance = new CurveToReplicateInitialPoint(mockGraphicsEngine) {
+            // Override checkArrayTypesClass to return true
+            @Override
+            protected boolean checkArrayTypesClass(List<COSBase> operands, Class<?> type) {
+                return true;
+            }
+        };
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        operands.add(COSNumber.get("10")); // x2
+        operands.add(COSNumber.get("20")); // y2
+        operands.add(COSNumber.get("30")); // x3
+        operands.add(COSNumber.get("40")); // y3
+
+        // Method calls:
+        instance.process(operator, operands);
+
+        // Assertions:
+        Assertions.assertEquals(initialCurrentPoint.getX(), ((PDFGraphicsStreamEngine) mockGraphicsEngine).curvedToX1, 0.001f, "curveTo X1 coordinate should match currentPoint.x");
+        Assertions.assertEquals(initialCurrentPoint.getY(), ((PDFGraphicsStreamEngine) mockGraphicsEngine).curvedToY1, 0.001f, "curveTo Y1 coordinate should match currentPoint.y");
+        Assertions.assertEquals(transformedPoint2.x, ((PDFGraphicsStreamEngine) mockGraphicsEngine).curvedToX2, 0.001f, "curveTo X2 coordinate should match point2.x");
+        Assertions.assertEquals(transformedPoint2.y, ((PDFGraphicsStreamEngine) mockGraphicsEngine).curvedToY2, 0.001f, "curveTo Y2 coordinate should match point2.y");
+        Assertions.assertEquals(transformedPoint3.x, ((PDFGraphicsStreamEngine) mockGraphicsEngine).curvedToX3, 0.001f, "curveTo X3 coordinate should match point3.x");
+        Assertions.assertEquals(transformedPoint3.y, ((PDFGraphicsStreamEngine) mockGraphicsEngine).curvedToY3, 0.001f, "curveTo Y3 coordinate should match point3.y");
+        // Assert that moveTo was not called (implicitly by checking curveTo)
+    }
+}

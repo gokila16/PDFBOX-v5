@@ -1,0 +1,75 @@
+Here is a JUnit 5 test class named `PDType0Font_subset_Test` that tests the `subset` method based on the provided method signature and implementation. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class PDType0Font_subset_Test {
+
+    private PDType0Font font;
+    private Embedder mockEmbedder;
+
+    @BeforeEach
+    void setUp() {
+        mockEmbedder = mock(Embedder.class);
+        font = new PDType0Font(mockEmbedder);
+    }
+
+    @Test
+    void testSubset_WhenSubsettingIsEnabled_ShouldCallEmbedderSubset() throws IOException {
+        // Arrange
+        when(font.willBeSubset()).thenReturn(true);
+
+        // Act
+        font.subset();
+
+        // Assert
+        verify(mockEmbedder, times(1)).subset();
+    }
+
+    @Test
+    void testSubset_WhenSubsettingIsDisabled_ShouldThrowIllegalStateException() {
+        // Arrange
+        when(font.willBeSubset()).thenReturn(false);
+
+        // Act & Assert
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+            font.subset();
+        });
+
+        // Verify the exception message
+        assertEquals("This font was created with subsetting disabled", exception.getMessage());
+    }
+
+    @Test
+    void testSubset_WhenTtfIsNotNull_ShouldCloseTtf() throws IOException {
+        // Arrange
+        when(font.willBeSubset()).thenReturn(true);
+        font.ttf = mock(Ttf.class); // Assuming Ttf is a class that needs to be closed
+
+        // Act
+        font.subset();
+
+        // Assert
+        verify(font.ttf, times(1)).close();
+        assertNull(font.ttf); // Ensure ttf is set to null after closing
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a mock `Embedder` and a `PDType0Font` instance before each test.
+2. **Test Cases**:
+   - **testSubset_WhenSubsettingIsEnabled_ShouldCallEmbedderSubset**: Verifies that the `subset` method calls the `embedder.subset()` method when subsetting is enabled.
+   - **testSubset_WhenSubsettingIsDisabled_ShouldThrowIllegalStateException**: Checks that an `IllegalStateException` is thrown with the correct message when subsetting is disabled.
+   - **testSubset_WhenTtfIsNotNull_ShouldCloseTtf**: Ensures that if `ttf` is not null, it gets closed and set to null after the `subset` method is called.
+
+### Note:
+- The `Embedder` and `Ttf` classes are assumed to be part of the context in which the `PDType0Font` operates. You may need to adjust the mock setup based on the actual implementation details of these classes.

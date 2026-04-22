@@ -1,0 +1,117 @@
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class LineTo_process_Test {
+
+    // Assuming LineTo is a class that extends OperatorProcessor and has a constructor like:
+    // public LineTo(PDFGraphicsStreamEngine context) { super(context); }
+    // And its process method looks something like:
+    // public void process(Operator operator, List<COSBase> operands) throws IOException {
+    //     if (operands.size() < 2) { // Branch 1
+    //         throw new MissingOperandException(operator, operands);
+    //     }
+    //     COSBase base0 = operands.get(0);
+    //     if (!(base0 instanceof COSNumber)) { // Branch 2
+    //         return;
+    //     }
+    //     COSBase base1 = operands.get(1);
+    //     if (!(base1 instanceof COSNumber)) { // Branch 3
+    //         return;
+    //     }
+    //     COSNumber x = (COSNumber) base0;
+    //     COSNumber y = (COSNumber) base1;
+    //     // ... some logic that eventually calls context.transformedPoint(...)
+    //     // If context is null, this will lead to NullPointerException (Branch 4)
+    //     // For example: this.context.transformedPoint(x.floatValue(), y.floatValue());
+    // }
+
+    // The actual LineTo class from PDFBox:
+    // public class LineTo extends OperatorProcessor {
+    //     public LineTo(PDFGraphicsStreamEngine context) {
+    //         super(context);
+    //     }
+    //
+    //     @Override
+    //     public void process(Operator operator, List<COSBase> operands) throws IOException {
+    //         if (operands.size() < 2) {
+    //             throw new MissingOperandException(operator, operands);
+    //         }
+    //         COSBase base0 = operands.get(0);
+    //         if (!(base0 instanceof COSNumber)) {
+    //             return;
+    //         }
+    //         COSBase base1 = operands.get(1);
+    //         if (!(base1 instanceof COSNumber)) {
+    //             return;
+    //         }
+    //         COSNumber x = (COSNumber) base0;
+    //         COSNumber y = (COSNumber) base1;
+    //         this.context.lineTo(x.floatValue(), y.floatValue()); // This line will cause NPE if context is null
+    //     }
+    // }
+
+
+    @Test
+    void processThrowsMissingOperandExceptionWhenOperandsSizeIsZero() {
+        LineTo instance = new LineTo(/* PDFGraphicsStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+    }
+
+    @Test
+    void processThrowsMissingOperandExceptionWhenOperandsSizeIsOne() {
+        LineTo instance = new LineTo(/* PDFGraphicsStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSBase cosNumber = COSNumber.get("1");
+        operands.add(cosNumber);
+        assertThrows(MissingOperandException.class, () -> instance.process(operator, operands));
+    }
+
+    @Test
+    void processReturnsEarlyWhenFirstOperandIsNotCOSNumber() {
+        LineTo instance = new LineTo(/* PDFGraphicsStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSBase nonCosNumber = new COSBase() {};
+        COSBase cosNumber = COSNumber.get("2");
+        operands.add(nonCosNumber);
+        operands.add(cosNumber);
+        assertDoesNotThrow(() -> instance.process(operator, operands));
+    }
+
+    @Test
+    void processReturnsEarlyWhenSecondOperandIsNotCOSNumber() {
+        LineTo instance = new LineTo(/* PDFGraphicsStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSBase cosNumber1 = COSNumber.get("1");
+        COSBase nonCosNumber = new COSBase() {};
+        operands.add(cosNumber1);
+        operands.add(nonCosNumber);
+        assertDoesNotThrow(() -> instance.process(operator, operands));
+    }
+
+    @Test
+    void processThrowsNullPointerExceptionWhenGraphicsContextIsNullAndOperandsAreValid() {
+        LineTo instance = new LineTo(/* PDFGraphicsStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List operands = new ArrayList<>();
+        COSBase cosNumberX = COSNumber.get("10.5");
+        COSBase cosNumberY = COSNumber.get("20.0");
+        operands.add(cosNumberX);
+        operands.add(cosNumberY);
+        assertThrows(NullPointerException.class, () -> instance.process(operator, operands));
+    }
+}

@@ -1,0 +1,246 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `cropBox != null` → `viewBox = cropBox` | `viewBox = mediaBox`
+Branch 2: `rotation == 90` (switch case) → `at.scale(...)`, `at.translate(...)`, `at.rotate(...)` | `next case`
+Branch 3: `rotation == 180` (switch case) → `at.translate(...)`, `at.rotate(...)` | `next case`
+Branch 4: `rotation == 270` (switch case) → `at.scale(...)`, `at.translate(...)`, `at.rotate(...)` | `next case`
+Branch 5: `default` (switch case for rotation) → `no additional transformations necessary` | `end switch`
+Branch 6: `!at.isIdentity()` → `form.setMatrix(at)` | `do nothing`
+
+PLANNED IMPORTS:
+- import java.awt.geom.AffineTransform
+- import java.io.IOException
+- import java.io.InputStream
+- import org.apache.fontbox.util.BoundingBox
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.PDPage
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.apache.pdfbox.pdmodel.common.PDStream
+- import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- import org.apache.pdfbox.util.Matrix
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.DisplayName
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. importPageAsForm_withCropBoxAndZeroRotation_appliesCorrectTransformAndBBox
+   Scenario: Verifies that a page with a defined crop box and zero rotation is imported correctly, resulting in a non-identity matrix and the crop box as the form's bounding box.
+   Covers branches: Branch 1, Branch 5, Branch 6
+   Setup:
+     PDDocument sourceDoc = new PDDocument();
+     PDDocument targetDoc = new PDDocument();
+     PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+     PDPage page = new PDPage(mediaBox);
+     PDRectangle cropBox = new PDRectangle(50, 50, 500, 700);
+     PDPage.setCropBox(page, cropBox);
+     PDPage.setRotation(page, 0);
+     // Assume LayerUtility has a constructor LayerUtility(PDDocument targetDoc, PageCloner cloner)
+     // TODO: PageCloner cloner = ... (cannot be constructed with provided info)
+     LayerUtility layerUtility = new LayerUtility(targetDoc, TODO_PageCloner);
+   Method calls:
+     PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+   Assertions:
+     Assertions.assertNotNull(resultForm);
+     PDRectangle formBBox = PDFormXObject.getBBox(resultForm);
+     Assertions.assertEquals(cropBox.getLowerLeftX(), formBBox.getLowerLeftX());
+     Assertions.assertEquals(cropBox.getLowerLeftY(), formBBox.getLowerLeftY());
+     Assertions.assertEquals(cropBox.getUpperRightX(), formBBox.getUpperRightX());
+     Assertions.assertEquals(cropBox.getUpperRightY(), formBBox.getUpperRightY());
+     Matrix formMatrix = PDFormXObject.getMatrix(resultForm);
+     AffineTransform at = Matrix.createAffineTransform(formMatrix);
+     Assertions.assertFalse(AffineTransform.isIdentity(at));
+     PDResources formResources = PDFormXObject.getResources(resultForm);
+     Assertions.assertNotNull(formResources);
+     PDStream formStream = PDFormXObject.getStream(resultForm);
+     Assertions.assertNotNull(formStream);
+
+2. importPageAsForm_withoutCropBoxAndZeroRotation_appliesIdentityTransformAndMediaBox
+   Scenario: Verifies that a page without a defined crop box and zero rotation is imported correctly, resulting in an identity matrix and the media box as the form's bounding box.
+   Covers branches: Branch 1, Branch 5, Branch 6
+   Setup:
+     PDDocument sourceDoc = new PDDocument();
+     PDDocument targetDoc = new PDDocument();
+     PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+     PDPage page = new PDPage(mediaBox);
+     PDPage.setCropBox(page, (PDRectangle) null); // Explicitly set cropBox to null
+     PDPage.setRotation(page, 0);
+     // Assume LayerUtility has a constructor LayerUtility(PDDocument targetDoc, PageCloner cloner)
+     // TODO: PageCloner cloner = ...
+     LayerUtility layerUtility = new LayerUtility(targetDoc, TODO_PageCloner);
+   Method calls:
+     PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+   Assertions:
+     Assertions.assertNotNull(resultForm);
+     PDRectangle formBBox = PDFormXObject.getBBox(resultForm);
+     Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+     Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+     Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+     Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+     Matrix formMatrix = PDFormXObject.getMatrix(resultForm);
+     AffineTransform at = Matrix.createAffineTransform(formMatrix);
+     Assertions.assertTrue(AffineTransform.isIdentity(at));
+     PDResources formResources = PDFormXObject.getResources(resultForm);
+     Assertions.assertNotNull(formResources);
+     PDStream formStream = PDFormXObject.getStream(resultForm);
+     Assertions.assertNotNull(formStream);
+
+3. importPageAsForm_with90DegreeRotation_appliesCorrectTransformAndMediaBox
+   Scenario: Verifies that a page with 90-degree rotation is imported correctly, applying the corresponding affine transform.
+   Covers branches: Branch 1, Branch 2, Branch 6
+   Setup:
+     PDDocument sourceDoc = new PDDocument();
+     PDDocument targetDoc = new PDDocument();
+     PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+     PDPage page = new PDPage(mediaBox);
+     PDPage.setCropBox(page, (PDRectangle) null);
+     PDPage.setRotation(page, 90);
+     // Assume LayerUtility has a constructor LayerUtility(PDDocument targetDoc, PageCloner cloner)
+     // TODO: PageCloner cloner = ...
+     LayerUtility layerUtility = new LayerUtility(targetDoc, TODO_PageCloner);
+   Method calls:
+     PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+   Assertions:
+     Assertions.assertNotNull(resultForm);
+     PDRectangle formBBox = PDFormXObject.getBBox(resultForm);
+     Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+     Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+     Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+     Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+     Matrix formMatrix = PDFormXObject.getMatrix(resultForm);
+     AffineTransform at = Matrix.createAffineTransform(formMatrix);
+     Assertions.assertFalse(AffineTransform.isIdentity(at));
+     // Specific checks for 90-degree rotation transform (e.g., matrix values)
+     double[] matrixValues = new double[6];
+     AffineTransform.getMatrix(at, matrixValues);
+     Assertions.assertEquals(0.0, matrixValues[0], 0.001); // cos(-90)
+     Assertions.assertEquals(-1.0, matrixValues[1], 0.001); // sin(-90)
+     Assertions.assertEquals(1.0, matrixValues[2], 0.001); // -sin(-90)
+     Assertions.assertEquals(0.0, matrixValues[3], 0.001); // cos(-90)
+     PDResources formResources = PDFormXObject.getResources(resultForm);
+     Assertions.assertNotNull(formResources);
+     PDStream formStream = PDFormXObject.getStream(resultForm);
+     Assertions.assertNotNull(formStream);
+
+4. importPageAsForm_with180DegreeRotation_appliesCorrectTransformAndMediaBox
+   Scenario: Verifies that a page with 180-degree rotation is imported correctly, applying the corresponding affine transform.
+   Covers branches: Branch 1, Branch 3, Branch 6
+   Setup:
+     PDDocument sourceDoc = new PDDocument();
+     PDDocument targetDoc = new PDDocument();
+     PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+     PDPage page = new PDPage(mediaBox);
+     PDPage.setCropBox(page, (PDRectangle) null);
+     PDPage.setRotation(page, 180);
+     // Assume LayerUtility has a constructor LayerUtility(PDDocument targetDoc, PageCloner cloner)
+     // TODO: PageCloner cloner = ...
+     LayerUtility layerUtility = new LayerUtility(targetDoc, TODO_PageCloner);
+   Method calls:
+     PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+   Assertions:
+     Assertions.assertNotNull(resultForm);
+     PDRectangle formBBox = PDFormXObject.getBBox(resultForm);
+     Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+     Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+     Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+     Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+     Matrix formMatrix = PDFormXObject.getMatrix(resultForm);
+     AffineTransform at = Matrix.createAffineTransform(formMatrix);
+     Assertions.assertFalse(AffineTransform.isIdentity(at));
+     // Specific checks for 180-degree rotation transform
+     double[] matrixValues = new double[6];
+     AffineTransform.getMatrix(at, matrixValues);
+     Assertions.assertEquals(-1.0, matrixValues[0], 0.001); // cos(-180)
+     Assertions.assertEquals(0.0, matrixValues[1], 0.001); // sin(-180)
+     Assertions.assertEquals(0.0, matrixValues[2], 0.001); // -sin(-180)
+     Assertions.assertEquals(-1.0, matrixValues[3], 0.001); // cos(-180)
+     PDResources formResources = PDFormXObject.getResources(resultForm);
+     Assertions.assertNotNull(formResources);
+     PDStream formStream = PDFormXObject.getStream(resultForm);
+     Assertions.assertNotNull(formStream);
+
+5. importPageAsForm_with270DegreeRotation_appliesCorrectTransformAndMediaBox
+   Scenario: Verifies that a page with 270-degree rotation is imported correctly, applying the corresponding affine transform.
+   Covers branches: Branch 1, Branch 4, Branch 6
+   Setup:
+     PDDocument sourceDoc = new PDDocument();
+     PDDocument targetDoc = new PDDocument();
+     PDRectangle mediaBox = new PDRectangle(0, 0, 612, 792);
+     PDPage page = new PDPage(mediaBox);
+     PDPage.setCropBox(page, (PDRectangle) null);
+     PDPage.setRotation(page, 270);
+     // Assume LayerUtility has a constructor LayerUtility(PDDocument targetDoc, PageCloner cloner)
+     // TODO: PageCloner cloner = ...
+     LayerUtility layerUtility = new LayerUtility(targetDoc, TODO_PageCloner);
+   Method calls:
+     PDFormXObject resultForm = layerUtility.importPageAsForm(sourceDoc, page);
+   Assertions:
+     Assertions.assertNotNull(resultForm);
+     PDRectangle formBBox = PDFormXObject.getBBox(resultForm);
+     Assertions.assertEquals(mediaBox.getLowerLeftX(), formBBox.getLowerLeftX());
+     Assertions.assertEquals(mediaBox.getLowerLeftY(), formBBox.getLowerLeftY());
+     Assertions.assertEquals(mediaBox.getUpperRightX(), formBBox.getUpperRightX());
+     Assertions.assertEquals(mediaBox.getUpperRightY(), formBBox.getUpperRightY());
+     Matrix formMatrix = PDFormXObject.getMatrix(resultForm);
+     AffineTransform at = Matrix.createAffineTransform(formMatrix);
+     Assertions.assertFalse(AffineTransform.isIdentity(at));
+     // Specific checks for 270-degree rotation transform
+     double[] matrixValues = new double[6];
+     AffineTransform.getMatrix(at, matrixValues);
+     Assertions.assertEquals(0.0, matrixValues[0], 0.001); // cos(-270)
+     Assertions.assertEquals(1.0, matrixValues[1], 0.001); // sin(-270)
+     Assertions.assertEquals(-1.0, matrixValues[2], 0.001); // -sin(-270)
+     Assertions.assertEquals(0.0, matrixValues[3], 0.001); // cos(-270)
+     PDResources formResources = PDFormXObject.getResources(resultForm);
+     Assertions.assertNotNull(formResources);
+     PDStream formStream = PDFormXObject.getStream(resultForm);
+     Assertions.assertNotNull(formStream);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test importPageAsForm_withCropBoxAndZeroRotation_appliesCorrectTransformAndBBox, importPageAsForm_withoutCropBoxAndZeroRotation_appliesIdentityTransformAndMediaBox, importPageAsForm_with90DegreeRotation_appliesCorrectTransformAndMediaBox, importPageAsForm_with180DegreeRotation_appliesCorrectTransformAndMediaBox, importPageAsForm_with270DegreeRotation_appliesCorrectTransformAndMediaBox
+- Branch 2: covered by test importPageAsForm_with90DegreeRotation_appliesCorrectTransformAndMediaBox
+- Branch 3: covered by test importPageAsForm_with180DegreeRotation_appliesCorrectTransformAndMediaBox
+- Branch 4: covered by test importPageAsForm_with270DegreeRotation_appliesCorrectTransformAndMediaBox
+- Branch 5: covered by test importPageAsForm_withCropBoxAndZeroRotation_appliesCorrectTransformAndBBox, importPageAsForm_withoutCropBoxAndZeroRotation_appliesIdentityTransformAndMediaBox
+- Branch 6: covered by test importPageAsForm_withCropBoxAndZeroRotation_appliesCorrectTransformAndBBox, importPageAsForm_withoutCropBoxAndZeroRotation_appliesIdentityTransformAndMediaBox, importPageAsForm_with90DegreeRotation_appliesCorrectTransformAndMediaBox, importPageAsForm_with180DegreeRotation_appliesCorrectTransformAndMediaBox, importPageAsForm_with270DegreeRotation_appliesCorrectTransformAndMediaBox
+
+=== METHOD UNDER TEST ===
+Signature: public PDFormXObject importPageAsForm(PDDocument sourceDoc, PDPage page) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: LayerUtility_importPageAsForm_Test
+2. Package MUST be exactly: org.apache.pdfbox.multipdf
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `LayerUtility_importPageAsForm_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `LayerUtility`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `LayerUtility` (e.g. `LayerUtility obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

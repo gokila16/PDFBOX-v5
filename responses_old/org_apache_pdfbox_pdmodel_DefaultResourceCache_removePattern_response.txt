@@ -1,0 +1,95 @@
+Here is a JUnit 5 test class named `DefaultResourceCache_removePattern_Test` that tests the `removePattern` method from the `DefaultResourceCache` class. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+class DefaultResourceCache_removePattern_Test {
+
+    private DefaultResourceCache resourceCache;
+    private COSObject mockIndirect;
+    private PDAbstractPattern mockPattern;
+
+    @BeforeEach
+    void setUp() {
+        resourceCache = new DefaultResourceCache();
+        mockIndirect = mock(COSObject.class);
+        mockPattern = mock(PDAbstractPattern.class);
+        
+        // Set up the stable cache and patterns
+        resourceCache.stableCacheEnabled = true;
+        resourceCache.maxRemovals = 3;
+        resourceCache.removedPatterns = new HashMap<>();
+        resourceCache.stablePatterns = new HashSet<>();
+        resourceCache.patterns = new HashMap<>();
+        
+        // Mock the behavior of indirect.getKey()
+        COSKey mockKey = mock(COSKey.class);
+        when(mockKey.getInternalHash()).thenReturn(1L);
+        when(mockIndirect.getKey()).thenReturn(mockKey);
+        
+        // Add a pattern to the cache
+        resourceCache.patterns.put(mockIndirect, new SoftReference<>(mockPattern));
+    }
+
+    @Test
+    void testRemovePattern_whenPatternExists_shouldReturnPattern() {
+        PDAbstractPattern result = resourceCache.removePattern(mockIndirect);
+        
+        assertNotNull(result, "Expected to retrieve the pattern from the cache.");
+        assertSame(mockPattern, result, "The retrieved pattern should be the same as the one added.");
+    }
+
+    @Test
+    void testRemovePattern_whenPatternDoesNotExist_shouldReturnNull() {
+        COSObject anotherIndirect = mock(COSObject.class);
+        when(anotherIndirect.getKey()).thenReturn(mock(COSKey.class)); // No key set
+        
+        PDAbstractPattern result = resourceCache.removePattern(anotherIndirect);
+        
+        assertNull(result, "Expected to return null when the pattern does not exist in the cache.");
+    }
+
+    @Test
+    void testRemovePattern_whenMaxRemovalsReached_shouldAddToStablePatterns() {
+        // Simulate reaching the max removals
+        resourceCache.removedPatterns.put(1L, 3); // Set counter to max removals
+        
+        PDAbstractPattern result = resourceCache.removePattern(mockIndirect);
+        
+        assertNull(result, "Expected to return null when max removals are reached.");
+        assertTrue(resourceCache.stablePatterns.contains(1L), "Expected the object key to be added to stable patterns.");
+    }
+
+    @Test
+    void testRemovePattern_whenStableCacheDisabled_shouldReturnPattern() {
+        resourceCache.stableCacheEnabled = false; // Disable stable cache
+        
+        PDAbstractPattern result = resourceCache.removePattern(mockIndirect);
+        
+        assertNotNull(result, "Expected to retrieve the pattern from the cache even when stable cache is disabled.");
+        assertSame(mockPattern, result, "The retrieved pattern should be the same as the one added.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `DefaultResourceCache` and mocks the necessary objects. It prepares the cache with a pattern for testing.
+2. **Test Cases**:
+   - **testRemovePattern_whenPatternExists_shouldReturnPattern**: Verifies that the method returns the correct pattern when it exists in the cache.
+   - **testRemovePattern_whenPatternDoesNotExist_shouldReturnNull**: Tests the scenario where the pattern does not exist, expecting a null return.
+   - **testRemovePattern_whenMaxRemovalsReached_shouldAddToStablePatterns**: Checks that when the maximum number of removals is reached, the object key is added to stable patterns.
+   - **testRemovePattern_whenStableCacheDisabled_shouldReturnPattern**: Tests the behavior when the stable cache is disabled, ensuring the pattern can still be retrieved.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

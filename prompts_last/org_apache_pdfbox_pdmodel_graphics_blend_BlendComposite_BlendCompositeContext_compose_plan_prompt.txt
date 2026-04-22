@@ -1,0 +1,221 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public void compose(Raster src, Raster dstIn, WritableRaster dstOut)
+
+Implementation:
+{
+            int x0 = src.getMinX();
+            int y0 = src.getMinY();
+            int width = Math.min(Math.min(src.getWidth(), dstIn.getWidth()), dstOut.getWidth());
+            int height = Math.min(Math.min(src.getHeight(), dstIn.getHeight()), dstOut.getHeight());
+            int x1 = x0 + width;
+            int y1 = y0 + height;
+            int dstInXShift = dstIn.getMinX() - x0;
+            int dstInYShift = dstIn.getMinY() - y0;
+            int dstOutXShift = dstOut.getMinX() - x0;
+            int dstOutYShift = dstOut.getMinY() - y0;
+
+            ColorSpace srcColorSpace = srcColorModel.getColorSpace();
+            int numSrcColorComponents = srcColorModel.getNumColorComponents();
+            int numSrcComponents = src.getNumBands();
+            boolean srcHasAlpha = (numSrcComponents > numSrcColorComponents);
+            ColorSpace dstColorSpace = dstColorModel.getColorSpace();
+            int numDstColorComponents = dstColorModel.getNumColorComponents();
+            int numDstComponents = dstIn.getNumBands();
+            boolean dstHasAlpha = (numDstComponents > numDstColorComponents);
+
+            int srcColorSpaceType = srcColorSpace.getType();
+            int dstColorSpaceType = dstColorSpace.getType();
+            boolean subtractive = (dstColorSpaceType != ColorSpace.TYPE_RGB)
+                    && (dstColorSpaceType != ColorSpace.TYPE_GRAY);
+
+            boolean blendModeIsSeparable = blendMode.isSeparableBlendMode();
+            boolean needsColorConversion = !srcColorSpace.equals(dstColorSpace);
+
+            Object srcPixel = null;
+            Object dstPixel = null;
+            float[] srcComponents = new float[numSrcComponents];
+            // PDFBOX-3501 let getNormalizedComponents allocate to avoid
+            // ArrayIndexOutOfBoundsException for bitonal target
+            float[] dstComponents = null;
+
+            float[] srcColor = new float[numSrcColorComponents];
+            float[] srcConverted;
+            float[] dstConverted;
+            float[] rgbResult = blendModeIsSeparable ? null : new float[dstHasAlpha ? 4 : 3];
+
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    srcPixel = src.getDataElements(x, y, srcPixel);
+                    dstPixel = dstIn.getDataElements(dstInXShift + x, dstInYShift + y, dstPixel);
+
+                    srcComponents = srcColorModel.getNormalizedComponents(srcPixel, srcComponents,
+                            0);
+                    dstComponents = dstColorModel.getNormalizedComponents(dstPixel, dstComponents,
+                            0);
+
+                    float srcAlpha = srcHasAlpha ? srcComponents[numSrcColorComponents] : 1.0f;
+                    float dstAlpha = dstHasAlpha ? dstComponents[numDstColorComponents] : 1.0f;
+
+                    srcAlpha = srcAlpha * constantAlpha;
+
+                    float resultAlpha = dstAlpha + srcAlpha - srcAlpha * dstAlpha;
+                    float srcAlphaRatio = (resultAlpha > 0) ? srcAlpha / resultAlpha : 0;
+
+                    if (blendModeIsSeparable)
+                    {
+                        // convert color
+                        System.arraycopy(srcComponents, 0, srcColor, 0, numSrcColorComponents);
+                        if (needsColorConversion)
+                        {
+                            // TODO - very very slow - Hash results???
+                            float[] cieXYZ = srcColorSpace.toCIEXYZ(srcColor);
+                            srcConverted = dstColorSpace.fromCIEXYZ(cieXYZ);
+                        }
+                        else
+                        {
+                            srcConverted = srcColor;
+                        }
+
+                        for (int k = 0; k < numDstColorComponents; k++)
+                        {
+                            float srcValue = srcConverted[k];
+                            float dstValue = dstComponents[k];
+
+                            if (subtractive)
+                            {
+                                srcValue = 1 - srcValue;
+                                dstValue = 1 - dstValue;
+                            }
+
+                            float value = blendMode.getBlendChannelFunction().blendChannel(srcValue,
+                                    dstValue);
+                            value = srcValue + dstAlpha * (value - srcValue);
+                            value = dstValue + srcAlphaRatio * (value - dstValue);
+
+                            if (subtractive)
+                            {
+                                value = 1 - value;
+                            }
+
+                            dstComponents[k] = value;
+                        }
+                    }
+                    else
+                    {
+                        // Nonseparable blend modes are computed in RGB color space.
+                        // TODO - CMYK color spaces need special treatment.
+
+                        if (srcColorSpaceType == ColorSpace.TYPE_RGB)
+                        {
+                            srcConverted = srcComponents;
+                        }
+                        else
+                        {
+                            srcConverted = srcColorSpace.toRGB(srcComponents);
+                        }
+
+                        if (dstColorSpaceType == ColorSpace.TYPE_RGB)
+                        {
+                            dstConverted = dstComponents;
+                        }
+                        else
+                        {
+                            dstConverted = dstColorSpace.toRGB(dstComponents);
+                        }
+
+                        blendMode.getBlendFunction().blend(srcConverted, dstConverted, rgbResult);
+
+                        for (int k = 0; k < 3; k++)
+                        {
+                            float srcValue = srcConverted[k];
+                            float dstValue = dstConverted[k];
+                            float value = rgbResult[k];
+                            value = Math.max(Math.min(value, 1.0f), 0.0f);
+                            value = srcValue + dstAlpha * (value - srcValue);
+                            value = dstValue + srcAlphaRatio * (value - dstValue);
+                            rgbResult[k] = value;
+                        }
+
+                        if (dstColorSpaceType == ColorSpace.TYPE_RGB)
+                        {
+                            System.arraycopy(rgbResult, 0, dstComponents, 0, dstComponents.length);
+                        }
+                        else
+                        {
+                            float[] temp = dstColorSpace.fromRGB(rgbResult);
+                            System.arraycopy(temp, 0, dstComponents, 0,
+                                Math.min(dstComponents.length, temp.length));
+                        }
+                    }
+
+                    if (dstHasAlpha)
+                    {
+                        dstComponents[numDstColorComponents] = resultAlpha;
+                    }
+
+                    dstPixel = dstColorModel.getDataElements(dstComponents, 0, dstPixel);
+                    dstOut.setDataElements(dstOutXShift + x, dstOutYShift + y, dstPixel);
+                }
+            }
+        }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.AlphaComposite
+//   import java.awt.Composite
+//   import java.awt.CompositeContext
+//   import java.awt.RenderingHints
+//   import java.awt.color.ColorSpace
+//   import java.awt.image.ColorModel
+//   import java.awt.image.Raster
+//   import java.awt.image.WritableRaster
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  // TODO: receiver could not be resolved — do not guess construction code.
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

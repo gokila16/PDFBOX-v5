@@ -1,0 +1,85 @@
+Here is a JUnit 5 test class named `PDType1CFont_getHeight_Test` that tests the `getHeight` method. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
+
+class PDType1CFont_getHeight_Test {
+
+    private PDType1CFont font;
+    private Map<String, Float> glyphHeights;
+    private CFFont mockCffFont;
+
+    @BeforeEach
+    void setUp() {
+        glyphHeights = new HashMap<>();
+        mockCffFont = Mockito.mock(CFFont.class);
+        font = new PDType1CFont(mockCffFont, glyphHeights);
+    }
+
+    @Test
+    void testGetHeight_WhenGlyphHeightIsCached_ReturnsCachedHeight() throws IOException {
+        // Arrange
+        int code = 65; // Assuming this corresponds to 'A'
+        String glyphName = font.codeToName(code);
+        float expectedHeight = 10.5f;
+        glyphHeights.put(glyphName, expectedHeight);
+
+        // Act
+        float actualHeight = font.getHeight(code);
+
+        // Assert
+        assertEquals(expectedHeight, actualHeight, "The height should match the cached value.");
+    }
+
+    @Test
+    void testGetHeight_WhenGlyphHeightIsNotCached_UsesCffFont() throws IOException {
+        // Arrange
+        int code = 66; // Assuming this corresponds to 'B'
+        String glyphName = font.codeToName(code);
+        float expectedHeight = 12.0f;
+
+        // Mock the behavior of the CFFont to return a specific height
+        when(mockCffFont.getType1CharString(glyphName).getBounds().getHeight()).thenReturn(expectedHeight);
+
+        // Act
+        float actualHeight = font.getHeight(code);
+
+        // Assert
+        assertEquals(expectedHeight, actualHeight, "The height should be retrieved from the CFFont.");
+        // Verify that the height is cached
+        assertEquals(expectedHeight, glyphHeights.get(glyphName), "The height should be cached after retrieval.");
+    }
+
+    @Test
+    void testGetHeight_WhenNoCffFont_ReturnsZero() throws IOException {
+        // Arrange
+        int code = 67; // Assuming this corresponds to 'C'
+        font = new PDType1CFont(null, glyphHeights); // Set CFFont to null
+
+        // Act
+        float actualHeight = font.getHeight(code);
+
+        // Assert
+        assertEquals(0.0f, actualHeight, "The height should be zero when no CFF font is available.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDType1CFont` instance and mocks the `CFFont` class.
+2. **Test Cases**:
+   - **testGetHeight_WhenGlyphHeightIsCached_ReturnsCachedHeight**: Tests the scenario where the height is already cached.
+   - **testGetHeight_WhenGlyphHeightIsNotCached_UsesCffFont**: Tests the scenario where the height is not cached and is retrieved from the `CFFont`.
+   - **testGetHeight_WhenNoCffFont_ReturnsZero**: Tests the scenario where there is no embedded CFF font, expecting a return value of zero.
+3. **Assertions**: Each test includes assertions to verify the correctness of the method's output based on the input conditions.

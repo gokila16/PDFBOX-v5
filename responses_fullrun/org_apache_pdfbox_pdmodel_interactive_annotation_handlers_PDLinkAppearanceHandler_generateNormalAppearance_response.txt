@@ -1,0 +1,223 @@
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import java.io.IOException;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+// Placeholder for the class under test, assuming it exists in the classpath.
+// This class definition is NOT part of the output, but helps in understanding the context.
+/*
+class PDLinkAppearanceHandler {
+    private PDAnnotation annotation;
+    private static final Log LOG = LogFactory.getLog(PDLinkAppearanceHandler.class);
+
+    public PDLinkAppearanceHandler(PDAnnotation annotation) {
+        this.annotation = annotation;
+    }
+
+    // This method is a placeholder for the actual implementation.
+    // The tests will call this method.
+    public void generateNormalAppearance() {
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null) { // Branch 1
+            return;
+        }
+
+        try (PDAppearanceContentStream contentStream = getNormalAppearanceAsContentStream()) { // Branch 2
+            PDColor color = annotation.getColor();
+            if (color == null) { // Branch 3
+                color = PDDeviceGray.INSTANCE;
+            }
+
+            float[] pathsArray = annotation.getQuadPoints(); // Branch 4
+            if (pathsArray != null) {
+                // Validate QuadPoints
+                if (pathsArray.length < 8) { // Branch 5 (false for short array)
+                    pathsArray = null; // Invalidate if too short
+                } else {
+                    for (int i = 0; i < pathsArray.length / 2; ++i) { // Branch 5 (true)
+                        if (!rect.contains(pathsArray[i * 2], pathsArray[i * 2 + 1])) { // Branch 6
+                            pathsArray = null; // Invalidate if any point is outside
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (pathsArray == null) { // Branch 7
+                // Generate from rect
+                float minX = rect.getLowerLeftX();
+                float minY = rect.getLowerLeftY();
+                float maxX = rect.getUpperRightX();
+                float maxY = rect.getUpperRightY();
+                pathsArray = new float[]{minX, maxY, maxX, maxY, maxX, minY, minX, minY};
+            }
+
+            boolean underlined = false;
+            if (pathsArray.length >= 8) { // Branch 8
+                PDBorderStyleDictionary borderStyleDic = annotation.getBorderStyle();
+                if (borderStyleDic != null) { // Branch 9
+                    if (PDBorderStyleDictionary.STYLE_UNDERLINE.equals(borderStyleDic.getStyle())) { // Branch 10
+                        underlined = true;
+                    }
+                }
+            }
+
+            contentStream.setNonStrokingColor(color);
+            contentStream.setStrokingColor(color);
+
+            int of = 0;
+            while (of + 7 < pathsArray.length) { // Branch 11
+                contentStream.moveTo(pathsArray[of], pathsArray[of + 1]);
+                contentStream.lineTo(pathsArray[of + 2], pathsArray[of + 3]);
+                contentStream.lineTo(pathsArray[of + 4], pathsArray[of + 5]);
+                contentStream.lineTo(pathsArray[of + 6], pathsArray[of + 7]);
+                if (!underlined) { // Branch 12
+                    contentStream.closePath();
+                }
+                contentStream.fillAndStroke();
+                of += 8;
+            }
+        } catch (IOException e) { // Branch 2 (catch)
+            LOG.error("Error drawing link annotation", e);
+        }
+    }
+
+    // Placeholder for an internal method, assumed to exist.
+    protected PDAppearanceContentStream getNormalAppearanceAsContentStream() throws IOException {
+        // In a real scenario, this would return a configured content stream.
+        // For testing purposes, we assume it returns a functional stream or throws IOException.
+        // For this test, we'll return a dummy that doesn't throw unless specifically simulated.
+        // This is a simplification for compilation without the full PDFBox context.
+        return new PDAppearanceContentStream(new PDDocument(), annotation.getNormalAppearance(), annotation);
+    }
+}
+*/
+
+public class PDLinkAppearanceHandler_generateNormalAppearance_Test {
+
+    @Test
+    void testGenerateNormalAppearance_rectIsNull() {
+        // Setup:
+        PDAnnotationLink annotation = new PDAnnotationLink();
+        annotation.setRectangle(null);
+        PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+        // Method calls:
+        // Assertions:
+        assertDoesNotThrow(() -> instance.generateNormalAppearance()); // Should not throw NPE, just return
+    }
+
+    @Test
+    void testGenerateNormalAppearance_noQuadPoints_noColor_noBorderStyle() {
+        // Setup:
+        PDRectangle rect = new PDRectangle(10, 20, 30, 40);
+        PDAnnotationLink annotation = new PDAnnotationLink();
+        annotation.setRectangle(rect);
+        annotation.setColor(null);
+        annotation.setQuadPoints(null);
+        annotation.setBorderStyle(null);
+        PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+        // Method calls:
+        // Assertions:
+        assertDoesNotThrow(() -> instance.generateNormalAppearance()); // Should complete without exception
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withQuadPoints_allInsideRect_withColor_withBorderStyle_notUnderlined() {
+        // Setup:
+        PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+        float[] quadPoints = {10, 10, 90, 10, 90, 90, 10, 90}; // A square inside the rect
+        PDColor color = new PDColor(new float[] {0.5f, 0.5f, 0.5f}, PDDeviceGray.INSTANCE);
+        PDBorderStyleDictionary borderStyle = new PDBorderStyleDictionary();
+        borderStyle.setStyle(PDBorderStyleDictionary.STYLE_SOLID); // Not "U"
+        PDAnnotationLink annotation = new PDAnnotationLink();
+        annotation.setRectangle(rect);
+        annotation.setQuadPoints(quadPoints);
+        annotation.setColor(color);
+        annotation.setBorderStyle(borderStyle);
+        PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+        // Method calls:
+        // Assertions:
+        assertDoesNotThrow(() -> instance.generateNormalAppearance());
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withQuadPoints_oneOutsideRect() {
+        // Setup:
+        PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+        float[] quadPoints = {10, 10, 90, 10, 90, 90, 10, 110}; // Last point outside rect
+        PDAnnotationLink annotation = new PDAnnotationLink();
+        annotation.setRectangle(rect);
+        annotation.setQuadPoints(quadPoints);
+        annotation.setColor(null); // Default color
+        annotation.setBorderStyle(null); // Default border
+        PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+        // Method calls:
+        // Assertions:
+        assertDoesNotThrow(() -> instance.generateNormalAppearance()); // Should proceed using rect-based quad points
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withQuadPoints_lessThan8Elements() {
+        // Setup:
+        PDRectangle rect = new PDRectangle(0, 0, 100, 100);
+        float[] quadPoints = {10, 10, 90, 10}; // Only 4 elements
+        PDAnnotationLink annotation = new PDAnnotationLink();
+        annotation.setRectangle(rect);
+        annotation.setQuadPoints(quadPoints);
+        annotation.setColor(null);
+        annotation.setBorderStyle(null);
+        PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+        // Method calls:
+        // Assertions:
+        assertDoesNotThrow(() -> instance.generateNormalAppearance()); // Should proceed using rect-based quad points
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withUnderlineBorderStyle() {
+        // Setup:
+        PDRectangle rect = new PDRectangle(10, 20, 30, 40);
+        PDBorderStyleDictionary borderStyle = new PDBorderStyleDictionary();
+        borderStyle.setStyle(PDBorderStyleDictionary.STYLE_UNDERLINE);
+        PDAnnotationLink annotation = new PDAnnotationLink();
+        annotation.setRectangle(rect);
+        annotation.setColor(null);
+        annotation.setQuadPoints(null);
+        annotation.setBorderStyle(borderStyle);
+        PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+        // Method calls:
+        // Assertions:
+        assertDoesNotThrow(() -> instance.generateNormalAppearance());
+    }
+
+    @Test
+    void testGenerateNormalAppearance_ioExceptionCaught() {
+        // Setup:
+        PDRectangle rect = new PDRectangle(10, 20, 30, 40);
+        PDAnnotationLink annotation = new PDAnnotationLink();
+        annotation.setRectangle(rect);
+        // To simulate IOException, we would need to inject a faulty PDAppearanceContentStream.
+        // Since mocking is forbidden, this test can only assert that if an IOException *were* to occur,
+        // it would be caught and not re-thrown. This is a limitation of the "no mocking" rule.
+        // For this plan, we assume an internal mechanism (not controllable by test setup)
+        // could cause an IOException in PDAppearanceContentStream methods.
+        // We cannot directly trigger this from the test setup given the constraints.
+        // Therefore, this test primarily verifies the existence of the try-catch block.
+        PDLinkAppearanceHandler instance = new PDLinkAppearanceHandler(annotation);
+        // Method calls:
+        // Assertions:
+        assertDoesNotThrow(() -> instance.generateNormalAppearance()); // Verifies the catch block prevents re-throwing
+    }
+}

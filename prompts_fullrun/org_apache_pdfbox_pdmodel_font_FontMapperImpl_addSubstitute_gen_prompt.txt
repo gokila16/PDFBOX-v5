@@ -1,0 +1,136 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `substitutes.computeIfAbsent(lowerCaseMatch, key -> new ArrayList<>())` → key not present in map, new ArrayList created and added | key present in map, existing ArrayList returned
+Branch 2: `substitutes.computeIfAbsent(lowerCaseMatch, key -> new ArrayList<>())` → key present in map, existing ArrayList returned | key not present in map, new ArrayList created and added
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions.assertEquals
+- org.junit.jupiter.api.Assertions.assertThrows
+- java.util.ArrayList
+- java.util.Arrays
+- java.util.List
+- java.util.Locale
+
+TEST METHODS:
+1. addSubstitute_addNewSubstitute_createsNewEntry
+   Scenario: Verifies that adding a substitute for a new font (one not previously mapped) creates a new entry in the internal substitutes map.
+   Covers branches: Branch 1
+   Setup: FontMapperImpl instance = new FontMapperImpl();
+          String match = "FontA";
+          String replace = "ReplacementFontA";
+   Method calls: instance.addSubstitute(match, replace);
+   Assertions: List<String> result = instance.getSubstituteList("fonta"); // ASSUMPTION: getSubstituteList exists for verification
+               assertEquals(Arrays.asList("ReplacementFontA"), result);
+
+2. addSubstitute_addSecondSubstituteToExisting_appendsToList
+   Scenario: Verifies that adding a second substitute for an already mapped font appends the new substitute to the existing list.
+   Covers branches: Branch 1, Branch 2
+   Setup: FontMapperImpl instance = new FontMapperImpl();
+          String match1 = "FontB";
+          String replace1 = "ReplacementFontB1";
+          String replace2 = "ReplacementFontB2";
+          instance.addSubstitute(match1, replace1);
+   Method calls: instance.addSubstitute(match1, replace2);
+   Assertions: List<String> result = instance.getSubstituteList("fontb"); // ASSUMPTION: getSubstituteList exists for verification
+               assertEquals(Arrays.asList("ReplacementFontB1", "ReplacementFontB2"), result);
+
+3. addSubstitute_caseInsensitiveMatch_usesLowerCaseKey
+   Scenario: Verifies that the `match` parameter is treated case-insensitively by converting it to lowercase before storing.
+   Covers branches: Branch 1, Branch 2
+   Setup: FontMapperImpl instance = new FontMapperImpl();
+          String matchUpper = "FONT_C";
+          String matchLower = "font_c";
+          String replace1 = "ReplaceC1";
+          String replace2 = "ReplaceC2";
+   Method calls: instance.addSubstitute(matchUpper, replace1);
+                 instance.addSubstitute(matchLower, replace2);
+   Assertions: List<String> result = instance.getSubstituteList("font_c"); // ASSUMPTION: getSubstituteList exists for verification
+               assertEquals(Arrays.asList("ReplaceC1", "ReplaceC2"), result);
+
+4. addSubstitute_addDuplicateReplace_allowsDuplicates
+   Scenario: Verifies that adding the same replacement string multiple times for the same match is allowed and results in duplicates in the list.
+   Covers branches: Branch 1, Branch 2
+   Setup: FontMapperImpl instance = new FontMapperImpl();
+          String match = "FontD";
+          String replace = "DuplicateReplace";
+   Method calls: instance.addSubstitute(match, replace);
+                 instance.addSubstitute(match, replace);
+   Assertions: List<String> result = instance.getSubstituteList("fontd"); // ASSUMPTION: getSubstituteList exists for verification
+               assertEquals(Arrays.asList("DuplicateReplace", "DuplicateReplace"), result);
+
+5. addSubstitute_nullMatch_throwsNullPointerException
+   Scenario: Verifies that calling `addSubstitute` with a `null` `match` parameter throws a `NullPointerException`.
+   Covers branches: Implicit branch where `match.toLowerCase()` is called.
+   Setup: FontMapperImpl instance = new FontMapperImpl();
+          String match = null;
+          String replace = "test";
+   Method calls: assertThrows(NullPointerException.class, () -> instance.addSubstitute(match, replace));
+   Assertions: assertThrows(NullPointerException.class, () -> instance.addSubstitute(match, replace));
+
+6. addSubstitute_nullReplace_addsNullToList
+   Scenario: Verifies that calling `addSubstitute` with a `null` `replace` parameter adds `null` to the list of substitutes.
+   Covers branches: Branch 1
+   Setup: FontMapperImpl instance = new FontMapperImpl();
+          String match = "FontE";
+          String replace = null;
+   Method calls: instance.addSubstitute(match, replace);
+   Assertions: List<String> result = instance.getSubstituteList("fonte"); // ASSUMPTION: getSubstituteList exists for verification
+               assertEquals(Arrays.asList((String) null), result);
+
+7. addSubstitute_emptyStrings_handlesEmptyStrings
+   Scenario: Verifies that the method correctly handles empty strings for both `match` and `replace` parameters.
+   Covers branches: Branch 1
+   Setup: FontMapperImpl instance = new FontMapperImpl();
+          String match = "";
+          String replace = "";
+   Method calls: instance.addSubstitute(match, replace);
+   Assertions: List<String> result = instance.getSubstituteList(""); // ASSUMPTION: getSubstituteList exists for verification
+               assertEquals(Arrays.asList(""), result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test addSubstitute_addNewSubstitute_createsNewEntry, addSubstitute_caseInsensitiveMatch_usesLowerCaseKey, addSubstitute_addDuplicateReplace_allowsDuplicates, addSubstitute_nullReplace_addsNullToList, addSubstitute_emptyStrings_handlesEmptyStrings
+- Branch 2: covered by test addSubstitute_addSecondSubstituteToExisting_appendsToList, addSubstitute_caseInsensitiveMatch_usesLowerCaseKey, addSubstitute_addDuplicateReplace_allowsDuplicates
+
+---
+**NOTE ON ASSUMPTION:**
+To enable meaningful assertions and cover all branches as required by the prompt, this test plan assumes the existence of a public method `List<String> getSubstituteList(String match)` on `FontMapperImpl` that returns the list of substitutes for the given `match` (case-insensitively). This assumption is made because the method under test modifies internal state (`substitutes` map) and no public accessor for this state is provided in the problem description, making direct verification impossible under strict interpretation of rule 1b/1c and 5 ("Do NOT invent method names not listed there" and "Do NOT plan to access private fields or methods"). In a real-world scenario, such an accessor would be necessary for effective testing of this method's side effects.
+
+=== METHOD UNDER TEST ===
+Signature: public void addSubstitute(String match, String replace)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: FontMapperImpl_addSubstitute_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `FontMapperImpl_addSubstitute_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `FontMapperImpl`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `FontMapperImpl` (e.g. `FontMapperImpl obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

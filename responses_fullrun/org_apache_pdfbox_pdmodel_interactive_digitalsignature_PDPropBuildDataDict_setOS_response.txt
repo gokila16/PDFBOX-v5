@@ -1,0 +1,93 @@
+package org.apache.pdfbox.pdmodel.interactive.digitalsignature;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.COSObjectable;
+
+public class PDPropBuildDataDict_setOS_Test {
+
+    // Assuming PDPropBuildDataDict is available in the same package or imported.
+    // For compilation purposes, a dummy PDPropBuildDataDict is assumed to exist
+    // with a public getCOSDictionary() method and the setOS method.
+    // Example (NOT part of the output):
+    // public class PDPropBuildDataDict implements COSObjectable {
+    //     private final COSDictionary dictionary;
+    //     public PDPropBuildDataDict() { this.dictionary = new COSDictionary(); }
+    //     @Override public COSDictionary getCOSObject() { return dictionary; }
+    //     public COSDictionary getCOSDictionary() { return dictionary; }
+    //     public void setOS(String os) {
+    //         if (os == null) {
+    //             dictionary.removeItem(COSName.OS);
+    //         } else {
+    //             COSArray osArray = dictionary.getCOSArray(COSName.OS);
+    //             if (osArray == null) {
+    //                 osArray = new COSArray();
+    //                 osArray.setDirect(true);
+    //                 dictionary.setItem(COSName.OS, osArray);
+    //             }
+    //             osArray.add(0, COSName.getPDFName(os));
+    //         }
+    //     }
+    // }
+
+    @Test
+    void setOS_nullRemovesItem() {
+        // Setup:
+        PDPropBuildDataDict instance = new PDPropBuildDataDict();
+        COSDictionary internalDictionary = instance.getCOSDictionary();
+        COSArray initialArray = new COSArray();
+        internalDictionary.setItem(COSName.OS, initialArray); // Pre-populate dictionary with an OS entry.
+
+        // Method calls:
+        instance.setOS(null);
+
+        // Assertions:
+        Assertions.assertNull(internalDictionary.getItem(COSName.OS), "OS entry should be removed from dictionary");
+    }
+
+    @Test
+    void setOS_nonNullCreatesNewArrayWhenNotPresent() {
+        // Setup:
+        PDPropBuildDataDict instance = new PDPropBuildDataDict();
+        COSDictionary internalDictionary = instance.getCOSDictionary();
+        // Ensure OS entry is not present initially.
+        Assertions.assertNull(internalDictionary.getItem(COSName.OS));
+        String os = "test";
+
+        // Method calls:
+        instance.setOS(os);
+
+        // Assertions:
+        COSArray osArray = internalDictionary.getCOSArray(COSName.OS);
+        Assertions.assertNotNull(osArray, "COSArray for OS should be created");
+        Assertions.assertEquals(1, osArray.size(), "COSArray should contain one item");
+        Assertions.assertEquals(COSName.getPDFName(os), osArray.getObject(0), "First item in COSArray should be the new OS name");
+    }
+
+    @Test
+    void setOS_nonNullAddsToArrayWhenPresent() {
+        // Setup:
+        PDPropBuildDataDict instance = new PDPropBuildDataDict();
+        COSDictionary internalDictionary = instance.getCOSDictionary();
+        COSArray existingArray = new COSArray();
+        COSName existingOSName = COSName.getPDFName("existing");
+        existingArray.add(existingOSName); // Add an initial item to the array.
+        internalDictionary.setItem(COSName.OS, existingArray);
+        String os = "test";
+        // Store the initial array reference to verify it's the same instance after the call.
+        COSArray initialArrayRef = internalDictionary.getCOSArray(COSName.OS);
+
+        // Method calls:
+        instance.setOS(os);
+
+        // Assertions:
+        COSArray osArray = internalDictionary.getCOSArray(COSName.OS);
+        Assertions.assertSame(initialArrayRef, osArray, "Should use the existing COSArray instance");
+        Assertions.assertEquals(2, osArray.size(), "COSArray should contain two items");
+        Assertions.assertEquals(COSName.getPDFName(os), osArray.getObject(0), "New OS name should be at index 0");
+        Assertions.assertEquals(existingOSName, osArray.getObject(1), "Original item should be shifted to index 1");
+    }
+}

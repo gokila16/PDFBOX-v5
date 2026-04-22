@@ -1,0 +1,136 @@
+The test you generated previously failed to compile with the following error:
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/SecurityHandler_decryptStream_Test.java:[25,13] org.apache.pdfbox.pdmodel.encryption.SecurityHandler_decryptStream_Test.TestSecurityHandler is not abstract and does not override abstract method prepareForDecryption(org.apache.pdfbox.pdmodel.encryption.PDEncryption,org.apache.pdfbox.cos.COSArray,org.apache.pdfbox.pdmodel.encryption.DecryptionMaterial) in org.apache.pdfbox.pdmodel.encryption.SecurityHandler
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/SecurityHandler_decryptStream_Test.java:[29,63] cannot find symbol
+  symbol:   variable STREAM
+  location: class org.apache.pdfbox.cos.COSName
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/SecurityHandler_decryptStream_Test.java:[74,69] cannot find symbol
+  symbol:   variable STREAM
+  location: class org.apache.pdfbox.cos.COSName
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure: Compilation failure: 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/SecurityHandler_decryptStream_Test.java:[25,13] org.apache.pdfbox.pdmodel.encryption.SecurityHandler_decryptStream_Test.TestSecurityHandler is not abstract and does not override abstract method prepareForDecryption(org.apache.pdfbox.pdmodel.encryption.PDEncryption,org.apache.pdfbox.cos.COSArray,org.apache.pdfbox.pdmodel.encryption.DecryptionMaterial) in org.apache.pdfbox.pdmodel.encryption.SecurityHandler
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/SecurityHandler_decryptStream_Test.java:[29,63] cannot find symbol
+[ERROR]   symbol:   variable STREAM
+[ERROR]   location: class org.apache.pdfbox.cos.COSName
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/SecurityHandler_decryptStream_Test.java:[74,69] cannot find symbol
+[ERROR]   symbol:   variable STREAM
+[ERROR]   location: class org.apache.pdfbox.cos.COSName
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+Here is the failing test:
+package org.apache.pdfbox.pdmodel.encryption;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.mockito.Mockito.*;
+
+class SecurityHandler_decryptStream_Test {
+
+    private SecurityHandler securityHandler;
+    private COSStream mockStream;
+
+    // Create a concrete subclass of SecurityHandler for testing
+    private class TestSecurityHandler extends SecurityHandler {
+        @Override
+        public void decryptStream(COSStream stream, long objNum, long genNum) throws IOException {
+            // Simple mock implementation for testing
+            if (stream.getCOSName(COSName.TYPE).equals(COSName.STREAM)) {
+                // Simulate decryption by writing "DecryptedData" to the output stream
+                try (OutputStream outputStream = stream.createRawOutputStream()) {
+                    outputStream.write("DecryptedData".getBytes());
+                }
+            }
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        securityHandler = new TestSecurityHandler();
+        mockStream = mock(COSStream.class);
+    }
+
+    @Test
+    void testDecryptStream_WithIdentityFilter_ShouldNotDecrypt() throws IOException {
+        // Arrange
+        when(mockStream.getCOSName(COSName.TYPE)).thenReturn(COSName.IDENTITY);
+
+        // Act
+        securityHandler.decryptStream(mockStream, 1, 1);
+
+        // Assert
+        verify(mockStream, never()).createRawInputStream();
+        verify(mockStream, never()).createRawOutputStream();
+    }
+
+    @Test
+    void testDecryptStream_WithMetadataNotEncrypted_ShouldNotDecrypt() throws IOException {
+        // Arrange
+        when(mockStream.getCOSName(COSName.TYPE)).thenReturn(COSName.METADATA);
+        when(mockStream.createRawInputStream()).thenReturn(new ByteArrayInputStream("<?xpacket ".getBytes()));
+        when(mockStream.createRawOutputStream()).thenReturn(new ByteArrayOutputStream());
+
+        // Act
+        securityHandler.decryptStream(mockStream, 1, 1);
+
+        // Assert
+        verify(mockStream, never()).createRawOutputStream();
+    }
+
+    @Test
+    void testDecryptStream_WithValidStream_ShouldDecrypt() throws IOException {
+        // Arrange
+        when(mockStream.getCOSName(COSName.TYPE)).thenReturn(COSName.STREAM);
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        when(mockStream.createRawInputStream()).thenReturn(new ByteArrayInputStream("EncryptedData".getBytes()));
+        when(mockStream.createRawOutputStream()).thenReturn(outputStream);
+
+        // Act
+        securityHandler.decryptStream(mockStream, 1, 1);
+
+        // Assert
+        byte[] expectedOutput = "DecryptedData".getBytes(); // Assuming the decrypt method outputs this
+        assertArrayEquals(expectedOutput, outputStream.toByteArray());
+    }
+
+    @Test
+    void testDecryptStream_WithXrefType_ShouldNotDecrypt() throws IOException {
+        // Arrange
+        when(mockStream.getCOSName(COSName.TYPE)).thenReturn(COSName.XREF);
+
+        // Act
+        securityHandler.decryptStream(mockStream, 1, 1);
+
+        // Assert
+        verify(mockStream, never()).createRawInputStream();
+        verify(mockStream, never()).createRawOutputStream();
+    }
+}
+
+Please fix the test. Follow these strict rules:
+- Class name MUST be: SecurityHandler_decryptStream_Test
+- Package MUST be: org.apache.pdfbox.pdmodel.encryption
+- Only use standard Java classes or classes visible in the method implementation above
+- Do NOT invent or guess class names
+- If you cannot write a meaningful test, write the simplest possible test that compiles
+- The method signature is: public void decryptStream(COSStream stream, long objNum, long genNum) throws IOException
+
+// Fixed test:

@@ -1,0 +1,60 @@
+Here is a JUnit 5 test class named `PDPageTree_insertBefore_Test` that tests the `insertBefore` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+
+class PDPageTree_insertBefore_Test {
+
+    private PDPageTree pageTree;
+    private PDPage existingPage;
+    private PDPage newPage;
+
+    @BeforeEach
+    void setUp() {
+        pageTree = new PDPageTree();
+        existingPage = new PDPage();
+        newPage = new PDPage();
+        
+        // Simulate adding the existing page to the page tree
+        pageTree.addPage(existingPage);
+    }
+
+    @Test
+    void testInsertBefore_ValidInsertion() {
+        // Act: Insert newPage before existingPage
+        pageTree.insertBefore(newPage, existingPage);
+
+        // Assert: Verify that newPage is now in the page tree before existingPage
+        COSArray kids = pageTree.getCOSObject().getCOSDictionary(COSName.PARENT).getCOSArray(COSName.KIDS);
+        assertEquals(2, kids.size(), "The number of pages in the tree should be 2 after insertion.");
+        assertSame(newPage.getCOSObject(), kids.getObject(0), "The new page should be the first page in the kids array.");
+        assertSame(existingPage.getCOSObject(), kids.getObject(1), "The existing page should be the second page in the kids array.");
+    }
+
+    @Test
+    void testInsertBefore_OrphanPage_ThrowsException() {
+        // Arrange: Create a new page that is not part of the page tree
+        PDPage orphanPage = new PDPage();
+
+        // Act & Assert: Attempt to insert the orphan page and expect an exception
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
+            pageTree.insertBefore(orphanPage, existingPage);
+        });
+        assertEquals("attempted to insert before orphan page", exception.getMessage());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a `PDPageTree` and adds an `existingPage` to it. A `newPage` is also created for testing.
+2. **Test for Valid Insertion**: The `testInsertBefore_ValidInsertion` method tests the successful insertion of `newPage` before `existingPage`. It checks that the size of the kids array is correct and that the pages are in the expected order.
+3. **Test for Orphan Page**: The `testInsertBefore_OrphanPage_ThrowsException` method tests that an `IllegalArgumentException` is thrown when trying to insert a page that is not part of the page tree.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

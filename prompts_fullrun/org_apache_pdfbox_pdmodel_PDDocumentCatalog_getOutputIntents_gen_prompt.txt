@@ -1,0 +1,177 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (array != null)` → `array` is not null, loop may execute | `array` is null, loop does not execute
+Branch 2: `for (COSBase cosBase : array)` → `array` has elements, loop body executes | `array` is empty, loop body does not execute
+Branch 3: `if (cosBase instanceof COSObject)` → `cosBase` is a `COSObject`, `getObject()` is called | `cosBase` is not a `COSObject`
+
+PLANNED IMPORTS:
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.PDDocumentCatalog
+- import org.apache.pdfbox.pdmodel.graphics.color.PDOutputIntent
+- import org.junit.jupiter.api.Test
+- import static org.junit.jupiter.api.Assertions.assertEquals
+- import static org.junit.jupiter.api.Assertions.assertNotNull
+- import static org.junit.jupiter.api.Assertions.assertTrue
+- import static org.junit.jupiter.api.Assertions.assertThrows
+
+TEST METHODS:
+1. getOutputIntents_noOutputIntents_nullArray
+   Scenario: Verify that an empty list is returned when the OUTPUT_INTENTS entry is missing (null array).
+   Covers branches: Branch 1 (not taken)
+   Setup:
+     PDDocument pdDocument = new PDDocument();
+     PDDocumentCatalog catalog = new PDDocumentCatalog(pdDocument);
+     // The root dictionary will not have COSName.OUTPUT_INTENTS set, so getCOSArray will return null.
+   Method calls:
+     List<PDOutputIntent> result = catalog.getOutputIntents();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result.isEmpty());
+     assertEquals(0, result.size());
+
+2. getOutputIntents_noOutputIntents_emptyArray
+   Scenario: Verify that an empty list is returned when the OUTPUT_INTENTS entry is an empty COSArray.
+   Covers branches: Branch 1 (taken), Branch 2 (not taken)
+   Setup:
+     PDDocument pdDocument = new PDDocument();
+     PDDocumentCatalog catalog = new PDDocumentCatalog(pdDocument);
+     COSDictionary rootDictionary = catalog.getCOSObject();
+     COSArray outputIntentsArray = new COSArray();
+     rootDictionary.setItem(COSName.OUTPUT_INTENTS, outputIntentsArray);
+   Method calls:
+     List<PDOutputIntent> result = catalog.getOutputIntents();
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result.isEmpty());
+     assertEquals(0, result.size());
+
+3. getOutputIntents_singleDirectOutputIntent
+   Scenario: Verify that a list with one PDOutputIntent is returned when the COSArray contains a single direct COSDictionary.
+   Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (not taken)
+   Setup:
+     PDDocument pdDocument = new PDDocument();
+     PDDocumentCatalog catalog = new PDDocumentCatalog(pdDocument);
+     COSDictionary rootDictionary = catalog.getCOSObject();
+     COSArray outputIntentsArray = new COSArray();
+     COSDictionary intentDictionary = new COSDictionary();
+     outputIntentsArray.add(intentDictionary);
+     rootDictionary.setItem(COSName.OUTPUT_INTENTS, outputIntentsArray);
+   Method calls:
+     List<PDOutputIntent> result = catalog.getOutputIntents();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.get(0) instanceof PDOutputIntent);
+
+4. getOutputIntents_singleWrappedOutputIntent
+   Scenario: Verify that a list with one PDOutputIntent is returned when the COSArray contains a single COSObject wrapping a COSDictionary.
+   Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (taken)
+   Setup:
+     PDDocument pdDocument = new PDDocument();
+     PDDocumentCatalog catalog = new PDDocumentCatalog(pdDocument);
+     COSDictionary rootDictionary = catalog.getCOSObject();
+     COSArray outputIntentsArray = new COSArray();
+     COSDictionary intentDictionary = new COSDictionary();
+     COSObject wrappedIntent = new COSObject(intentDictionary);
+     outputIntentsArray.add(wrappedIntent);
+     rootDictionary.setItem(COSName.OUTPUT_INTENTS, outputIntentsArray);
+   Method calls:
+     List<PDOutputIntent> result = catalog.getOutputIntents();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(1, result.size());
+     assertTrue(result.get(0) instanceof PDOutputIntent);
+
+5. getOutputIntents_multipleMixedOutputIntents
+   Scenario: Verify that a list with multiple PDOutputIntents is returned when the COSArray contains a mix of direct and wrapped COSDictionary elements.
+   Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (taken, not taken)
+   Setup:
+     PDDocument pdDocument = new PDDocument();
+     PDDocumentCatalog catalog = new PDDocumentCatalog(pdDocument);
+     COSDictionary rootDictionary = catalog.getCOSObject();
+     COSArray outputIntentsArray = new COSArray();
+     COSDictionary intentDictionary1 = new COSDictionary();
+     COSDictionary intentDictionary2 = new COSDictionary();
+     COSObject wrappedIntent2 = new COSObject(intentDictionary2);
+     COSDictionary intentDictionary3 = new COSDictionary();
+     outputIntentsArray.add(intentDictionary1);
+     outputIntentsArray.add(wrappedIntent2);
+     outputIntentsArray.add(intentDictionary3);
+     rootDictionary.setItem(COSName.OUTPUT_INTENTS, outputIntentsArray);
+   Method calls:
+     List<PDOutputIntent> result = catalog.getOutputIntents();
+   Assertions:
+     assertNotNull(result);
+     assertEquals(3, result.size());
+     assertTrue(result.get(0) instanceof PDOutputIntent);
+     assertTrue(result.get(1) instanceof PDOutputIntent);
+     assertTrue(result.get(2) instanceof PDOutputIntent);
+
+6. getOutputIntents_invalidElementType_throwsClassCastException
+   Scenario: Verify that a ClassCastException is thrown when an element in the COSArray is not a COSDictionary or a COSObject wrapping one.
+   Covers branches: Branch 1 (taken), Branch 2 (taken), Branch 3 (not taken, or taken then subsequent cast fails)
+   Setup:
+     PDDocument pdDocument = new PDDocument();
+     PDDocumentCatalog catalog = new PDDocumentCatalog(pdDocument);
+     COSDictionary rootDictionary = catalog.getCOSObject();
+     COSArray outputIntentsArray = new COSArray();
+     COSName invalidElement = COSName.getPDFName("Invalid"); // An element that is not a COSDictionary
+     outputIntentsArray.add(invalidElement);
+     rootDictionary.setItem(COSName.OUTPUT_INTENTS, outputIntentsArray);
+   Method calls:
+     // The method call itself is within the lambda for assertThrows
+   Assertions:
+     assertThrows(ClassCastException.class, () -> {
+       catalog.getOutputIntents();
+     });
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getOutputIntents_noOutputIntents_nullArray, getOutputIntents_noOutputIntents_emptyArray, getOutputIntents_singleDirectOutputIntent, getOutputIntents_singleWrappedOutputIntent, getOutputIntents_multipleMixedOutputIntents, getOutputIntents_invalidElementType_throwsClassCastException
+- Branch 2: covered by test getOutputIntents_noOutputIntents_emptyArray, getOutputIntents_singleDirectOutputIntent, getOutputIntents_singleWrappedOutputIntent, getOutputIntents_multipleMixedOutputIntents, getOutputIntents_invalidElementType_throwsClassCastException
+- Branch 3: covered by test getOutputIntents_singleDirectOutputIntent, getOutputIntents_singleWrappedOutputIntent, getOutputIntents_multipleMixedOutputIntents, getOutputIntents_invalidElementType_throwsClassCastException
+
+=== METHOD UNDER TEST ===
+Signature: public List<PDOutputIntent> getOutputIntents()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDDocumentCatalog_getOutputIntents_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDDocumentCatalog_getOutputIntents_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDDocumentCatalog`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDDocumentCatalog` (e.g. `PDDocumentCatalog obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

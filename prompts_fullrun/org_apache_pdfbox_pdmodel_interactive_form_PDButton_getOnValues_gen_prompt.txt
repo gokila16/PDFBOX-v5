@@ -1,0 +1,161 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (!exportValues.isEmpty())` → `exportValues` is not empty, `onValues` populated from `exportValues`, early return | `exportValues` is empty, execution continues to `getWidgets()`
+Branch 2: `for (PDAnnotationWidget widget : widgets)` → `widgets` is not empty, loop body executes for each widget | `widgets` is empty, loop body does not execute
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.util.LinkedHashSet
+- java.util.Set
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSString
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
+- org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry
+
+TEST METHODS:
+1. getOnValues_exportValuesPresent
+   Scenario: Verifies that if `getExportValues()` returns a non-empty list, the method returns a Set containing these values and returns early.
+   Covers branches: Branch 1 (taken)
+   Setup:
+     COSDictionary fieldDictionary = new COSDictionary();
+     COSArray exportOptions = new COSArray();
+     exportOptions.add(new COSString("Yes"));
+     exportOptions.add(new COSString("No"));
+     fieldDictionary.setItem(COSName.OPT, exportOptions);
+     PDButton pdButton = new PDButton(fieldDictionary);
+   Method calls:
+     Set<String> result = pdButton.getOnValues();
+   Assertions:
+     Assertions.assertEquals(2, result.size());
+     Assertions.assertTrue(result.contains("Yes"));
+     Assertions.assertTrue(result.contains("No"));
+
+2. getOnValues_noExportValues_noWidgets
+   Scenario: Verifies that if both `getExportValues()` and `getWidgets()` return empty lists, the method returns an empty Set.
+   Covers branches: Branch 1 (not taken), Branch 2 (not taken)
+   Setup:
+     COSDictionary fieldDictionary = new COSDictionary();
+     // No /Opt entry, no /Kids entry, or empty ones, to simulate empty exportValues and widgets
+     PDButton pdButton = new PDButton(fieldDictionary);
+   Method calls:
+     Set<String> result = pdButton.getOnValues();
+   Assertions:
+     Assertions.assertTrue(result.isEmpty());
+
+3. getOnValues_noExportValues_widgetsPresent
+   Scenario: Verifies that if `getExportValues()` is empty but `getWidgets()` returns widgets with valid "on" values, the method returns a Set of these "on" values.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken)
+   Setup:
+     COSDictionary fieldDictionary = new COSDictionary();
+     COSArray kidsArray = new COSArray();
+     fieldDictionary.setItem(COSName.KIDS, kidsArray);
+
+     // Widget 1 setup with "OnValueA"
+     COSDictionary widgetDictionary1 = new COSDictionary();
+     COSDictionary apDict1 = new COSDictionary();
+     COSDictionary normalApDict1 = new COSDictionary();
+     normalApDict1.setItem(COSName.getPDFName("OnValueA"), new COSString("some_stream_or_form_xobject"));
+     normalApDict1.setItem(COSName.Off, new COSString("some_other_stream_or_form_xobject"));
+     apDict1.setItem(COSName.N, normalApDict1);
+     widgetDictionary1.setItem(COSName.AP, apDict1);
+     kidsArray.add(widgetDictionary1);
+
+     // Widget 2 setup with "OnValueB"
+     COSDictionary widgetDictionary2 = new COSDictionary();
+     COSDictionary apDict2 = new COSDictionary();
+     COSDictionary normalApDict2 = new COSDictionary();
+     normalApDict2.setItem(COSName.getPDFName("OnValueB"), new COSString("another_stream_or_form_xobject"));
+     normalApDict2.setItem(COSName.Off, new COSString("yet_another_stream_or_form_xobject"));
+     apDict2.setItem(COSName.N, normalApDict2);
+     widgetDictionary2.setItem(COSName.AP, apDict2);
+     kidsArray.add(widgetDictionary2);
+
+     PDButton pdButton = new PDButton(fieldDictionary);
+   Method calls:
+     Set<String> result = pdButton.getOnValues();
+   Assertions:
+     Assertions.assertEquals(2, result.size());
+     Assertions.assertTrue(result.contains("OnValueA"));
+     Assertions.assertTrue(result.contains("OnValueB"));
+
+4. getOnValues_noExportValues_widgetsWithNullOnValue
+   Scenario: Verifies that if `getExportValues()` is empty and `getWidgets()` returns widgets, but `getOnValueForWidget()` (implicitly) returns `null` for some widgets (e.g., only "Off" state defined), `null` is added to the returned Set.
+   Covers branches: Branch 1 (not taken), Branch 2 (taken)
+   Setup:
+     COSDictionary fieldDictionary = new COSDictionary();
+     COSArray kidsArray = new COSArray();
+     fieldDictionary.setItem(COSName.KIDS, kidsArray);
+
+     // Widget 1: has an "On" value
+     COSDictionary widgetDictionary1 = new COSDictionary();
+     COSDictionary apDict1 = new COSDictionary();
+     COSDictionary normalApDict1 = new COSDictionary();
+     normalApDict1.setItem(COSName.getPDFName("OnValueA"), new COSString("some_stream"));
+     normalApDict1.setItem(COSName.Off, new COSString("some_other_stream"));
+     apDict1.setItem(COSName.N, normalApDict1);
+     widgetDictionary1.setItem(COSName.AP, apDict1);
+     kidsArray.add(widgetDictionary1);
+
+     // Widget 2: only "Off" value, simulating getOnValueForWidget returning null
+     COSDictionary widgetDictionary2 = new COSDictionary();
+     COSDictionary apDict2 = new COSDictionary();
+     COSDictionary normalApDict2 = new COSDictionary();
+     normalApDict2.setItem(COSName.Off, new COSString("yet_another_stream"));
+     apDict2.setItem(COSName.N, normalApDict2);
+     widgetDictionary2.setItem(COSName.AP, apDict2);
+     kidsArray.add(widgetDictionary2);
+
+     PDButton pdButton = new PDButton(fieldDictionary);
+   Method calls:
+     Set<String> result = pdButton.getOnValues();
+   Assertions:
+     Assertions.assertEquals(2, result.size());
+     Assertions.assertTrue(result.contains("OnValueA"));
+     Assertions.assertTrue(result.contains(null));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getOnValues_exportValuesPresent, getOnValues_noExportValues_noWidgets, getOnValues_noExportValues_widgetsPresent, getOnValues_noExportValues_widgetsWithNullOnValue
+- Branch 2: covered by test getOnValues_noExportValues_noWidgets, getOnValues_noExportValues_widgetsPresent, getOnValues_noExportValues_widgetsWithNullOnValue
+
+=== METHOD UNDER TEST ===
+Signature: public Set<String> getOnValues()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDButton_getOnValues_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDButton_getOnValues_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDButton`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDButton` (e.g. `PDButton obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

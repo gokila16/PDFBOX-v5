@@ -1,0 +1,49 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.IllegalStateException;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.contentstream.PDAbstractContentStream;
+
+public class PDAbstractContentStream_fillAndStrokeEvenOdd_Test {
+
+    @Test
+    public void fillAndStrokeEvenOddThrowsIllegalStateExceptionWhenInTextMode() throws IOException {
+        PDDocument _doc_instance = new PDDocument();
+        PDPage _page_instance = new PDPage();
+        _doc_instance.addPage(_page_instance);
+        PDPageContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+        instance.beginText();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> instance.fillAndStrokeEvenOdd());
+        instance.endText(); // Clean up text mode
+        instance.close();
+        _doc_instance.close();
+    }
+
+    @Test
+    public void fillAndStrokeEvenOddWritesCorrectOperatorWhenNotInTextMode() throws IOException {
+        PDDocument _doc_instance = new PDDocument();
+        PDPage _page_instance = new PDPage();
+        _doc_instance.addPage(_page_instance);
+        PDPageContentStream instance = new PDPageContentStream(_doc_instance, _page_instance);
+
+        instance.fillAndStrokeEvenOdd();
+        instance.close();
+        PDStream contentStream = _page_instance.getContentStream();
+        InputStream is = contentStream.createInputStream();
+        byte[] contentBytes = is.readAllBytes();
+        String content = new String(contentBytes, StandardCharsets.US_ASCII);
+        is.close();
+        _doc_instance.close();
+
+        Assertions.assertEquals("f* S\n", content);
+    }
+}

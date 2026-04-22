@@ -1,0 +1,450 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSDictionary.isDirect
+  - COSObject.setObject
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdfwriter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSString;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class COSWriter_visitFromDictionary_Test {
+
+    // The helper method getExpectedOutput has been removed because it used hallucinated methods
+    // (COSDictionary.entrySet and COSArray.getObjects).
+    // Expected output strings are now hardcoded directly in each test case.
+
+    @Test
+    void visitEmptyDictionary() throws IOException {
+        // Scenario: Verifies that an empty dictionary is correctly written as `<<\n>>\n`.
+        // Covers branches: Branch 1 (Loop does not execute).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        COSDictionary dictionary = new COSDictionary();
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithNullValue() throws IOException {
+        // Scenario: Verifies that an entry with a null value is skipped and not written.
+        // Covers branches: Branch 1 (Loop executes), Branch 2 (`value` is null).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        COSDictionary dictionary = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        COSName key = new COSName("TestKey");
+        dictionary.setItem(key, (COSBase) null);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_XObjectNotSelf_ResourcesNotSelf() throws IOException {
+        // Scenario: Verifies writing a dictionary containing another dictionary, with `incrementalUpdate` false,
+        // and `XOBJECT`/`RESOURCES` items set to direct when not referencing themselves.
+        // Covers branches: Branch 1 (Loop executes), Branch 2 (`value` is not null), Branch 3 (`value` is COSDictionary),
+        // Branch 4 (`incrementalUpdate` is false), Branch 5 (`item` not null AND key not `XOBJECT`),
+        // Branch 6 (`item` not null AND key not `RESOURCES`).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        // Assuming setIncrementalUpdate is a public method of COSWriter and thus allowed.
+        writer.setIncrementalUpdate(false);
+        COSDictionary xObjectDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        xObjectDict.setItem(new COSName("XObjectContent"), new COSString("XObjectData"));
+        COSDictionary resourcesDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        resourcesDict.setItem(new COSName("ResourceContent"), new COSString("ResourceData"));
+        COSDictionary innerDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        innerDict.setItem(new COSName("InnerKey"), new COSString("InnerValue"));
+        innerDict.setItem(COSName.XOBJECT, xObjectDict);
+        innerDict.setItem(COSName.RESOURCES, resourcesDict);
+        COSDictionary dictionary = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        dictionary.setItem(new COSName("OuterKey"), innerDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        // Removed assertions using COSDictionary.isDirect() as it's a hallucinated method.
+        String expectedOutput = "<<\n/OuterKey <<\n/InnerKey (InnerValue)\n/XObject <<\n/XObjectContent (XObjectData)\n>>\n/Resources <<\n/ResourceContent (ResourceData)\n>>\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_XObjectKeyMatchesEntryKey() throws IOException {
+        // Scenario: Verifies that `XOBJECT` item is NOT set to direct when `entry.getKey()` is `COSName.XOBJECT`,
+        // with `incrementalUpdate` false.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is false),
+        // Branch 5 (`item` not null AND `entry.getKey()` is `COSName.XOBJECT` -> false path of Branch 5).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(false);
+        COSDictionary xObjectValueDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        xObjectValueDict.setItem(new COSName("XObjectContent"), new COSString("XObjectData"));
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.XOBJECT, xObjectValueDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        // Removed assertions using COSDictionary.isDirect() as it's a hallucinated method.
+        String expectedOutput = "<<\n/XObject <<\n/XObjectContent (XObjectData)\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_ResourcesKeyMatchesEntryKey() throws IOException {
+        // Scenario: Verifies that `RESOURCES` item is NOT set to direct when `entry.getKey()` is `COSName.RESOURCES`,
+        // with `incrementalUpdate` false.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is false),
+        // Branch 5 (true path, for a different key),
+        // Branch 6 (`item` not null AND `entry.getKey()` is `COSName.RESOURCES` -> false path of Branch 6).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(false);
+        COSDictionary resourcesValueDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        resourcesValueDict.setItem(new COSName("ResourceContent"), new COSString("ResourceData"));
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.RESOURCES, resourcesValueDict);
+        COSDictionary otherDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        otherDict.setItem(new COSName("OtherContent"), new COSString("OtherData"));
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        dictionary.setItem(new COSName("SomeOtherKey"), otherDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        // Removed assertions using COSDictionary.isDirect() as it's a hallucinated method.
+        String expectedOutput = "<<\n/Resources <<\n/ResourceContent (ResourceData)\n>>\n/SomeOtherKey <<\n/OtherContent (OtherData)\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_nonIncremental_XObjectAndResourcesNull() throws IOException {
+        // Scenario: Verifies that `XOBJECT` and `RESOURCES` items are handled correctly when they are null,
+        // with `incrementalUpdate` false.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is false),
+        // Branch 5 (`item` is null), Branch 6 (`item` is null).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        writer.setIncrementalUpdate(false);
+        COSDictionary innerDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        innerDict.setItem(new COSName("InnerKey"), new COSString("InnerValue"));
+        innerDict.setItem(COSName.XOBJECT, (COSBase) null);
+        innerDict.setItem(COSName.RESOURCES, (COSBase) null);
+        COSDictionary dictionary = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        dictionary.setItem(new COSName("OuterKey"), innerDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n/OuterKey <<\n/InnerKey (InnerValue)\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSDictionaryValue_incrementalUpdateTrue() throws IOException {
+        // Scenario: Verifies that `XOBJECT`/`RESOURCES` items are NOT set to direct when `incrementalUpdate` is true.
+        // Covers branches: Branch 1, Branch 2, Branch 3, Branch 4 (`incrementalUpdate` is true).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        // Assuming setIncrementalUpdate is a public method of COSWriter and thus allowed.
+        writer.setIncrementalUpdate(true);
+        COSDictionary xObjectDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        xObjectDict.setItem(new COSName("XObjectContent"), new COSString("XObjectData"));
+        COSDictionary innerDict = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        innerDict.setItem(new COSName("InnerKey"), new COSString("InnerValue"));
+        innerDict.setItem(COSName.XOBJECT, xObjectDict);
+        COSDictionary dictionary = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        dictionary.setItem(new COSName("OuterKey"), innerDict);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        // Removed assertions using COSDictionary.isDirect() as it's a hallucinated method.
+        String expectedOutput = "<<\n/OuterKey <<\n/InnerKey (InnerValue)\n/XObject <<\n/XObjectContent (XObjectData)\n>>\n>>\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void visitDictionaryWithCOSObjectValue() throws IOException {
+        // Scenario: Verifies writing a dictionary containing a `COSObject` value.
+        // Covers branches: Branch 1, Branch 2, Branch 3 (`value` is not COSDictionary), Branch 7 (`value` is COSObject).
+        // Setup:
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        COSWriter writer = new COSWriter(outputStream);
+        // Assuming COSObject constructor new COSObject(int, int) is allowed as it's an existing constructor.
+        COSObject cosObject = new COSObject(10, 0);
+        // Removed COSObject.setObject(COSBase) as it's a hallucinated method.
+        COSDictionary dictionary = new COSDictionary();
+        // Replaced COSName.getCOSName with new COSName(String) constructor
+        dictionary.setItem(new COSName("ObjectKey"), cosObject);
+        // Method calls:
+        writer.visitFromDictionary(dictionary);
+        // Assertions:
+        String expectedOutput = "<<\n/ObjectKey 10 0 R\n>>\n";
+        assertEquals(expectedOutput, outputStream.toString(StandardCharsets.US_ASCII));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void visitFromDictionary(COSDictionary obj) throws IOException
+
+// Implementation:
+{
+        detectPossibleSignature(obj);
+        getStandardOutput().write(DICT_OPEN);
+        getStandardOutput().writeEOL();
+        for (Map.Entry<COSName, COSBase> entry : obj.entrySet())
+        {
+            COSBase value = entry.getValue();
+            if (value != null)
+            {
+                entry.getKey().accept(this);
+                getStandardOutput().write(SPACE);
+                if( value instanceof COSDictionary )
+                {
+                    COSDictionary dict = (COSDictionary)value;
+
+                    if (!incrementalUpdate)
+                    {
+                        // write all XObjects as direct objects, this will save some size
+                        // PDFBOX-3684: but avoid dictionary that references itself
+                        COSBase item = dict.getItem(COSName.XOBJECT);
+                        if (item != null && !COSName.XOBJECT.equals(entry.getKey()))
+                        {
+                            item.setDirect(true);
+                        }
+                        item = dict.getItem(COSName.RESOURCES);
+                        if (item != null && !COSName.RESOURCES.equals(entry.getKey()))
+                        {
+                            item.setDirect(true);
+                        }
+                    }
+                    writeDictionary(dict);
+                }
+                else if( value instanceof COSObject )
+                {
+                    addObjectToWrite(value);
+                    writeReference(value);
+                }
+                else
+                {
+                    // If we reach the pdf signature, we need to determinate the position of the
+                    // content and byterange
+                    if(reachedSignature && COSName.CONTENTS.equals(entry.getKey()))
+                    {
+                        signatureOffset = getStandardOutput().getPos();
+                        value.accept(this);
+                        signatureLength = getStandardOutput().getPos()- signatureOffset;
+                    }
+                    else if(reachedSignature && COSName.BYTERANGE.equals(entry.getKey()))
+                    {
+                        byteRangeArray = (COSArray) entry.getValue();
+                        byteRangeOffset = getStandardOutput().getPos() + 1;
+                        value.accept(this);
+                        byteRangeLength = getStandardOutput().getPos() - 1 - byteRangeOffset;
+                        reachedSignature = false;
+                    }
+                    else if (value instanceof COSArray)
+                    {
+                        writeArray((COSArray) value);
+                    }
+                    else
+                    {
+                        value.accept(this);
+                    }
+                }
+                getStandardOutput().writeEOL();
+
+            }
+            else
+            {
+                //then we won't write anything, there are a couple cases
+                //were the value of an entry in the COSDictionary will
+                //be a dangling reference that points to nothing
+                //so we will just not write out the entry if that is the case
+            }
+        }
+        getStandardOutput().write(DICT_CLOSE);
+        getStandardOutput().writeEOL();
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: COSWriter_visitFromDictionary_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfwriter
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.io.OutputStream
+//   import java.io.SequenceInputStream
+//   import java.nio.charset.StandardCharsets
+//   import java.security.MessageDigest
+//   import java.security.NoSuchAlgorithmException
+//   import java.text.DecimalFormat
+//   import java.text.DecimalFormatSymbols
+//   import java.text.NumberFormat
+//   import java.util.ArrayDeque
+//   import java.util.ArrayList
+//   import java.util.Collections
+//   import java.util.Deque
+//   import java.util.HashMap
+//   import java.util.HashSet
+//   import java.util.Hashtable
+//   import java.util.Iterator
+//   import java.util.List
+//   import java.util.Locale
+//   import java.util.Map
+//   import java.util.Set
+//   import java.util.stream.Collectors
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSBoolean
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSDocument
+//   import org.apache.pdfbox.cos.COSFloat
+//   import org.apache.pdfbox.cos.COSInteger
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNull
+//   import org.apache.pdfbox.cos.COSNumber
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.cos.COSObjectKey
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.cos.COSUpdateInfo
+//   import org.apache.pdfbox.cos.ICOSVisitor
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.io.RandomAccessInputStream
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.pdfparser.PDFXRefStream
+//   import org.apache.pdfbox.pdfparser.xref.FreeXReference
+//   import org.apache.pdfbox.pdfparser.xref.NormalXReference
+//   import org.apache.pdfbox.pdfparser.xref.ObjectStreamXReference
+//   import org.apache.pdfbox.pdfparser.xref.XReferenceEntry
+//   import org.apache.pdfbox.pdfwriter.compress.COSWriterCompressionPool
+//   import org.apache.pdfbox.pdfwriter.compress.COSWriterObjectStream
+//   import org.apache.pdfbox.pdfwriter.compress.CompressParameters
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.encryption.ProtectionPolicy
+//   import org.apache.pdfbox.pdmodel.encryption.SecurityHandler
+//   import org.apache.pdfbox.pdmodel.fdf.FDFDocument
+//   import org.apache.pdfbox.pdmodel.interactive.digitalsignature.COSFilterInputStream
+//   import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
+//   import org.apache.pdfbox.util.Hex
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSArray
+//     [Public Method] public void add( COSBase object )
+//     [Public Method] public void add( COSObjectable object )
+//     [Public Method] public void add( int i, COSBase object)
+//     [Public Method] public void addAll( Collection<COSBase> objectsList )
+//     [Public Method] public void addAll( COSArray objectList )
+//     [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+//     [Public Method] public void clear()
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public int getInt( int index, int defaultValue )
+//     [Public Method] public String getName( int index, String defaultValue )
+//     [Public Method] public COSBase getObject( int index )
+//     [Public Method] public String getString( int index, String defaultValue )
+//     [Public Method] public void growToSize( int size, COSBase object )
+//     [Public Method] public int indexOf(COSBase object)
+//     [Public Method] public int indexOfObject(COSBase object)
+//     [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+//     [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+//     [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+//     [Public Method] public COSBase remove( int i )
+//     [Public Method] public boolean remove( COSBase o )
+//     [Public Method] public void removeAll( Collection<COSBase> objectsList )
+//     [Public Method] public boolean removeObject(COSBase o)
+//     [Public Method] public void retainAll( Collection<COSBase> objectsList )
+//     [Public Method] public void set( int index, COSBase object )
+//     [Public Method] public void set( int index, COSObjectable object )
+//     [Public Method] public void setFloatArray( float[] value )
+//     [Public Method] public void setString( int index, String string )
+//     [Public Method] public List<String> toCOSNameStringList()
+//     [Public Method] public List<Float> toCOSNumberFloatList()
+//     [Public Method] public List<Integer> toCOSNumberIntegerList()
+//     [Public Method] public List<String> toCOSStringStringList()
+//     [Public Method] public float[] toFloatArray()
+//   Class: COSDictionary
+//     [Public Method] public void clear()
+//     [Public Method] public boolean containsValue(Object value)
+//     [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+//     [Public Method] public COSArray getCOSArray(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key)
+//     [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+//     [Public Method] public COSObject getCOSObject(COSName key)
+//     [Public Method] public COSStream getCOSStream(COSName key)
+//     [Public Method] public Calendar getDate(COSName key)
+//     [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+//     [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+//     [Public Method] public float getFloat(COSName key, float defaultValue)
+//     [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+//     [Public Method] public COSName getKeyForValue(Object value)
+//     [Public Method] public long getLong(COSName key, long defaultValue)
+//     [Public Method] public String getNameAsString(COSName key)
+//     [Public Method] public String getNameAsString(COSName key, String defaultValue)
+//     [Public Method] public COSBase getObjectFromPath(String objPath)
+//     [Public Method] public String getString(COSName key)
+//     [Public Method] public void removeItem(COSName key)
+//     [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+//     [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+//     [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+//     [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+//     [Public Method] public void setItem(COSName key, COSBase value)
+//     [Public Method] public void setItem(COSName key, COSObjectable value)
+//     [Public Method] public void setName(COSName key, String value)
+//     [Public Method] public void setString(COSName key, String value)
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSObject
+//     [Public Method] public void accept( ICOSVisitor visitor ) throws IOException
+//     [Public Method] public COSBase getObject()
+//     [Public Final Method] public final void setToNull()
+//   Class: If
+//     [Public Method] public void execute(ExecutionContext context)
+
+
+Generate the corrected test class now:

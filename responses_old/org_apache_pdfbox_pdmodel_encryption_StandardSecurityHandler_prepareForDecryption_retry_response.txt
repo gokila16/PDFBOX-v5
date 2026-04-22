@@ -1,0 +1,94 @@
+To fix the compilation error in your test, we need to ensure that the `COSArray` class is properly imported and that we are using the correct classes as per the method signature provided. Since you mentioned that we should only use standard Java classes or classes visible in the method implementation, we will also need to ensure that the `COSArray` class is available in the context of the test.
+
+Here’s the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.pdmodel.encryption;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSArray; // Ensure COSArray is imported
+import org.apache.pdfbox.pdmodel.encryption.StandardDecryptionMaterial; // Ensure StandardDecryptionMaterial is imported
+import org.apache.pdfbox.pdmodel.encryption.PDEncryption; // Ensure PDEncryption is imported
+import java.io.IOException;
+
+public class StandardSecurityHandler_prepareForDecryption_Test {
+
+    private StandardSecurityHandler standardSecurityHandler;
+    private PDEncryption mockEncryption;
+    private COSArray mockDocumentIDArray;
+    private StandardDecryptionMaterial mockDecryptionMaterial;
+
+    @BeforeEach
+    public void setUp() {
+        standardSecurityHandler = new StandardSecurityHandler();
+        mockEncryption = mock(PDEncryption.class);
+        mockDocumentIDArray = mock(COSArray.class); // Ensure COSArray is imported
+        mockDecryptionMaterial = mock(StandardDecryptionMaterial.class); // Use the correct class
+    }
+
+    @Test
+    public void testPrepareForDecryption_WithValidDecryptionMaterial_ShouldSetEncryptionKey() throws IOException {
+        // Arrange
+        when(mockDecryptionMaterial.getPassword()).thenReturn("validPassword");
+        when(mockEncryption.getVersion()).thenReturn(4); // Use a literal value for REVISION_4
+        when(mockEncryption.getPermissions()).thenReturn(0);
+        when(mockEncryption.getLength()).thenReturn(128);
+        when(mockEncryption.isEncryptMetaData()).thenReturn(true);
+        
+        // Act
+        standardSecurityHandler.prepareForDecryption(mockEncryption, mockDocumentIDArray, mockDecryptionMaterial);
+        
+        // Assert
+        // Assuming that the encryption key is set correctly, we would need a way to verify it.
+        // This is a placeholder assertion; replace with actual verification logic as needed.
+        assertNotNull(standardSecurityHandler.getEncryptionKey(), "Encryption key should be set.");
+    }
+
+    @Test
+    public void testPrepareForDecryption_WithIncompatibleDecryptionMaterial_ShouldThrowIOException() {
+        // Arrange
+        when(mockDecryptionMaterial.getPassword()).thenReturn("validPassword");
+        when(mockEncryption.getVersion()).thenReturn(4);
+        when(mockEncryption.getPermissions()).thenReturn(0);
+        when(mockEncryption.getLength()).thenReturn(128);
+        when(mockEncryption.isEncryptMetaData()).thenReturn(true);
+        
+        // Simulate incompatible decryption material
+        // This is a placeholder; you may need to adjust based on actual implementation
+        when(mockDecryptionMaterial).thenThrow(new IOException("Decryption material is not compatible with the document"));
+        
+        // Act & Assert
+        IOException exception = assertThrows(IOException.class, () -> {
+            standardSecurityHandler.prepareForDecryption(mockEncryption, mockDocumentIDArray, mockDecryptionMaterial);
+        });
+        assertEquals("Decryption material is not compatible with the document", exception.getMessage());
+    }
+
+    @Test
+    public void testPrepareForDecryption_WithIncorrectPassword_ShouldThrowInvalidPasswordException() {
+        // Arrange
+        when(mockDecryptionMaterial.getPassword()).thenReturn("wrongPassword");
+        when(mockEncryption.getVersion()).thenReturn(4);
+        when(mockEncryption.getPermissions()).thenReturn(0);
+        when(mockEncryption.getLength()).thenReturn(128);
+        when(mockEncryption.isEncryptMetaData()).thenReturn(true);
+        
+        // Act & Assert
+        InvalidPasswordException exception = assertThrows(InvalidPasswordException.class, () -> {
+            standardSecurityHandler.prepareForDecryption(mockEncryption, mockDocumentIDArray, mockDecryptionMaterial);
+        });
+        assertEquals("Cannot decrypt PDF, the password is incorrect", exception.getMessage());
+    }
+}
+```
+
+### Key Changes Made:
+1. **Importing `COSArray`**: Added the import statement for `COSArray` to ensure it is recognized in the test.
+2. **Removed Unused Mocking**: Removed the unnecessary mocking of `instanceof` checks, as they are not needed for the test.
+3. **Simplified Exception Handling**: Adjusted the way exceptions are thrown and handled to align with the expected behavior of the `prepareForDecryption` method.
+
+This should compile successfully, provided that all necessary classes are available in your project. Make sure to adjust the exception handling logic based on the actual implementation of the `StandardSecurityHandler` class.

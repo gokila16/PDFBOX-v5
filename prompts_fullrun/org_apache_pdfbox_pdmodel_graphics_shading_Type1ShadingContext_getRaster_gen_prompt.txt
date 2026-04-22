@@ -1,0 +1,266 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `for (int j = 0; j < h; j++)` loop condition → `h > 0` (loop entered) | `h == 0` (loop not entered)
+Branch 2: `for (int i = 0; i < w; i++)` loop condition → `w > 0` (loop entered) | `w == 0` (loop not entered)
+Branch 3: `if (values[0] < domain[0] || ...)` (domain check) → `true` (pixel outside domain) | `false` (pixel inside domain)
+Branch 4: `if (getBackground() == null)` (inside domain check `true` block) → `getBackground()` returns `null` | `getBackground()` returns non-`null`
+Branch 5: `continue;` (after `getBackground() == null`) → `continue` executed (pixel skipped) | `continue` not executed
+Branch 6: `useBackground = true;` (after `getBackground() != null`) → `useBackground` set to `true` | `useBackground` not set to `true`
+Branch 7: `if (useBackground)` → `useBackground` is `true` (use background color) | `useBackground` is `false` (evaluate function)
+Branch 8: `tmpValues = getBackground();` (inside `if (useBackground)` block) → `tmpValues` assigned from `getBackground()` | `tmpValues` not assigned from `getBackground()`
+Branch 9: `try { type1ShadingType.evalFunction(values); }` → `evalFunction` succeeds | `evalFunction` throws `IOException`
+Branch 10: `tmpValues = type1ShadingType.evalFunction(values);` (success path) → `evalFunction` returns value | `evalFunction` does not return value
+Branch 11: `catch (IOException e)` (from `evalFunction`) → `IOException` caught | `IOException` not caught
+Branch 12: `LOG.error("error while processing a function", e);` → `LOG.error` called | `LOG.error` not called
+Branch 13: `continue;` (inside `catch (IOException e)` from `evalFunction`) → `continue` executed (pixel skipped) | `continue` not executed
+Branch 14: `if (shadingColorSpace != null)` → `shadingColorSpace` is `null` | `shadingColorSpace` is not `null`
+Branch 15: `try { shadingColorSpace.toRGB(tmpValues); }` → `toRGB` succeeds | `toRGB` throws `IOException`
+Branch 16: `tmpValues = shadingColorSpace.toRGB(tmpValues);` (success path) → `toRGB` returns value | `toRGB` does not return value
+Branch 17: `catch (IOException e)` (from `toRGB`) → `IOException` caught | `IOException` not caught
+Branch 18: `LOG.error("error processing color space", e);` → `LOG.error` called | `LOG.error` not called
+Branch 19: `continue;` (inside `catch (IOException e)` from `toRGB`) → `continue` executed (pixel skipped) | `continue` not executed
+
+PLANNED IMPORTS:
+- import java.awt.geom.AffineTransform
+- import java.awt.image.ColorModel
+- import java.awt.image.Raster
+- import java.awt.image.WritableRaster
+- import java.io.IOException
+- import org.apache.commons.logging.Log
+- import org.apache.commons.logging.LogFactory
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. getRaster_zeroWidthAndHeight
+   Scenario: Verifies that calling getRaster with zero width and height results in an empty raster.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assume receiver.getColorModel() returns a ColorModel that creates a WritableRaster.
+     // Assume receiver.rat is an identity AffineTransform.
+     // Assume receiver.domain is initialized.
+     // Assume receiver.type1ShadingType is initialized.
+     // Assume receiver.getBackground() returns null.
+     // Assume receiver.getShadingColorSpace() returns null.
+     int x = 0;
+     int y = 0;
+     int w = 0;
+     int h = 0;
+   Method calls:
+     Raster resultRaster = receiver.getRaster(x, y, w, h);
+   Assertions:
+     Assertions.assertNotNull(resultRaster);
+     Assertions.assertEquals(0, resultRaster.getWidth());
+     Assertions.assertEquals(0, resultRaster.getHeight());
+
+2. getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace
+   Scenario: Verifies raster generation when all pixels are within the domain, function evaluation succeeds, and no shading color space is used.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 7, Branch 9, Branch 10, Branch 14
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assume receiver.getColorModel() returns a ColorModel that creates a WritableRaster.
+     // Assume receiver.rat is an AffineTransform that maps (0,0) to (0,0).
+     // Assume receiver.domain is float[] { -10f, 10f, -10f, 10f }.
+     // Assume receiver.type1ShadingType.evalFunction(float[] {0f, 0f}) returns float[] { 0.5f, 0.25f, 0.125f }.
+     // Assume receiver.getBackground() returns null.
+     // Assume receiver.getShadingColorSpace() returns null.
+     int x = 0;
+     int y = 0;
+     int w = 1;
+     int h = 1;
+   Method calls:
+     Raster resultRaster = receiver.getRaster(x, y, w, h);
+   Assertions:
+     Assertions.assertNotNull(resultRaster);
+     Assertions.assertEquals(1, resultRaster.getWidth());
+     Assertions.assertEquals(1, resultRaster.getHeight());
+     int[] pixelData = resultRaster.getPixel(0, 0, (int[]) null);
+     Assertions.assertArrayEquals(new int[] { 127, 63, 31, 255 }, pixelData); // (0.5*255, 0.25*255, 0.125*255, 255)
+
+3. getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds
+   Scenario: Verifies raster generation when all pixels are within the domain, function evaluation succeeds, and shading color space conversion succeeds.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 7, Branch 9, Branch 10, Branch 14, Branch 15, Branch 16
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assume receiver.getColorModel() returns a ColorModel that creates a WritableRaster.
+     // Assume receiver.rat is an AffineTransform that maps (0,0) to (0,0).
+     // Assume receiver.domain is float[] { -10f, 10f, -10f, 10f }.
+     // Assume receiver.type1ShadingType.evalFunction(float[] {0f, 0f}) returns float[] { 0.1f, 0.2f, 0.3f }.
+     // Assume receiver.getBackground() returns null.
+     // Assume receiver.getShadingColorSpace() returns a non-null PDColorSpace instance.
+     // Assume PDColorSpace.toRGB(float[] { 0.1f, 0.2f, 0.3f }) returns float[] { 0.6f, 0.7f, 0.8f }.
+     int x = 0;
+     int y = 0;
+     int w = 1;
+     int h = 1;
+   Method calls:
+     Raster resultRaster = receiver.getRaster(x, y, w, h);
+   Assertions:
+     Assertions.assertNotNull(resultRaster);
+     Assertions.assertEquals(1, resultRaster.getWidth());
+     Assertions.assertEquals(1, resultRaster.getHeight());
+     int[] pixelData = resultRaster.getPixel(0, 0, (int[]) null);
+     Assertions.assertArrayEquals(new int[] { 153, 178, 204, 255 }, pixelData); // (0.6*255, 0.7*255, 0.8*255, 255)
+
+4. getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException
+   Scenario: Verifies error handling when function evaluation throws an IOException.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 7, Branch 9, Branch 11, Branch 12, Branch 13
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assume receiver.getColorModel() returns a ColorModel that creates a WritableRaster.
+     // Assume receiver.rat is an AffineTransform that maps (0,0) to (0,0).
+     // Assume receiver.domain is float[] { -10f, 10f, -10f, 10f }.
+     // Assume receiver.type1ShadingType.evalFunction(float[] {0f, 0f}) throws IOException.
+     // Assume receiver.getBackground() returns null.
+     // Assume receiver.getShadingColorSpace() returns null.
+     // Assume LOG.error can be verified.
+     int x = 0;
+     int y = 0;
+     int w = 1;
+     int h = 1;
+   Method calls:
+     Raster resultRaster = receiver.getRaster(x, y, w, h);
+   Assertions:
+     Assertions.assertNotNull(resultRaster);
+     Assertions.assertEquals(1, resultRaster.getWidth());
+     Assertions.assertEquals(1, resultRaster.getHeight());
+     // Verify LOG.error was called once.
+     int[] pixelData = resultRaster.getPixel(0, 0, (int[]) null);
+     Assertions.assertArrayEquals(new int[] { 0, 0, 0, 0 }, pixelData); // Pixel should be skipped/uninitialized
+
+5. getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException
+   Scenario: Verifies error handling when shading color space conversion throws an IOException.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 7, Branch 9, Branch 10, Branch 14, Branch 15, Branch 17, Branch 18, Branch 19
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assume receiver.getColorModel() returns a ColorModel that creates a WritableRaster.
+     // Assume receiver.rat is an AffineTransform that maps (0,0) to (0,0).
+     // Assume receiver.domain is float[] { -10f, 10f, -10f, 10f }.
+     // Assume receiver.type1ShadingType.evalFunction(float[] {0f, 0f}) returns float[] { 0.1f, 0.2f, 0.3f }.
+     // Assume receiver.getBackground() returns null.
+     // Assume receiver.getShadingColorSpace() returns a non-null PDColorSpace instance.
+     // Assume PDColorSpace.toRGB(float[] { 0.1f, 0.2f, 0.3f }) throws IOException.
+     // Assume LOG.error can be verified.
+     int x = 0;
+     int y = 0;
+     int w = 1;
+     int h = 1;
+   Method calls:
+     Raster resultRaster = receiver.getRaster(x, y, w, h);
+   Assertions:
+     Assertions.assertNotNull(resultRaster);
+     Assertions.assertEquals(1, resultRaster.getWidth());
+     Assertions.assertEquals(1, resultRaster.getHeight());
+     // Verify LOG.error was called once.
+     int[] pixelData = resultRaster.getPixel(0, 0, (int[]) null);
+     Assertions.assertArrayEquals(new int[] { 0, 0, 0, 0 }, pixelData); // Pixel should be skipped/uninitialized
+
+6. getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNull
+   Scenario: Verifies that pixels outside the domain are skipped when getBackground() returns null.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assume receiver.getColorModel() returns a ColorModel that creates a WritableRaster.
+     // Assume receiver.rat is an AffineTransform that maps (0,0) to (0,0).
+     // Assume receiver.domain is float[] { 1f, 2f, 1f, 2f } (so (0,0) is outside).
+     // Assume receiver.getBackground() returns null.
+     // Assume receiver.type1ShadingType is initialized.
+     // Assume receiver.getShadingColorSpace() returns null.
+     int x = 0;
+     int y = 0;
+     int w = 1;
+     int h = 1;
+   Method calls:
+     Raster resultRaster = receiver.getRaster(x, y, w, h);
+   Assertions:
+     Assertions.assertNotNull(resultRaster);
+     Assertions.assertEquals(1, resultRaster.getWidth());
+     Assertions.assertEquals(1, resultRaster.getHeight());
+     int[] pixelData = resultRaster.getPixel(0, 0, (int[]) null);
+     Assertions.assertArrayEquals(new int[] { 0, 0, 0, 0 }, pixelData); // Pixel should be skipped/uninitialized
+
+7. getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+   Scenario: Verifies that pixels outside the domain use the background color when getBackground() returns a value.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 6, Branch 7, Branch 8, Branch 14
+   Setup:
+     // TODO: receiver could not be resolved — do not guess construction code.
+     // Assume receiver.getColorModel() returns a ColorModel that creates a WritableRaster.
+     // Assume receiver.rat is an AffineTransform that maps (0,0) to (0,0).
+     // Assume receiver.domain is float[] { 1f, 2f, 1f, 2f } (so (0,0) is outside).
+     // Assume receiver.getBackground() returns float[] { 0.9f, 0.8f, 0.7f }.
+     // Assume receiver.type1ShadingType is initialized.
+     // Assume receiver.getShadingColorSpace() returns null.
+     int x = 0;
+     int y = 0;
+     int w = 1;
+     int h = 1;
+   Method calls:
+     Raster resultRaster = receiver.getRaster(x, y, w, h);
+   Assertions:
+     Assertions.assertNotNull(resultRaster);
+     Assertions.assertEquals(1, resultRaster.getWidth());
+     Assertions.assertEquals(1, resultRaster.getHeight());
+     int[] pixelData = resultRaster.getPixel(0, 0, (int[]) null);
+     Assertions.assertArrayEquals(new int[] { 229, 204, 178, 255 }, pixelData); // (0.9*255, 0.8*255, 0.7*255, 255)
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getRaster_zeroWidthAndHeight, getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace, getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNull, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 2: covered by test getRaster_zeroWidthAndHeight, getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace, getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNull, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 3: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace, getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNull, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 4: covered by test getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNull, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 5: covered by test getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNull
+- Branch 6: covered by test getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 7: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace, getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 8: covered by test getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 9: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace, getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException
+- Branch 10: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace, getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException
+- Branch 11: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException
+- Branch 12: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException
+- Branch 13: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException
+- Branch 14: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_noShadingColorSpace, getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_evalFunction_throwsIOException, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNull, getRaster_positiveWidthAndHeight_pixelsOutsideDomain_backgroundIsNotNull
+- Branch 15: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds, getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException
+- Branch 16: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_withShadingColorSpace_toRGB_succeeds
+- Branch 17: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException
+- Branch 18: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException
+- Branch 19: covered by test getRaster_positiveWidthAndHeight_allPixelsInDomain_shadingColorSpace_toRGB_throwsIOException
+
+=== METHOD UNDER TEST ===
+Signature: public Raster getRaster(int x, int y, int w, int h)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: Type1ShadingContext_getRaster_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.shading
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `Type1ShadingContext_getRaster_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `Type1ShadingContext`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `Type1ShadingContext` (e.g. `Type1ShadingContext obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

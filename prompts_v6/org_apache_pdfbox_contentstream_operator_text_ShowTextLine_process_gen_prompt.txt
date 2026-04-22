@@ -1,0 +1,121 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.contentstream.PDFStreamEngine
+- import org.apache.pdfbox.contentstream.operator.Operator
+- import org.apache.pdfbox.contentstream.operator.OperatorName
+- import org.apache.pdfbox.cos.COSBase
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertNull
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. processHappyPath
+   Scenario: Verifies that `processOperator` is called twice with the correct operator names and arguments when no exceptions occur.
+   Setup:
+     // Helper stub for PDFStreamEngine to record calls and simulate exceptions
+     class MyTestPDFStreamEngine extends PDFStreamEngine {
+         public List<String> recordedOperations = new ArrayList<>();
+         public List<List<COSBase>> recordedArguments = new ArrayList<>();
+         public int throwExceptionOnCall = -1; // -1 means never, 1 means first call, 2 means second call
+         public IOException exceptionToThrow = null;
+         private int callCount = 0;
+
+         public MyTestPDFStreamEngine() { super(); }
+
+         @Override
+         public void processOperator(String operation, List<COSBase> arguments) throws IOException {
+             callCount++;
+             recordedOperations.add(operation);
+             recordedArguments.add(arguments);
+             if (callCount == throwExceptionOnCall && exceptionToThrow != null) {
+                 throw exceptionToThrow;
+             }
+         }
+     }
+     MyTestPDFStreamEngine engine = new MyTestPDFStreamEngine();
+     ShowTextLine instance = new ShowTextLine(engine);
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+   Method calls:
+     instance.process(operator, arguments);
+   Assertions:
+     assertEquals(2, engine.recordedOperations.size());
+     assertEquals(OperatorName.NEXT_LINE, engine.recordedOperations.get(0));
+     assertEquals(OperatorName.SHOW_TEXT, engine.recordedOperations.get(1));
+     assertNull(engine.recordedArguments.get(0));
+     assertEquals(arguments, engine.recordedArguments.get(1));
+
+2. processThrowsIOExceptionOnFirstCall
+   Scenario: Verifies that an `IOException` thrown by the first `processOperator` call (`NEXT_LINE`) is re-thrown by the `process` method.
+   Setup:
+     // Re-using MyTestPDFStreamEngine helper class defined in previous test
+     MyTestPDFStreamEngine engine = new MyTestPDFStreamEngine();
+     engine.throwExceptionOnCall = 1;
+     engine.exceptionToThrow = new IOException("Test exception from NEXT_LINE");
+     ShowTextLine instance = new ShowTextLine(engine);
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+   Method calls:
+     assertThrows(IOException.class, () -> instance.process(operator, arguments));
+   Assertions:
+     assertEquals(1, engine.recordedOperations.size());
+     assertEquals(OperatorName.NEXT_LINE, engine.recordedOperations.get(0));
+     assertNull(engine.recordedArguments.get(0));
+
+3. processThrowsIOExceptionOnSecondCall
+   Scenario: Verifies that an `IOException` thrown by the second `processOperator` call (`SHOW_TEXT`) is re-thrown by the `process` method.
+   Setup:
+     // Re-using MyTestPDFStreamEngine helper class defined in previous test
+     MyTestPDFStreamEngine engine = new MyTestPDFStreamEngine();
+     engine.throwExceptionOnCall = 2;
+     engine.exceptionToThrow = new IOException("Test exception from SHOW_TEXT");
+     ShowTextLine instance = new ShowTextLine(engine);
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+   Method calls:
+     assertThrows(IOException.class, () -> instance.process(operator, arguments));
+   Assertions:
+     assertEquals(2, engine.recordedOperations.size());
+     assertEquals(OperatorName.NEXT_LINE, engine.recordedOperations.get(0));
+     assertEquals(OperatorName.SHOW_TEXT, engine.recordedOperations.get(1));
+     assertNull(engine.recordedArguments.get(0));
+     assertEquals(arguments, engine.recordedArguments.get(1));
+
+=== METHOD UNDER TEST ===
+Signature: public void process(Operator operator, List<COSBase> arguments) throws IOException
+
+Implementation:
+{
+        PDFStreamEngine context = getContext();
+        context.processOperator(OperatorName.NEXT_LINE, null);
+        context.processOperator(OperatorName.SHOW_TEXT, arguments);
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: ShowTextLine_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator.text
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

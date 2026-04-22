@@ -1,0 +1,127 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- java.util.HashMap
+- java.util.Map
+- java.util.Map.Entry
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSObjectKey
+- org.junit.jupiter.api.Assertions.*
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. parseAllObjects_happyPath
+   Scenario: Verifies that the method correctly parses all objects from a valid PDF stream.
+   Setup: 
+     - Create a valid COSStream object from a test resource file.
+     - Instantiate a PDFObjectStreamParser with the COSStream and a valid COSDocument.
+   Method calls: 
+     - PDFObjectStreamParser parser = new PDFObjectStreamParser(cosStream, cosDocument);
+     - Map<COSObjectKey, COSBase> allStreamObjects = parser.parseAllObjects();
+   Assertions: 
+     - assertNotNull(allStreamObjects);
+     - assertFalse(allStreamObjects.isEmpty());
+
+2. parseAllObjects_emptyStream
+   Scenario: Verifies that the method returns an empty map when the stream has no objects to parse.
+   Setup: 
+     - Create an empty COSStream object.
+     - Instantiate a PDFObjectStreamParser with the empty COSStream and a valid COSDocument.
+   Method calls: 
+     - PDFObjectStreamParser parser = new PDFObjectStreamParser(emptyCosStream, cosDocument);
+     - Map<COSObjectKey, COSBase> allStreamObjects = parser.parseAllObjects();
+   Assertions: 
+     - assertNotNull(allStreamObjects);
+     - assertTrue(allStreamObjects.isEmpty());
+
+3. parseAllObjects_ioException
+   Scenario: Verifies that the method throws an IOException when there is an error while parsing the stream.
+   Setup: 
+     - Create a COSStream object that simulates an IOException (e.g., by using a corrupted PDF).
+     - Instantiate a PDFObjectStreamParser with the corrupted COSStream and a valid COSDocument.
+   Method calls: 
+     - PDFObjectStreamParser parser = new PDFObjectStreamParser(corruptedCosStream, cosDocument);
+   Assertions: 
+     - assertThrows(IOException.class, () -> parser.parseAllObjects());
+
+=== METHOD UNDER TEST ===
+Signature: public Map<COSObjectKey, COSBase> parseAllObjects() throws IOException
+
+Implementation:
+{
+        Map<COSObjectKey, COSBase> allObjects = new HashMap<>();
+        try
+        {
+            Map<Integer, Long> objectNumbers = privateReadObjectOffsets();
+            // count the number of object numbers eliminating double entries
+            long numberOfObjNumbers = objectNumbers.values().stream().distinct().count();
+            // the usage of the index should be restricted to cases where more than one
+            // object use the same object number.
+            // there are malformed pdfs in the wild which would lead to false results if
+            // pdfbox always relies on the index if available. In most cases the object number
+            // is sufficient to choose the correct object
+            boolean indexNeeded = objectNumbers.size() > numberOfObjNumbers;
+            long currentPosition = source.getPosition();
+            if (firstObject > 0 && currentPosition < firstObject)
+            {
+                source.skip(firstObject - (int) currentPosition);
+            }
+            int index = 0;
+            for (Entry<Integer, Long> entry : objectNumbers.entrySet())
+            {
+                COSObjectKey objectKey = getObjectKey(entry.getValue(), 0);
+                // skip object if the index doesn't match
+                if (indexNeeded && objectKey.getStreamIndex() > -1
+                        && objectKey.getStreamIndex() != index)
+                {
+                    index++;
+                    continue;
+                }
+                int finalPosition = firstObject + entry.getKey();
+                currentPosition = source.getPosition();
+                if (finalPosition > 0 && currentPosition < finalPosition)
+                {
+                    // jump to the offset of the object to be parsed
+                    source.skip(finalPosition - (int) currentPosition);
+                }
+                COSBase streamObject = parseDirObject();
+                if (streamObject != null)
+                {
+                    streamObject.setDirect(false);
+                }
+                allObjects.put(objectKey, streamObject);
+                index++;
+            }
+        }
+        finally
+        {
+            source.close();
+            document = null;
+        }
+        return allObjects;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFObjectStreamParser_parseAllObjects_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

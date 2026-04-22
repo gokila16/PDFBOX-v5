@@ -1,0 +1,71 @@
+To fix the compilation errors in your test class, we need to address two main issues:
+
+1. The `@AfterEach` annotation is not recognized because it is part of the JUnit 5 package, and it seems you might be using JUnit 4 or have not imported it correctly. We need to ensure that the correct import statement is included.
+
+2. The `LayerUtility` constructor requires a `PDDocument` as an argument, but in your test, it is being instantiated without any arguments. We need to pass the `sourceDocument` to the constructor.
+
+Here is the corrected version of your test class:
+
+```java
+package org.apache.pdfbox.multipdf;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+class LayerUtility_importPageAsForm_Test {
+
+    private PDDocument sourceDocument;
+    private PDPage sourcePage;
+    private LayerUtility layerUtility;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        // Initialize the LayerUtility and create a sample source document and page
+        sourceDocument = new PDDocument();
+        sourcePage = new PDPage(PDRectangle.A4);
+        sourceDocument.addPage(sourcePage);
+        layerUtility = new LayerUtility(sourceDocument); // Pass the sourceDocument to the constructor
+    }
+
+    @Test
+    void testImportPageAsForm_createsFormXObjectWithCorrectProperties() throws IOException {
+        // Act: Import the page as a Form XObject
+        PDFormXObject formXObject = layerUtility.importPageAsForm(sourceDocument, sourcePage);
+
+        // Assert: Verify that the Form XObject is not null
+        assertNotNull(formXObject, "The Form XObject should not be null.");
+
+        // Assert: Verify that the bounding box of the Form XObject matches the source page's media box
+        PDRectangle expectedBBox = sourcePage.getMediaBox();
+        PDRectangle actualBBox = formXObject.getBBox();
+        assertEquals(expectedBBox.getLowerLeftX(), actualBBox.getLowerLeftX(), "The lower left X of the BBox should match.");
+        assertEquals(expectedBBox.getLowerLeftY(), actualBBox.getLowerLeftY(), "The lower left Y of the BBox should match.");
+        assertEquals(expectedBBox.getUpperRightX(), actualBBox.getUpperRightX(), "The upper right X of the BBox should match.");
+        assertEquals(expectedBBox.getUpperRightY(), actualBBox.getUpperRightY(), "The upper right Y of the BBox should match.");
+    }
+
+    // Clean up resources after tests
+    @AfterEach
+    void tearDown() throws IOException {
+        if (sourceDocument != null) {
+            sourceDocument.close();
+        }
+    }
+}
+```
+
+### Changes Made:
+1. **Import Statement for `@AfterEach`:** Added the import statement for `@AfterEach` from `org.junit.jupiter.api.AfterEach`.
+2. **LayerUtility Constructor:** Modified the instantiation of `LayerUtility` to pass `sourceDocument` as an argument to its constructor.
+
+This should resolve the compilation errors, and the test should now compile and run correctly.

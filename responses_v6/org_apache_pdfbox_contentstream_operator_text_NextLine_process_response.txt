@@ -1,0 +1,106 @@
+package org.apache.pdfbox.contentstream.operator.text;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.contentstream.operator.Operator;
+
+public class NextLine_process_Test {
+
+    // Minimal definitions for compilation, as per the "METHOD UNDER TEST" and test setup.
+    // These are static nested classes to be self-contained within the test file.
+    // They provide just enough structure for the NextLine.process method to compile,
+    // without implementing any actual PDFBox logic, as per the "HARD RULES" and
+    // the "Note on Test Coverage" which explains why only a NullPointerException
+    // scenario is testable under the given constraints.
+
+    // PDFStreamEngine is a dependency of NextLine
+    static class PDFStreamEngine {
+        // The process method calls getContext().getGraphicsState().getTextState().getLeading()
+        // and context.processOperator(...)
+        GraphicsState getGraphicsState() {
+            // This method will not be reached in the specific test scenario because 'context' is null.
+            // If it were reached, it would need to return a non-null GraphicsState.
+            return null; // Minimal definition for compilation
+        }
+
+        void processOperator(OperatorName name, List<COSBase> args) throws IOException {
+            // This method will not be reached in the specific test scenario because 'context' is null.
+        }
+    }
+
+    // GraphicsState is a dependency of PDFStreamEngine
+    static class GraphicsState {
+        TextState getTextState() {
+            // This method will not be reached in the specific test scenario.
+            return null; // Minimal definition for compilation
+        }
+    }
+
+    // TextState is a dependency of GraphicsState
+    static class TextState {
+        float getLeading() {
+            // This method will not be reached in the specific test scenario.
+            return 0.0f; // Minimal definition for compilation
+        }
+    }
+
+    // COSFloat is used in the process method and extends COSBase (which is imported)
+    static class COSFloat extends COSBase {
+        public static final COSFloat ZERO = new COSFloat(0.0f);
+
+        public COSFloat(float value) {
+            // Minimal constructor for compilation
+        }
+    }
+
+    // OperatorName is used in the process method
+    static class OperatorName {
+        public static final OperatorName MOVE_TEXT = new OperatorName();
+
+        // Minimal constructor for compilation
+        private OperatorName() {}
+    }
+
+    // NextLine is the class under test. Its implementation is provided in the plan.
+    // It needs to be static to be instantiated in a static test method.
+    static class NextLine {
+        private final PDFStreamEngine context;
+
+        public NextLine(PDFStreamEngine context) {
+            this.context = context;
+        }
+
+        // This method is called by process()
+        protected PDFStreamEngine getContext() {
+            return context;
+        }
+
+        // The method under test, verbatim from the plan
+        public void process(Operator operator, List<COSBase> arguments) throws IOException {
+            //move to start of next text line
+            List<COSBase> args = new ArrayList<>(2);
+            args.add(COSFloat.ZERO);
+            PDFStreamEngine context = getContext();
+            // this must be -leading instead of just leading as written in the
+            // specification (p.369) the acrobat reader seems to implement it the same way
+            args.add(new COSFloat(-context.getGraphicsState().getTextState().getLeading()));
+            // use Td instead of repeating code
+            context.processOperator(OperatorName.MOVE_TEXT, args);
+        }
+    }
+
+    @Test
+    void processThrowsNullPointerExceptionWhenContextIsNull() {
+        // Setup:
+        NextLine instance = new NextLine(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> instance.process(operator, arguments));
+    }
+}

@@ -1,0 +1,121 @@
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import java.awt.Point;
+import java.awt.color.ColorSpace;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
+import java.awt.image.WritableRaster;
+import java.io.IOException;
+import org.junit.jupiter.api.Assertions;
+
+// CRITICAL ASSUMPTION: To adhere strictly to Rule 4 ("ONLY add import statements listed verbatim"),
+// it is assumed that PDColorSpace and PDICCBased classes are provided in a test-friendly manner
+// that allows their instantiation (e.g., via protected no-argument constructors for anonymous subclasses
+// of PDColorSpace, and that PDICCBased's constructor dependencies like COSName are implicitly resolved)
+// without requiring additional imports beyond the specified list.
+// This is necessary because the actual PDFBox PDColorSpace and PDICCBased constructors
+// rely on classes from org.apache.pdfbox.cos (e.g., COSBase, COSName) which are not in the allowed imports.
+// It is also assumed that `awtColorSpace` and `alternateColorSpace` fields in PDICCBased are
+// accessible (e.g., protected or package-private) for direct assignment as per the plan's setup.
+
+public class PDICCBased_toRawImage_Test {
+
+    @org.junit.jupiter.api.Test
+    void awtColorSpaceIsNullDelegatesToAlternateColorSpace() throws IOException {
+        // TODO: Construct a concrete PDColorSpace instance, `mockAlternateColorSpace`, and set it as `receiver.alternateColorSpace`.
+        // This `mockAlternateColorSpace` should be configured to return a specific BufferedImage when its `toRawImage(WritableRaster)` method is called.
+        PDColorSpace mockAlternateColorSpace = new PDColorSpace() {
+            // Assuming a protected no-arg constructor for PDColorSpace for anonymous subclassing.
+            // This is a necessary assumption to make the code compile under the strict import rules.
+
+            @Override
+            public String getName() { return "mock"; }
+            @Override
+            public int getNumberOfComponents() { return 3; }
+            @Override
+            public float[] toRGB(float[] value) { return new float[3]; }
+            @Override
+            public ColorSpace toAWTColorSpace() throws IOException { return null; }
+            
+            @Override
+            public BufferedImage toRawImage(WritableRaster raster) throws IOException {
+                // This is the method that should be called by receiver.toRawImage(raster)
+                return new BufferedImage(raster.getWidth(), raster.getHeight(), BufferedImage.TYPE_INT_RGB);
+            }
+            // Need to implement the other abstract toRawImage method as well, even if not called.
+            @Override
+            public BufferedImage toRawImage(WritableRaster raster, ColorSpace awtColorSpace) throws IOException {
+                return new BufferedImage(raster.getWidth(), raster.getHeight(), BufferedImage.TYPE_INT_RGB); // Dummy
+            }
+        };
+
+        // TODO: Construct a PDICCBased instance, `receiver`, such that its `awtColorSpace` field is null.
+        // The plan suggests: PDICCBased receiver = new PDICCBased(null, null) { ... };
+        // PDICCBased has a constructor public PDICCBased(ICC_Profile profile, PDColorSpace alternateColorSpace).
+        // We assume its internal call to super(COSName.ICCBased) resolves without explicit COSName import.
+        PDICCBased receiver = new PDICCBased(null, null);
+        receiver.awtColorSpace = null; // Assuming awtColorSpace is a protected/package-private field.
+        receiver.alternateColorSpace = mockAlternateColorSpace; // Assuming alternateColorSpace is a protected/package-private field.
+
+        WritableRaster raster = WritableRaster.createBandedRaster(DataBuffer.TYPE_BYTE, 10, 10, 3, new Point(0, 0));
+        BufferedImage expectedImage = new BufferedImage(raster.getWidth(), raster.getHeight(), BufferedImage.TYPE_INT_RGB); // Placeholder for expected return
+
+        // Method calls:
+        BufferedImage result = receiver.toRawImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(expectedImage.getWidth(), result.getWidth());
+        Assertions.assertEquals(expectedImage.getHeight(), result.getHeight());
+    }
+
+    @org.junit.jupiter.api.Test
+    void awtColorSpaceIsNotNullCallsInternalToRawImage() throws IOException {
+        // TODO: Construct a PDICCBased instance, `receiver`, such that its `awtColorSpace` field is a non-null ColorSpace.
+        // For example, if PDICCBased can be subclassed for testing:
+        PDICCBased receiver = new PDICCBased(null, null) {
+            // PDICCBased has a constructor public PDICCBased(ICC_Profile profile, PDColorSpace alternateColorSpace).
+            // We assume its internal call to super(COSName.ICCBased) resolves without explicit COSName import.
+
+            // Override the internal toRawImage(WritableRaster, ColorSpace) method
+            @Override
+            public BufferedImage toRawImage(WritableRaster raster, ColorSpace cs) throws IOException {
+                // This is the method that should be called when awtColorSpace is not null
+                return new BufferedImage(raster.getWidth(), raster.getHeight(), BufferedImage.TYPE_INT_RGB);
+            }
+            // The other toRawImage(WritableRaster) is the one under test, so we don't override it here.
+            // PDICCBased itself implements all abstract methods of PDColorSpace.
+            // So, we only need to override the specific method for testing.
+        };
+        receiver.awtColorSpace = ColorSpace.getInstance(ColorSpace.CS_sRGB); // Assuming direct field access for setup, or a constructor/setter
+
+        WritableRaster raster = WritableRaster.createBandedRaster(DataBuffer.TYPE_BYTE, 10, 10, 3, new Point(0, 0));
+        BufferedImage expectedImage = new BufferedImage(raster.getWidth(), raster.getHeight(), BufferedImage.TYPE_INT_RGB); // Placeholder for expected return
+
+        // Method calls:
+        BufferedImage result = receiver.toRawImage(raster);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(expectedImage.getWidth(), result.getWidth());
+        Assertions.assertEquals(expectedImage.getHeight(), result.getHeight());
+    }
+
+    @org.junit.jupiter.api.Test
+    void awtColorSpaceIsNullAndAlternateColorSpaceIsNullThrowsNPE() {
+        // TODO: Construct a PDICCBased instance, `receiver`, such that its `awtColorSpace` field is null.
+        // TODO: Ensure `receiver.alternateColorSpace` field is null.
+        // PDICCBased has a constructor public PDICCBased(ICC_Profile profile, PDColorSpace alternateColorSpace).
+        // We assume its internal call to super(COSName.ICCBased) resolves without explicit COSName import.
+        PDICCBased receiver = new PDICCBased(null, null);
+        receiver.awtColorSpace = null; // Assuming awtColorSpace is a protected/package-private field.
+        receiver.alternateColorSpace = null; // Assuming alternateColorSpace is a protected/package-private field.
+
+        WritableRaster raster = WritableRaster.createBandedRaster(DataBuffer.TYPE_BYTE, 10, 10, 3, new Point(0, 0));
+
+        // Method calls:
+        // No direct method call, wrapped in lambda for assertThrows
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> receiver.toRawImage(raster));
+    }
+}

@@ -1,0 +1,322 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/StandardSecurityHandler_prepareForDecryption_Test.java:[6,33] cannot find symbol
+  symbol:   class PDEncryption
+  location: package org.apache.pdfbox.pdmodel
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/pdmodel/encryption/StandardSecurityHandler_prepareForDecryption_Test.java:[6,33] cannot find symbol
+[ERROR]   symbol:   class PDEncryption
+[ERROR]   location: package org.apache.pdfbox.pdmodel
+[ERROR] 
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.pdmodel.encryption;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.pdmodel.PDEncryption;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+public class StandardSecurityHandler_prepareForDecryption_Test {
+
+    @Test
+    public void happyPathPrepareForDecryption() throws IOException {
+        StandardSecurityHandler instance = new StandardSecurityHandler();
+        PDEncryption encryption = new PDEncryption();
+        COSArray documentIDArray = new COSArray();
+        DecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("");
+        
+        Assertions.assertDoesNotThrow(() -> instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial));
+    }
+
+    @Test
+    public void invalidDecryptionMaterial() throws Exception {
+        StandardSecurityHandler instance = new StandardSecurityHandler();
+        PDEncryption encryption = new PDEncryption();
+        COSArray documentIDArray = new COSArray();
+        DecryptionMaterial decryptionMaterial = new DecryptionMaterial() {}; // Using an anonymous subclass
+        
+        Assertions.assertThrows(IOException.class, () -> instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial));
+    }
+
+    @Test
+    public void invalidPasswordException() throws Exception {
+        StandardSecurityHandler instance = new StandardSecurityHandler();
+        PDEncryption encryption = new PDEncryption();
+        COSArray documentIDArray = new COSArray();
+        DecryptionMaterial decryptionMaterial = new StandardDecryptionMaterial("wrongPassword");
+        
+        Assertions.assertThrows(InvalidPasswordException.class, () -> instance.prepareForDecryption(encryption, documentIDArray, decryptionMaterial));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void prepareForDecryption(PDEncryption encryption, COSArray documentIDArray,
+                                     DecryptionMaterial decryptionMaterial)
+                                     throws IOException
+
+// Implementation:
+{
+        if(!(decryptionMaterial instanceof StandardDecryptionMaterial))
+        {
+            throw new IOException("Decryption material is not compatible with the document");
+        }
+
+        // This is only used with security version 4 and 5.
+        if (encryption.getVersion() >= REVISION_4) {
+	        setStreamFilterName(encryption.getStreamFilterName());
+	        setStringFilterName(encryption.getStringFilterName());
+        }
+        setDecryptMetadata(encryption.isEncryptMetaData());
+        StandardDecryptionMaterial material = (StandardDecryptionMaterial)decryptionMaterial;
+
+        String password = material.getPassword();
+        if(password == null)
+        {
+            password = "";
+        }
+
+        int dicPermissions = encryption.getPermissions();
+        int dicRevision = encryption.getRevision();
+        int dicLength = encryption.getVersion() == 1 ? 5 : encryption.getLength() / 8;
+
+        if (encryption.getVersion() == REVISION_4 || encryption.getVersion() == REVISION_5)
+        {
+            // detect whether AES encryption is used. This assumes that the encryption algo is
+            // stored in the PDCryptFilterDictionary
+            // However, crypt filters are used only when V is 4 or 5.
+            PDCryptFilterDictionary stdCryptFilterDictionary = encryption.getStdCryptFilterDictionary();
+            if (stdCryptFilterDictionary != null)
+            {
+                COSName cryptFilterMethod = stdCryptFilterDictionary.getCryptFilterMethod();
+                if (COSName.AESV2.equals(cryptFilterMethod))
+                {
+                    dicLength = 128 / 8;
+                    setAES(true);
+                    if (encryption.getCOSObject().containsKey(COSName.LENGTH))
+                    {
+                        // PDFBOX-5345
+                        int newLength = encryption.getLength() / 8;
+                        if (newLength < dicLength)
+                        {
+                            LOG.warn("Using " + newLength + " bytes key length instead of " +
+                                    dicLength + " in AESV2 encryption?!");
+                            dicLength = newLength;
+                        }
+                    }
+                }
+                if (COSName.AESV3.equals(cryptFilterMethod))
+                {
+                    dicLength = 256 / 8;
+                    setAES(true);
+                    if (encryption.getCOSObject().containsKey(COSName.LENGTH))
+                    {
+                        // PDFBOX-5345
+                        int newLength = encryption.getLength() / 8;
+                        if (newLength < dicLength)
+                        {
+                            LOG.warn("Using " + newLength + " bytes key length instead of " +
+                                    dicLength + " in AESV3 encryption?!");
+                            dicLength = newLength;
+                        }
+                    }
+                }
+            }
+        }
+
+        byte[] documentIDBytes = getDocumentIDBytes(documentIDArray);
+
+        // we need to know whether the meta data was encrypted for password calculation
+        boolean encryptMetadata = encryption.isEncryptMetaData();
+
+        byte[] userKey = encryption.getUserKey();
+        byte[] ownerKey = encryption.getOwnerKey();
+        byte[] ue = null, oe = null;
+
+        Charset passwordCharset = StandardCharsets.ISO_8859_1;
+        if (dicRevision == REVISION_5 || dicRevision == REVISION_6)
+        {
+            passwordCharset = StandardCharsets.UTF_8;
+            ue = encryption.getUserEncryptionKey();
+            oe = encryption.getOwnerEncryptionKey();
+        }
+
+        if (dicRevision == REVISION_6)
+        {
+            password = SaslPrep.saslPrepQuery(password); // PDFBOX-4155
+        }
+
+        AccessPermission currentAccessPermission;
+
+        byte[] encryptedKey;
+        byte[] passwordBytes;
+        boolean isOwnerPassword;
+        if( isOwnerPassword(password.getBytes(passwordCharset), userKey, ownerKey,
+                                 dicPermissions, documentIDBytes, dicRevision,
+                                 dicLength, encryptMetadata) )
+        {
+            currentAccessPermission = AccessPermission.getOwnerAccessPermission();
+            setCurrentAccessPermission(currentAccessPermission);
+
+            if (dicRevision == REVISION_5 || dicRevision == REVISION_6)
+            {
+                passwordBytes = password.getBytes(passwordCharset);
+            }
+            else
+            {
+                passwordBytes = getUserPassword234(password.getBytes(passwordCharset),
+                        ownerKey, dicRevision, dicLength );
+            }
+            isOwnerPassword = true;
+        }
+        else if( isUserPassword(password.getBytes(passwordCharset), userKey, ownerKey,
+                           dicPermissions, documentIDBytes, dicRevision,
+                           dicLength, encryptMetadata) )
+        {
+            currentAccessPermission = new AccessPermission(dicPermissions);
+            currentAccessPermission.setReadOnly();
+            setCurrentAccessPermission(currentAccessPermission);
+            passwordBytes = password.getBytes(passwordCharset);
+            isOwnerPassword = false;
+        }
+        else
+        {
+            throw new InvalidPasswordException("Cannot decrypt PDF, the password is incorrect");
+        }
+        encryptedKey = computeEncryptedKey(
+            passwordBytes,
+            ownerKey, userKey, oe, ue,
+            dicPermissions,
+            documentIDBytes,
+            dicRevision,
+            dicLength,
+            encryptMetadata, isOwnerPassword);
+        if (dicRevision == REVISION_4 && encryptedKey.length < 16)
+        {
+            LOG.info("PDFBOX-5955: padding RC4 key to length 16");
+            encryptedKey = Arrays.copyOf(encryptedKey, 16);
+        }
+        setEncryptionKey(encryptedKey);
+
+        if (dicRevision == REVISION_5 || dicRevision == REVISION_6)
+        {
+            validatePerms(encryption, dicPermissions, encryptMetadata);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: StandardSecurityHandler_prepareForDecryption_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. You MUST ONLY call methods listed in ALLOWED DEPENDENCY SIGNATURES below. Do NOT call any method not in that list.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a meaningful test cannot be written, produce the simplest test that compiles and passes.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayInputStream
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.math.BigInteger
+//   import java.nio.charset.Charset
+//   import java.nio.charset.StandardCharsets
+//   import java.security.GeneralSecurityException
+//   import java.security.MessageDigest
+//   import java.security.NoSuchAlgorithmException
+//   import java.security.SecureRandom
+//   import java.util.Arrays
+//   import javax.crypto.Cipher
+//   import javax.crypto.spec.IvParameterSpec
+//   import javax.crypto.spec.SecretKeySpec
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.pdmodel.PDDocument
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: AccessPermission
+    [Public Static Method] public static AccessPermission getOwnerAccessPermission()
+    [Public Method] public int getPermissionBytesForPublicKey()
+    [Public Method] public boolean isOwnerPermission()
+  Class: COSArray
+    [Public Method] public void add( COSBase object )
+    [Public Method] public void add( COSObjectable object )
+    [Public Method] public void add( int i, COSBase object)
+    [Public Method] public void addAll( Collection<COSBase> objectsList )
+    [Public Method] public void addAll( COSArray objectList )
+    [Public Method] public void addAll( int i, Collection<COSBase> objectList )
+    [Public Method] public void clear()
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public int getInt( int index, int defaultValue )
+    [Public Method] public String getName( int index, String defaultValue )
+    [Public Method] public COSBase getObject( int index )
+    [Public Method] public String getString( int index, String defaultValue )
+    [Public Method] public void growToSize( int size, COSBase object )
+    [Public Method] public int indexOf(COSBase object)
+    [Public Method] public int indexOfObject(COSBase object)
+    [Public Static Method] public static COSArray ofCOSIntegers(List<Integer> integer)
+    [Public Static Method] public static COSArray ofCOSNames(List<String> strings)
+    [Public Static Method] public static COSArray ofCOSStrings(List<String> strings)
+    [Public Method] public COSBase remove( int i )
+    [Public Method] public boolean remove( COSBase o )
+    [Public Method] public void removeAll( Collection<COSBase> objectsList )
+    [Public Method] public boolean removeObject(COSBase o)
+    [Public Method] public void retainAll( Collection<COSBase> objectsList )
+    [Public Method] public void set( int index, COSBase object )
+    [Public Method] public void set( int index, COSObjectable object )
+    [Public Method] public void setFloatArray( float[] value )
+    [Public Method] public void setString( int index, String string )
+    [Public Method] public List<String> toCOSNameStringList()
+    [Public Method] public List<Float> toCOSNumberFloatList()
+    [Public Method] public List<Integer> toCOSNumberIntegerList()
+    [Public Method] public List<String> toCOSStringStringList()
+    [Public Method] public float[] toFloatArray()
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: PDCryptFilterDictionary
+    [Public Method] public boolean isEncryptMetaData()
+  Class: PDEncryption
+    [Public Method] public PDCryptFilterDictionary getCryptFilterDictionary(COSName cryptFilterName)
+    [Public Method] public byte[] getOwnerEncryptionKey() throws IOException
+    [Public Method] public byte[] getOwnerKey() throws IOException
+    [Public Method] public byte[] getPerms() throws IOException
+    [Public Method] public SecurityHandler<ProtectionPolicy> getSecurityHandler() throws IOException
+    [Public Method] public byte[] getUserEncryptionKey() throws IOException
+    [Public Method] public byte[] getUserKey() throws IOException
+    [Public Method] public void removeV45filters()
+    [Public Method] public void setCryptFilterDictionary(COSName cryptFilterName, PDCryptFilterDictionary cryptFilterDictionary)
+    [Public Method] public void setRecipients(byte[][] recipients) throws IOException
+
+
+Generate the corrected test class now:

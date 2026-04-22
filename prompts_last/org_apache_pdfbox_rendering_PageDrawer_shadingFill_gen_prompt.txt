@@ -1,0 +1,130 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Graphics
+- java.awt.Graphics2D
+- java.awt.Shape
+- java.awt.geom.Area
+- java.awt.geom.Point2D
+- java.awt.geom.Rectangle2D
+- java.io.IOException
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.graphics.PDShading
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathShadingFill
+   Scenario: Verifies that shading is applied correctly when a valid shading name is provided.
+   Setup: 
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("validShading");
+     // Assume necessary setup for PDShading and graphics state is done here
+   Method calls: 
+     instance.shadingFill(shadingName)
+   Assertions: 
+     Assertions.assertDoesNotThrow(() -> instance.shadingFill(shadingName));
+
+2. shadingDoesNotExist
+   Scenario: Verifies that the method handles the case where the shading does not exist in resources.
+   Setup: 
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("nonExistentShading");
+   Method calls: 
+     instance.shadingFill(shadingName)
+   Assertions: 
+     Assertions.assertDoesNotThrow(() -> instance.shadingFill(shadingName));
+
+3. contentNotRendered
+   Scenario: Verifies that the method returns early when content is not rendered.
+   Setup: 
+     PageDrawer instance = new PageDrawer(/* PageDrawerParameters */null);
+     COSName shadingName = COSName.getPDFName("test");
+     // Assume necessary setup to set content as not rendered
+   Method calls: 
+     instance.shadingFill(shadingName)
+   Assertions: 
+     Assertions.assertDoesNotThrow(() -> instance.shadingFill(shadingName));
+
+=== METHOD UNDER TEST ===
+Signature: public void shadingFill(COSName shadingName) throws IOException
+
+Implementation:
+{
+        if (!isContentRendered())
+        {
+            return;
+        }
+        PDShading shading = getResources().getShading(shadingName);
+        if (shading == null)
+        {
+            LOG.error("shading " + shadingName + " does not exist in resources dictionary");
+            return;
+        }
+        Matrix ctm = getGraphicsState().getCurrentTransformationMatrix();
+
+        graphics.setComposite(getGraphicsState().getNonStrokingJavaComposite());
+        Shape savedClip = graphics.getClip();
+        graphics.setClip(null);
+        lastClips = null;
+
+        // get the transformed BBox and intersect with current clipping path
+        // need to do it here and not in shading getRaster() because it may have been rotated
+        PDRectangle bbox = shading.getBBox();
+        Area area;
+        if (bbox != null)
+        {
+            area = new Area(bbox.transform(ctm));
+            area.intersect(getGraphicsState().getCurrentClippingPath());
+        }
+        else
+        {
+            Rectangle2D bounds = shading.getBounds(new AffineTransform(), ctm);
+            if (bounds != null)
+            {
+                bounds.add(new Point2D.Double(Math.floor(bounds.getMinX() - 1),
+                        Math.floor(bounds.getMinY() - 1)));
+                bounds.add(new Point2D.Double(Math.ceil(bounds.getMaxX() + 1),
+                        Math.ceil(bounds.getMaxY() + 1)));
+                area = new Area(bounds);
+                area.intersect(getGraphicsState().getCurrentClippingPath());
+            }
+            else
+            {
+                area = getGraphicsState().getCurrentClippingPath();
+            }
+        }
+        if (!area.isEmpty())
+        {
+            // creating Paint is sometimes a costly operation, so avoid if possible
+            Paint paint = shading.toPaint(ctm);
+            paint = applySoftMaskToPaint(paint, getGraphicsState().getSoftMask());
+            graphics.setPaint(paint);
+            graphics.fill(area);
+        }
+        graphics.setClip(savedClip);
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PageDrawer_shadingFill_Test
+2. Package MUST be exactly: org.apache.pdfbox.rendering
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

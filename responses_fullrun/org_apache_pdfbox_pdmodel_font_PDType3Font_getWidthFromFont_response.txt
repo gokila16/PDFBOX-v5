@@ -1,0 +1,102 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.io.IOException;
+
+public class PDType3Font_getWidthFromFont_Test {
+
+    @Test
+    void getWidthFromFontReturnsZeroWhenCharProcIsNull() throws IOException {
+        // Setup:
+        // Create an anonymous subclass of PDType3Font to override getCharProc
+        // to return null for the specified code.
+        PDType3Font instance = new PDType3Font((org.apache.pdfbox.cos.COSDictionary) null) {
+            @Override
+            protected PDType3CharProc getCharProc(int code) throws IOException {
+                if (code == 0) {
+                    return null;
+                }
+                // Fallback for other codes, though not strictly needed for this test's scope
+                return super.getCharProc(code);
+            }
+        };
+        int code = 0;
+
+        // Method calls:
+        float result = instance.getWidthFromFont(code);
+
+        // Assertions:
+        Assertions.assertEquals(0.0f, result, 0.001f);
+    }
+
+    @Test
+    void getWidthFromFontReturnsZeroWhenCharProcHasZeroLengthCOSObject() throws IOException {
+        // Setup:
+        // Create an anonymous subclass of PDType3Font to override getCharProc
+        // to return a PDType3CharProc whose internal COSObject has a length of 0.
+        PDType3Font instance = new PDType3Font((org.apache.pdfbox.cos.COSDictionary) null) {
+            @Override
+            protected PDType3CharProc getCharProc(int code) throws IOException {
+                if (code == 1) {
+                    // Create a COSStream that returns length 0
+                    org.apache.pdfbox.cos.COSStream zeroLengthStream = new org.apache.pdfbox.cos.COSStream(new org.apache.pdfbox.cos.COSDictionary()) {
+                        @Override
+                        public long getLength() throws IOException {
+                            return 0;
+                        }
+                    };
+                    // Create a PDType3CharProc wrapping this stream
+                    return new PDType3CharProc(zeroLengthStream);
+                }
+                // Fallback for other codes
+                return super.getCharProc(code);
+            }
+        };
+        int code = 1;
+
+        // Method calls:
+        float result = instance.getWidthFromFont(code);
+
+        // Assertions:
+        Assertions.assertEquals(0.0f, result, 0.001f);
+    }
+
+    @Test
+    void getWidthFromFontReturnsCharProcWidthWhenCharProcIsValid() throws IOException {
+        // Setup:
+        // Create an anonymous subclass of PDType3Font to override getCharProc
+        // to return a PDType3CharProc with a non-zero length COSObject and a specific width.
+        PDType3Font instance = new PDType3Font((org.apache.pdfbox.cos.COSDictionary) null) {
+            @Override
+            protected PDType3CharProc getCharProc(int code) throws IOException {
+                if (code == 32) {
+                    // Create a COSStream that returns non-zero length
+                    org.apache.pdfbox.cos.COSStream nonZeroLengthStream = new org.apache.pdfbox.cos.COSStream(new org.apache.pdfbox.cos.COSDictionary()) {
+                        @Override
+                        public long getLength() throws IOException {
+                            return 100; // Non-zero length
+                        }
+                    };
+                    // Create a PDType3CharProc that returns the expected width
+                    return new PDType3CharProc(nonZeroLengthStream) {
+                        @Override
+                        public float getWidth() {
+                            return 250.0f; // The expected width
+                        }
+                    };
+                }
+                // Fallback for other codes
+                return super.getCharProc(code);
+            }
+        };
+        int code = 32;
+        float expectedWidth = 250.0f;
+
+        // Method calls:
+        float result = instance.getWidthFromFont(code);
+
+        // Assertions:
+        Assertions.assertEquals(expectedWidth, result, 0.001f);
+    }
+}

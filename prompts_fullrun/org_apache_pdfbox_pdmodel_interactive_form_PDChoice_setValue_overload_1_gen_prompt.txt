@@ -1,0 +1,190 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `values != null && !values.isEmpty()` → `values` is not null and not empty (true path) | `values` is null or empty (false path)
+Branch 2: `!isMultiSelect()` (inside Branch 1 true path) → `isMultiSelect()` is false (throws `IllegalArgumentException`) | `isMultiSelect()` is true
+Branch 3: `!options.containsAll(values)` (inside Branch 2 false path) → `options` does not contain all `values` (throws `IllegalArgumentException`) | `options` contains all `values`
+
+PLANNED IMPORTS:
+- `import java.io.IOException;`
+- `import java.util.ArrayList;`
+- `import java.util.Arrays;`
+- `import java.util.Collections;`
+- `import java.util.List;`
+- `import org.apache.pdfbox.cos.COSArray;`
+- `import org.apache.pdfbox.cos.COSBase;`
+- `import org.apache.pdfbox.cos.COSDictionary;`
+- `import org.apache.pdfbox.cos.COSName;`
+- `import org.apache.pdfbox.cos.COSString;`
+- `import org.junit.jupiter.api.Test;`
+- `import static org.junit.jupiter.api.Assertions.assertEquals;`
+- `import static org.junit.jupiter.api.Assertions.assertThrows;`
+- `import static org.junit.jupiter.api.Assertions.assertTrue;`
+- `import static org.junit.jupiter.api.Assertions.assertFalse;`
+- `import static org.junit.jupiter.api.Assertions.assertNotNull;`
+- `import static org.junit.jupiter.api.Assertions.assertNull;`
+
+TEST METHODS:
+1. setValueWithNullValuesRemovesItems
+   Scenario: Verifies that calling `setValue` with a `null` list of values correctly removes the "V" and "I" items and calls `applyChange()`.
+   Covers branches: Branch 1 (false path)
+   Setup:
+     A custom `COSDictionary` subclass (e.g., `MockCOSDictionary`) is instantiated to track calls to `removeItem` and `setItem`.
+     A test subclass of `PDChoice` (e.g., `TestablePDChoice`) is instantiated, overriding `getCOSObject()`, `updateSelectedOptionsIndex()`, and `applyChange()` to return the mock dictionary and track method calls.
+     `TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();`
+     `PDChoice pdChoice = new TestablePDChoice(mockDictionary);`
+     `List<String> values = null;`
+   Method calls:
+     `pdChoice.setValue(values);`
+   Assertions:
+     `assertTrue(mockDictionary.isRemovedV());`
+     `assertTrue(mockDictionary.isRemovedI());`
+     `assertTrue(((TestablePDChoice) pdChoice).applyChangeCalled);`
+
+2. setValueWithEmptyValuesRemovesItems
+   Scenario: Verifies that calling `setValue` with an empty list of values correctly removes the "V" and "I" items and calls `applyChange()`.
+   Covers branches: Branch 1 (false path)
+   Setup:
+     A custom `COSDictionary` subclass (e.g., `MockCOSDictionary`) is instantiated to track calls to `removeItem` and `setItem`.
+     A test subclass of `PDChoice` (e.g., `TestablePDChoice`) is instantiated, overriding `getCOSObject()`, `updateSelectedOptionsIndex()`, and `applyChange()` to return the mock dictionary and track method calls.
+     `TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();`
+     `PDChoice pdChoice = new TestablePDChoice(mockDictionary);`
+     `List<String> values = Collections.emptyList();`
+   Method calls:
+     `pdChoice.setValue(values);`
+   Assertions:
+     `assertTrue(mockDictionary.isRemovedV());`
+     `assertTrue(mockDictionary.isRemovedI());`
+     `assertTrue(((TestablePDChoice) pdChoice).applyChangeCalled);`
+
+3. setValueThrowsIllegalArgumentExceptionWhenNotMultiSelect
+   Scenario: Verifies that `setValue` throws an `IllegalArgumentException` if the field is not multi-select but multiple values are provided.
+   Covers branches: Branch 1 (true path), Branch 2 (true path)
+   Setup:
+     A custom `COSDictionary` subclass (e.g., `MockCOSDictionary`) is instantiated.
+     A test subclass of `PDChoice` (e.g., `TestablePDChoice`) is instantiated, overriding `getCOSObject()`, `isMultiSelect()`, `updateSelectedOptionsIndex()`, and `applyChange()` to return the mock dictionary, simulate `isMultiSelect()` returning `false`, and track method calls.
+     `TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();`
+     `TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);`
+     `testablePdChoice.setMultiSelect(false);`
+     `List<String> values = Arrays.asList("Option1");`
+   Method calls:
+     `IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> testablePdChoice.setValue(values));`
+   Assertions:
+     `assertEquals("The list box does not allow multiple selections.", exception.getMessage());`
+     `assertFalse(mockDictionary.isRemovedV());`
+     `assertFalse(mockDictionary.isRemovedI());`
+     `assertNull(mockDictionary.getItemV());`
+     `assertFalse(testablePdChoice.updateSelectedOptionsIndexCalled);`
+     `assertFalse(testablePdChoice.applyChangeCalled);`
+
+4. setValueThrowsIllegalArgumentExceptionWhenValuesNotContainedInOptions
+   Scenario: Verifies that `setValue` throws an `IllegalArgumentException` if the field is multi-select but the provided values are not all contained in the available options.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path)
+   Setup:
+     A custom `COSDictionary` subclass (e.g., `MockCOSDictionary`) is instantiated.
+     A test subclass of `PDChoice` (e.g., `TestablePDChoice`) is instantiated, overriding `getCOSObject()`, `isMultiSelect()`, `getOptions()`, `updateSelectedOptionsIndex()`, and `applyChange()` to return the mock dictionary, simulate `isMultiSelect()` returning `true`, `getOptions()` returning a specific list, and track method calls.
+     `TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();`
+     `TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);`
+     `testablePdChoice.setMultiSelect(true);`
+     `testablePdChoice.setOptions(Arrays.asList("OptionA", "OptionB"));`
+     `List<String> values = Arrays.asList("OptionA", "OptionC");`
+   Method calls:
+     `IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> testablePdChoice.setValue(values));`
+   Assertions:
+     `assertEquals("The values are not contained in the selectable options.", exception.getMessage());`
+     `assertFalse(mockDictionary.isRemovedV());`
+     `assertFalse(mockDictionary.isRemovedI());`
+     `assertNull(mockDictionary.getItemV());`
+     `assertFalse(testablePdChoice.updateSelectedOptionsIndexCalled);`
+     `assertFalse(testablePdChoice.applyChangeCalled);`
+
+5. setValueSuccessfullyWithValidMultiSelectValues
+   Scenario: Verifies that `setValue` correctly sets the "V" item, calls `updateSelectedOptionsIndex`, and `applyChange()` when valid multi-select values are provided.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (false path)
+   Setup:
+     A custom `COSDictionary` subclass (e.g., `MockCOSDictionary`) is instantiated to track calls to `setItem`.
+     A test subclass of `PDChoice` (e.g., `TestablePDChoice`) is instantiated, overriding `getCOSObject()`, `isMultiSelect()`, `getOptions()`, `updateSelectedOptionsIndex()`, and `applyChange()` to return the mock dictionary, simulate `isMultiSelect()` returning `true`, `getOptions()` returning a specific list, and track method calls.
+     `TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();`
+     `TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);`
+     `testablePdChoice.setMultiSelect(true);`
+     `testablePdChoice.setOptions(Arrays.asList("OptionA", "OptionB", "OptionC"));`
+     `List<String> values = Arrays.asList("OptionA", "OptionC");`
+   Method calls:
+     `testablePdChoice.setValue(values);`
+   Assertions:
+     `assertFalse(mockDictionary.isRemovedV());`
+     `assertFalse(mockDictionary.isRemovedI());`
+     `assertNotNull(mockDictionary.getItemV());`
+     `assertTrue(mockDictionary.getItemV() instanceof COSArray);`
+     `COSArray expectedCOSArray = COSArray.ofCOSStrings(values);`
+     `assertEquals(expectedCOSArray.toCOSStringStringList(), ((COSArray) mockDictionary.getItemV()).toCOSStringStringList());`
+     `assertTrue(testablePdChoice.updateSelectedOptionsIndexCalled);`
+     `assertTrue(testablePdChoice.applyChangeCalled);`
+
+6. setValueThrowsIOExceptionWhenApplyChangeFails
+   Scenario: Verifies that `setValue` propagates an `IOException` thrown by `applyChange()`.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (false path)
+   Setup:
+     A custom `COSDictionary` subclass (e.g., `MockCOSDictionary`) is instantiated.
+     A test subclass of `PDChoice` (e.g., `TestablePDChoice`) is instantiated, overriding `getCOSObject()`, `isMultiSelect()`, `getOptions()`, `updateSelectedOptionsIndex()`, and `applyChange()` to return the mock dictionary, simulate `isMultiSelect()` returning `true`, `getOptions()` returning a specific list, and `applyChange()` throwing an `IOException`.
+     `TestablePDChoice.MockCOSDictionary mockDictionary = new TestablePDChoice.MockCOSDictionary();`
+     `TestablePDChoice testablePdChoice = new TestablePDChoice(mockDictionary);`
+     `testablePdChoice.setMultiSelect(true);`
+     `testablePdChoice.setOptions(Arrays.asList("OptionA", "OptionB", "OptionC"));`
+     `testablePdChoice.setApplyChangeThrowsIOException(true);`
+     `List<String> values = Arrays.asList("OptionA", "OptionC");`
+   Method calls:
+     `IOException exception = assertThrows(IOException.class, () -> testablePdChoice.setValue(values));`
+   Assertions:
+     `assertEquals("Simulated IOException from applyChange", exception.getMessage());`
+     `assertFalse(mockDictionary.isRemovedV());`
+     `assertFalse(mockDictionary.isRemovedI());`
+     `assertNotNull(mockDictionary.getItemV());`
+     `assertTrue(mockDictionary.getItemV() instanceof COSArray);`
+     `COSArray expectedCOSArray = COSArray.ofCOSStrings(values);`
+     `assertEquals(expectedCOSArray.toCOSStringStringList(), ((COSArray) mockDictionary.getItemV()).toCOSStringStringList());`
+     `assertTrue(testablePdChoice.updateSelectedOptionsIndexCalled);`
+     `assertTrue(testablePdChoice.applyChangeCalled);`
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test setValueWithNullValuesRemovesItems, setValueWithEmptyValuesRemovesItems, setValueThrowsIllegalArgumentExceptionWhenNotMultiSelect, setValueThrowsIllegalArgumentExceptionWhenValuesNotContainedInOptions, setValueSuccessfullyWithValidMultiSelectValues, setValueThrowsIOExceptionWhenApplyChangeFails
+- Branch 2: covered by test setValueThrowsIllegalArgumentExceptionWhenNotMultiSelect, setValueThrowsIllegalArgumentExceptionWhenValuesNotContainedInOptions, setValueSuccessfullyWithValidMultiSelectValues, setValueThrowsIOExceptionWhenApplyChangeFails
+- Branch 3: covered by test setValueThrowsIllegalArgumentExceptionWhenValuesNotContainedInOptions, setValueSuccessfullyWithValidMultiSelectValues, setValueThrowsIOExceptionWhenApplyChangeFails
+
+=== METHOD UNDER TEST ===
+Signature: public void setValue(List<String> values) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDChoice_setValue_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDChoice_setValue_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDChoice`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDChoice` (e.g. `PDChoice obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

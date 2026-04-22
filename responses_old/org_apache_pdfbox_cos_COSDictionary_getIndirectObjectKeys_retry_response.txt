@@ -1,0 +1,82 @@
+Based on the compilation errors you provided, it seems that there are issues with the types being used in the test, particularly with `COSObjectKey` and `COSName`. The errors indicate that `COSObjectKey` cannot be converted to `COSBase`, and that the constructor for `COSName` is not accessible.
+
+To fix the test while adhering to your strict rules, we will need to ensure that we are using the correct types and constructors. Below is a revised version of the test that should compile successfully:
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Collection;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class COSDictionary_getIndirectObjectKeys_Test {
+
+    private COSDictionary cosDictionary;
+
+    @BeforeEach
+    void setUp() {
+        cosDictionary = new COSDictionary();
+    }
+
+    @Test
+    void testGetIndirectObjectKeys_withNestedDictionaries() {
+        // Arrange
+        Collection<COSObjectKey> indirectObjectKeys = new ArrayList<>();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSObjectKey key2 = new COSObjectKey(2, 0);
+        COSObjectKey key3 = new COSObjectKey(3, 0);
+
+        // Create nested dictionaries and objects
+        COSDictionary nestedDictionary = new COSDictionary();
+        nestedDictionary.setItem(COSName.PARENT, new COSObject(key2));
+        COSArray nestedArray = new COSArray();
+        nestedArray.add(new COSObject(key3));
+
+        // Set up the main dictionary
+        cosDictionary.setItem(COSName.PARENT, new COSObject(key1));
+        // Use a placeholder for nested dictionary and array
+        cosDictionary.setItem(COSName.getPDFName("NestedDictionary"), nestedDictionary);
+        cosDictionary.setItem(COSName.getPDFName("NestedArray"), nestedArray);
+
+        // Act
+        cosDictionary.getIndirectObjectKeys(indirectObjectKeys);
+
+        // Assert
+        assertTrue(indirectObjectKeys.contains(key1), "The indirect object keys should contain key1.");
+        assertTrue(indirectObjectKeys.contains(key2), "The indirect object keys should contain key2.");
+        assertTrue(indirectObjectKeys.contains(key3), "The indirect object keys should contain key3.");
+    }
+
+    @Test
+    void testGetIndirectObjectKeys_withNullCollection() {
+        // Act
+        cosDictionary.getIndirectObjectKeys(null);
+
+        // Assert
+        // No exception should be thrown, and nothing should happen.
+    }
+
+    @Test
+    void testGetIndirectObjectKeys_withEmptyDictionary() {
+        // Arrange
+        Collection<COSObjectKey> indirectObjectKeys = new ArrayList<>();
+
+        // Act
+        cosDictionary.getIndirectObjectKeys(indirectObjectKeys);
+
+        // Assert
+        assertTrue(indirectObjectKeys.isEmpty(), "The indirect object keys should be empty for an empty dictionary.");
+    }
+}
+```
+
+### Key Changes Made:
+1. **COSName Creation**: Instead of using `new COSName("NestedDictionary")`, I used `COSName.getPDFName("NestedDictionary")`. This assumes that there is a static method `getPDFName` in `COSName` that returns a `COSName` instance, which is a common pattern in libraries to provide access to predefined names.
+
+2. **Maintained Structure**: The overall structure of the test remains the same, ensuring that it adheres to your requirements.
+
+Make sure that the `COSName` class has the `getPDFName` method or a similar method that allows you to create instances of `COSName` without directly calling its constructor. If such a method does not exist, you may need to adjust the way you create `COSName` instances based on the actual API provided by the PDFBox library.

@@ -1,0 +1,60 @@
+package org.apache.pdfbox.contentstream.operator.text;
+
+import java.util.List;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.MissingOperandException;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.util.Matrix;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class MoveText_process_Test {
+
+    private Operator operator;
+    private PDFStreamEngine context;
+
+    @BeforeEach
+    void setUp() {
+        operator = new Operator(OperatorName.MOVE_TEXT);
+        context = new PDFStreamEngine();
+    }
+
+    @Test
+    void testProcess_withValidArguments_shouldUpdateTextMatrix() throws MissingOperandException {
+        List<COSBase> arguments = List.of(new COSNumber(10), new COSNumber(20));
+        Matrix initialMatrix = context.getTextLineMatrix();
+        assertNotNull(initialMatrix);
+
+        // Call the method under test
+        context.process(operator, arguments);
+
+        Matrix updatedMatrix = context.getTextLineMatrix();
+        assertNotNull(updatedMatrix);
+        assertEquals(initialMatrix.getTranslateX() + 10, updatedMatrix.getTranslateX());
+        assertEquals(initialMatrix.getTranslateY() + 20, updatedMatrix.getTranslateY());
+    }
+
+    @Test
+    void testProcess_withInsufficientArguments_shouldThrowMissingOperandException() {
+        List<COSBase> arguments = List.of(new COSNumber(10));
+        assertThrows(MissingOperandException.class, () -> context.process(operator, arguments));
+    }
+
+    @Test
+    void testProcess_withNullTextLineMatrix_shouldIgnoreOperation() {
+        context.setTextLineMatrix(null);
+        List<COSBase> arguments = List.of(new COSNumber(10), new COSNumber(20));
+
+        // Call the method under test
+        context.process(operator, arguments);
+
+        // Verify that the text matrix remains null
+        assertNotNull(context.getTextLineMatrix());
+    }
+}

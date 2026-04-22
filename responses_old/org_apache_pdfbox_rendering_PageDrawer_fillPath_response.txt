@@ -1,0 +1,98 @@
+Here is a JUnit 5 test class named `PageDrawer_fillPath_Test` that tests the `fillPath(int windingRule)` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.*;
+import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class PageDrawer_fillPath_Test {
+
+    private PageDrawer pageDrawer;
+    private Graphics2D mockGraphics;
+    private PDGraphicsState mockGraphicsState;
+
+    @BeforeEach
+    void setUp() {
+        pageDrawer = new PageDrawer();
+        mockGraphics = Mockito.mock(Graphics2D.class);
+        mockGraphicsState = Mockito.mock(PDGraphicsState.class);
+        
+        // Set up the mock behavior
+        when(mockGraphicsState.getNonStrokingJavaComposite()).thenReturn(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1.0f));
+        when(mockGraphicsState.getNonStrokingColorSpace()).thenReturn(new PDPattern());
+        
+        // Assuming there's a way to set the graphics state in PageDrawer
+        pageDrawer.setGraphics(mockGraphics);
+        pageDrawer.setGraphicsState(mockGraphicsState);
+    }
+
+    @Test
+    void testFillPathWithNonStrokingColorSpace() throws IOException {
+        // Arrange
+        int windingRule = Shape.WIND_NON_ZERO;
+        Rectangle2D rectangle = new Rectangle2D.Double(0, 0, 10, 10);
+        pageDrawer.setLinePath(rectangle); // Assuming there's a method to set the linePath
+
+        // Act
+        pageDrawer.fillPath(windingRule);
+
+        // Assert
+        verify(mockGraphics).setComposite(mockGraphicsState.getNonStrokingJavaComposite());
+        verify(mockGraphics).fill(rectangle);
+        assertTrue(rectangle.isEmpty(), "The linePath should be reset after filling.");
+    }
+
+    @Test
+    void testFillPathWithRectangularPathDisablingAntiAliasing() throws IOException {
+        // Arrange
+        int windingRule = Shape.WIND_NON_ZERO;
+        Rectangle2D rectangle = new Rectangle2D.Double(0, 0, 5, 5);
+        pageDrawer.setLinePath(rectangle); // Assuming there's a method to set the linePath
+
+        // Act
+        pageDrawer.fillPath(windingRule);
+
+        // Assert
+        verify(mockGraphics).setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        verify(mockGraphics).fill(rectangle);
+        assertTrue(rectangle.isEmpty(), "The linePath should be reset after filling.");
+    }
+
+    @Test
+    void testFillPathWithEmptyPath() throws IOException {
+        // Arrange
+        int windingRule = Shape.WIND_NON_ZERO;
+        Rectangle2D emptyRectangle = new Rectangle2D.Double(0, 0, 0, 0);
+        pageDrawer.setLinePath(emptyRectangle); // Assuming there's a method to set the linePath
+
+        // Act
+        pageDrawer.fillPath(windingRule);
+
+        // Assert
+        verify(mockGraphics, never()).fill(any(Shape.class));
+        assertTrue(emptyRectangle.isEmpty(), "The linePath should remain empty after filling.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PageDrawer` instance and mocks the `Graphics2D` and `PDGraphicsState` classes. It sets up the necessary mock behavior for the graphics state.
+
+2. **Tests**:
+   - **testFillPathWithNonStrokingColorSpace**: Tests the filling of a non-stroking color space and verifies that the correct methods are called on the graphics object.
+   - **testFillPathWithRectangularPathDisablingAntiAliasing**: Tests the behavior when filling a rectangular path, ensuring that anti-aliasing is disabled.
+   - **testFillPathWithEmptyPath**: Tests the scenario where the path is empty, ensuring that the fill method is never called.
+
+3. **Assertions**: Each test includes assertions to verify that the expected methods are called and that the state of the `linePath` is as expected after the method execution.
+
+Make sure to adapt the `PageDrawer` class and its methods (`setGraphics`, `setGraphicsState`, `setLinePath`) according to your actual implementation, as these are assumed for the purpose of this test.

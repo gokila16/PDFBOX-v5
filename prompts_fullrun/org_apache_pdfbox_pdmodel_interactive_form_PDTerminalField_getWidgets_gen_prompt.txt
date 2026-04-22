@@ -1,0 +1,195 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `getWidgets()` returns an empty list → loop body never executes | loop body executes at least once
+Branch 2: `if (f != null)` → `f` is not null (enters `if` block) | `f` is null (enters `else` block)
+Branch 3: `if (setF != null)` (inside `else` block of Branch 2) → `setF` is not null (updates `annotFlags` with `OR`) | `setF` is null (no action for `setF`)
+Branch 4: `if (clrF != null)` (inside `else` block of Branch 2) → `clrF` is not null (updates `annotFlags` with `AND`) | `clrF` is null (no action for `clrF`)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.fdf.FDFField
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. testWithEmptyWidgetsList
+   Scenario: Verifies that the method handles an empty list of widgets gracefully, meaning the loop body is never executed.
+   Covers branches: Branch 1 (taken path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDTerminalField instance = new PDTextField(_form_instance);
+     List<PDAnnotationWidget> widgets = new ArrayList<>();
+     instance.setWidgets(widgets);
+     COSDictionary fdfDict = new COSDictionary();
+     FDFField fdfField = new FDFField(fdfDict);
+   Method calls:
+     instance.importFDF(fdfField)
+   Assertions:
+     Assertions.assertDoesNotThrow(() -> instance.importFDF(fdfField)); // Ensures no exceptions for empty list
+
+2. testWithFNotNull
+   Scenario: Verifies that if `fdfField.getWidgetFieldFlags()` returns a non-null value (`f`), `widget.setAnnotationFlags(f)` is called, and the `setF`/`clrF` logic is skipped.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (taken path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDTerminalField instance = new PDTextField(_form_instance);
+     COSDictionary widgetDict = new COSDictionary();
+     PDAnnotationWidget widget = new PDAnnotationWidget(widgetDict);
+     List<PDAnnotationWidget> widgets = new ArrayList<>();
+     widgets.add(widget);
+     instance.setWidgets(widgets);
+     COSDictionary fdfDict = new COSDictionary();
+     fdfDict.setInt(COSName.F, 123); // Value for fdfField.getWidgetFieldFlags()
+     FDFField fdfField = new FDFField(fdfDict);
+   Method calls:
+     instance.importFDF(fdfField)
+   Assertions:
+     Assertions.assertEquals(123, widgetDict.getCOSInteger(COSName.F).intValue());
+     Assertions.assertNull(widgetDict.getItem(COSName.SET_F)); // Ensure setF logic was skipped
+     Assertions.assertNull(widgetDict.getItem(COSName.CLR_F)); // Ensure clrF logic was skipped
+
+3. testWithFNullSetFNotNullClrFNull
+   Scenario: Verifies that if `f` is null, `setF` is not null, and `clrF` is null, the widget's annotation flags are updated by ORing with `setF`.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (not-taken path), Branch 3 (taken path), Branch 4 (not-taken path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDTerminalField instance = new PDTextField(_form_instance);
+     COSDictionary widgetDict = new COSDictionary();
+     widgetDict.setInt(COSName.F, 10); // Initial flags (binary 1010)
+     PDAnnotationWidget widget = new PDAnnotationWidget(widgetDict);
+     List<PDAnnotationWidget> widgets = new ArrayList<>();
+     widgets.add(widget);
+     instance.setWidgets(widgets);
+     COSDictionary fdfDict = new COSDictionary();
+     fdfDict.setInt(COSName.SET_F, 5); // Value for fdfField.getSetWidgetFieldFlags() (binary 0101)
+     FDFField fdfField = new FDFField(fdfDict);
+   Method calls:
+     instance.importFDF(fdfField)
+   Assertions:
+     Assertions.assertEquals(15, widgetDict.getCOSInteger(COSName.F).intValue()); // 10 | 5 = 15
+
+4. testWithFNullSetFNullClrFNotNull
+   Scenario: Verifies that if `f` is null, `setF` is null, and `clrF` is not null, the widget's annotation flags are updated by ANDing with the bitwise NOT of `clrF`.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (not-taken path), Branch 3 (not-taken path), Branch 4 (taken path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDTerminalField instance = new PDTextField(_form_instance);
+     COSDictionary widgetDict = new COSDictionary();
+     widgetDict.setInt(COSName.F, 15); // Initial flags (binary 1111)
+     PDAnnotationWidget widget = new PDAnnotationWidget(widgetDict);
+     List<PDAnnotationWidget> widgets = new ArrayList<>();
+     widgets.add(widget);
+     instance.setWidgets(widgets);
+     COSDictionary fdfDict = new COSDictionary();
+     fdfDict.setInt(COSName.CLR_F, 2); // Value for fdfField.getClearWidgetFieldFlags() (binary 0010)
+     FDFField fdfField = new FDFField(fdfDict);
+   Method calls:
+     instance.importFDF(fdfField)
+   Assertions:
+     // Initial: 15 (1111)
+     // clrF = 2 (0010)
+     // ~clrF (int) = -3 (...1101)
+     // Result: 15 & (-3) = 13 (1101)
+     Assertions.assertEquals(13, widgetDict.getCOSInteger(COSName.F).intValue());
+
+5. testWithFNullSetFNotNullClrFNotNull
+   Scenario: Verifies that if `f` is null, both `setF` and `clrF` are not null, the widget's annotation flags are first ORed with `setF`, then ANDed with the bitwise NOT of `clrF`.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (not-taken path), Branch 3 (taken path), Branch 4 (taken path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDTerminalField instance = new PDTextField(_form_instance);
+     COSDictionary widgetDict = new COSDictionary();
+     widgetDict.setInt(COSName.F, 10); // Initial flags (binary 1010)
+     PDAnnotationWidget widget = new PDAnnotationWidget(widgetDict);
+     List<PDAnnotationWidget> widgets = new ArrayList<>();
+     widgets.add(widget);
+     instance.setWidgets(widgets);
+     COSDictionary fdfDict = new COSDictionary();
+     fdfDict.setInt(COSName.SET_F, 5); // Value for fdfField.getSetWidgetFieldFlags() (binary 0101)
+     fdfDict.setInt(COSName.CLR_F, 2); // Value for fdfField.getClearWidgetFieldFlags() (binary 0010)
+     FDFField fdfField = new FDFField(fdfDict);
+   Method calls:
+     instance.importFDF(fdfField)
+   Assertions:
+     // Initial: 10 (1010)
+     // After setF (10 | 5): 15 (1111)
+     // clrF = 2 (0010)
+     // ~clrF (int) = -3 (...1101)
+     // After clrF (15 & -3): 13 (1101)
+     Assertions.assertEquals(13, widgetDict.getCOSInteger(COSName.F).intValue());
+
+6. testWithFNullSetFNullClrFNull
+   Scenario: Verifies that if `f`, `setF`, and `clrF` are all null, no changes are made to the widget's annotation flags.
+   Covers branches: Branch 1 (not-taken path), Branch 2 (not-taken path), Branch 3 (not-taken path), Branch 4 (not-taken path)
+   Setup:
+     PDDocument _doc_instance = new PDDocument();
+     PDAcroForm _form_instance = new PDAcroForm(_doc_instance);
+     PDTerminalField instance = new PDTextField(_form_instance);
+     COSDictionary widgetDict = new COSDictionary();
+     widgetDict.setInt(COSName.F, 10); // Initial flags
+     PDAnnotationWidget widget = new PDAnnotationWidget(widgetDict);
+     List<PDAnnotationWidget> widgets = new ArrayList<>();
+     widgets.add(widget);
+     instance.setWidgets(widgets);
+     COSDictionary fdfDict = new COSDictionary(); // No /F, /SetF, /ClrF entries
+     FDFField fdfField = new FDFField(fdfDict);
+   Method calls:
+     instance.importFDF(fdfField)
+   Assertions:
+     Assertions.assertEquals(10, widgetDict.getCOSInteger(COSName.F).intValue());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testWithEmptyWidgetsList, testWithFNotNull
+- Branch 2: covered by test testWithFNotNull, testWithFNullSetFNotNullClrFNull, testWithFNullSetFNullClrFNotNull, testWithFNullSetFNotNullClrFNotNull, testWithFNullSetFNullClrFNull
+- Branch 3: covered by test testWithFNullSetFNotNullClrFNull, testWithFNullSetFNotNullClrFNotNull, testWithFNullSetFNullClrFNotNull, testWithFNullSetFNullClrFNull
+- Branch 4: covered by test testWithFNullSetFNullClrFNotNull, testWithFNullSetFNotNullClrFNotNull, testWithFNullSetFNotNullClrFNull, testWithFNullSetFNullClrFNull
+
+=== METHOD UNDER TEST ===
+Signature: for (PDAnnotationWidget widget : getWidgets())
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDTerminalField_getWidgets_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDTerminalField_getWidgets_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDTerminalField`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDTerminalField` (e.g. `PDTerminalField obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

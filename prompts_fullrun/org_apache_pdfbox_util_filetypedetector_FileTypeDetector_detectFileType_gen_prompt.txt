@@ -1,0 +1,97 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (!inputStream.markSupported())` → `IOException("Stream must support mark/reset")` is thrown | execution continues to `maxByteCount`.
+Branch 2: `inputStream.read(bytes)` throws `IOException` → `IOException` propagates | `read` completes without throwing an `IOException`.
+Branch 3: `if (bytesRead == -1)` → `IOException("Stream ended before file's magic number could be determined.")` is thrown | execution continues to `inputStream.reset()`.
+Branch 4: `inputStream.reset()` throws `IOException` → `IOException` propagates | `reset` completes without throwing an `IOException`.
+Branch 5: `return root.find(bytes)` → `FileType` is returned.
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions.assertEquals
+- org.junit.jupiter.api.Assertions.assertThrows
+- java.io.BufferedInputStream
+- java.io.ByteArrayInputStream
+- java.io.IOException
+- java.io.InputStream
+
+TEST METHODS:
+1. detectFileType_happyPath_pdf
+   Scenario: A valid PDF `BufferedInputStream` is provided, `markSupported` is true, enough bytes are read, stream is reset, and the correct `FileType` is returned.
+   Covers branches: Branch 1 (Not Taken), Branch 2 (Not Taken), Branch 3 (Not Taken), Branch 4 (Not Taken), Branch 5 (Taken)
+   Setup:
+     InputStream rawInputStream = getClass().getClassLoader().getResourceAsStream("cweb.pdf");
+     BufferedInputStream inputStream = new BufferedInputStream(rawInputStream);
+     // Assume root.getMaxDepth() is a reasonable value, e.g., 100.
+     // Mark the stream at its initial position to verify reset later.
+     inputStream.mark(100);
+     // Read a byte to advance the stream, then reset it. This ensures the stream is at position 0 when passed to detectFileType.
+     int firstByteBeforeDetection = inputStream.read();
+     inputStream.reset();
+   Method calls:
+     FileType result = FileTypeDetector.detectFileType(inputStream);
+     int firstByteAfterDetection = inputStream.read();
+   Assertions:
+     assertEquals(FileType.PDF, result); // Assuming FileType.PDF is the expected type for cweb.pdf
+     assertEquals(firstByteBeforeDetection, firstByteAfterDetection); // Verifies the stream was reset to its initial position
+
+2. detectFileType_streamEndsPrematurely_throwsIOException
+   Scenario: A `BufferedInputStream` contains fewer bytes than required by `root.getMaxDepth()`, causing `bytesRead` to be -1.
+   Covers branches: Branch 3 (Taken)
+   Setup:
+     // Assume root.getMaxDepth() is at least 8 (as per Javadoc "at least eight bytes").
+     // Create a stream with fewer than 8 bytes.
+     byte[] shortData = new byte[]{0x01, 0x02, 0x03}; // 3 bytes, less than 8
+     ByteArrayInputStream bais = new ByteArrayInputStream(shortData);
+     BufferedInputStream inputStream = new BufferedInputStream(bais);
+   Method calls:
+     assertThrows(IOException.class, () -> FileTypeDetector.detectFileType(inputStream));
+   Assertions:
+     // The assertThrows call verifies the exception type and that it was thrown.
+     // The specific message "Stream ended before file's magic number could be determined." is implicitly checked by the scenario.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test detectFileType_happyPath_pdf (Not Taken path). The Taken path (`!inputStream.markSupported()` is true) is not testable with standard `java.io.BufferedInputStream` as `markSupported()` always returns `true` for this class, and custom `BufferedInputStream` subclasses are disallowed by the constraints.
+- Branch 2: covered by test detectFileType_happyPath_pdf (Not Taken path). The Taken path (`inputStream.read(bytes)` throws `IOException`) is not testable without mocking or custom `InputStream` implementations, which are disallowed by the constraints.
+- Branch 3: covered by test detectFileType_streamEndsPrematurely_throwsIOException (Taken path) and detectFileType_happyPath_pdf (Not Taken path).
+- Branch 4: covered by test detectFileType_happyPath_pdf (Not Taken path). The Taken path (`inputStream.reset()` throws `IOException`) is not testable without mocking or custom `InputStream` implementations, or control over `root.getMaxDepth()` and `BufferedInputStream` buffer size, which are disallowed by the constraints.
+- Branch 5: covered by test detectFileType_happyPath_pdf (Taken path).
+
+=== METHOD UNDER TEST ===
+Signature: public static FileType detectFileType(final BufferedInputStream inputStream) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: FileTypeDetector_detectFileType_Test
+2. Package MUST be exactly: org.apache.pdfbox.util.filetypedetector
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `FileTypeDetector_detectFileType_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `FileTypeDetector`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `FileTypeDetector` (e.g. `FileTypeDetector obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

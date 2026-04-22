@@ -1,0 +1,79 @@
+The compilation error you're encountering is due to ambiguity in the constructor of the `COSObject` class. It seems that there are two constructors that match the parameters you're trying to use, which is causing the compiler to be unable to determine which one to use.
+
+To resolve this issue, you can explicitly specify the type of the second argument to the `COSObject` constructor. Since you are using `null`, you can cast it to the appropriate type, which is `ICOSParser`. This will help the compiler resolve the ambiguity.
+
+Here’s the fixed test code:
+
+```java
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.color.PDICCBased;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class PDICCBased_create_Test {
+
+    @Test
+    public void testCreateWithValidICCArrayAndResources() throws IOException {
+        // Arrange
+        COSArray iccArray = new COSArray();
+        // Create a valid COSObject with a COSDictionary
+        COSDictionary cosDictionary = new COSDictionary();
+        COSObject cosObject = new COSObject(cosDictionary, (org.apache.pdfbox.cos.ICOSParser) null); // Cast null to ICOSParser
+        iccArray.add(cosObject);
+        
+        PDResources resources = new PDResources(); // No ResourceCache used
+
+        // Act
+        PDICCBased createdColorSpace = PDICCBased.create(iccArray, resources);
+
+        // Assert
+        assertNotNull(createdColorSpace, "The created PDICCBased color space should not be null.");
+        assertEquals(iccArray, createdColorSpace.getCOSObject(), "The created color space should match the provided ICC array.");
+    }
+
+    @Test
+    public void testCreateWithNullResources() throws IOException {
+        // Arrange
+        COSArray iccArray = new COSArray();
+        COSDictionary cosDictionary = new COSDictionary();
+        COSObject cosObject = new COSObject(cosDictionary, (org.apache.pdfbox.cos.ICOSParser) null); // Cast null to ICOSParser
+        iccArray.add(cosObject);
+
+        // Act
+        PDICCBased createdColorSpace = PDICCBased.create(iccArray, null);
+
+        // Assert
+        assertNotNull(createdColorSpace, "The created PDICCBased color space should not be null.");
+        assertEquals(iccArray, createdColorSpace.getCOSObject(), "The created color space should match the provided ICC array.");
+    }
+
+    @Test
+    public void testCreateWithInvalidICCArray() {
+        // Arrange
+        COSArray invalidIccArray = new COSArray(); // No COSObject added
+
+        // Act & Assert
+        try {
+            PDICCBased.create(invalidIccArray, null);
+        } catch (IOException e) {
+            // Expected exception
+            assertNotNull(e, "IOException should be thrown for invalid ICC array.");
+        }
+    }
+}
+```
+
+### Changes Made:
+1. **Casting `null` to `ICOSParser`:** In the constructor of `COSObject`, I cast `null` to `ICOSParser` to resolve the ambiguity.
+2. **Maintained the original structure:** The class name, package, and method signatures remain unchanged as per your requirements.
+
+This should resolve the compilation error and allow the test to compile successfully.

@@ -1,0 +1,91 @@
+Here is a JUnit 5 test class named `PDOutlineItem_insertSiblingBefore_Test` that tests the `insertSiblingBefore` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PDOutlineItem_insertSiblingBefore_Test {
+
+    private PDOutlineItem currentItem;
+    private PDOutlineItem newSibling;
+    private PDOutlineItem previousSibling;
+    private PDOutlineNode parentNode;
+
+    @BeforeEach
+    void setUp() {
+        // Create a parent node
+        parentNode = new PDOutlineNode();
+        
+        // Create the current item and set its parent
+        currentItem = new PDOutlineItem();
+        currentItem.setParent(parentNode);
+        
+        // Create a previous sibling and set it up
+        previousSibling = new PDOutlineItem();
+        previousSibling.setParent(parentNode);
+        previousSibling.setNextSibling(currentItem);
+        currentItem.setPreviousSibling(previousSibling);
+        
+        // Set the first child of the parent to the previous sibling
+        parentNode.setFirstChild(previousSibling);
+        
+        // Create the new sibling to be inserted
+        newSibling = new PDOutlineItem();
+    }
+
+    @Test
+    void testInsertSiblingBefore_WithPreviousSibling() {
+        // Act: Insert the new sibling before the current item
+        currentItem.insertSiblingBefore(newSibling);
+
+        // Assert: Verify the new sibling is correctly linked
+        assertEquals(newSibling, currentItem.getPreviousSibling(), "The previous sibling should be the new sibling.");
+        assertEquals(currentItem, newSibling.getNextSibling(), "The next sibling of the new sibling should be the current item.");
+        assertEquals(previousSibling, newSibling.getPreviousSibling(), "The previous sibling of the new sibling should be the previous sibling.");
+        assertEquals(newSibling, previousSibling.getNextSibling(), "The next sibling of the previous sibling should be the new sibling.");
+        
+        // Assert: Verify the parent open count is updated
+        assertEquals(1, parentNode.getOpenCount(), "The parent's open count should be updated after adding a new child.");
+    }
+
+    @Test
+    void testInsertSiblingBefore_WithoutPreviousSibling() {
+        // Set up the current item without a previous sibling
+        currentItem.setPreviousSibling(null);
+        parentNode.setFirstChild(currentItem);
+
+        // Act: Insert the new sibling before the current item
+        currentItem.insertSiblingBefore(newSibling);
+
+        // Assert: Verify the new sibling is correctly linked
+        assertEquals(newSibling, currentItem.getPreviousSibling(), "The previous sibling should be the new sibling.");
+        assertEquals(currentItem, newSibling.getNextSibling(), "The next sibling of the new sibling should be the current item.");
+        assertEquals(newSibling, parentNode.getFirstChild(), "The new sibling should be the first child of the parent node.");
+        
+        // Assert: Verify the parent open count is updated
+        assertEquals(1, parentNode.getOpenCount(), "The parent's open count should be updated after adding a new child.");
+    }
+
+    @Test
+    void testInsertSiblingBefore_WithExistingSibling_ThrowsException() {
+        // Set up the new sibling with an existing next sibling
+        newSibling.setNextSibling(new PDOutlineItem());
+
+        // Act & Assert: Verify that an exception is thrown when trying to insert a sibling that already has siblings
+        assertThrows(IllegalArgumentException.class, () -> currentItem.insertSiblingBefore(newSibling), 
+                     "Inserting a sibling that is already part of a list should throw an IllegalArgumentException.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the necessary objects before each test. It creates a parent node, a current item, a previous sibling, and a new sibling.
+2. **Test Cases**:
+   - `testInsertSiblingBefore_WithPreviousSibling`: Tests the insertion of a new sibling when there is an existing previous sibling.
+   - `testInsertSiblingBefore_WithoutPreviousSibling`: Tests the insertion of a new sibling when there is no previous sibling.
+   - `testInsertSiblingBefore_WithExistingSibling_ThrowsException`: Tests that an `IllegalArgumentException` is thrown when trying to insert a sibling that already has siblings.
+3. **Assertions**: Each test includes assertions to verify the correctness of the linked structure after the insertion and checks the parent's open count.

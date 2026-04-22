@@ -1,0 +1,217 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `try` block → normal execution | `IOException` thrown
+Branch 2: `if (!annotation.getCOSObject().containsKey(COSName.RD))` → `true` (COSObject does not contain /RD) | `false` (COSObject contains /RD)
+Branch 3: `Math.min(rect.getHeight() / 10, 5)` → `rect.getHeight() / 10 <= 5` (rd is calculated) | `rect.getHeight() / 10 > 5` (rd is capped at 5)
+Branch 4: `catch (IOException e)` → `IOException` caught and logged | `IOException` not caught
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import org.apache.commons.logging.Log
+- import org.apache.commons.logging.LogFactory
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.common.PDRectangle
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationCaret
+- import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+- import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+- import org.apache.pdfbox.util.Matrix
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.BeforeEach
+- import org.junit.jupiter.api.Test
+- import java.awt.geom.AffineTransform // For Matrix.createAffineTransform() return type
+
+TEST METHODS:
+**Assumption**: Due to strict constraints on callable methods for `PDAnnotationCaret`, `COSObject`, and `PDAppearanceStream` (not listed in DEPENDENCY SIGNATURES), it is assumed for the purpose of this test plan that these classes can be "stubbed" to return specific values for their methods (`getCOSObject()`, `containsKey()`, `getNormalAppearanceStream()`, `getMatrix()`, `getConstantOpacity()`) and "verified" for calls to their methods (`setRectDifferences()`, `setRectangle()`, `setMatrix()`, `setBBox()`). Without this assumption, large parts of the method under test would be untestable.
+
+1.  testGenerateNormalAppearance_rdCalculatedFromHeight
+    Scenario: Verifies appearance generation when /RD is not present and rd is calculated based on height (height/10 <= 5).
+    Covers branches: Branch 1 (normal execution), Branch 2 (true), Branch 3 (rect.getHeight() / 10 <= 5)
+    Setup:
+        - PDCaretAppearanceHandler instance = new PDCaretAppearanceHandler(mockAnnotation);
+        - Stub `instance.getAnnotation()` to return `mockAnnotation`.
+        - Stub `instance.getNormalAppearanceAsContentStream()` to return `mockContentStream`.
+        - Stub `instance.getColor()` to return `new float[]{0.1f, 0.2f, 0.3f}`.
+        - Stub `instance.getRectangle()` to return `mockRectangle`.
+        - Stub `mockAnnotation.getCOSObject()` to return `mockCOSObject`.
+        - Stub `mockCOSObject.containsKey(COSName.RD)` to return `false`.
+        - Stub `mockAnnotation.getConstantOpacity()` to return `0.5f`.
+        - Stub `mockAnnotation.getNormalAppearanceStream()` to return `mockAppearanceStream`.
+        - Stub `mockRectangle.getWidth()` to return `100f`.
+        - Stub `mockRectangle.getHeight()` to return `30f`. (30/10 = 3, which is <= 5)
+        - Stub `mockRectangle.getLowerLeftX()` to return `10f`.
+        - Stub `mockRectangle.getLowerLeftY()` to return `20f`.
+        - Stub `mockAppearanceStream.getMatrix()` to return `mockMatrix`.
+        - Stub `mockMatrix.createAffineTransform()` to return `new AffineTransform()`.
+        - Create `mockContentStream` to record method calls.
+        - Create `mockAnnotation` to record method calls.
+        - Create `mockAppearanceStream` to record method calls.
+        - Create `mockMatrix` to record method calls.
+    Method calls:
+        - instance.generateNormalAppearance()
+    Assertions:
+        - Verify `mockContentStream.setStrokingColor(new float[]{0.1f, 0.2f, 0.3f})` was called.
+        - Verify `mockContentStream.setNonStrokingColor(new float[]{0.1f, 0.2f, 0.3f})` was called.
+        - Verify `instance.setOpacity(mockContentStream, 0.5f)` was called.
+        - Assertions.assertEquals(3f, actualRd); // Verify rd calculation
+        - Verify `mockAnnotation.setRectDifferences(3f)` was called.
+        - Verify `mockAnnotation.setRectangle(new PDRectangle(7f, 17f, 106f, 36f))` was called.
+        - Verify `mockAppearanceStream.setBBox(new PDRectangle(-3f, -3f, 106f, 36f))` was called.
+        - Verify `mockContentStream.moveTo(0, 0)` was called.
+        - Verify `mockContentStream.curveTo(50f, 0, 50f, 15f, 50f, 30f)` was called.
+        - Verify `mockContentStream.curveTo(50f, 15f, 50f, 0, 100f, 0)` was called.
+        - Verify `mockContentStream.closePath()` was called.
+        - Verify `mockContentStream.fill()` was called.
+        - Verify `mockContentStream.close()` was called.
+
+2.  testGenerateNormalAppearance_rdCappedAtFive
+    Scenario: Verifies appearance generation when /RD is not present and rd is capped at 5 (height/10 > 5).
+    Covers branches: Branch 1 (normal execution), Branch 2 (true), Branch 3 (rect.getHeight() / 10 > 5)
+    Setup:
+        - PDCaretAppearanceHandler instance = new PDCaretAppearanceHandler(mockAnnotation);
+        - Stub `instance.getAnnotation()` to return `mockAnnotation`.
+        - Stub `instance.getNormalAppearanceAsContentStream()` to return `mockContentStream`.
+        - Stub `instance.getColor()` to return `new float[]{0.4f, 0.5f, 0.6f}`.
+        - Stub `instance.getRectangle()` to return `mockRectangle`.
+        - Stub `mockAnnotation.getCOSObject()` to return `mockCOSObject`.
+        - Stub `mockCOSObject.containsKey(COSName.RD)` to return `false`.
+        - Stub `mockAnnotation.getConstantOpacity()` to return `0.8f`.
+        - Stub `mockAnnotation.getNormalAppearanceStream()` to return `mockAppearanceStream`.
+        - Stub `mockRectangle.getWidth()` to return `120f`.
+        - Stub `mockRectangle.getHeight()` to return `60f`. (60/10 = 6, which is > 5, so rd should be 5)
+        - Stub `mockRectangle.getLowerLeftX()` to return `0f`.
+        - Stub `mockRectangle.getLowerLeftY()` to return `0f`.
+        - Stub `mockAppearanceStream.getMatrix()` to return `mockMatrix`.
+        - Stub `mockMatrix.createAffineTransform()` to return `new AffineTransform()`.
+        - Create `mockContentStream` to record method calls.
+        - Create `mockAnnotation` to record method calls.
+        - Create `mockAppearanceStream` to record method calls.
+        - Create `mockMatrix` to record method calls.
+    Method calls:
+        - instance.generateNormalAppearance()
+    Assertions:
+        - Verify `mockContentStream.setStrokingColor(new float[]{0.4f, 0.5f, 0.6f})` was called.
+        - Verify `mockContentStream.setNonStrokingColor(new float[]{0.4f, 0.5f, 0.6f})` was called.
+        - Verify `instance.setOpacity(mockContentStream, 0.8f)` was called.
+        - Assertions.assertEquals(5f, actualRd); // Verify rd is capped at 5
+        - Verify `mockAnnotation.setRectDifferences(5f)` was called.
+        - Verify `mockAnnotation.setRectangle(new PDRectangle(-5f, -5f, 130f, 70f))` was called.
+        - Verify `mockAppearanceStream.setBBox(new PDRectangle(-5f, -5f, 130f, 70f))` was called.
+        - Verify `mockContentStream.moveTo(0, 0)` was called.
+        - Verify `mockContentStream.curveTo(60f, 0, 60f, 30f, 60f, 60f)` was called.
+        - Verify `mockContentStream.curveTo(60f, 30f, 60f, 0, 120f, 0)` was called.
+        - Verify `mockContentStream.closePath()` was called.
+        - Verify `mockContentStream.fill()` was called.
+        - Verify `mockContentStream.close()` was called.
+
+3.  testGenerateNormalAppearance_rdAlreadyExists
+    Scenario: Verifies appearance generation when /RD is already present, skipping rd calculation and rectangle adjustments.
+    Covers branches: Branch 1 (normal execution), Branch 2 (false)
+    Setup:
+        - PDCaretAppearanceHandler instance = new PDCaretAppearanceHandler(mockAnnotation);
+        - Stub `instance.getAnnotation()` to return `mockAnnotation`.
+        - Stub `instance.getNormalAppearanceAsContentStream()` to return `mockContentStream`.
+        - Stub `instance.getColor()` to return `new float[]{0.7f, 0.8f, 0.9f}`.
+        - Stub `instance.getRectangle()` to return `mockRectangle`.
+        - Stub `mockAnnotation.getCOSObject()` to return `mockCOSObject`.
+        - Stub `mockCOSObject.containsKey(COSName.RD)` to return `true`.
+        - Stub `mockAnnotation.getConstantOpacity()` to return `0.2f`.
+        - Stub `mockAnnotation.getNormalAppearanceStream()` to return `mockAppearanceStream`.
+        - Stub `mockRectangle.getWidth()` to return `80f`.
+        - Stub `mockRectangle.getHeight()` to return `40f`.
+        - Stub `mockAppearanceStream.getMatrix()` to return `mockMatrix`.
+        - Stub `mockMatrix.createAffineTransform()` to return `new AffineTransform()`.
+        - Create `mockContentStream` to record method calls.
+        - Create `mockAnnotation` to record method calls.
+        - Create `mockAppearanceStream` to record method calls.
+        - Create `mockMatrix` to record method calls.
+    Method calls:
+        - instance.generateNormalAppearance()
+    Assertions:
+        - Verify `mockContentStream.setStrokingColor(new float[]{0.7f, 0.8f, 0.9f})` was called.
+        - Verify `mockContentStream.setNonStrokingColor(new float[]{0.7f, 0.8f, 0.9f})` was called.
+        - Verify `instance.setOpacity(mockContentStream, 0.2f)` was called.
+        - Verify `mockAnnotation.setRectDifferences()` was NOT called.
+        - Verify `mockAnnotation.setRectangle()` was NOT called.
+        - Verify `mockAppearanceStream.setBBox(new PDRectangle(80f, 40f))` was called. (bbox is original rect dimensions)
+        - Verify `mockContentStream.moveTo(0, 0)` was called.
+        - Verify `mockContentStream.curveTo(40f, 0, 40f, 20f, 40f, 40f)` was called.
+        - Verify `mockContentStream.curveTo(40f, 20f, 40f, 0, 80f, 0)` was called.
+        - Verify `mockContentStream.closePath()` was called.
+        - Verify `mockContentStream.fill()` was called.
+        - Verify `mockContentStream.close()` was called.
+
+4.  testIOExceptionHandling
+    Scenario: Verifies that IOException during content stream operations is caught and logged.
+    Covers branches: Branch 1 (`IOException` thrown), Branch 4 (`catch` block)
+    Setup:
+        - PDCaretAppearanceHandler instance = new PDCaretAppearanceHandler(mockAnnotation);
+        - Stub `instance.getAnnotation()` to return `mockAnnotation`.
+        - Stub `instance.getNormalAppearanceAsContentStream()` to return `mockContentStream`.
+        - Stub `instance.getColor()` to return `new float[]{0.1f, 0.2f, 0.3f}`.
+        - Stub `instance.getRectangle()` to return `mockRectangle`.
+        - Stub `mockAnnotation.getCOSObject()` to return `mockCOSObject`.
+        - Stub `mockCOSObject.containsKey(COSName.RD)` to return `false`.
+        - Stub `mockAnnotation.getConstantOpacity()` to return `0.5f`.
+        - Stub `mockAnnotation.getNormalAppearanceStream()` to return `mockAppearanceStream`.
+        - Stub `mockRectangle.getWidth()` to return `100f`.
+        - Stub `mockRectangle.getHeight()` to return `30f`.
+        - Stub `mockAppearanceStream.getMatrix()` to return `mockMatrix`.
+        - Stub `mockMatrix.createAffineTransform()` to return `new AffineTransform()`.
+        - Configure `mockContentStream.setStrokingColor()` to throw `new IOException("Test IOException")`.
+        - Create `mockContentStream` to record method calls.
+        - Create `mockAnnotation` to record method calls.
+        - Create `mockAppearanceStream` to record method calls.
+        - Create `mockMatrix` to record method calls.
+        - Create `mockLog` (for `LOG.error`) to record method calls.
+    Method calls:
+        - instance.generateNormalAppearance()
+    Assertions:
+        - Verify `mockContentStream.setStrokingColor(new float[]{0.1f, 0.2f, 0.3f})` was called.
+        - Verify `mockLog.error(any(IOException.class))` was called with an `IOException` containing "Test IOException".
+        - Verify no further calls on `mockContentStream` (e.g., `setNonStrokingColor`, `moveTo`, `fill`) after the exception.
+        - Verify `mockContentStream.close()` was called (due to try-with-resources).
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test testGenerateNormalAppearance_rdCalculatedFromHeight, testGenerateNormalAppearance_rdCappedAtFive, testGenerateNormalAppearance_rdAlreadyExists, testIOExceptionHandling
+- Branch 2: covered by test testGenerateNormalAppearance_rdCalculatedFromHeight, testGenerateNormalAppearance_rdCappedAtFive, testGenerateNormalAppearance_rdAlreadyExists
+- Branch 3: covered by test testGenerateNormalAppearance_rdCalculatedFromHeight, testGenerateNormalAppearance_rdCappedAtFive
+- Branch 4: covered by test testIOExceptionHandling
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDCaretAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDCaretAppearanceHandler_generateNormalAppearance_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDCaretAppearanceHandler`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDCaretAppearanceHandler` (e.g. `PDCaretAppearanceHandler obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

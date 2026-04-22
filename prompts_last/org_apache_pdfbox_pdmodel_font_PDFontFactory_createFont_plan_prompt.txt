@@ -1,0 +1,246 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public static PDFont createFont(COSDictionary dictionary, ResourceCache resourceCache) throws IOException
+Javadoc: /**
+     * Creates a new PDFont instance with the appropriate subclass.
+     *
+     * @param dictionary a font dictionary
+     * @param resourceCache resource cache, only useful for type 3 fonts, can be null
+     * @return a PDFont instance, based on the SubType entry of the dictionary
+     * @throws IOException if something goes wrong
+     */
+
+Implementation:
+{
+        COSName type = dictionary.getCOSName(COSName.TYPE, COSName.FONT);
+        if (!COSName.FONT.equals(type))
+        {
+            LOG.error("Expected 'Font' dictionary but found '" + type.getName() + "'");
+        }
+
+        COSName subType = dictionary.getCOSName(COSName.SUBTYPE);
+        if (COSName.TYPE1.equals(subType))
+        {
+            COSDictionary fd = dictionary.getCOSDictionary(COSName.FONT_DESC);
+            if (fd != null && fd.containsKey(COSName.FONT_FILE3))
+            {
+                return new PDType1CFont(dictionary);
+            }
+            return new PDType1Font(dictionary);
+        }
+        else if (COSName.MM_TYPE1.equals(subType))
+        {
+            COSDictionary fd = dictionary.getCOSDictionary(COSName.FONT_DESC);
+            if (fd != null && fd.containsKey(COSName.FONT_FILE3))
+            {
+                return new PDType1CFont(dictionary);
+            }
+            return new PDMMType1Font(dictionary);
+        }
+        else if (COSName.TRUE_TYPE.equals(subType))
+        {
+            return new PDTrueTypeFont(dictionary);
+        }
+        else if (COSName.TYPE3.equals(subType))
+        {
+            return new PDType3Font(dictionary, resourceCache);
+        }
+        else if (COSName.TYPE0.equals(subType))
+        {
+            COSDictionary fontDescriptor = getFontDescriptor(dictionary);
+            FontType fontTypeFromFont = getFontTypeFromFont(fontDescriptor, subType);
+            if (fontTypeFromFont != null)
+            {
+                COSDictionary descendantFont = getDescendantFont(dictionary);
+                COSName descFontType = descendantFont != null
+                        ? descendantFont.getCOSName(COSName.SUBTYPE) : null;
+                if (descFontType != null && !fontTypeFromFont.isCIDSubtype(descFontType))
+                {
+                    fixType0Subtype(descendantFont, fontDescriptor, fontTypeFromFont.getSubtype());
+                }
+            }
+            return new PDType0Font(dictionary);
+        }
+        else if (COSName.CID_FONT_TYPE0.equals(subType))
+        {
+            throw new IOException("Type 0 descendant font not allowed");
+        }
+        else if (COSName.CID_FONT_TYPE2.equals(subType))
+        {
+            throw new IOException("Type 2 descendant font not allowed");
+        }
+        else
+        {
+            // assuming Type 1 font (see PDFBOX-1988) because it seems that Adobe Reader does this
+            // however, we may need more sophisticated logic perhaps looking at the FontFile
+            LOG.warn("Invalid font subtype '" + subType + "'");
+            return new PDType1Font(dictionary);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.nio.charset.StandardCharsets
+//   import java.util.Arrays
+//   import java.util.List
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.pdmodel.ResourceCache
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: COSDictionary
+    [Public Method] public void clear()
+    [Public Method] public boolean containsValue(Object value)
+    [Public Method] public boolean getBoolean(COSName firstKey, COSName secondKey, boolean defaultValue)
+    [Public Method] public COSArray getCOSArray(COSName key)
+    [Public Method] public COSName getCOSName(COSName key)
+    [Public Method] public COSName getCOSName(COSName key, COSName defaultValue)
+    [Public Method] public COSObject getCOSObject(COSName key)
+    [Public Method] public COSStream getCOSStream(COSName key)
+    [Public Method] public Calendar getDate(COSName key)
+    [Public Method] public Calendar getDate(COSName key, Calendar defaultValue)
+    [Public Method] public COSBase getDictionaryObject(COSName firstKey, COSName secondKey)
+    [Public Method] public float getFloat(COSName key, float defaultValue)
+    [Public Method] public void getIndirectObjectKeys(Collection<COSObjectKey> indirectObjects)
+    [Public Method] public COSName getKeyForValue(Object value)
+    [Public Method] public long getLong(COSName key, long defaultValue)
+    [Public Method] public String getNameAsString(COSName key)
+    [Public Method] public String getNameAsString(COSName key, String defaultValue)
+    [Public Method] public COSBase getObjectFromPath(String objPath)
+    [Public Method] public String getString(COSName key)
+    [Public Method] public void removeItem(COSName key)
+    [Public Method] public void setEmbeddedDate(COSName embedded, COSName key, Calendar date)
+    [Public Method] public void setEmbeddedInt(COSName embeddedDictionary, COSName key, int value)
+    [Public Method] public void setEmbeddedString(COSName embedded, COSName key, String value)
+    [Public Method] public void setFlag(COSName field, int bitFlag, boolean value)
+    [Public Method] public void setItem(COSName key, COSBase value)
+    [Public Method] public void setItem(COSName key, COSObjectable value)
+    [Public Method] public void setName(COSName key, String value)
+    [Public Method] public void setString(COSName key, String value)
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: FontType
+    [Public Method] public boolean isCIDSubtype(COSName cidSubtype)
+  Class: PDFont
+    [Public Final Method] public final byte[] encode(String text) throws IOException
+    [Public Method] public float getAverageFontWidth()
+    [Public Method] public float getSpaceWidth()
+    [Public Method] public float getStringWidth(String text) throws IOException
+    [Public Method] public boolean isStandard14()
+    [Public Method] public String toUnicode(int code)
+  Class: PDTrueTypeFont
+    [Public Method] public BoundingBox getBoundingBox() throws IOException
+    [Public Method] public float getHeight(int code) throws IOException
+    [Public Method] public GeneralPath getNormalizedPath(int code) throws IOException
+    [Public Method] public GeneralPath getPath(int code) throws IOException
+    [Public Method] public GeneralPath getPath(String name) throws IOException
+    [Public Method] public float getWidthFromFont(int code) throws IOException
+  Class: PDType0Font
+    [Public Method] public void addGlyphsToSubset(Set<Integer> glyphIds)
+    [Public Method] public void addToSubset(int codePoint)
+    [Public Method] public Vector getDisplacement(int code) throws IOException
+    [Public Static Method] public static PDType0Font load(PDDocument doc, RandomAccessRead randomAccessRead,
+            boolean embedSubset, boolean vertical) throws IOException
+    [Public Method] public int readCode(InputStream in) throws IOException
+    [Public Method] public void subset() throws IOException
+    [Public Method] public String toUnicode(int code)
+  Class: PDType1CFont
+    [Public Method] public float getAverageFontWidth()
+    [Public Method] public BoundingBox getBoundingBox() throws IOException
+    [Public Final Method] public final Matrix getFontMatrix()
+    [Public Method] public float getHeight(int code) throws IOException
+    [Public Method] public GeneralPath getNormalizedPath(int code) throws IOException
+    [Public Method] public GeneralPath getPath(String name) throws IOException
+    [Public Method] public GeneralPath getPath(int code) throws IOException
+    [Public Method] public float getStringWidth(String string) throws IOException
+    [Public Method] public float getWidthFromFont(int code) throws IOException
+    [Public Method] public boolean hasGlyph(int code) throws IOException
+  Class: PDType1Font
+    [Public Method] public float getAverageFontWidth()
+    [Public Method] public BoundingBox getBoundingBox() throws IOException
+    [Public Final Method] public final Matrix getFontMatrix()
+    [Public Method] public float getHeight(int code) throws IOException
+    [Public Method] public GeneralPath getNormalizedPath(int code) throws IOException
+    [Public Method] public GeneralPath getPath(String name) throws IOException
+    [Public Method] public float getWidthFromFont(int code) throws IOException
+  Class: PDType3Font
+    [Public Method] public BoundingBox getBoundingBox()
+    [Public Method] public Matrix getFontMatrix()
+    [Public Method] public float getHeight(int code) throws IOException
+    [Public Method] public PDResources getResources()
+    [Public Method] public float getWidthFromFont(int code) throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Parameter 1: COSDictionary dictionary
+  Strategy: constructor
+  Construction: COSDictionary dictionary = new COSDictionary();
+
+Parameter 2: ResourceCache resourceCache
+  // TODO: parameter could not be resolved — do not invent construction code for it.
+
+
+## REAL USAGE EXAMPLES FROM CODEBASE
+The following snippets show how this method is actually called in the PDFBox codebase.
+Use these as reference for realistic test inputs and assertions.
+
+Example 1 (from org.apache.pdfbox.pdmodel.graphics.PDFontSetting.getFont, line 84):
+{
+        PDFont retval = null;
+        COSBase font = fontSetting.getObject(0);
+        if( font instanceof COSDictionary )
+        {
+            retval = PDFontFactory.createFont( (COSDictionary)font );
+        }
+        return retval;
+    }
+
+    /**
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

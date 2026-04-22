@@ -1,0 +1,141 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (!isClippingPathDirty)` → `clippingPaths = new ArrayList<>(clippingPaths); isClippingPathDirty = true;` | `(skip if block)`
+Branch 2: `clonePath ? (Path2D) path.clone() : path` → `(Path2D) path.clone()` is added | `path` is added
+
+PLANNED IMPORTS:
+- import java.awt.geom.Area
+- import java.awt.geom.Path2D
+- import java.awt.geom.Rectangle2D
+- import org.junit.jupiter.api.Assertions.assertEquals
+- import org.junit.jupiter.api.Assertions.assertSame
+
+TEST METHODS:
+1. intersectClippingPathWithOriginalPathWhenFirstCall
+   Scenario: On the first call to intersectClippingPath with `clonePath` set to `false`, the original path object should be added to the clipping paths, and subsequent modifications to the path object should be reflected in the combined clipping path. The clipping path cache should be cleared.
+   Covers branches: Branch 1 (true), Branch 2 (false)
+   Setup:
+     PDGraphicsState instance = new PDGraphicsState(/* PDRectangle */null);
+     Path2D path = new Path2D.Double();
+     path.append(new Rectangle2D.Double(0, 0, 100, 100), false);
+     boolean clonePath = false;
+   Method calls:
+     instance.intersectClippingPath(path, clonePath);
+     path.reset();
+     path.append(new Rectangle2D.Double(50, 50, 100, 100), false);
+     Area resultArea1 = instance.getCurrentClippingPath();
+     Area resultArea2 = instance.getCurrentClippingPath();
+   Assertions:
+     Area expectedArea = new Area(new Rectangle2D.Double(50, 50, 100, 100));
+     assertEquals(expectedArea, resultArea1);
+     assertSame(resultArea1, resultArea2);
+
+2. intersectClippingPathWithClonedPathWhenFirstCall
+   Scenario: On the first call to intersectClippingPath with `clonePath` set to `true`, a clone of the path object should be added to the clipping paths, and subsequent modifications to the original path object should *not* be reflected in the combined clipping path. The clipping path cache should be cleared.
+   Covers branches: Branch 1 (true), Branch 2 (true)
+   Setup:
+     PDGraphicsState instance = new PDGraphicsState(/* PDRectangle */null);
+     Path2D path = new Path2D.Double();
+     path.append(new Rectangle2D.Double(0, 0, 100, 100), false);
+     boolean clonePath = true;
+   Method calls:
+     instance.intersectClippingPath(path, clonePath);
+     path.reset();
+     path.append(new Rectangle2D.Double(50, 50, 100, 100), false);
+     Area resultArea1 = instance.getCurrentClippingPath();
+     Area resultArea2 = instance.getCurrentClippingPath();
+   Assertions:
+     Area expectedArea = new Area(new Rectangle2D.Double(0, 0, 100, 100));
+     assertEquals(expectedArea, resultArea1);
+     assertSame(resultArea1, resultArea2);
+
+3. intersectClippingPathWithOriginalPathWhenSubsequentCall
+   Scenario: On a subsequent call to intersectClippingPath with `clonePath` set to `false`, the original path object should be added to the clipping paths, and subsequent modifications to the path object should be reflected. The `isClippingPathDirty` flag should already be true, skipping the shallow copy of the clipping paths list. The clipping path cache should be cleared.
+   Covers branches: Branch 1 (false), Branch 2 (false)
+   Setup:
+     PDGraphicsState instance = new PDGraphicsState(/* PDRectangle */null);
+     Path2D initialPath = new Path2D.Double();
+     initialPath.append(new Rectangle2D.Double(0, 0, 100, 100), false);
+     instance.intersectClippingPath(initialPath, false); // First call to make isClippingPathDirty = true
+     instance.getCurrentClippingPath(); // Populate cache
+     Path2D path = new Path2D.Double();
+     path.append(new Rectangle2D.Double(50, 50, 100, 100), false);
+     boolean clonePath = false;
+   Method calls:
+     instance.intersectClippingPath(path, clonePath);
+     path.reset();
+     path.append(new Rectangle2D.Double(25, 25, 75, 75), false);
+     Area resultArea1 = instance.getCurrentClippingPath();
+     Area resultArea2 = instance.getCurrentClippingPath();
+   Assertions:
+     Area expectedArea = new Area(new Rectangle2D.Double(0, 0, 100, 100));
+     expectedArea.intersect(new Area(new Rectangle2D.Double(25, 25, 75, 75)));
+     assertEquals(expectedArea, resultArea1);
+     assertSame(resultArea1, resultArea2);
+
+4. intersectClippingPathWithClonedPathWhenSubsequentCall
+   Scenario: On a subsequent call to intersectClippingPath with `clonePath` set to `true`, a clone of the path object should be added to the clipping paths, and subsequent modifications to the original path object should *not* be reflected. The `isClippingPathDirty` flag should already be true, skipping the shallow copy of the clipping paths list. The clipping path cache should be cleared.
+   Covers branches: Branch 1 (false), Branch 2 (true)
+   Setup:
+     PDGraphicsState instance = new PDGraphicsState(/* PDRectangle */null);
+     Path2D initialPath = new Path2D.Double();
+     initialPath.append(new Rectangle2D.Double(0, 0, 100, 100), false);
+     instance.intersectClippingPath(initialPath, false); // First call to make isClippingPathDirty = true
+     instance.getCurrentClippingPath(); // Populate cache
+     Path2D path = new Path2D.Double();
+     path.append(new Rectangle2D.Double(50, 50, 100, 100), false);
+     boolean clonePath = true;
+   Method calls:
+     instance.intersectClippingPath(path, clonePath);
+     path.reset();
+     path.append(new Rectangle2D.Double(25, 25, 75, 75), false);
+     Area resultArea1 = instance.getCurrentClippingPath();
+     Area resultArea2 = instance.getCurrentClippingPath();
+   Assertions:
+     Area expectedArea = new Area(new Rectangle2D.Double(0, 0, 100, 100));
+     expectedArea.intersect(new Area(new Rectangle2D.Double(50, 50, 100, 100)));
+     assertEquals(expectedArea, resultArea1);
+     assertSame(resultArea1, resultArea2);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test intersectClippingPathWithOriginalPathWhenFirstCall, intersectClippingPathWithClonedPathWhenFirstCall, intersectClippingPathWithOriginalPathWhenSubsequentCall, intersectClippingPathWithClonedPathWhenSubsequentCall
+- Branch 2: covered by test intersectClippingPathWithOriginalPathWhenFirstCall, intersectClippingPathWithClonedPathWhenFirstCall, intersectClippingPathWithOriginalPathWhenSubsequentCall, intersectClippingPathWithClonedPathWhenSubsequentCall
+
+=== METHOD UNDER TEST ===
+Signature: private void intersectClippingPath(Path2D path, boolean clonePath)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDGraphicsState_intersectClippingPath_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.state
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDGraphicsState_intersectClippingPath_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDGraphicsState`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDGraphicsState` (e.g. `PDGraphicsState obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

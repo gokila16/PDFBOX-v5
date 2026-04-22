@@ -1,0 +1,146 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `readers.hasNext()` → true (loop body executes) | false (loop terminates)
+Branch 2: `reader != null` → true (inner if executes) | false (inner if skipped)
+Branch 3: `reader.canReadRaster()` → true (return reader) | false (dispose reader and continue loop)
+Branch 4: `throw new MissingImageReaderException(...)` → executed (no suitable reader found)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions.assertEquals
+- org.junit.jupiter.api.Assertions.assertNotNull
+- org.junit.jupiter.api.Assertions.assertThrows
+- javax.imageio.ImageReader
+- javax.imageio.ImageIO
+- java.util.Iterator
+
+TEST METHODS:
+1. findRasterReaderReturnsReaderForSupportedFormat
+   Scenario: A supported image format (e.g., "JPEG") has an ImageReader that can read raster.
+   Covers branches: Branch 1, Branch 2 (true), Branch 3 (true)
+   Setup:
+     String formatName = "JPEG";
+     String errorCause = "Test error cause";
+     // Precondition: ImageIO.getImageReadersByFormatName("JPEG") returns an Iterator<ImageReader>
+     // where the first ImageReader is not null and its canReadRaster() method returns true.
+   Method calls:
+     ImageReader resultReader = Filter.findRasterReader(String, String)
+   Assertions:
+     Assertions.assertNotNull(resultReader);
+     // Further assertions could verify the type of reader if specific ImageReader implementations were known and accessible.
+
+2. findRasterReaderThrowsExceptionForUnsupportedFormat
+   Scenario: An unsupported image format has no ImageReader available.
+   Covers branches: Branch 1 (false), Branch 4
+   Setup:
+     String formatName = "NON_EXISTENT_FORMAT";
+     String errorCause = "No such format";
+     // Precondition: ImageIO.getImageReadersByFormatName("NON_EXISTENT_FORMAT") returns an empty Iterator<ImageReader>.
+   Method calls:
+     // No direct method call, as it's wrapped in assertThrows
+   Assertions:
+     MissingImageReaderException thrownException = Assertions.assertThrows(MissingImageReaderException.class, () -> Filter.findRasterReader(formatName, errorCause));
+     Assertions.assertEquals("Cannot read NON_EXISTENT_FORMAT image: No such format", thrownException.getMessage());
+
+3. findRasterReaderReturnsReaderWhenFirstCannotReadRaster
+   Scenario: Multiple readers are available for a format, but the first one cannot read raster, and a subsequent one can.
+   Covers branches: Branch 1, Branch 2 (true), Branch 3 (false), Branch 1, Branch 2 (true), Branch 3 (true)
+   Setup:
+     String formatName = "TEST_FORMAT_MIXED_READERS";
+     String errorCause = "Mixed readers test";
+     // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_MIXED_READERS") returns an Iterator<ImageReader>
+     // where the first ImageReader is not null and its canReadRaster() returns false,
+     // and the second ImageReader is not null and its canReadRaster() returns true.
+   Method calls:
+     ImageReader resultReader = Filter.findRasterReader(String, String)
+   Assertions:
+     Assertions.assertNotNull(resultReader);
+     // Assertions could verify that the returned reader is the second (suitable) one, if distinguishable.
+
+4. findRasterReaderThrowsExceptionWhenNoReaderCanReadRaster
+   Scenario: Multiple readers are available for a format, but none of them can read raster.
+   Covers branches: Branch 1, Branch 2 (true), Branch 3 (false), Branch 1 (false), Branch 4
+   Setup:
+     String formatName = "TEST_FORMAT_NO_RASTER_READER";
+     String errorCause = "No raster reader available";
+     // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_NO_RASTER_READER") returns an Iterator<ImageReader>
+     // where all ImageReader instances are not null but their canReadRaster() methods return false.
+   Method calls:
+     // No direct method call, as it's wrapped in assertThrows
+   Assertions:
+     MissingImageReaderException thrownException = Assertions.assertThrows(MissingImageReaderException.class, () -> Filter.findRasterReader(formatName, errorCause));
+     Assertions.assertEquals("Cannot read TEST_FORMAT_NO_RASTER_READER image: No raster reader available", thrownException.getMessage());
+
+5. findRasterReaderSkipsNullReaderAndReturnsSuitable
+   Scenario: The iterator returned by ImageIO.getImageReadersByFormatName contains a null reader, but a subsequent non-null reader can read raster.
+   Covers branches: Branch 1, Branch 2 (false), Branch 1, Branch 2 (true), Branch 3 (true)
+   Setup:
+     String formatName = "TEST_FORMAT_WITH_NULL_READER";
+     String errorCause = "Null reader in iterator";
+     // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_WITH_NULL_READER") returns an Iterator<ImageReader>
+     // where the first element is null, and the second ImageReader is not null and its canReadRaster() returns true.
+   Method calls:
+     ImageReader resultReader = Filter.findRasterReader(String, String)
+   Assertions:
+     Assertions.assertNotNull(resultReader);
+     // Assertions could verify that the returned reader is the second (suitable) one, if distinguishable.
+
+6. findRasterReaderThrowsExceptionWhenOnlyNullReaders
+   Scenario: The iterator returned by ImageIO.getImageReadersByFormatName contains only null readers.
+   Covers branches: Branch 1, Branch 2 (false), Branch 1 (false), Branch 4
+   Setup:
+     String formatName = "TEST_FORMAT_ONLY_NULL_READERS";
+     String errorCause = "Only null readers";
+     // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_ONLY_NULL_READERS") returns an Iterator<ImageReader>
+     // where all elements are null.
+   Method calls:
+     // No direct method call, as it's wrapped in assertThrows
+   Assertions:
+     MissingImageReaderException thrownException = Assertions.assertThrows(MissingImageReaderException.class, () -> Filter.findRasterReader(formatName, errorCause));
+     Assertions.assertEquals("Cannot read TEST_FORMAT_ONLY_NULL_READERS image: Only null readers", thrownException.getMessage());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test findRasterReaderReturnsReaderForSupportedFormat, findRasterReaderThrowsExceptionForUnsupportedFormat, findRasterReaderReturnsReaderWhenFirstCannotReadRaster, findRasterReaderThrowsExceptionWhenNoReaderCanReadRaster, findRasterReaderSkipsNullReaderAndReturnsSuitable, findRasterReaderThrowsExceptionWhenOnlyNullReaders
+- Branch 2: covered by test findRasterReaderReturnsReaderForSupportedFormat, findRasterReaderThrowsExceptionForUnsupportedFormat, findRasterReaderReturnsReaderWhenFirstCannotReadRaster, findRasterReaderThrowsExceptionWhenNoReaderCanReadRaster, findRasterReaderSkipsNullReaderAndReturnsSuitable, findRasterReaderThrowsExceptionWhenOnlyNullReaders
+- Branch 3: covered by test findRasterReaderReturnsReaderForSupportedFormat, findRasterReaderReturnsReaderWhenFirstCannotReadRaster, findRasterReaderThrowsExceptionWhenNoReaderCanReadRaster, findRasterReaderSkipsNullReaderAndReturnsSuitable
+- Branch 4: covered by test findRasterReaderThrowsExceptionForUnsupportedFormat, findRasterRasterReaderThrowsExceptionWhenNoReaderCanReadRaster, findRasterReaderSkipsNullReaderAndReturnsSuitable, findRasterReaderThrowsExceptionWhenOnlyNullReaders
+
+=== METHOD UNDER TEST ===
+Signature: public static final ImageReader findRasterReader(String formatName, String errorCause)
+            throws MissingImageReaderException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: Filter_findRasterReader_Test
+2. Package MUST be exactly: org.apache.pdfbox.filter
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `Filter_findRasterReader_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `Filter`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `Filter` (e.g. `Filter obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,119 @@
+The test you generated previously failed to compile with the following error:
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.054 s <<< FAILURE! -- in org.apache.pdfbox.pdmodel.encryption.PublicKeyDecryptionMaterial_getPrivateKey_Test
+[ERROR] org.apache.pdfbox.pdmodel.encryption.PublicKeyDecryptionMaterial_getPrivateKey_Test.testGetPrivateKey_withMultipleEntries_throwsKeyStoreException -- Time elapsed: 0.030 s <<< ERROR!
+java.security.KeyStoreException: Uninitialized keystore
+	at java.base/java.security.KeyStore.getKey(KeyStore.java:1075)
+	at org.apache.pdfbox.pdmodel.encryption.PublicKeyDecryptionMaterial_getPrivateKey_Test.setUp(PublicKeyDecryptionMaterial_getPrivateKey_Test.java:32)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] org.apache.pdfbox.pdmodel.encryption.PublicKeyDecryptionMaterial_getPrivateKey_Test.testGetPrivateKey_withSingleEntry_returnsPrivateKey -- Time elapsed: 0.001 s <<< ERROR!
+java.security.KeyStoreException: Uninitialized keystore
+	at java.base/java.security.KeyStore.getKey(KeyStore.java:1075)
+	at org.apache.pdfbox.pdmodel.encryption.PublicKeyDecryptionMaterial_getPrivateKey_Test.setUp(PublicKeyDecryptionMaterial_getPrivateKey_Test.java:32)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Errors: 
+[ERROR]   PublicKeyDecryptionMaterial_getPrivateKey_Test.setUp:32 » KeyStore Uninitialized keystore
+[ERROR]   PublicKeyDecryptionMaterial_getPrivateKey_Test.setUp:32 » KeyStore Uninitialized keystore
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: 
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+Here is the failing test:
+package org.apache.pdfbox.pdmodel.encryption;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.security.Key;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
+import java.security.UnrecoverableKeyException;
+import java.util.Enumeration;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PublicKeyDecryptionMaterial_getPrivateKey_Test {
+
+    private KeyStore keyStore;
+    private PublicKeyDecryptionMaterial publicKeyDecryptionMaterial;
+    private String alias;
+    private String password;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        // Initialize the KeyStore and PublicKeyDecryptionMaterial
+        keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+        keyStore.load(null, null); // Load an empty keystore for testing
+
+        // Create a dummy key entry for testing
+        password = "testPassword";
+        alias = "testAlias";
+        // Create a dummy key for testing
+        Key key = KeyStore.getInstance(KeyStore.getDefaultType()).getKey(alias, password.toCharArray());
+        keyStore.setKeyEntry(alias, key, password.toCharArray(), null);
+
+        publicKeyDecryptionMaterial = new PublicKeyDecryptionMaterial(keyStore, alias, password);
+    }
+
+    @Test
+    void testGetPrivateKey_withSingleEntry_returnsPrivateKey() throws KeyStoreException, NoSuchAlgorithmException, UnrecoverableKeyException {
+        // Arrange: Ensure the keystore has only one entry
+        Enumeration<String> aliases = keyStore.aliases();
+        assertTrue(aliases.hasMoreElements(), "Keystore should have at least one alias");
+
+        // Act: Call the method under test
+        Key privateKey = publicKeyDecryptionMaterial.getPrivateKey();
+
+        // Assert: Verify that the returned key is not null and matches the expected key
+        assertNotNull(privateKey, "The private key should not be null");
+        assertEquals(keyStore.getKey(alias, password.toCharArray()), privateKey, "The returned private key should match the expected key");
+    }
+
+    @Test
+    void testGetPrivateKey_withMultipleEntries_throwsKeyStoreException() {
+        // Arrange: Add another entry to the keystore
+        try {
+            keyStore.setKeyEntry("anotherAlias", KeyStore.getInstance(KeyStore.getDefaultType()).getKey("anotherAlias", password.toCharArray()), password.toCharArray(), null);
+        } catch (Exception e) {
+            fail("Failed to set up the keystore for testing: " + e.getMessage());
+        }
+
+        // Act & Assert: Call the method and expect a KeyStoreException
+        KeyStoreException exception = assertThrows(KeyStoreException.class, () -> {
+            publicKeyDecryptionMaterial.getPrivateKey();
+        });
+
+        // Assert: Verify the exception message
+        assertEquals("the keystore does not contain the given alias", exception.getMessage());
+    }
+}
+
+Please fix the test. Follow these strict rules:
+- Class name MUST be: PublicKeyDecryptionMaterial_getPrivateKey_Test
+- Package MUST be: org.apache.pdfbox.pdmodel.encryption
+- Only use standard Java classes or classes visible in the method implementation above
+- Do NOT invent or guess class names
+- If you cannot write a meaningful test, write the simplest possible test that compiles
+- The method signature is: public Key getPrivateKey() throws KeyStoreException
+
+// Fixed test:

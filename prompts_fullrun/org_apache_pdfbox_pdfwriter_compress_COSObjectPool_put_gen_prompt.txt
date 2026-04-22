@@ -1,0 +1,238 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `object == null` → `true` (return null) | `false` (continue to check `contains(object)`)
+Branch 2: `contains(object)` → `true` (evaluate `getKey(object).equals(key)`) | `false` (continue to check `actualKey == null`)
+Branch 3: `getKey(object).equals(key)` → `true` (return null) | `false` (continue to check `actualKey == null`)
+Branch 4: `return null` (early exit)
+Branch 5: `actualKey == null` → `true` (generate new key) | `false` (check `contains(actualKey)`)
+Branch 6: `contains(actualKey)` → `true` (generate new key) | `false` (use provided `key`)
+Branch 7: `highestXRefObjectNumber++` (executed when new key is generated)
+Branch 8: `actualKey = new COSObjectKey(highestXRefObjectNumber, 0)` (executed when new key is generated)
+Branch 9: `object.setKey(actualKey)` (executed when new key is generated)
+Branch 10: `else` block for `if (actualKey == null || contains(actualKey))` → `true` (execute `Math.max`) | `false` (execute `highestXRefObjectNumber++`)
+Branch 11: `highestXRefObjectNumber = Math.max(key.getNumber(), highestXRefObjectNumber)` (executed in `else` block)
+Branch 12: `keyPool.put(actualKey, object)` (always executed if not returned early)
+Branch 13: `objectPool.put(object, actualKey)` (always executed if not returned early)
+Branch 14: `return actualKey` (always executed if not returned early)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSObjectKey
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSObjectPool
+- java.util.HashMap
+- java.util.Map
+
+TEST METHODS:
+1. putWithNullObject
+   Scenario: Verifies that calling put with a null object returns null.
+   Covers branches: Branch 1, Branch 4
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key = new COSObjectKey(0L, 0);
+     COSBase object = null;
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertEquals(null, actualKey);
+
+2. putWithExistingObjectAndMatchingKey
+   Scenario: Verifies that calling put with an object already in the pool and a matching key returns null.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 4, Branch 5, Branch 6, Branch 10, Branch 11, Branch 12, Branch 13, Branch 14
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key1 = new COSObjectKey(1L, 0);
+     COSBase object1 = new COSArray();
+     COSObjectKey initialKey = instance.put(key1, object1); // Pre-populate the pool
+     COSObjectKey key = key1; // Use the same key
+     COSBase object = object1; // Use the same object
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertEquals(null, actualKey);
+     Assertions.assertTrue(instance.contains(object));
+     Assertions.assertTrue(instance.contains(key));
+     Assertions.assertSame(key1, instance.getKey(object));
+
+3. putWithExistingObjectAndNonMatchingKey
+   Scenario: Verifies that calling put with an object already in the pool but a non-matching key updates the key and returns the new key.
+   Covers branches: Branch 1, Branch 2, Branch 3, Branch 5, Branch 6, Branch 10, Branch 11, Branch 12, Branch 13, Branch 14
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key1 = new COSObjectKey(1L, 0);
+     COSBase object1 = new COSArray();
+     COSObjectKey initialKey = instance.put(key1, object1); // Pre-populate with key1, object1
+     COSObjectKey key = new COSObjectKey(2L, 0); // New key, different from key1
+     COSBase object = object1; // Use the same object as before
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertNotNull(actualKey);
+     Assertions.assertSame(key, actualKey);
+     Assertions.assertEquals(2L, actualKey.getNumber());
+     Assertions.assertEquals(2L, instance.getHighestXRefObjectNumber());
+     Assertions.assertTrue(instance.contains(object));
+     Assertions.assertTrue(instance.contains(key));
+     Assertions.assertSame(key, instance.getKey(object));
+     Assertions.assertFalse(instance.contains(key1)); // key1 should no longer be associated with object1 in objectPool
+
+4. putWithNewObjectAndNullKey
+   Scenario: Verifies that calling put with a new object and a null key generates a new key and returns it.
+   Covers branches: Branch 1, Branch 2, Branch 5, Branch 7, Branch 8, Branch 9, Branch 12, Branch 13, Branch 14
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key = null;
+     COSBase object = new COSArray();
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertNotNull(actualKey);
+     Assertions.assertEquals(1L, actualKey.getNumber());
+     Assertions.assertEquals(0, actualKey.getGeneration());
+     Assertions.assertEquals(1L, instance.getHighestXRefObjectNumber());
+     Assertions.assertTrue(instance.contains(object));
+     Assertions.assertTrue(instance.contains(actualKey));
+     Assertions.assertSame(actualKey, instance.getKey(object));
+     Assertions.assertSame(actualKey, object.getKey());
+
+5. putWithNewObjectAndContainedKey
+   Scenario: Verifies that calling put with a new object and a key that is already in the pool generates a new key and returns it.
+   Covers branches: Branch 1, Branch 2, Branch 5, Branch 6, Branch 7, Branch 8, Branch 9, Branch 12, Branch 13, Branch 14
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key1 = new COSObjectKey(1L, 0);
+     COSBase object1 = new COSArray();
+     COSObjectKey initialKey = instance.put(key1, object1); // Pre-populate to make key1 "contained"
+     COSObjectKey key = key1; // Use the key that is already contained
+     COSBase object = new COSArray(); // A new object
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertNotNull(actualKey);
+     Assertions.assertEquals(2L, actualKey.getNumber()); // highestXRefObjectNumber was 1, now increments to 2
+     Assertions.assertEquals(0, actualKey.getGeneration());
+     Assertions.assertEquals(2L, instance.getHighestXRefObjectNumber());
+     Assertions.assertTrue(instance.contains(object));
+     Assertions.assertTrue(instance.contains(actualKey));
+     Assertions.assertSame(actualKey, instance.getKey(object));
+     Assertions.assertSame(actualKey, object.getKey());
+     Assertions.assertNotSame(key1, actualKey); // The returned key should be a newly generated one
+
+6. putWithNewObjectAndNewKey
+   Scenario: Verifies that calling put with a new object and a new, non-null, non-contained key uses the provided key.
+   Covers branches: Branch 1, Branch 2, Branch 5, Branch 6, Branch 10, Branch 11, Branch 12, Branch 13, Branch 14
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key = new COSObjectKey(5L, 0);
+     COSBase object = new COSArray();
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertNotNull(actualKey);
+     Assertions.assertSame(key, actualKey);
+     Assertions.assertEquals(5L, actualKey.getNumber());
+     Assertions.assertEquals(5L, instance.getHighestXRefObjectNumber()); // highestXRefObjectNumber updated to max(5, 0)
+     Assertions.assertTrue(instance.contains(object));
+     Assertions.assertTrue(instance.contains(key));
+     Assertions.assertSame(key, instance.getKey(object));
+     Assertions.assertSame(key, object.getKey());
+
+7. putWithNewObjectAndNewKeyHigherThanHighestXRef
+   Scenario: Verifies that calling put with a new object and a new key with a number higher than current highestXRefObjectNumber updates highestXRefObjectNumber.
+   Covers branches: Branch 1, Branch 2, Branch 5, Branch 6, Branch 10, Branch 11, Branch 12, Branch 13, Branch 14
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key1 = new COSObjectKey(2L, 0);
+     COSBase object1 = new COSArray();
+     COSObjectKey initialKey1 = instance.put(key1, object1); // Sets highestXRefObjectNumber to 2
+     COSObjectKey key = new COSObjectKey(10L, 0); // Key number higher than 2
+     COSBase object = new COSArray();
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertNotNull(actualKey);
+     Assertions.assertSame(key, actualKey);
+     Assertions.assertEquals(10L, actualKey.getNumber());
+     Assertions.assertEquals(10L, instance.getHighestXRefObjectNumber()); // highestXRefObjectNumber updated to max(10, 2)
+     Assertions.assertTrue(instance.contains(object));
+     Assertions.assertTrue(instance.contains(key));
+     Assertions.assertSame(key, instance.getKey(object));
+     Assertions.assertSame(key, object.getKey());
+
+8. putWithNewObjectAndNewKeyLowerThanHighestXRef
+   Scenario: Verifies that calling put with a new object and a new key with a number lower than current highestXRefObjectNumber does not change highestXRefObjectNumber.
+   Covers branches: Branch 1, Branch 2, Branch 5, Branch 6, Branch 10, Branch 11, Branch 12, Branch 13, Branch 14
+   Setup:
+     COSObjectPool instance = new COSObjectPool(0L);
+     COSObjectKey key1 = new COSObjectKey(10L, 0);
+     COSBase object1 = new COSArray();
+     COSObjectKey initialKey1 = instance.put(key1, object1); // Sets highestXRefObjectNumber to 10
+     COSObjectKey key = new COSObjectKey(5L, 0); // Key number lower than 10
+     COSBase object = new COSArray();
+   Method calls:
+     COSObjectKey actualKey = instance.put(key, object);
+   Assertions:
+     Assertions.assertNotNull(actualKey);
+     Assertions.assertSame(key, actualKey);
+     Assertions.assertEquals(5L, actualKey.getNumber());
+     Assertions.assertEquals(10L, instance.getHighestXRefObjectNumber()); // highestXRefObjectNumber remains 10 (max(5, 10))
+     Assertions.assertTrue(instance.contains(object));
+     Assertions.assertTrue(instance.contains(key));
+     Assertions.assertSame(key, instance.getKey(object));
+     Assertions.assertSame(key, object.getKey());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test putWithNullObject, putWithExistingObjectAndMatchingKey, putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 2: covered by test putWithExistingObjectAndMatchingKey, putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 3: covered by test putWithExistingObjectAndMatchingKey, putWithExistingObjectAndNonMatchingKey
+- Branch 4: covered by test putWithNullObject, putWithExistingObjectAndMatchingKey
+- Branch 5: covered by test putWithNewObjectAndNullKey, putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndContainedKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 6: covered by test putWithNewObjectAndContainedKey, putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 7: covered by test putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey
+- Branch 8: covered by test putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey
+- Branch 9: covered by test putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey
+- Branch 10: covered by test putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 11: covered by test putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 12: covered by test putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 13: covered by test putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+- Branch 14: covered by test putWithExistingObjectAndNonMatchingKey, putWithNewObjectAndNullKey, putWithNewObjectAndContainedKey, putWithNewObjectAndNewKey, putWithNewObjectAndNewKeyHigherThanHighestXRef, putWithNewObjectAndNewKeyLowerThanHighestXRef
+
+=== METHOD UNDER TEST ===
+Signature: public COSObjectKey put(COSObjectKey key, COSBase object)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSObjectPool_put_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfwriter.compress
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSObjectPool_put_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSObjectPool`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSObjectPool` (e.g. `COSObjectPool obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

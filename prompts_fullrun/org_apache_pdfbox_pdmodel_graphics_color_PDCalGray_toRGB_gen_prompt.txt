@@ -1,0 +1,99 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (isWhitePoint())` → `true` path (execution continues inside the if block) | `false` path (execution continues in the else block)
+    *   *Note:* Due to the receiver construction `PDCalGray instance = new PDCalGray();`, `isWhitePoint()` will always return `true`. Therefore, the `false` path (the `else` block) is unreachable and will not be covered by a test.
+Branch 2: `if (result != null)` (where `result = map1.get(a)`) → `true` path (cached result is returned) | `false` path (result is calculated and cached)
+
+PLANNED IMPORTS:
+- import org.junit.jupiter.api.*
+- import org.apache.pdfbox.pdmodel.common.PDGamma // ASSUMPTION: This class is importable for test setup.
+
+TEST METHODS:
+1. testToRGBWithCacheMiss
+   Scenario: Verifies the `toRGB` method when `isWhitePoint()` is true and the input `value[0]` is not present in the internal cache (`map1`). It should calculate the RGB value, store it in the cache, and return it.
+   Covers branches: Branch 1 (true), Branch 2 (false)
+   Setup:
+     PDCalGray instance = new PDCalGray();
+     // ASSUMPTION: `value` can be constructed with elements, despite the example `new float[0]`.
+     float[] value = new float[] { 0.5f };
+     // ASSUMPTION: PDGamma is importable to allow calling setGamma.
+     // Set a gamma value to avoid NullPointerException when getGamma() is called.
+     instance.setGamma(new PDGamma(2.2f, 2.2f, 2.2f));
+   Method calls:
+     PDCalGray.toRGB(float[])
+   Assertions:
+     // Expected 'a' is value[0] = 0.5f
+     // Expected 'gamma' is 2.2f (from PDGamma(2.2f, ...).getGammaA())
+     // Expected 'powAG' = Math.pow(0.5f, 2.2f) = 0.2176141f (approximately)
+     // ASSUMPTION: convXYZtoRGB(x, y, z) returns new float[] {x, y, z}
+     float[] expected = new float[] { 0.2176141f, 0.2176141f, 0.2176141f };
+     float[] actual = instance.toRGB(value);
+     Assertions.assertArrayEquals(expected, actual, 0.00001f); // Use delta for float comparison
+
+2. testToRGBWithCacheHit
+   Scenario: Verifies the `toRGB` method when `isWhitePoint()` is true and the input `value[0]` is already present in the internal cache (`map1`). It should retrieve the cached value (cloned) and return it.
+   Covers branches: Branch 1 (true), Branch 2 (true)
+   Setup:
+     PDCalGray instance = new PDCalGray();
+     // ASSUMPTION: `value` can be constructed with elements, despite the example `new float[0]`.
+     float[] value = new float[] { 0.5f };
+     // ASSUMPTION: PDGamma is importable to allow calling setGamma.
+     // Set a gamma value to avoid NullPointerException when getGamma() is called.
+     instance.setGamma(new PDGamma(2.2f, 2.2f, 2.2f));
+     // First call to populate the cache (cache miss scenario)
+     instance.toRGB(value);
+   Method calls:
+     PDCalGray.toRGB(float[])
+   Assertions:
+     // Expected 'a' is value[0] = 0.5f
+     // Expected 'gamma' is 2.2f (from PDGamma(2.2f, ...).getGammaA())
+     // Expected 'powAG' = Math.pow(0.5f, 2.2f) = 0.2176141f (approximately)
+     // ASSUMPTION: convXYZtoRGB(x, y, z) returns new float[] {x, y, z}
+     float[] expected = new float[] { 0.2176141f, 0.2176141f, 0.2176141f };
+     float[] actual = instance.toRGB(value); // Second call, should be a cache hit
+     Assertions.assertArrayEquals(expected, actual, 0.00001f); // Use delta for float comparison
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1 (true path): covered by test testToRGBWithCacheMiss, testToRGBWithCacheHit
+- Branch 1 (false path): unreachable with given receiver construction
+- Branch 2 (true path): covered by test testToRGBWithCacheHit
+- Branch 2 (false path): covered by test testToRGBWithCacheMiss
+
+=== METHOD UNDER TEST ===
+Signature: public float[] toRGB(float[] value)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDCalGray_toRGB_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDCalGray_toRGB_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDCalGray`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDCalGray` (e.g. `PDCalGray obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

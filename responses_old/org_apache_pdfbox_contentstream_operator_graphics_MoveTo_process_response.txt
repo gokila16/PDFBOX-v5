@@ -1,0 +1,92 @@
+Here is a JUnit 5 test class named `MoveTo_process_Test` that tests the `process` method as specified:
+
+```java
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.exceptions.MissingOperandException;
+import org.apache.pdfbox.pdmodel.graphics.PDFGraphicsStreamEngine;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.awt.geom.Point2D;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.mockito.Mockito.*;
+
+class MoveTo_process_Test {
+
+    private MoveTo moveToOperator;
+    private PDFGraphicsStreamEngine mockGraphicsStreamEngine;
+
+    @BeforeEach
+    void setUp() {
+        moveToOperator = new MoveTo();
+        mockGraphicsStreamEngine = mock(PDFGraphicsStreamEngine.class);
+        moveToOperator.setGraphicsContext(mockGraphicsStreamEngine);
+    }
+
+    @Test
+    void testProcess_WithValidOperands_ShouldMoveToCorrectPosition() throws IOException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        COSNumber xOperand = new COSNumber(100);
+        COSNumber yOperand = new COSNumber(200);
+        List<COSBase> operands = Arrays.asList(xOperand, yOperand);
+
+        // Mock the transformedPoint method to return a specific point
+        when(mockGraphicsStreamEngine.transformedPoint(100f, 200f)).thenReturn(new Point2D.Float(150f, 250f));
+
+        // Act
+        moveToOperator.process(mockOperator, operands);
+
+        // Assert
+        verify(mockGraphicsStreamEngine).moveTo(150f, 250f);
+    }
+
+    @Test
+    void testProcess_WithInsufficientOperands_ShouldThrowMissingOperandException() {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> operands = Arrays.asList(new COSNumber(100)); // Only one operand
+
+        // Act & Assert
+        Exception exception = org.junit.jupiter.api.Assertions.assertThrows(MissingOperandException.class, () -> {
+            moveToOperator.process(mockOperator, operands);
+        });
+
+        // Verify the exception message if needed
+        String expectedMessage = "Missing operands for operator";
+        String actualMessage = exception.getMessage();
+        org.junit.jupiter.api.Assertions.assertTrue(actualMessage.contains(expectedMessage));
+    }
+
+    @Test
+    void testProcess_WithNonNumberOperands_ShouldNotMove() throws IOException {
+        // Arrange
+        Operator mockOperator = mock(Operator.class);
+        List<COSBase> operands = Arrays.asList(new COSBase() {}, new COSBase() {}); // Non-number operands
+
+        // Act
+        moveToOperator.process(mockOperator, operands);
+
+        // Assert
+        verify(mockGraphicsStreamEngine, never()).moveTo(anyFloat(), anyFloat());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `MoveTo` operator and mocks the `PDFGraphicsStreamEngine` to control its behavior during tests.
+2. **Test Cases**:
+   - **testProcess_WithValidOperands_ShouldMoveToCorrectPosition**: Tests that the `process` method correctly moves to the transformed point when valid operands are provided.
+   - **testProcess_WithInsufficientOperands_ShouldThrowMissingOperandException**: Tests that the method throws a `MissingOperandException` when there are not enough operands.
+   - **testProcess_WithNonNumberOperands_ShouldNotMove**: Tests that the method does not call `moveTo` when the operands are not instances of `COSNumber`.
+
+### Note:
+- The `MoveTo` class is assumed to have a method `setGraphicsContext` to set the graphics context for testing purposes. If this method does not exist, you may need to adjust the test setup accordingly.
+- The `COSBase` instances in the last test are created as anonymous classes to simulate non-number operands.

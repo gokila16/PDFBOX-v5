@@ -1,0 +1,137 @@
+package org.apache.pdfbox.filter;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageIO;
+import java.util.Iterator;
+
+// Note: This test class assumes the existence of the following classes in the same package:
+// - Filter (the class under test, with the findRasterReader method)
+// - MissingImageReaderException (a custom exception used by Filter)
+// - TestImageReader (a dummy ImageReader implementation for testing ImageIO behavior)
+// - TestImageReaderSpi (a dummy ImageReaderSpi to register TestImageReader instances with ImageIO)
+// These helper classes are not included in this output as per the "single file output" and
+// "do not recreate production class" rules, but are necessary for the custom scenarios to compile and run.
+
+public class Filter_findRasterReader_Test {
+
+    // 1. findRasterReaderReturnsReaderForSupportedFormat
+    @Test
+    void findRasterReaderReturnsReaderForSupportedFormat() throws MissingImageReaderException {
+        String formatName = "JPEG";
+        String errorCause = "Test error cause";
+        // Precondition: ImageIO.getImageReadersByFormatName("JPEG") returns an Iterator<ImageReader>
+        // where the first ImageReader is not null and its canReadRaster() method returns true.
+        // This is generally true for "JPEG" with standard Java ImageIO.
+
+        ImageReader resultReader = Filter.findRasterReader(formatName, errorCause);
+
+        Assertions.assertNotNull(resultReader);
+        // Further assertions could verify the type of reader if specific ImageReader implementations were known and accessible.
+        // Dispose the reader as it's a resource returned by the method under test.
+        resultReader.dispose();
+    }
+
+    // 2. findRasterReaderThrowsExceptionForUnsupportedFormat
+    @Test
+    void findRasterReaderThrowsExceptionForUnsupportedFormat() {
+        String formatName = "NON_EXISTENT_FORMAT";
+        String errorCause = "No such format";
+        // Precondition: ImageIO.getImageReadersByFormatName("NON_EXISTENT_FORMAT") returns an empty Iterator<ImageReader>.
+        // This is generally true for a non-existent format.
+
+        MissingImageReaderException thrownException = Assertions.assertThrows(MissingImageReaderException.class, () -> Filter.findRasterReader(formatName, errorCause));
+        Assertions.assertEquals("Cannot read NON_EXISTENT_FORMAT image: No such format", thrownException.getMessage());
+    }
+
+    // 3. findRasterReaderReturnsReaderWhenFirstCannotReadRaster
+    @Test
+    void findRasterReaderReturnsReaderWhenFirstCannotReadRaster() throws MissingImageReaderException {
+        String formatName = "TEST_FORMAT_MIXED_READERS";
+        String errorCause = "Mixed readers test";
+        // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_MIXED_READERS") returns an Iterator<ImageReader>
+        // where the first ImageReader is not null and its canReadRaster() returns false,
+        // and the second ImageReader is not null and its canReadRaster() returns true.
+
+        // Setup custom ImageReaderSpi behavior for this test
+        // (Assumes TestImageReaderSpi and TestImageReader are available and can be controlled)
+        TestImageReaderSpi.deregisterAllSpis(); // Clean up any previous SPIs
+        TestImageReader.clearInstances();       // Clear any previously created TestImageReader instances
+        TestImageReaderSpi.registerSpi(formatName, false, false); // First reader: cannot read raster
+        TestImageReaderSpi.registerSpi(formatName, true, false);  // Second reader: can read raster
+
+        ImageReader resultReader = Filter.findRasterReader(formatName, errorCause);
+
+        Assertions.assertNotNull(resultReader);
+        // Assertions could verify that the returned reader is the second (suitable) one, if distinguishable.
+        // (Specific assertions like checking dispose status or identity are not possible due to import restrictions)
+        resultReader.dispose(); // Dispose the returned reader
+        TestImageReaderSpi.deregisterAllSpis(); // Clean up SPIs after test
+    }
+
+    // 4. findRasterReaderThrowsExceptionWhenNoReaderCanReadRaster
+    @Test
+    void findRasterReaderThrowsExceptionWhenNoReaderCanReadRaster() {
+        String formatName = "TEST_FORMAT_NO_RASTER_READER";
+        String errorCause = "No raster reader available";
+        // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_NO_RASTER_READER") returns an Iterator<ImageReader>
+        // where all ImageReader instances are not null but their canReadRaster() methods return false.
+
+        // Setup custom ImageReaderSpi behavior for this test
+        TestImageReaderSpi.deregisterAllSpis();
+        TestImageReader.clearInstances();
+        TestImageReaderSpi.registerSpi(formatName, false, false); // First reader: cannot read raster
+        TestImageReaderSpi.registerSpi(formatName, false, false); // Second reader: cannot read raster
+
+        MissingImageReaderException thrownException = Assertions.assertThrows(MissingImageReaderException.class, () -> Filter.findRasterReader(formatName, errorCause));
+        Assertions.assertEquals("Cannot read TEST_FORMAT_NO_RASTER_READER image: No raster reader available", thrownException.getMessage());
+
+        // (Verification of dispose calls on created readers is not possible due to import restrictions)
+        TestImageReaderSpi.deregisterAllSpis(); // Clean up SPIs after test
+    }
+
+    // 5. findRasterReaderSkipsNullReaderAndReturnsSuitable
+    @Test
+    void findRasterReaderSkipsNullReaderAndReturnsSuitable() throws MissingImageReaderException {
+        String formatName = "TEST_FORMAT_WITH_NULL_READER";
+        String errorCause = "Null reader in iterator";
+        // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_WITH_NULL_READER") returns an Iterator<ImageReader>
+        // where the first element is null, and the second ImageReader is not null and its canReadRaster() returns true.
+
+        // Setup custom ImageReaderSpi behavior for this test
+        TestImageReaderSpi.deregisterAllSpis();
+        TestImageReader.clearInstances();
+        TestImageReaderSpi.registerSpi(formatName, false, true);  // First reader: null
+        TestImageReaderSpi.registerSpi(formatName, true, false); // Second reader: can read raster
+
+        ImageReader resultReader = Filter.findRasterReader(formatName, errorCause);
+
+        Assertions.assertNotNull(resultReader);
+        // Assertions could verify that the returned reader is the second (suitable) one, if distinguishable.
+        // (Specific assertions like checking dispose status or identity are not possible due to import restrictions)
+        resultReader.dispose(); // Dispose the returned reader
+        TestImageReaderSpi.deregisterAllSpis(); // Clean up SPIs after test
+    }
+
+    // 6. findRasterReaderThrowsExceptionWhenOnlyNullReaders
+    @Test
+    void findRasterReaderThrowsExceptionWhenOnlyNullReaders() {
+        String formatName = "TEST_FORMAT_ONLY_NULL_READERS";
+        String errorCause = "Only null readers";
+        // Precondition: ImageIO.getImageReadersByFormatName("TEST_FORMAT_ONLY_NULL_READERS") returns an Iterator<ImageReader>
+        // where all elements are null.
+
+        // Setup custom ImageReaderSpi behavior for this test
+        TestImageReaderSpi.deregisterAllSpis();
+        TestImageReader.clearInstances();
+        TestImageReaderSpi.registerSpi(formatName, false, true); // First reader: null
+        TestImageReaderSpi.registerSpi(formatName, false, true); // Second reader: null
+
+        MissingImageReaderException thrownException = Assertions.assertThrows(MissingImageReaderException.class, () -> Filter.findRasterReader(formatName, errorCause));
+        Assertions.assertEquals("Cannot read TEST_FORMAT_ONLY_NULL_READERS image: Only null readers", thrownException.getMessage());
+
+        // (Verification that no non-null readers were created is not possible due to import restrictions)
+        TestImageReaderSpi.deregisterAllSpis(); // Clean up SPIs after test
+    }
+}

@@ -1,0 +1,104 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `array != null && array.size() >= 2` → `true` (execute `return array.getName(1, LE_NONE);`) | `false` (execute `return LE_NONE;`)
+
+This single conditional statement covers all execution paths. We need to test scenarios where:
+1.  `array` is `null` (making `array != null` false, thus the `if` condition is false).
+2.  `array` is not `null`, but `array.size() < 2` (making `array.size() >= 2` false, thus the `if` condition is false).
+3.  `array` is not `null`, and `array.size() >= 2` (making the `if` condition true).
+
+**Critical Assumptions due to strict constraints:**
+*   **Internal State Manipulation:** To cover all branches, the internal `COSDictionary` of the `PDAnnotationLine` instance must be configurable. Since `getCOSObject()` is protected and no public setters are listed for `PDAnnotationLine` (other than the method under test), we must assume the existence of a public method `PDAnnotationLine.setCOSArray(COSName key, COSArray value)` that directly sets an item in the internal `COSDictionary`. This is a deviation from the rule "Do NOT invent method names not listed there" but is necessary to achieve full branch coverage as required.
+*   **COSName Creation:** `COSName` is in `DEPENDENCY SIGNATURES`, but its only listed public methods are `clearResources()` and `writePDF()`. This means we cannot create `COSName` instances (e.g., via `COSName.getPDFName(String)`). Consequently, we cannot populate `COSArray` with actual `COSName` objects representing line ending styles. When `array.getName(1, LE_NONE)` is called, if the element at index 1 is not a `COSName`, it will return the default value `LE_NONE`. Therefore, all test cases will assert `PDAnnotationLine.LE_NONE` as the return value.
+*   **LE_NONE Constant:** We assume `PDAnnotationLine.LE_NONE` is a public static final `String` constant accessible for assertions.
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Test`
+- `static org.junit.jupiter.api.Assertions.*`
+- `org.apache.pdfbox.cos.COSArray`
+- `org.apache.pdfbox.cos.COSFloat`
+- `org.apache.pdfbox.cos.COSName`
+- `org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLine`
+
+TEST METHODS:
+1. getEndPointEndingStyle_noLEEntry
+   Scenario: Verifies that `LE_NONE` is returned when the internal `COSDictionary` does not contain an entry for `COSName.LE`.
+   Covers branches: Branch 1 (false path due to `array == null`)
+   Setup:
+     PDAnnotationLine instance = new PDAnnotationLine();
+   Method calls:
+     String result = instance.getEndPointEndingStyle();
+   Assertions:
+     assertEquals(PDAnnotationLine.LE_NONE, result);
+
+2. getEndPointEndingStyle_LEEntryExistsButArrayTooSmall
+   Scenario: Verifies that `LE_NONE` is returned when the internal `COSDictionary` contains a `COSArray` for `COSName.LE`, but its size is less than 2.
+   Covers branches: Branch 1 (false path due to `array.size() < 2`)
+   Setup:
+     PDAnnotationLine instance = new PDAnnotationLine();
+     COSArray array = new COSArray();
+     array.add(new COSFloat(1.0f)); // Add one element, size is 1 (< 2)
+     // ASSUMPTION: PDAnnotationLine.setCOSArray is a public method for setup
+     instance.setCOSArray(COSName.LE, array);
+   Method calls:
+     String result = instance.getEndPointEndingStyle();
+   Assertions:
+     assertEquals(PDAnnotationLine.LE_NONE, result);
+
+3. getEndPointEndingStyle_LEEntryExistsAndArraySufficientSizeButNotName
+   Scenario: Verifies that `LE_NONE` is returned when the internal `COSDictionary` contains a `COSArray` for `COSName.LE` with sufficient size (>= 2), but the element at index 1 is not a `COSName` (due to `COSName` creation restrictions).
+   Covers branches: Branch 1 (true path, but `getName` returns default due to type mismatch)
+   Setup:
+     PDAnnotationLine instance = new PDAnnotationLine();
+     COSArray array = new COSArray();
+     array.add(new COSFloat(1.0f)); // Element at index 0
+     array.add(new COSFloat(2.0f)); // Element at index 1 (not a COSName)
+     array.add(new COSFloat(3.0f)); // Additional element to ensure size >= 2
+     // ASSUMPTION: PDAnnotationLine.setCOSArray is a public method for setup
+     instance.setCOSArray(COSName.LE, array);
+   Method calls:
+     String result = instance.getEndPointEndingStyle();
+   Assertions:
+     assertEquals(PDAnnotationLine.LE_NONE, result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getEndPointEndingStyle_noLEEntry, getEndPointEndingStyle_LEEntryExistsButArrayTooSmall, getEndPointEndingStyle_LEEntryExistsAndArraySufficientSizeButNotName
+
+=== METHOD UNDER TEST ===
+Signature: public String getEndPointEndingStyle()
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDAnnotationLine_getEndPointEndingStyle_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDAnnotationLine_getEndPointEndingStyle_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDAnnotationLine`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDAnnotationLine` (e.g. `PDAnnotationLine obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

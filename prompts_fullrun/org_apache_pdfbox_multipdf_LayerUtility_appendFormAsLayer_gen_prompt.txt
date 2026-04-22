@@ -1,0 +1,220 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `ocprops == null` → `ocprops` is initialized and set on catalog | `ocprops` already exists
+Branch 2: `ocprops.hasGroup(layerName)` → `IllegalArgumentException` is thrown | Execution continues
+Branch 3: `(cropBox.getLowerLeftX() < 0 || cropBox.getLowerLeftY() < 0) && transform.isIdentity()` → `LOG.warn` is called | `LOG.warn` is not called
+Branch 4: `try (PDPageContentStream ...)` → Content stream operations succeed | `IOException` during content stream operations (propagated)
+
+PLANNED IMPORTS:
+- import java.awt.geom.AffineTransform
+- import java.io.IOException
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.PDDocumentCatalog
+- import org.apache.pdfbox.pdmodel.PDPage
+- import org.apache.pdfbox.pdmodel.PDRectangle
+- import org.apache.pdfbox.pdmodel.PDPageContentStream
+- import org.apache.pdfbox.pdmodel.PDPageContentStream.AppendMode
+- import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
+- import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties
+- import org.apache.pdfbox.util.Matrix
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. appendFormAsLayer_createsNewOCPropertiesAndLayer
+   Scenario: Verifies that if no PDOptionalContentProperties exist, they are created and the new layer is added.
+   Covers branches: Branch 1 (True), Branch 2 (False), Branch 3 (False), Branch 4 (Normal execution)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDPage page = new PDPage();
+     PDFormXObject form = new PDFormXObject(document);
+     AffineTransform transform = new AffineTransform();
+     String layerName = "NewLayer";
+     LayerUtility layerUtility = new LayerUtility(document);
+   Method calls:
+     PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+     PDDocumentCatalog catalog = document.getDocumentCatalog();
+     PDOptionalContentProperties ocProps = catalog.getOCProperties();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(layerName, result.getName());
+     Assertions.assertNotNull(ocProps);
+     Assertions.assertTrue(ocProps.hasGroup(layerName));
+     Assertions.assertSame(result, ocProps.getGroup(layerName));
+
+2. appendFormAsLayer_usesExistingOCPropertiesAndAddsLayer
+   Scenario: Verifies that if PDOptionalContentProperties already exist, they are used and the new layer is added.
+   Covers branches: Branch 1 (False), Branch 2 (False), Branch 3 (False), Branch 4 (Normal execution)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDPage page = new PDPage();
+     PDFormXObject form = new PDFormXObject(document);
+     AffineTransform transform = new AffineTransform();
+     String layerName = "AnotherNewLayer";
+     PDOptionalContentProperties existingOcProps = new PDOptionalContentProperties();
+     document.getDocumentCatalog().setOCProperties(existingOcProps);
+     LayerUtility layerUtility = new LayerUtility(document);
+   Method calls:
+     PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+     PDDocumentCatalog catalog = document.getDocumentCatalog();
+     PDOptionalContentProperties ocProps = catalog.getOCProperties();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(layerName, result.getName());
+     Assertions.assertSame(existingOcProps, ocProps);
+     Assertions.assertTrue(ocProps.hasGroup(layerName));
+     Assertions.assertSame(result, ocProps.getGroup(layerName));
+
+3. appendFormAsLayer_throwsExceptionIfLayerNameExists
+   Scenario: Verifies that IllegalArgumentException is thrown if a layer with the given name already exists.
+   Covers branches: Branch 2 (True)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDPage page = new PDPage();
+     PDFormXObject form = new PDFormXObject(document);
+     AffineTransform transform = new AffineTransform();
+     String existingLayerName = "ExistingLayer";
+     PDOptionalContentProperties ocProps = new PDOptionalContentProperties();
+     PDOptionalContentGroup existingGroup = new PDOptionalContentGroup(existingLayerName);
+     ocProps.addGroup(existingGroup);
+     document.getDocumentCatalog().setOCProperties(ocProps);
+     LayerUtility layerUtility = new LayerUtility(document);
+   Method calls:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> layerUtility.appendFormAsLayer(page, form, transform, existingLayerName));
+   Assertions:
+     IllegalArgumentException is thrown with a message containing "already exists".
+
+4. appendFormAsLayer_warnsForNegativeCropBoxAndIdentityTransform
+   Scenario: Verifies that the method proceeds without error when cropBox has negative coordinates and transform is identity, triggering the warning.
+   Covers branches: Branch 3 (True), Branch 1 (False), Branch 2 (False), Branch 4 (Normal execution)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDPage page = new PDPage();
+     PDRectangle negativeCropBox = new PDRectangle(-10, -10, 100, 100);
+     page.setCropBox(negativeCropBox);
+     PDFormXObject form = new PDFormXObject(document);
+     AffineTransform transform = new AffineTransform();
+     String layerName = "NegativeCropBoxLayer";
+     LayerUtility layerUtility = new LayerUtility(document);
+   Method calls:
+     PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+     PDDocumentCatalog catalog = document.getDocumentCatalog();
+     PDOptionalContentProperties ocProps = catalog.getOCProperties();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(layerName, result.getName());
+     Assertions.assertNotNull(ocProps);
+     Assertions.assertTrue(ocProps.hasGroup(layerName));
+     Assertions.assertSame(result, ocProps.getGroup(layerName));
+     // Note: Direct assertion on LOG.warn is not possible due to "no mocking" rule. This test verifies the path is taken and no exception is thrown.
+
+5. appendFormAsLayer_noWarnForPositiveCropBoxAndIdentityTransform
+   Scenario: Verifies that no warning is triggered when cropBox is positive and transform is identity.
+   Covers branches: Branch 3 (False), Branch 1 (False), Branch 2 (False), Branch 4 (Normal execution)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDPage page = new PDPage();
+     PDRectangle positiveCropBox = new PDRectangle(0, 0, 100, 100);
+     page.setCropBox(positiveCropBox);
+     PDFormXObject form = new PDFormXObject(document);
+     AffineTransform transform = new AffineTransform();
+     String layerName = "PositiveCropBoxLayer";
+     LayerUtility layerUtility = new LayerUtility(document);
+   Method calls:
+     PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, transform, layerName);
+     PDDocumentCatalog catalog = document.getDocumentCatalog();
+     PDOptionalContentProperties ocProps = catalog.getOCProperties();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(layerName, result.getName());
+     Assertions.assertNotNull(ocProps);
+     Assertions.assertTrue(ocProps.hasGroup(layerName));
+     Assertions.assertSame(result, ocProps.getGroup(layerName));
+
+6. appendFormAsLayer_noWarnForNegativeCropBoxAndNonIdentityTransform
+   Scenario: Verifies that no warning is triggered when cropBox is negative but transform is not identity.
+   Covers branches: Branch 3 (False), Branch 1 (False), Branch 2 (False), Branch 4 (Normal execution)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDPage page = new PDPage();
+     PDRectangle negativeCropBox = new PDRectangle(-10, -10, 100, 100);
+     page.setCropBox(negativeCropBox);
+     PDFormXObject form = new PDFormXObject(document);
+     AffineTransform nonIdentityTransform = new AffineTransform(1, 0, 0, 1, 10, 10);
+     String layerName = "NonIdentityTransformLayer";
+     LayerUtility layerUtility = new LayerUtility(document);
+   Method calls:
+     PDOptionalContentGroup result = layerUtility.appendFormAsLayer(page, form, nonIdentityTransform, layerName);
+     PDDocumentCatalog catalog = document.getDocumentCatalog();
+     PDOptionalContentProperties ocProps = catalog.getOCProperties();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertEquals(layerName, result.getName());
+     Assertions.assertNotNull(ocProps);
+     Assertions.assertTrue(ocProps.hasGroup(layerName));
+     Assertions.assertSame(result, ocProps.getGroup(layerName));
+
+7. appendFormAsLayer_propagatesIOExceptionFromContentStream
+   Scenario: Verifies that IOException from content stream operations is propagated.
+   Covers branches: Branch 4 (IOException propagated)
+   Setup:
+     PDDocument document = new PDDocument();
+     PDPage page = new PDPage();
+     PDFormXObject form = new PDFormXObject(document);
+     AffineTransform transform = new AffineTransform();
+     String layerName = "ErrorLayer";
+     LayerUtility layerUtility = new LayerUtility(document);
+     document.close(); // Closing the document before use will cause IOException in PDPageContentStream operations.
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> layerUtility.appendFormAsLayer(page, form, transform, layerName));
+   Assertions:
+     IOException is thrown.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test appendFormAsLayer_createsNewOCPropertiesAndLayer, appendFormAsLayer_usesExistingOCPropertiesAndAddsLayer, appendFormAsLayer_warnsForNegativeCropBoxAndIdentityTransform, appendFormAsLayer_noWarnForPositiveCropBoxAndIdentityTransform, appendFormAsLayer_noWarnForNegativeCropBoxAndNonIdentityTransform
+- Branch 2: covered by test appendFormAsLayer_createsNewOCPropertiesAndLayer, appendFormAsLayer_usesExistingOCPropertiesAndAddsLayer, appendFormAsLayer_throwsExceptionIfLayerNameExists, appendFormAsLayer_warnsForNegativeCropBoxAndIdentityTransform, appendFormAsLayer_noWarnForPositiveCropBoxAndIdentityTransform, appendFormAsLayer_noWarnForNegativeCropBoxAndNonIdentityTransform
+- Branch 3: covered by test appendFormAsLayer_warnsForNegativeCropBoxAndIdentityTransform, appendFormAsLayer_createsNewOCPropertiesAndLayer, appendFormAsLayer_usesExistingOCPropertiesAndAddsLayer, appendFormAsLayer_noWarnForPositiveCropBoxAndIdentityTransform, appendFormAsLayer_noWarnForNegativeCropBoxAndNonIdentityTransform
+- Branch 4: covered by test appendFormAsLayer_createsNewOCPropertiesAndLayer, appendFormAsLayer_usesExistingOCPropertiesAndAddsLayer, appendFormAsLayer_warnsForNegativeCropBoxAndIdentityTransform, appendFormAsLayer_noWarnForPositiveCropBoxAndIdentityTransform, appendFormAsLayer_noWarnForNegativeCropBoxAndNonIdentityTransform, appendFormAsLayer_propagatesIOExceptionFromContentStream
+
+=== METHOD UNDER TEST ===
+Signature: public PDOptionalContentGroup appendFormAsLayer(PDPage targetPage,
+            PDFormXObject form, AffineTransform transform,
+            String layerName) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: LayerUtility_appendFormAsLayer_Test
+2. Package MUST be exactly: org.apache.pdfbox.multipdf
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `LayerUtility_appendFormAsLayer_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `LayerUtility`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `LayerUtility` (e.g. `LayerUtility obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

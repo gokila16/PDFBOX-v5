@@ -1,0 +1,435 @@
+```java
+package org.apache.pdfbox.pdmodel.font;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import java.io.InputStream;
+import java.util.Map;
+import org.apache.commons.logging.Log;
+import org.apache.fontbox.cmap.CMap;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+
+// Additional imports required for TestPDFont to compile, as PDFont has abstract methods
+import org.apache.fontbox.FontBoxFont;
+import org.apache.fontbox.encoding.Encoding;
+import org.apache.fontbox.util.BoundingBox;
+import org.apache.pdfbox.util.Matrix;
+import java.awt.geom.Path2D; // Correct type for PDFont.getPath() return
+
+// Helper class for testing Log behavior (though PDFont.LOG is static final and cannot be replaced)
+class TestLog implements Log {
+    private boolean debugEnabled = false;
+
+    public void setDebugEnabled(boolean enabled) {
+        this.debugEnabled = enabled;
+    }
+
+    @Override
+    public boolean isDebugEnabled() {
+        return debugEnabled;
+    }
+
+    // Minimal implementations for other Log methods
+    @Override
+    public void debug(Object message) {
+        if (debugEnabled) System.out.println("DEBUG: " + message);
+    }
+
+    @Override
+    public void debug(Object message, Throwable t) {
+        if (debugEnabled) {
+            System.out.println("DEBUG: " + message);
+            t.printStackTrace();
+        }
+    }
+
+    @Override
+    public void error(Object message) {
+        System.err.println("ERROR: " + message);
+    }
+
+    @Override
+    public void error(Object message, Throwable t) {
+        System.err.println("ERROR: " + message);
+        t.printStackTrace();
+    }
+
+    @Override
+    public void fatal(Object message) {
+        System.err.println("FATAL: " + message);
+    }
+
+    @Override
+    public void fatal(Object message, Throwable t) {
+        System.err.println("FATAL: " + message);
+        t.printStackTrace();
+    }
+
+    @Override
+    public void info(Object message) {
+        System.out.println("INFO: " + message);
+    }
+
+    @Override
+    public void info(Object message, Throwable t) {
+        System.out.println("INFO: " + message);
+        t.printStackTrace();
+    }
+
+    @Override
+    public boolean isErrorEnabled() {
+        return true;
+    }
+
+    @Override
+    public boolean isFatalEnabled() {
+        return true;
+    }
+
+    @Override
+    public boolean isInfoEnabled() {
+        return true;
+    }
+
+    @Override
+    public boolean isTraceEnabled() {
+        return false;
+    }
+
+    @Override
+    public boolean isWarnEnabled() {
+        return true;
+    }
+
+    @Override
+    public void trace(Object message) {
+    }
+
+    @Override
+    public void trace(Object message, Throwable t) {
+    }
+
+    @Override
+    public void warn(Object message) {
+        System.out.println("WARN: " + message);
+    }
+
+    @Override
+    public void warn(Object message, Throwable t) {
+        System.out.println("WARN: " + message);
+        t.printStackTrace();
+    }
+}
+
+// Helper class for testing CMap behavior
+class TestCMap extends CMap {
+    private int spaceMappingResult = -1;
+
+    protected TestCMap() {
+        super();
+    }
+
+    public void setSpaceMappingResult(int result) {
+        this.spaceMappingResult = result;
+    }
+
+    @Override
+    public int getSpaceMapping() {
+        return spaceMappingResult;
+    }
+}
+
+// Concrete subclass of PDFont for testing purposes
+class TestPDFont extends PDFont {
+    private float configuredGetStringWidth = 0.0f;
+    private boolean throwIllegalArgumentException = false;
+    private boolean throwUnsupportedOperationException = false;
+    private boolean throwGenericException = false;
+    private float configuredGetWidth = 0.0f;
+    private float configuredGetWidthFromFont = 0.0f;
+    private float configuredGetAverageFontWidth = 0.0f;
+
+    // Constructor
+    public TestPDFont(COSDictionary fontDictionary) {
+        super(fontDictionary);
+        // Initialize protected fields that are part of PDFont
+        this.fontWidthOfSpace = -1f; // Default initial state as per PDFont
+        this.toUnicodeCMap = null;
+        this.dict = fontDictionary; // Set the protected dict field
+    }
+
+    // Setters for configuration
+    public void setFontWidthOfSpace(float value) {
+        this.fontWidthOfSpace = value;
+    }
+
+    public void setToUnicodeCMap(CMap cmap) {
+        this.toUnicodeCMap = cmap;
+    }
+
+    public void setDict(COSDictionary dict) {
+        this.dict = dict;
+    }
+
+    public void setConfiguredGetStringWidth(float value) {
+        this.configuredGetStringWidth = value;
+    }
+
+    public void setThrowIllegalArgumentException(boolean b) {
+        this.throwIllegalArgumentException = b;
+    }
+
+    public void setThrowUnsupportedOperationException(boolean b) {
+        this.throwUnsupportedOperationException = b;
+    }
+
+    public void setThrowGenericException(boolean b) {
+        this.throwGenericException = b;
+    }
+
+    public void setConfiguredGetWidth(float value) {
+        this.configuredGetWidth = value;
+    }
+
+    public void setConfiguredGetWidthFromFont(float value) {
+        this.configuredGetWidthFromFont = value;
+    }
+
+    public void setConfiguredGetAverageFontWidth(float value) {
+        this.configuredGetAverageFontWidth = value;
+    }
+
+    // Overridden methods for getSpaceWidth logic
+    @Override
+    public float getStringWidth(String s) throws java.io.IOException {
+        if (throwIllegalArgumentException) {
+            throw new IllegalArgumentException("Test IllegalArgumentException");
+        }
+        if (throwUnsupportedOperationException) {
+            throw new UnsupportedOperationException("Test UnsupportedOperationException");
+        }
+        if (throwGenericException) {
+            throw new RuntimeException("Test Generic Exception");
+        }
+        return configuredGetStringWidth;
+    }
+
+    @Override
+    protected float getWidth(int code) throws java.io.IOException {
+        return configuredGetWidth;
+    }
+
+    @Override
+    protected float getWidthFromFont(int code) throws java.io.IOException {
+        return configuredGetWidthFromFont;
+    }
+
+    @Override
+    public float getAverageFontWidth() throws java.io.IOException {
+        return configuredGetAverageFontWidth;
+    }
+
+    // Minimal implementations for abstract methods not under test
+    @Override
+    public Matrix getFontMatrix() {
+        return new Matrix();
+    }
+
+    @Override
+    public Path2D getPath(String name) throws java.io.IOException {
+        return null;
+    }
+
+    @Override
+    public FontBoxFont getFontBoxFont() {
+        return null;
+    }
+
+    @Override
+    public Encoding getEncoding() {
+        return null;
+    }
+
+    @Override
+    public GlyphList getGlyphList() {
+        return null;
+    }
+
+    @Override
+    public float getCharWidth(int code) throws java.io.IOException {
+        return 0;
+    }
+
+    @Override
+    public BoundingBox getCharBBox(int code) throws java.io.IOException {
+        return null;
+    }
+}
+
+public class PDFont_getSpaceWidth_Test {
+
+    @Test
+    @DisplayName("1. getSpaceWidthReturnsPrecalculatedValue")
+    void getSpaceWidthReturnsPrecalculatedValue() throws java.io.IOException {
+        // Setup: A concrete subclass of PDFont (e.g., TestPDFont) is instantiated.
+        // This subclass is configured to have its internal fontWidthOfSpace field set to 100.5f.
+        COSDictionary dict = new COSDictionary();
+        PDFont pdfFont = new TestPDFont(dict);
+        ((TestPDFont) pdfFont).setFontWidthOfSpace(100.5f);
+
+        // Method calls: PDFont.getSpaceWidth()
+        float actualWidth = pdfFont.getSpaceWidth();
+
+        // Assertions: Assertions.assertEquals(100.5f, actualWidth, 0.001f)
+        Assertions.assertEquals(100.5f, actualWidth, 0.001f);
+    }
+
+    @Test
+    @DisplayName("2. getSpaceWidthFromToUnicodeCMap")
+    void getSpaceWidthFromToUnicodeCMap() throws java.io.IOException {
+        // Setup: A concrete subclass of PDFont (e.g., TestPDFont) is instantiated.
+        // This subclass is configured to have its internal fontWidthOfSpace field set to -1f.
+        // Its toUnicodeCMap field is set to a CMap instance that returns 100 for getSpaceMapping().
+        // Its dict field is a COSDictionary containing COSName.TO_UNICODE.
+        // The getWidth(int) method is configured to return 200.0f when called with 100.
+        // The LOG is configured to have debug disabled.
+        COSDictionary dict = new COSDictionary();
+        dict.setItem(COSName.TO_UNICODE, COSName.getPDFName("TestCMap")); // Key presence is enough
+
+        TestCMap testCMap = new TestCMap();
+        testCMap.setSpaceMappingResult(100);
+
+        TestPDFont pdfFont = new TestPDFont(dict);
+        pdfFont.setFontWidthOfSpace(-1f);
+        pdfFont.setToUnicodeCMap(testCMap);
+        pdfFont.setDict(dict); // Ensure dict is set, though constructor already does it
+        pdfFont.setConfiguredGetWidth(200.0f);
+        // LOG debug disabled is default for TestLog, and cannot be controlled for PDFont.LOG directly.
+
+        // Method calls: PDFont.getSpaceWidth()
+        float actualWidth = pdfFont.getSpaceWidth();
+
+        // Assertions: Assertions.assertEquals(200.0f, actualWidth, 0.001f)
+        Assertions.assertEquals(200.0f, actualWidth, 0.001f);
+    }
+
+    @Test
+    @DisplayName("3. getSpaceWidthFromGetStringWidth")
+    void getSpaceWidthFromGetStringWidth() throws java.io.IOException {
+        // Scenario: Verifies that the space width is correctly determined when toUnicodeCMap is not available,
+        // but getStringWidth(" ") successfully returns a positive value.
+        // Setup: A concrete subclass of PDFont (e.g., TestPDFont) is instantiated.
+        // This subclass is configured to have its internal fontWidthOfSpace field set to -1f.
+        // Its toUnicodeCMap field is null.
+        // The getStringWidth(String) method is configured to return 150.0f when called with " ".
+        // The LOG is configured to have debug disabled.
+        COSDictionary dict = new COSDictionary();
+        TestPDFont pdfFont = new TestPDFont(dict);
+        pdfFont.setFontWidthOfSpace(-1f);
+        pdfFont.setToUnicodeCMap(null);
+        pdfFont.setConfiguredGetStringWidth(150.0f);
+        // LOG debug disabled is default for TestLog, and cannot be controlled for PDFont.LOG directly.
+
+        // Method calls: PDFont.getSpaceWidth()
+        float actualWidth = pdfFont.getSpaceWidth();
+
+        // Assertions: Assertions.assertEquals(150.0f, actualWidth, 0.001f)
+        Assertions.assertEquals(150.0f, actualWidth, 0.001f);
+    }
+
+    @Test
+    @DisplayName("4. getSpaceWidthFromEncodingFallback")
+    void getSpaceWidthFromEncodingFallback() throws java.io.IOException {
+        // Scenario: Verifies that the space width falls back to getWidth(32) when toUnicodeCMap is not available
+        // and getStringWidth(" ") returns 0.
+        // Setup: A concrete subclass of PDFont (e.g., TestPDFont) is instantiated.
+        // This subclass is configured to have its internal fontWidthOfSpace field set to -1f.
+        // Its toUnicodeCMap field is null.
+        // The getStringWidth(String) method is configured to return 0.0f.
+        // The getWidth(int) method is configured to return 120.0f when called with 32.
+        // The LOG is configured to have debug disabled.
+        COSDictionary dict = new COSDictionary();
+        TestPDFont pdfFont = new TestPDFont(dict);
+        pdfFont.setFontWidthOfSpace(-1f);
+        pdfFont.setToUnicodeCMap(null);
+        pdfFont.setConfiguredGetStringWidth(0.0f);
+        pdfFont.setConfiguredGetWidth(120.0f); // For code 32
+        // LOG debug disabled is default for TestLog, and cannot be controlled for PDFont.LOG directly.
+
+        // Method calls: PDFont.getSpaceWidth()
+        float actualWidth = pdfFont.getSpaceWidth();
+
+        // Assertions: Assertions.assertEquals(120.0f, actualWidth, 0.001f)
+        Assertions.assertEquals(120.0f, actualWidth, 0.001f);
+    }
+
+    @Test
+    @DisplayName("5. getSpaceWidthFromFontFallback")
+    void getSpaceWidthFromFontFallback() throws java.io.IOException {
+        // Scenario: Verifies that the space width falls back to getWidthFromFont(32) when toUnicodeCMap is not available,
+        // getStringWidth(" ") returns 0, and getWidth(32) returns 0.
+        // Setup: A concrete subclass of PDFont (e.g., TestPDFont) is instantiated.
+        // This subclass is configured to have its internal fontWidthOfSpace field set to -1f.
+        // Its toUnicodeCMap field is null.
+        // The getStringWidth(String) method is configured to return 0.0f.
+        // The getWidth(int) method is configured to return 0.0f.
+        // The getWidthFromFont(int) method is configured to return 110.0f when called with 32.
+        // The LOG is configured to have debug disabled.
+        COSDictionary dict = new COSDictionary();
+        TestPDFont pdfFont = new TestPDFont(dict);
+        pdfFont.setFontWidthOfSpace(-1f);
+        pdfFont.setToUnicodeCMap(null);
+        pdfFont.setConfiguredGetStringWidth(0.0f);
+        pdfFont.setConfiguredGetWidth(0.0f);
+        pdfFont.setConfiguredGetWidthFromFont(110.0f); // For code 32
+        // LOG debug disabled is default for TestLog, and cannot be controlled for PDFont.LOG directly.
+
+        // Method calls: PDFont.getSpaceWidth()
+        float actualWidth = pdfFont.getSpaceWidth();
+
+        // Assertions: Assertions.assertEquals(110.0f, actualWidth, 0.001f)
+        Assertions.assertEquals(110.0f, actualWidth, 0.001f);
+    }
+
+    @Test
+    @DisplayName("6. getSpaceWidthFromAverageFontWidthFallback")
+    void getSpaceWidthFromAverageFontWidthFallback() throws java.io.IOException {
+        // Scenario: Verifies that the space width falls back to getAverageFontWidth() when all other attempts
+        // (toUnicodeCMap, getStringWidth, getWidth(32), getWidthFromFont(32)) fail to provide a positive width.
+        // Setup: A concrete subclass of PDFont (e.g., TestPDFont) is instantiated.
+        // This subclass is configured to have its internal fontWidthOfSpace field set to -1f.
+        // Its toUnicodeCMap field is null.
+        // The getStringWidth(String) method is configured to return 0.0f.
+        // The getWidth(int) method is configured to return 0.0f.
+        // The getWidthFromFont(int) method is configured to return 0.0f.
+        // The getAverageFontWidth() method is configured to return 105.0f.
+        // The LOG is configured to have debug disabled.
+        COSDictionary dict = new COSDictionary();
+        TestPDFont pdfFont = new TestPDFont(dict);
+        pdfFont.setFontWidthOfSpace(-1f);
+        pdfFont.setToUnicodeCMap(null);
+        pdfFont.setConfiguredGetStringWidth(0.0f);
+        pdfFont.setConfiguredGetWidth(0.0f);
+        pdfFont.setConfiguredGetWidthFromFont(0.0f);
+        pdfFont.setConfiguredGetAverageFontWidth(105.0f);
+        // LOG debug disabled is default for TestLog, and cannot be controlled for PDFont.LOG directly.
+
+        // Method calls: PDFont.getSpaceWidth()
+        float actualWidth = pdfFont.getSpaceWidth();
+
+        // Assertions: Assertions.assertEquals(105.0f, actualWidth, 0.001f)
+        Assertions.assertEquals(105.0f, actualWidth, 0.001f);
+    }
+
+    @Test
+    @DisplayName("7. getSpaceWidthWhenToUnicodeCMapNoMappingAndAllFallbacksFail")
+    void getSpaceWidthWhenToUnicodeCMapNoMappingAndAllFallbacksFail() throws java.io.IOException {
+        // Scenario: Verifies the fallback chain when toUnicodeCMap is present but spaceMapping is not found,
+        // and all subsequent fallbacks also fail, leading to getAverageFontWidth().
+        // Setup: A concrete subclass of PDFont (e.g., TestPDFont) is instantiated.
+        // This subclass is configured to have its internal fontWidthOfSpace field set to -1f.
+        // Its toUnicodeCMap field is a CMap instance that returns -1 for getSpaceMapping().
+        // Its dict field is a COSDictionary containing COSName.TO_UNICODE.
+        // The getWidth(int) method is configured to return 0.0f.

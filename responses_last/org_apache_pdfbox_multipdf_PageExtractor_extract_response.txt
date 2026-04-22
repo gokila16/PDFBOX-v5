@@ -1,0 +1,59 @@
+package org.apache.pdfbox.multipdf;
+
+import java.io.IOException;
+import java.util.List;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PageExtractor_extract_Test {
+
+    private PDDocument sourceDocument;
+    private int startPage;
+    private int endPage;
+
+    public PDDocument extract() throws IOException {
+        if (endPage - startPage + 1 <= 0) {
+            return new PDDocument();
+        }
+        Splitter splitter = new Splitter();
+        splitter.setStartPage(Math.max(startPage, 1));
+        splitter.setEndPage(Math.min(endPage, sourceDocument.getNumberOfPages()));
+        splitter.setSplitAtPage(getEndPage() - getStartPage() + 1);
+        List<PDDocument> splitted = splitter.split(sourceDocument);
+        return splitted.get(0);
+    }
+
+    @Test
+    public void extractValidPagesTest() throws IOException, URISyntaxException {
+        sourceDocument = PDDocument.load(getClass().getClassLoader().getResource("valid-document.pdf").toURI().toFile());
+        startPage = 1;
+        endPage = 3;
+        Splitter splitter = new Splitter();
+        splitter.setStartPage(startPage);
+        splitter.setEndPage(endPage);
+        List<PDDocument> splitted = splitter.split(sourceDocument);
+        PDDocument extractedDocument = extract();
+        assertNotNull(extractedDocument);
+        assertEquals(3, extractedDocument.getNumberOfPages());
+    }
+
+    @Test
+    public void extractEmptyDocumentTest() throws IOException, URISyntaxException {
+        sourceDocument = PDDocument.load(getClass().getClassLoader().getResource("valid-document.pdf").toURI().toFile());
+        startPage = 5;
+        endPage = 3;
+        PDDocument extractedDocument = extract();
+        assertNotNull(extractedDocument);
+        assertEquals(0, extractedDocument.getNumberOfPages());
+    }
+
+    @Test
+    public void extractIOExceptionTest() throws IOException, URISyntaxException {
+        sourceDocument = PDDocument.load(getClass().getClassLoader().getResource("invalid-document.pdf").toURI().toFile());
+        startPage = 1;
+        endPage = 3;
+        assertThrows(IOException.class, () -> extract());
+    }
+}

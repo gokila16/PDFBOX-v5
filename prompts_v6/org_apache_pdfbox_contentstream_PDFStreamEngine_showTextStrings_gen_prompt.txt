@@ -1,0 +1,104 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions.assertDoesNotThrow
+- java.io.IOException
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSNumber
+- org.apache.pdfbox.cos.COSString
+
+TEST METHODS:
+1. showTextStrings_mixedArrayNoException
+   Scenario: Verifies that the method executes without throwing an IOException when provided with a mixed array of COSString and COSNumber.
+   Setup:
+     PDFStreamEngine instance = new PDFTextStripper();
+     COSArray array = new COSArray();
+     COSString cosString1 = COSString.parseHex("48656C6C6F"); // Represents "Hello"
+     COSNumber cosNumber1 = COSNumber.get("100"); // Represents a text adjustment
+     COSArray.add(array, (COSBase) cosString1);
+     COSArray.add(array, (COSBase) cosNumber1);
+   Method calls:
+     org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> instance.showTextStrings(array));
+   Assertions:
+     // TODO: Assert observable side effects of showText and applyTextAdjustment (e.g., accumulated text or text matrix changes).
+     // This is not possible under current constraints as PDFTextStripper'
+
+=== METHOD UNDER TEST ===
+Signature: public void showTextStrings(COSArray array) throws IOException
+
+Implementation:
+{
+        PDTextState textState = getGraphicsState().getTextState();
+        float fontSize = textState.getFontSize();
+        float horizontalScaling = textState.getHorizontalScaling() / 100f;
+        PDFont font = textState.getFont();
+        boolean isVertical = false;
+        if (font != null)
+        {
+            isVertical = font.isVertical();
+        }
+
+        for (COSBase obj : array)
+        {
+            if (obj instanceof COSNumber)
+            {
+                float tj = ((COSNumber)obj).floatValue();
+
+                // calculate the combined displacements
+                float tx;
+                float ty;
+                if (isVertical)
+                {
+                    tx = 0;
+                    ty = -tj / 1000 * fontSize;
+                }
+                else
+                {
+                    tx = -tj / 1000 * fontSize * horizontalScaling;
+                    ty = 0;
+                }
+
+                applyTextAdjustment(tx, ty);
+            }
+            else if(obj instanceof COSString)
+            {
+                byte[] string = ((COSString)obj).getBytes();
+                showText(string);
+            }
+            else if (obj instanceof COSArray)
+            {
+                LOG.error("Nested arrays are not allowed in an array for TJ operation: " + obj);
+            }
+            else
+            {
+                LOG.error("Unknown type " + obj.getClass().getSimpleName() +
+                        " in array for TJ operation: " + obj);
+            }
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFStreamEngine_showTextStrings_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

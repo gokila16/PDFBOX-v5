@@ -1,0 +1,45 @@
+package org.apache.pdfbox.pdmodel.font;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdfparser.PDFStreamParser;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType3CharProc;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class PDType3CharProc_getGlyphBBox_Test {
+
+    @Test
+    void getGlyphBBox_validD1OperatorWithSixNumbers() throws IOException {
+        // Setup:
+        String streamContent = "10 20 30 40 50 60 d1";
+        COSDictionary dictionary = new COSDictionary();
+        ByteArrayInputStream bais = new ByteArrayInputStream(streamContent.getBytes(StandardCharsets.US_ASCII));
+        COSStream cosStream = new COSStream(dictionary);
+        // The content of the stream needs to be written to it for parsing.
+        cosStream.createOutputStream().write(streamContent.getBytes(StandardCharsets.US_ASCII));
+        cosStream.createOutputStream().close(); // Important to close the output stream to finalize content.
+
+        PDType3CharProc charProc = new PDType3CharProc(cosStream);
+
+        // Call the method under test
+        PDRectangle result = charProc.getGlyphBBox();
+
+        // Assertions
+        Assertions.assertNotNull(result, "PDRectangle should not be null for a valid d1 operator.");
+        Assertions.assertEquals(30.0f, result.getLowerLeftX(), 0.001f, "LowerLeftX should be 30");
+        Assertions.assertEquals(40.0f, result.getLowerLeftY(), 0.001f, "LowerLeftY should be 40");
+        Assertions.assertEquals(50.0f, result.getUpperRightX(), 0.001f, "UpperRightX should be 50");
+        Assertions.assertEquals(60.0f, result.getUpperRightY(), 0.001f, "UpperRightY should be 60");
+    }
+}

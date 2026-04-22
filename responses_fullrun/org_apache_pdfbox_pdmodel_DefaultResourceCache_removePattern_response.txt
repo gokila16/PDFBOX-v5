@@ -1,0 +1,270 @@
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.graphics.pattern.PDAbstractPattern;
+
+// Minimal mock classes for compilation, assuming they exist on the classpath
+// and have the necessary public methods/constructors as implied by the test plan.
+// These are NOT part of the output, as per rule "Do NOT recreate or redefine any production class."
+/*
+package org.apache.pdfbox.cos;
+public class COSObject {
+    private COSBase key;
+    public COSObject(COSBase key) { this.key = key; }
+    public COSBase getKey() { return key; }
+    @Override public boolean equals(Object o) { if (this == o) return true; if (o == null || getClass() != o.getClass()) return false; COSObject cosObject = (COSObject) o; return java.util.Objects.equals(key, cosObject.key); }
+    @Override public int hashCode() { return java.util.Objects.hash(key); }
+}
+package org.apache.pdfbox.cos;
+public abstract class COSBase {
+    public Long getInternalHash() { return null; }
+}
+package org.apache.pdfbox.pdmodel.graphics.pattern;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSStream; // Assuming COSStream is needed for create method
+public abstract class PDAbstractPattern {
+    public static PDAbstractPattern create(COSStream cosStream, COSBase resources) { return new PDAbstractPattern() {}; }
+}
+package org.apache.pdfbox.pdmodel;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.graphics.pattern.PDAbstractPattern;
+import java.lang.ref.SoftReference;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+public class DefaultResourceCache {
+    boolean stableCacheEnabled = false;
+    Map<COSObject, SoftReference<PDAbstractPattern>> patterns = new HashMap<>();
+    Set<Long> stablePatterns = new HashSet<>();
+    Map<Long, Integer> removedPatterns = new HashMap<>();
+    int maxRemovals = 3;
+    public DefaultResourceCache() {}
+    public void setStableCacheEnabled(boolean stableCacheEnabled) { this.stableCacheEnabled = stableCacheEnabled; }
+    public void addPatternToPatternsMap(COSObject indirect, PDAbstractPattern pattern) { patterns.put(indirect, new SoftReference<>(pattern)); }
+    public void addKeyToStablePatterns(Long objectKey) { stablePatterns.add(objectKey); }
+    public void setMaxRemovals(int maxRemovals) { this.maxRemovals = maxRemovals; }
+    public void addKeyToRemovedPatterns(Long objectKey, int count) { removedPatterns.put(objectKey, count); }
+    public Set<Long> getStablePatterns() { return stablePatterns; }
+    public Map<Long, Integer> getRemovedPatterns() { return removedPatterns; }
+    public PDAbstractPattern removePattern(COSObject indirect) {
+        Long objectKey = null;
+        if (stableCacheEnabled && indirect.getKey() != null) {
+            objectKey = indirect.getKey().getInternalHash();
+        }
+        if (objectKey != null) {
+            if (stablePatterns.contains(objectKey)) {
+                return null;
+            }
+            int counter = removedPatterns.computeIfAbsent(objectKey, k -> 0);
+            if (counter < maxRemovals) {
+                removedPatterns.put(objectKey, ++counter);
+                return null;
+            } else {
+                stablePatterns.add(objectKey);
+                removedPatterns.remove(objectKey);
+                return null;
+            }
+        }
+        SoftReference<PDAbstractPattern> patternRef = patterns.remove(indirect);
+        PDAbstractPattern pattern = null;
+        if (patternRef != null) {
+            pattern = patternRef.get();
+        }
+        return pattern;
+    }
+}
+*/
+
+public class DefaultResourceCache_removePattern_Test {
+
+    @Test
+    public void removePatternWhenStableCacheDisabledAndPatternNotInCache() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        COSObject indirect = new COSObject(null);
+        // ASSUMPTION: instance.stableCacheEnabled is false by default or can be set.
+        instance.setStableCacheEnabled(false);
+        // ASSUMPTION: instance.patterns map is empty.
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertEquals(null, result);
+    }
+
+    @Test
+    public void removePatternWhenStableCacheDisabledAndPatternInCache() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        COSObject indirect = new COSObject(null);
+        PDAbstractPattern expectedPattern = PDAbstractPattern.create(null, null);
+        // ASSUMPTION: instance.stableCacheEnabled is false by default or can be set.
+        instance.setStableCacheEnabled(false);
+        // ASSUMPTION: instance has a public method to add a pattern to its internal 'patterns' map.
+        instance.addPatternToPatternsMap(indirect, expectedPattern);
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertSame(expectedPattern, result);
+    }
+
+    @Test
+    public void removePatternWhenObjectKeyIsNullDueToIndirectKeyNullAndPatternNotInCache() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        COSObject indirect = new COSObject(null);
+        // ASSUMPTION: instance.stableCacheEnabled is true.
+        instance.setStableCacheEnabled(true);
+        // ASSUMPTION: indirect.getKey() returns null or indirect.getKey().getInternalHash() returns null.
+        // indirect.getKey() returns null here.
+        // ASSUMPTION: instance.patterns map is empty.
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertEquals(null, result);
+    }
+
+    @Test
+    public void removePatternWhenObjectKeyIsNullDueToIndirectKeyNullAndPatternInCache() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        COSObject indirect = new COSObject(null);
+        PDAbstractPattern expectedPattern = PDAbstractPattern.create(null, null);
+        // ASSUMPTION: instance.stableCacheEnabled is true.
+        instance.setStableCacheEnabled(true);
+        // ASSUMPTION: indirect.getKey() returns null or indirect.getKey().getInternalHash() returns null.
+        // indirect.getKey() returns null here.
+        // ASSUMPTION: instance has a public method to add a pattern to its internal 'patterns' map.
+        instance.addPatternToPatternsMap(indirect, expectedPattern);
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertSame(expectedPattern, result);
+    }
+
+    @Test
+    public void removePatternWhenObjectKeyInStablePatterns() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        Long objectKey = 123L; // ASSUMPTION: This is the hash value derived from indirect.getKey().getInternalHash()
+        org.apache.pdfbox.cos.COSBase mockKey = new org.apache.pdfbox.cos.COSBase() {
+            @Override
+            public Long getInternalHash() {
+                return objectKey;
+            }
+        };
+        COSObject indirect = new COSObject(mockKey);
+        // ASSUMPTION: instance.stableCacheEnabled is true.
+        instance.setStableCacheEnabled(true);
+        // ASSUMPTION: instance has a public method to add an objectKey to its internal 'stablePatterns' set.
+        instance.addKeyToStablePatterns(objectKey);
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertEquals(null, result);
+    }
+
+    @Test
+    public void removePatternWhenObjectKeyNotInRemovedPatternsAndCounterLessThanMax() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        Long objectKey = 123L; // ASSUMPTION: This is the hash value derived from indirect.getKey().getInternalHash()
+        org.apache.pdfbox.cos.COSBase mockKey = new org.apache.pdfbox.cos.COSBase() {
+            @Override
+            public Long getInternalHash() {
+                return objectKey;
+            }
+        };
+        COSObject indirect = new COSObject(mockKey);
+        // ASSUMPTION: instance.stableCacheEnabled is true.
+        instance.setStableCacheEnabled(true);
+        // ASSUMPTION: instance has a public method to set maxRemovals (e.g., instance.setMaxRemovals(3);).
+        instance.setMaxRemovals(3);
+        // ASSUMPTION: instance.stablePatterns does not contain objectKey. (default)
+        // ASSUMPTION: instance.removedPatterns does not contain objectKey. (default)
+        // ASSUMPTION: instance has a public method to get the internal 'removedPatterns' map for assertion.
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertEquals(null, result);
+        Assertions.assertEquals(1, instance.getRemovedPatterns().get(objectKey));
+    }
+
+    @Test
+    public void removePatternWhenObjectKeyInRemovedPatternsAndCounterLessThanMax() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        Long objectKey = 123L; // ASSUMPTION: This is the hash value derived from indirect.getKey().getInternalHash()
+        org.apache.pdfbox.cos.COSBase mockKey = new org.apache.pdfbox.cos.COSBase() {
+            @Override
+            public Long getInternalHash() {
+                return objectKey;
+            }
+        };
+        COSObject indirect = new COSObject(mockKey);
+        // ASSUMPTION: instance.stableCacheEnabled is true.
+        instance.setStableCacheEnabled(true);
+        // ASSUMPTION: instance has a public method to set maxRemovals (e.g., instance.setMaxRemovals(3);).
+        instance.setMaxRemovals(3);
+        // ASSUMPTION: instance.stablePatterns does not contain objectKey. (default)
+        // ASSUMPTION: instance has a public method to add an objectKey with a specific count to 'removedPatterns'.
+        instance.addKeyToRemovedPatterns(objectKey, 1);
+        // ASSUMPTION: instance has a public method to get the internal 'removedPatterns' map for assertion.
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertEquals(null, result);
+        Assertions.assertEquals(2, instance.getRemovedPatterns().get(objectKey));
+    }
+
+    @Test
+    public void removePatternWhenObjectKeyInRemovedPatternsAndCounterEqualsMax() {
+        // Setup:
+        DefaultResourceCache instance = new DefaultResourceCache();
+        Long objectKey = 123L; // ASSUMPTION: This is the hash value derived from indirect.getKey().getInternalHash()
+        org.apache.pdfbox.cos.COSBase mockKey = new org.apache.pdfbox.cos.COSBase() {
+            @Override
+            public Long getInternalHash() {
+                return objectKey;
+            }
+        };
+        COSObject indirect = new COSObject(mockKey);
+        // ASSUMPTION: instance.stableCacheEnabled is true.
+        instance.setStableCacheEnabled(true);
+        // ASSUMPTION: instance has a public method to set maxRemovals (e.g., instance.setMaxRemovals(3);).
+        instance.setMaxRemovals(3);
+        // ASSUMPTION: instance.stablePatterns does not contain objectKey initially. (default)
+        // ASSUMPTION: instance has a public method to add an objectKey with a specific count to 'removedPatterns'.
+        instance.addKeyToRemovedPatterns(objectKey, 2); // maxRemovals - 1
+        // ASSUMPTION: instance has public methods to get the internal 'stablePatterns' set and 'removedPatterns' map for assertion.
+
+        // Method calls:
+        PDAbstractPattern result = instance.removePattern(indirect);
+
+        // Assertions:
+        Assertions.assertEquals(null, result);
+        Assertions.assertTrue(instance.getStablePatterns().contains(objectKey));
+        Assertions.assertFalse(instance.getRemovedPatterns().containsKey(objectKey));
+    }
+}

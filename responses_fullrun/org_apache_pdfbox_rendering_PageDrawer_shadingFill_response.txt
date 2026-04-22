@@ -1,0 +1,72 @@
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+import java.awt.Paint;
+import java.awt.Shape;
+import java.awt.Composite;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.io.IOException;
+import org.apache.commons.logging.Log;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.shading.PDShading;
+import org.apache.pdfbox.pdmodel.graphics.state.PDGraphicsState;
+import org.apache.pdfbox.pdmodel.graphics.state.PDSoftMask;
+import org.apache.pdfbox.util.Matrix;
+
+class PageDrawer_shadingFill_Test {
+
+    // --- Helper Mock/Dummy Classes ---
+
+    // Dummy classes for PageDrawerParameters
+    static class DummyPDPage extends org.apache.pdfbox.pdmodel.PDPage {
+        // No need to override anything for these tests
+    }
+
+    static class DummyPDDocument extends org.apache.pdfbox.pdmodel.PDDocument {
+        // No need to override anything for these tests
+    }
+
+    // Custom Graphics2D implementation to record calls
+    static class MockGraphics2D extends java.awt.Graphics2D {
+        private Paint capturedPaint;
+        private Shape capturedFillArea;
+        private Composite capturedComposite;
+        private boolean setClipNullCalled = false;
+        private Shape clipBeforeNull; // To store the clip before setClip(null)
+        private Shape capturedClipRestored;
+        private Shape currentClip; // To simulate getClip()
+
+        public MockGraphics2D() {
+            super();
+            // Initialize with a default clip for getClip()
+            this.currentClip = new java.awt.Rectangle(0, 0, 1000, 1000); // Default large clip
+        }
+
+        @Override
+        public void setPaint(Paint paint) {
+            this.capturedPaint = paint;
+        }
+
+        @Override
+        public void fill(Shape s) {
+            this.capturedFillArea = s;
+        }
+
+        @Override
+        public void setComposite(Composite comp) {
+            this.capturedComposite = comp;
+        }
+
+        @Override
+        public void setClip(Shape s) {
+            if (s == null) {
+                this.clipBeforeNull = this.currentClip; // Store current clip before clearing
+                this.setClipNullCalled = true;
+                this

@@ -1,0 +1,161 @@
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertNotNull;
+import org.junit.jupiter.api.Assertions.assertNull;
+import org.junit.jupiter.api.Assertions.assertTrue;
+import java.awt.Point;
+import java.awt.image.BufferedImage;
+import java.awt.image.ColorModel;
+import java.awt.image.DataBuffer;
+import java.awt.image.IndexColorModel;
+import java.awt.image.Raster;
+import java.awt.image.WritableRaster;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.color.PDICCBased;
+
+public class PDIndexed_toRawImage_Test
+{
+    // Helper class to allow setting protected fields of PDIndexed for testing purposes.
+    // PDIndexed and PDColorSpace are in the same package, so protected fields are accessible.
+    private static class TestablePDIndexed extends PDIndexed
+    {
+        public TestablePDIndexed()
+        {
+            // PDIndexed constructor requires a COSArray. A dummy one is sufficient for this test.
+            super(new COSArray());
+        }
+
+        // Setter for the protected baseColorSpace field
+        public void setBaseColorSpace(PDColorSpace baseColorSpace)
+        {
+            this.baseColorSpace = baseColorSpace;
+        }
+
+        // Setter for the protected colorTable field
+        public void setColorTable(float[][] colorTable)
+        {
+            this.colorTable = colorTable;
+        }
+    }
+
+    // Helper class to control the return value of isSRGB() for PDICCBased.
+    private static class TestablePDICCBased extends PDICCBased
+    {
+        private final boolean srgbValue;
+
+        // Factory method to mimic PDICCBased.create and allow setting isSRGB() behavior
+        public static TestablePDICCBased create(COSArray array, PDResources resources, boolean isSRGBValue)
+        {
+            return new TestablePDICCBased(array, resources, isSRGBValue);
+        }
+
+        private TestablePDICCBased(COSArray array, PDResources resources, boolean isSRGBValue)
+        {
+            super(array, resources); // Call parent constructor
+            this.srgbValue = isSRGBValue;
+        }
+
+        @Override
+        public boolean isSRGB()
+        {
+            return srgbValue;
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    void toRawImageReturnsBufferedImageForSRGBICCBasedColorSpaceWithColorTable()
+    {
+        // Setup:
+        TestablePDIndexed instance = new TestablePDIndexed();
+        // Create a PDICCBased instance that is sRGB.
+        COSArray srgbICCArray = new COSArray();
+        PDResources resources = new PDResources();
+        TestablePDICCBased srgbICCBased = TestablePDICCBased.create(srgbICCArray, resources, true);
+        instance.setBaseColorSpace(srgbICCBased);
+        float[][] colorTable = new float[][]{{0.1f, 0.2f, 0.3f}, {0.4f, 0.5f, 0.6f}};
+        instance.setColorTable(colorTable);
+        WritableRaster raster = Raster.createWritableRaster(DataBuffer.TYPE_BYTE, 10, 10, 3, new Point(0, 0));
+
+        // Method calls:
+        BufferedImage result = instance.toRawImage(raster);
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(10, result.getWidth());
+        assertEquals(10, result.getHeight());
+        ColorModel colorModel = result.getColorModel();
+        assertNotNull(colorModel);
+        assertTrue(colorModel instanceof IndexColorModel);
+        IndexColorModel indexColorModel = (IndexColorModel) colorModel;
+        assertEquals(colorTable.length, indexColorModel.getMapSize());
+    }
+
+    @org.junit.jupiter.api.Test
+    void toRawImageReturnsBufferedImageForSRGBICCBasedColorSpaceWithEmptyColorTable()
+    {
+        // Setup:
+        TestablePDIndexed instance = new TestablePDIndexed();
+        // Create a PDICCBased instance that is sRGB.
+        COSArray srgbICCArray = new COSArray();
+        PDResources resources = new PDResources();
+        TestablePDICCBased srgbICCBased = TestablePDICCBased.create(srgbICCArray, resources, true);
+        instance.setBaseColorSpace(srgbICCBased);
+        float[][] emptyColorTable = new float[0][3];
+        instance.setColorTable(emptyColorTable);
+        WritableRaster raster = Raster.createWritableRaster(DataBuffer.TYPE_BYTE, 10, 10, 3, new Point(0, 0));
+
+        // Method calls:
+        BufferedImage result = instance.toRawImage(raster);
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(10, result.getWidth());
+        assertEquals(10, result.getHeight());
+        ColorModel colorModel = result.getColorModel();
+        assertNotNull(colorModel);
+        assertTrue(colorModel instanceof IndexColorModel);
+        IndexColorModel indexColorModel = (IndexColorModel) colorModel;
+        assertEquals(0, indexColorModel.getMapSize());
+    }
+
+    @org.junit.jupiter.api.Test
+    void toRawImageReturnsNullWhenBaseColorSpaceIsNotICCBased()
+    {
+        // Setup:
+        TestablePDIndexed instance = new TestablePDIndexed();
+        // Set baseColorSpace to null to ensure it's not an instance of PDICCBased.
+        instance.setBaseColorSpace(null);
+        float[][] colorTable = new float[][]{{0.1f, 0.2f, 0.3f}}; // Value doesn't matter for this path.
+        instance.setColorTable(colorTable);
+        WritableRaster raster = Raster.createWritableRaster(DataBuffer.TYPE_BYTE, 10, 10, 3, new Point(0, 0));
+
+        // Method calls:
+        BufferedImage result = instance.toRawImage(raster);
+
+        // Assertions:
+        assertNull(result);
+    }
+
+    @org.junit.jupiter.api.Test
+    void toRawImageReturnsNullWhenICCBasedColorSpaceIsNotSRGB()
+    {
+        // Setup:
+        TestablePDIndexed instance = new TestablePDIndexed();
+        // Create a PDICCBased instance that is NOT sRGB.
+        COSArray nonSrgbICCArray = new COSArray();
+        PDResources resources = new PDResources();
+        TestablePDICCBased nonSrgbICCBased = TestablePDICCBased.create(nonSrgbICCArray, resources, false);
+        instance.setBaseColorSpace(nonSrgbICCBased);
+        float[][] colorTable = new float[][]{{0.1f, 0.2f, 0.3f}}; // Value doesn't matter for this path.
+        instance.setColorTable(colorTable);
+        WritableRaster raster = Raster.createWritableRaster(DataBuffer.TYPE_BYTE, 10, 10, 3, new Point(0, 0));
+
+        // Method calls:
+        BufferedImage result = instance.toRawImage(raster);
+
+        // Assertions:
+        assertNull(result);
+    }
+}

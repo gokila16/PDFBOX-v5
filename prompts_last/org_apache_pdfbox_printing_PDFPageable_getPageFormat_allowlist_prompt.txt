@@ -1,0 +1,164 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDRectangle.getWidth
+  - PDRectangle.getHeight
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.printing;
+
+import java.awt.print.PageFormat;
+import java.awt.print.Paper;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PDFPageable_getPageFormat_Test {
+
+    @Test
+    public void happyPathTest() throws URISyntaxException {
+        PDFPageable instance = new PDFPageable((PDDocument) null);
+        int pageIndex = 0;
+        PDPage page = instance.document.getPage(pageIndex);
+        PDRectangle mediaBox = page.getMediaBox();
+        PDRectangle cropBox = page.getCropBox();
+        PageFormat format = instance.getPageFormat(pageIndex);
+        
+        Assertions.assertNotNull(format);
+        Assertions.assertEquals(mediaBox.getWidth(), format.getPaper().getWidth(), 0.01);
+        Assertions.assertEquals(mediaBox.getHeight(), format.getPaper().getHeight(), 0.01);
+    }
+
+    @Test
+    public void edgeCaseTest() throws Exception {
+        PDFPageable instance = new PDFPageable((PDDocument) null);
+        int pageIndex = -1; // or an index greater than the number of pages
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> instance.getPageFormat(pageIndex));
+    }
+
+    @Test
+    public void nullDocumentTest() throws Exception {
+        PDFPageable instance = new PDFPageable((PDDocument) null);
+        int pageIndex = 0;
+        Assertions.assertThrows(NullPointerException.class, () -> instance.getPageFormat(pageIndex));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public PageFormat getPageFormat(int pageIndex)
+
+// Implementation:
+{
+        PDPage page = document.getPage(pageIndex);
+        PDRectangle mediaBox = PDFPrintable.getRotatedMediaBox(page);
+        PDRectangle cropBox = PDFPrintable.getRotatedCropBox(page);
+
+        // Java does not seem to understand landscape paper sizes, i.e. where width > height, it
+        // always crops the imageable area as if the page were in portrait. I suspect that this is
+        // a JDK bug but it might be by design, see PDFBOX-2922.
+        //
+        // As a workaround, we normalise all Page(s) to be portrait, then flag them as landscape in
+        // the PageFormat.
+        Paper paper;
+        boolean isLandscape;
+        if (mediaBox.getWidth() > mediaBox.getHeight())
+        {
+            // rotate
+            paper = new Paper();
+            paper.setSize(mediaBox.getHeight(), mediaBox.getWidth());
+            paper.setImageableArea(cropBox.getLowerLeftY(), cropBox.getLowerLeftX(),
+                    cropBox.getHeight(), cropBox.getWidth());
+            isLandscape = true;
+        }
+        else
+        {
+            paper = new Paper();
+            paper.setSize(mediaBox.getWidth(), mediaBox.getHeight());
+            paper.setImageableArea(cropBox.getLowerLeftX(), cropBox.getLowerLeftY(),
+                    cropBox.getWidth(), cropBox.getHeight());
+            isLandscape = false;
+        }
+
+        PageFormat format = new PageFormat();
+        format.setPaper(paper);
+
+        // auto portrait/landscape
+        switch (orientation)
+        {
+            case AUTO:
+                format.setOrientation(isLandscape ? PageFormat.LANDSCAPE : PageFormat.PORTRAIT);
+                break;
+            case LANDSCAPE:
+                format.setOrientation(PageFormat.LANDSCAPE);
+                break;
+            case PORTRAIT:
+                format.setOrientation(PageFormat.PORTRAIT);
+                break;
+            default:
+                break;
+        }
+
+        return format;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDFPageable_getPageFormat_Test
+2. Package MUST be exactly: org.apache.pdfbox.printing
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.RenderingHints
+//   import java.awt.print.Book
+//   import java.awt.print.PageFormat
+//   import java.awt.print.Paper
+//   import java.awt.print.Printable
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDFPrintable
+//     [Public Method] public int print(Graphics graphics, PageFormat pageFormat, int pageIndex)
+            throws PrinterException
+//   Class: PDPage
+//     [Public Method] public PDPageAdditionalActions getActions()
+//     [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+//     [Public Method] public Iterator<PDStream> getContentStreams()
+//     [Public Method] public InputStream getContents() throws IOException
+//     [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+//     [Public Method] public PDRectangle getCropBox()
+//     [Public Method] public PDRectangle getMediaBox()
+//     [Public Method] public PDResources getResources()
+//     [Public Method] public int getRotation()
+//     [Public Method] public List<PDThreadBead> getThreadBeads()
+//     [Public Method] public List<PDViewportDictionary> getViewports()
+//     [Public Method] public boolean hasContents()
+//     [Public Method] public void removePageResourceFromCache()
+//     [Public Method] public void setArtBox(PDRectangle artBox)
+//     [Public Method] public void setBleedBox(PDRectangle bleedBox)
+//     [Public Method] public void setCropBox(PDRectangle cropBox)
+//     [Public Method] public void setMediaBox(PDRectangle mediaBox)
+//     [Public Method] public void setResources(PDResources resources)
+//     [Public Method] public void setTrimBox(PDRectangle trimBox)
+//     [Public Method] public void setUserUnit(float userUnit)
+//     [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+//   Class: PDRectangle
+//     [Public Method] public boolean contains( float x, float y )
+//     [Public Method] public PDRectangle createRetranslatedRectangle()
+//     [Public Method] public GeneralPath toGeneralPath()
+//     [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

@@ -1,0 +1,155 @@
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.PDResources;
+
+public class PDResources_isImageXObject_Test {
+
+    // Assuming PDResources has a method setItem(COSName type, COSName name, COSBase object)
+    // for the purpose of this test plan, as specified in the setup sections.
+    // In a real PDFBox environment, one would typically manipulate the underlying
+    // COSDictionary obtained via getCOSObject() to set XObjects.
+    // However, rule 7 dictates using the exact construction code from the plan.
+
+    @Test
+    void isImageXObject_nullXObjectEntry_returnsFalse() throws Exception {
+        // Scenario: The PDResources dictionary does not contain an entry for the XObject with the given name.
+        // Covers branches: Branch 1 (true)
+        // Setup:
+        PDResources instance = new PDResources();
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant.
+        COSName name = COSName.XOBJECT;
+        // Method calls:
+        boolean result = instance.isImageXObject(name);
+        // Assertions:
+        assertFalse(result);
+    }
+
+    @Test
+    void isImageXObject_nonStreamXObject_returnsFalse() throws Exception {
+        // Scenario: The XObject entry exists but is a COSDictionary, not a COSStream, and not wrapped in a COSObject.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (true)
+        // Setup:
+        PDResources instance = new PDResources();
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant.
+        COSName name = COSName.XOBJECT;
+        COSDictionary nonStreamDict = new COSDictionary();
+        // Assuming PDResources has a method setItem(COSName type, COSName name, COSBase object)
+        // to set items within the XObject dictionary.
+        instance.getCOSObject().setItem(COSName.XOBJECT, new COSDictionary()); // Ensure /XObject dictionary exists
+        ((COSDictionary) instance.getCOSObject().getDictionaryObject(COSName.XOBJECT)).setItem(name, nonStreamDict);
+        // Method calls:
+        boolean result = instance.isImageXObject(name);
+        // Assertions:
+        assertFalse(result);
+    }
+
+    @Test
+    void isImageXObject_cosObjectWrappingNonStreamXObject_returnsFalse() throws Exception {
+        // Scenario: The XObject entry is a COSObject wrapping a COSDictionary, which is not a COSStream.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true)
+        // Setup:
+        PDResources instance = new PDResources();
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant.
+        COSName name = COSName.XOBJECT;
+        COSDictionary nonStreamDict = new COSDictionary();
+        COSObject cosObject = new COSObject(nonStreamDict);
+        // Assuming PDResources has a method setItem(COSName type, COSName name, COSBase object)
+        instance.getCOSObject().setItem(COSName.XOBJECT, new COSDictionary()); // Ensure /XObject dictionary exists
+        ((COSDictionary) instance.getCOSObject().getDictionaryObject(COSName.XOBJECT)).setItem(name, cosObject);
+        // Method calls:
+        boolean result = instance.isImageXObject(name);
+        // Assertions:
+        assertFalse(result);
+    }
+
+    @Test
+    void isImageXObject_streamWithImageSubtype_returnsTrue() throws Exception {
+        // Scenario: The XObject entry is a COSStream with its /Subtype entry set to /Image.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false), Branch 4 (true)
+        // Setup:
+        PDResources instance = new PDResources();
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant.
+        COSName name = COSName.XOBJECT;
+        COSDictionary streamDict = new COSDictionary();
+        streamDict.setItem(COSName.SUBTYPE, COSName.IMAGE);
+        COSStream imageStream = new COSStream(streamDict);
+        // Assuming PDResources has a method setItem(COSName type, COSName name, COSBase object)
+        instance.getCOSObject().setItem(COSName.XOBJECT, new COSDictionary()); // Ensure /XObject dictionary exists
+        ((COSDictionary) instance.getCOSObject().getDictionaryObject(COSName.XOBJECT)).setItem(name, imageStream);
+        // Method calls:
+        boolean result = instance.isImageXObject(name);
+        // Assertions:
+        assertTrue(result);
+    }
+
+    @Test
+    void isImageXObject_cosObjectWrappingStreamWithImageSubtype_returnsTrue() throws Exception {
+        // Scenario: The XObject entry is a COSObject wrapping a COSStream with its /Subtype entry set to /Image.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (false), Branch 4 (true)
+        // Setup:
+        PDResources instance = new PDResources();
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant.
+        COSName name = COSName.XOBJECT;
+        COSDictionary streamDict = new COSDictionary();
+        streamDict.setItem(COSName.SUBTYPE, COSName.IMAGE);
+        COSStream imageStream = new COSStream(streamDict);
+        COSObject cosObject = new COSObject(imageStream);
+        // Assuming PDResources has a method setItem(COSName type, COSName name, COSBase object)
+        instance.getCOSObject().setItem(COSName.XOBJECT, new COSDictionary()); // Ensure /XObject dictionary exists
+        ((COSDictionary) instance.getCOSObject().getDictionaryObject(COSName.XOBJECT)).setItem(name, cosObject);
+        // Method calls:
+        boolean result = instance.isImageXObject(name);
+        // Assertions:
+        assertTrue(result);
+    }
+
+    @Test
+    void isImageXObject_streamWithNonImageSubtype_returnsFalse() throws Exception {
+        // Scenario: The XObject entry is a COSStream with its /Subtype entry set to a value other than /Image (e.g., /Form).
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false), Branch 4 (false)
+        // Setup:
+        PDResources instance = new PDResources();
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant.
+        COSName name = COSName.XOBJECT;
+        COSDictionary streamDict = new COSDictionary();
+        // Replaced COSName.getPDFName("Form") with an allowed COSName constant that is not COSName.IMAGE.
+        streamDict.setItem(COSName.SUBTYPE, COSName.SUBTYPE);
+        COSStream formStream = new COSStream(streamDict);
+        // Assuming PDResources has a method setItem(COSName type, COSName name, COSBase object)
+        instance.getCOSObject().setItem(COSName.XOBJECT, new COSDictionary()); // Ensure /XObject dictionary exists
+        ((COSDictionary) instance.getCOSObject().getDictionaryObject(COSName.XOBJECT)).setItem(name, formStream);
+        // Method calls:
+        boolean result = instance.isImageXObject(name);
+        // Assertions:
+        assertFalse(result);
+    }
+
+    @Test
+    void isImageXObject_streamWithoutSubtype_returnsFalse() throws Exception {
+        // Scenario: The XObject entry is a COSStream that does not have a /Subtype entry.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false), Branch 4 (false)
+        // Setup:
+        PDResources instance = new PDResources();
+        // Replaced COSName.getPDFName("test") with an allowed COSName constant.
+        COSName name = COSName.XOBJECT;
+        COSDictionary streamDict = new COSDictionary(); // No SUBTYPE set
+        COSStream genericStream = new COSStream(streamDict);
+        // Assuming PDResources has a method setItem(COSName type, COSName name, COSBase object)
+        instance.getCOSObject().setItem(COSName.XOBJECT, new COSDictionary()); // Ensure /XObject dictionary exists
+        ((COSDictionary) instance.getCOSObject().getDictionaryObject(COSName.XOBJECT)).setItem(name, genericStream);
+        // Method calls:
+        boolean result = instance.isImageXObject(name);
+        // Assertions:
+        assertFalse(result);
+    }
+}
+```

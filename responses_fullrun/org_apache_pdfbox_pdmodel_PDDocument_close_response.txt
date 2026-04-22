@@ -1,0 +1,88 @@
+package org.apache.pdfbox.pdmodel;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.fontbox.ttf.TrueTypeFont;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.io.RandomAccessRead;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SigningSupport;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Helper classes for testing PDDocument's close method
+class TestCOSDocument extends COSDocument {
+    private boolean closedStatus; // For isClosed()
+    private boolean shouldThrowOnClose; // For close()
+    private boolean closeCalled = false;
+
+    public TestCOSDocument(boolean initialClosedStatus, boolean shouldThrowOnClose) {
+        super((RandomAccessRead) null); // COSDocument requires a RandomAccessRead source
+        this.closedStatus = initialClosedStatus;
+        this.shouldThrowOnClose = shouldThrowOnClose;
+    }
+
+    @Override
+    public boolean isClosed() {
+        return closedStatus;
+    }
+
+    @Override
+    public void close() throws IOException {
+        closeCalled = true;
+        if (shouldThrowOnClose) {
+            throw new IOException("COSDocument close error");
+        }
+        closedStatus = true; // Simulate closing
+    }
+
+    public boolean wasCloseCalled() {
+        return closeCalled;
+    }
+}
+
+class TestSigningSupport extends SigningSupport implements Closeable {
+    private boolean shouldThrowOnClose;
+    private boolean closeCalled = false;
+
+    public TestSigningSupport(boolean shouldThrowOnClose) {
+        super(null); // SigningSupport requires a PDDocument, pass null for test
+        this.shouldThrowOnClose = shouldThrowOnClose;
+    }
+
+    @Override
+    public void close() throws IOException {
+        closeCalled = true;
+        if (shouldThrowOnClose) {
+            throw new IOException("SigningSupport close error");
+        }
+    }
+
+    public boolean wasCloseCalled() {
+        return closeCalled;
+    }
+}
+
+class TestRandomAccessRead implements RandomAccessRead, Closeable {
+    private boolean shouldThrowOnClose;
+    private boolean closeCalled = false;
+
+    public TestRandomAccessRead(boolean shouldThrowOnClose) {
+        this.shouldThrowOnClose = shouldThrowOnClose;
+    }
+
+    @Override
+    public void close() throws IOException {
+        closeCalled = true;
+        if (shouldThrowOnClose) {
+            throw new IOException("RandomAccessRead pdfSource close error");
+        }
+    }
+
+    public boolean wasCloseCalled() {
+        return closeCalled;
+    }
+
+    // Stubs for other RandomAccessRead methods
+    @Override public long

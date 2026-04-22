@@ -1,0 +1,96 @@
+Here is a JUnit 5 test class named `PDResources_getPattern_Test` that tests the `getPattern` method. This test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.PDAbstractPattern;
+import org.apache.pdfbox.pdmodel.common.PDResourceCache;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+class PDResources_getPattern_Test {
+
+    private PDResources pdResources;
+    private PDResourceCache mockCache;
+
+    @BeforeEach
+    void setUp() {
+        mockCache = mock(PDResourceCache.class);
+        pdResources = new PDResources(mockCache);
+    }
+
+    @Test
+    void testGetPattern_ReturnsPattern_WhenPatternExists() throws IOException {
+        // Arrange
+        COSName patternName = COSName.getPDFName("MyPattern");
+        COSDictionary patternDictionary = new COSDictionary();
+        PDAbstractPattern expectedPattern = PDAbstractPattern.create(patternDictionary, pdResources.getResourceCache());
+
+        // Mocking the behavior of get and getIndirect methods
+        when(pdResources.get(patternName)).thenReturn(patternDictionary);
+        when(pdResources.getIndirect(COSName.PATTERN, patternName)).thenReturn(mock(COSObject.class));
+        when(mockCache.getPattern(any())).thenReturn(null); // No cached pattern
+
+        // Act
+        PDAbstractPattern actualPattern = pdResources.getPattern(patternName);
+
+        // Assert
+        assertNotNull(actualPattern, "Expected a non-null pattern to be returned.");
+    }
+
+    @Test
+    void testGetPattern_ReturnsNull_WhenPatternDoesNotExist() throws IOException {
+        // Arrange
+        COSName patternName = COSName.getPDFName("NonExistentPattern");
+
+        // Mocking the behavior of get and getIndirect methods
+        when(pdResources.get(patternName)).thenReturn(null);
+        when(pdResources.getIndirect(COSName.PATTERN, patternName)).thenReturn(null);
+
+        // Act
+        PDAbstractPattern actualPattern = pdResources.getPattern(patternName);
+
+        // Assert
+        assertNull(actualPattern, "Expected null to be returned when the pattern does not exist.");
+    }
+
+    @Test
+    void testGetPattern_CachesPattern_WhenPatternIsRetrieved() throws IOException {
+        // Arrange
+        COSName patternName = COSName.getPDFName("MyPattern");
+        COSDictionary patternDictionary = new COSDictionary();
+        PDAbstractPattern expectedPattern = PDAbstractPattern.create(patternDictionary, pdResources.getResourceCache());
+
+        // Mocking the behavior of get and getIndirect methods
+        when(pdResources.get(patternName)).thenReturn(patternDictionary);
+        COSObject mockIndirect = mock(COSObject.class);
+        when(pdResources.getIndirect(COSName.PATTERN, patternName)).thenReturn(mockIndirect);
+        when(mockCache.getPattern(mockIndirect)).thenReturn(null); // No cached pattern
+
+        // Act
+        PDAbstractPattern actualPattern = pdResources.getPattern(patternName);
+
+        // Assert
+        assertNotNull(actualPattern, "Expected a non-null pattern to be returned.");
+        verify(mockCache).put(mockIndirect, actualPattern); // Verify that the pattern was cached
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDResources` instance and a mock `PDResourceCache` before each test.
+2. **Test Cases**:
+   - `testGetPattern_ReturnsPattern_WhenPatternExists`: Tests that a valid pattern is returned when it exists.
+   - `testGetPattern_ReturnsNull_WhenPatternDoesNotExist`: Tests that `null` is returned when the pattern does not exist.
+   - `testGetPattern_CachesPattern_WhenPatternIsRetrieved`: Tests that the pattern is cached after being retrieved.
+3. **Assertions**: Each test includes meaningful assertions to verify the expected outcomes.
+4. **Mockito**: The test uses Mockito to mock dependencies and control their behavior.

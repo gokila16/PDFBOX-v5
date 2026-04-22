@@ -1,0 +1,174 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `!glyphHeights.containsKey(cid)` is `true` → `height = (float) getType2CharString(cid).getBounds().getHeight(); glyphHeights.put(cid, height);` | `else` block
+Branch 2: `!glyphHeights.containsKey(cid)` is `false` → `else` block | `height = (float) getType2CharString(cid).getBounds().getHeight(); glyphHeights.put(cid, height);`
+Branch 3: `getType2CharString(cid)` throws `IOException` → `throws IOException` | `returns Type2CharString`
+Branch 4: `getType2CharString(cid)` returns `Type2CharString` → `returns Type2CharString` | `throws IOException`
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.HashMap
+- import java.util.Map
+- import org.apache.fontbox.cff.CFFFont
+- import org.apache.fontbox.cff.Type2CharString
+- import org.apache.fontbox.util.BoundingBox
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.pdmodel.font.PDCIDFontType0
+- import org.apache.pdfbox.pdmodel.font.PDType0Font
+- import org.junit.jupiter.api.Test
+- import org.junit.jupiter.api.function.Executable
+- import static org.junit.jupiter.api.Assertions.assertEquals
+- import static org.junit.jupiter.api.Assertions.assertThrows
+
+TEST METHODS:
+1. getHeight_CacheMiss_Success
+   Scenario: Verifies that `getHeight` correctly calculates and caches the height when the glyph is not in the cache and `getType2CharString` returns a valid object.
+   Covers branches: Branch 1, Branch 4
+   Setup:
+     // Helper subclass to control protected methods for testing
+     class TestPDCIDFontType0 extends PDCIDFontType0 {
+         private Map<Integer, Integer> codeToCidMap = new HashMap<>();
+         private Map<Integer, Type2CharString> charStringsForCid = new HashMap<>();
+         private Map<Integer, IOException> charStringExceptionsForCid = new HashMap<>();
+
+         public TestPDCIDFontType0() {
+             super((COSDictionary) null, (PDType0Font) null);
+         }
+
+         public void mapCodeToCid(int code, int cid) {
+             codeToCidMap.put(code, cid);
+         }
+
+         public void setCharStringForCid(int cid, Type2CharString charString) {
+             charStringsForCid.put(cid, charString);
+         }
+
+         public void setExceptionForCid(int cid, IOException exception) {
+             charStringExceptionsForCid.put(cid, exception);
+         }
+
+         @Override
+         protected int codeToCID(int code) {
+             return codeToCidMap.getOrDefault(code, code);
+         }
+
+         @Override
+         protected Type2CharString getType2CharString(int cid) throws IOException {
+             if (charStringExceptionsForCid.containsKey(cid)) {
+                 throw charStringExceptionsForCid.get(cid);
+             }
+             if (charStringsForCid.containsKey(cid)) {
+                 return charStringsForCid.get(cid);
+             }
+             throw new IOException("No Type2CharString or exception configured for CID: " + cid);
+         }
+     }
+
+     // Helper class to control BoundingBox for Type2CharString
+     class MockType2CharString extends Type2CharString {
+         private BoundingBox bounds;
+
+         public MockType2CharString(BoundingBox bounds) {
+             super((CFFFont) null, 0, 0, new int[0]);
+             this.bounds = bounds;
+         }
+
+         @Override
+         public BoundingBox getBounds() {
+             return bounds;
+         }
+     }
+
+     PDCIDFontType0 instance = new TestPDCIDFontType0();
+     int code = 100;
+     int cid = 100;
+     float expectedHeight = 20.0f;
+     BoundingBox boundingBox = new BoundingBox(0, 0, 10, expectedHeight);
+     Type2CharString mockCharString = new MockType2CharString(boundingBox);
+     ((TestPDCIDFontType0) instance).mapCodeToCid(code, cid);
+     ((TestPDCIDFontType0) instance).setCharStringForCid(cid, mockCharString);
+   Method calls:
+     float result = instance.getHeight(code);
+   Assertions:
+     assertEquals(expectedHeight, result, 0.001f);
+
+2. getHeight_CacheHit_Success
+   Scenario: Verifies that `getHeight` returns the cached height when the glyph is already present in the cache.
+   Covers branches: Branch 2
+   Setup:
+     // (TestPDCIDFontType0 and MockType2CharString helper classes as defined above)
+     PDCIDFontType0 instance = new TestPDCIDFontType0();
+     int code = 101;
+     int cid = 101;
+     float expectedHeight = 30.0f;
+     BoundingBox boundingBox = new BoundingBox(0, 0, 10, expectedHeight);
+     Type2CharString mockCharString = new MockType2CharString(boundingBox);
+     ((TestPDCIDFontType0) instance).mapCodeToCid(code, cid);
+     ((TestPDCIDFontType0) instance).setCharStringForCid(cid, mockCharString);
+     instance.getHeight(code); // First call to populate cache
+   Method calls:
+     float result = instance.getHeight(code); // Second call to hit cache
+   Assertions:
+     assertEquals(expectedHeight, result, 0.001f);
+
+3. getHeight_CacheMiss_ThrowsIOException
+   Scenario: Verifies that `getHeight` propagates an `IOException` thrown by `getType2CharString` when the glyph is not in the cache.
+   Covers branches: Branch 1, Branch 3
+   Setup:
+     // (TestPDCIDFontType0 and MockType2CharString helper classes as defined above)
+     PDCIDFontType0 instance = new TestPDCIDFontType0();
+     int code = 102;
+     int cid = 102;
+     IOException expectedException = new IOException("Test IOException from getType2CharString");
+     ((TestPDCIDFontType0) instance).mapCodeToCid(code, cid);
+     ((TestPDCIDFontType0) instance).setExceptionForCid(cid, expectedException);
+   Method calls:
+     Executable executable = () -> instance.getHeight(code);
+   Assertions:
+     IOException thrown = assertThrows(IOException.class, executable);
+     assertEquals(expectedException.getMessage(), thrown.getMessage());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getHeight_CacheMiss_Success, getHeight_CacheMiss_ThrowsIOException
+- Branch 2: covered by test getHeight_CacheHit_Success
+- Branch 3: covered by test getHeight_CacheMiss_ThrowsIOException
+- Branch 4: covered by test getHeight_CacheMiss_Success
+
+=== METHOD UNDER TEST ===
+Signature: public float getHeight(int code) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDCIDFontType0_getHeight_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDCIDFontType0_getHeight_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDCIDFontType0`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDCIDFontType0` (e.g. `PDCIDFontType0 obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

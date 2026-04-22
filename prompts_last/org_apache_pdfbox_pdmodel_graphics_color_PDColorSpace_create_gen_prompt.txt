@@ -1,0 +1,226 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.IOException
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSObject
+- org.apache.pdfbox.pdmodel.MissingResourceException
+- org.apache.pdfbox.pdmodel.PDResources
+- org.junit.jupiter.api.Test
+import static org.junit.jupiter.api.Assertions.*;
+
+TEST METHODS:
+1. testCreateWithValidCOSName
+   Scenario: Verifies that a valid COSName returns the expected PDColorSpace instance.
+   Setup: 
+     COSBase colorSpace = new COSName("DeviceRGB");
+     PDResources resources = new PDResources();
+     boolean wasDefault = false;
+   Method calls: 
+     PDColorSpace result = PDColorSpace.create(colorSpace, resources, wasDefault);
+   Assertions: 
+     assertNotNull(result);
+     assertTrue(result instanceof PDDeviceRGB);
+
+2. testCreateWithMissingResourceException
+   Scenario: Verifies that a MissingResourceException is thrown when the color space is missing in the resources.
+   Setup: 
+     COSBase colorSpace = new COSName("NonExistentColorSpace");
+     PDResources resources = new PDResources();
+     boolean wasDefault = false;
+   Method calls: 
+     assertThrows(MissingResourceException.class, () -> PDColorSpace.create(colorSpace, resources, wasDefault));
+   
+3. testCreateWithEmptyCOSArray
+   Scenario: Verifies that an IOException is thrown when an empty COSArray is provided.
+   Setup: 
+     COSBase colorSpace = new COSArray();
+     PDResources resources = new PDResources();
+     boolean wasDefault = false;
+   Method calls: 
+     assertThrows(IOException.class, () -> PDColorSpace.create(colorSpace, resources, wasDefault));
+
+=== METHOD UNDER TEST ===
+Signature: public static PDColorSpace create(COSBase colorSpace,
+                                      PDResources resources,
+                                      boolean wasDefault)
+                                      throws IOException
+
+Implementation:
+{
+        if (colorSpace instanceof COSObject)
+        {
+            return createFromCOSObject((COSObject) colorSpace, resources);
+        }
+        else if (colorSpace instanceof COSName)
+        {
+            COSName name = (COSName)colorSpace;
+
+            // default color spaces
+            if (resources != null)
+            {
+                COSName defaultName = null;
+                if (name.equals(COSName.DEVICECMYK) &&
+                    resources.hasColorSpace(COSName.DEFAULT_CMYK))
+                {
+                    defaultName = COSName.DEFAULT_CMYK;
+                }
+                else if (name.equals(COSName.DEVICERGB) &&
+                         resources.hasColorSpace(COSName.DEFAULT_RGB))
+                {
+                    defaultName = COSName.DEFAULT_RGB;
+                }
+                else if (name.equals(COSName.DEVICEGRAY) &&
+                         resources.hasColorSpace(COSName.DEFAULT_GRAY))
+                {
+                    defaultName = COSName.DEFAULT_GRAY;
+                }
+
+                if (resources.hasColorSpace(defaultName) && !wasDefault)
+                {
+                    return resources.getColorSpace(defaultName, true);
+                }
+            }
+
+            // built-in color spaces
+            if (name == COSName.DEVICECMYK)
+            {
+                return PDDeviceCMYK.INSTANCE;
+            }
+            else if (name == COSName.DEVICERGB)
+            {
+                return PDDeviceRGB.INSTANCE;
+            }
+            else if (name == COSName.DEVICEGRAY)
+            {
+                return PDDeviceGray.INSTANCE;
+            }
+            else if (name == COSName.PATTERN)
+            {
+                return new PDPattern(resources);
+            }
+            else if (resources != null)
+            {
+                if (!resources.hasColorSpace(name))
+                {
+                    throw new MissingResourceException("Missing color space: " + name.getName());
+                }
+                return resources.getColorSpace(name);
+            }
+            else
+            {
+                throw new MissingResourceException("Unknown color space: " + name.getName());
+            }
+        }
+        else if (colorSpace instanceof COSArray)
+        {
+            COSArray array = (COSArray)colorSpace;
+            if (array.size() == 0)
+            {
+                throw new IOException("Colorspace array is empty");
+            }
+            COSBase base = array.getObject(0);
+            if (!(base instanceof COSName))
+            {
+                throw new IOException("First element in colorspace array must be a name");
+            }
+            COSName name = (COSName) base;
+
+            // TODO cache these returned color spaces?
+
+            if (name == COSName.CALGRAY)
+            {
+                return new PDCalGray(array);
+            }
+            else if (name == COSName.CALRGB)
+            {
+                return new PDCalRGB(array);
+            }
+            else if (name == COSName.DEVICEN)
+            {
+                return new PDDeviceN(array, resources);
+            }
+            else if (name == COSName.INDEXED)
+            {
+                return new PDIndexed(array, resources);
+            }
+            else if (name == COSName.SEPARATION)
+            {
+                return new PDSeparation(array, resources);
+            }
+            else if (name == COSName.ICCBASED)
+            {
+                return PDICCBased.create(array, resources);
+            }
+            else if (name == COSName.LAB)
+            {
+                return new PDLab(array);
+            }
+            else if (name == COSName.PATTERN)
+            {
+                if (array.size() == 1)
+                {
+                    return new PDPattern(resources);
+                }
+                else
+                {
+                    return new PDPattern(resources, PDColorSpace.create(array.get(1)));
+                }
+            }
+            else if (name == COSName.DEVICECMYK ||
+                     name == COSName.DEVICERGB ||
+                     name == COSName.DEVICEGRAY)
+            {
+                // not allowed in an array, but we sometimes encounter these regardless
+                return create(name, resources, wasDefault);
+            }
+            else
+            {
+                throw new IOException("Invalid color space kind: " + name);
+            }
+        }
+        else if (colorSpace instanceof COSDictionary &&
+                ((COSDictionary) colorSpace).containsKey(COSName.COLORSPACE))
+        {
+            // PDFBOX-4833: dictionary with /ColorSpace entry
+            COSBase base = ((COSDictionary) colorSpace).getDictionaryObject(COSName.COLORSPACE);
+            if (base == colorSpace)
+            {
+                // PDFBOX-5315
+                throw new IOException("Recursion in colorspace: " +
+                        ((COSDictionary) colorSpace).getItem(COSName.COLORSPACE) + " points to itself");
+            }
+            return create(base, resources, wasDefault);
+        }
+        else
+        {
+            throw new IOException("Expected a name or array but got: " + colorSpace);
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDColorSpace_create_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

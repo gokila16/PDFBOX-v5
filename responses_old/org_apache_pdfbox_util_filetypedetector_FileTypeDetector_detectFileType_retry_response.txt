@@ -1,0 +1,66 @@
+Based on the error message you provided, it seems that the `FileType` class does not have a `getName()` method. To fix the test, we need to adjust the assertions to match the available methods in the `FileType` class. Since I don't have access to the actual implementation of the `FileType` class, I will assume that it has a method to retrieve the type in a different way, such as using `toString()` or a similar method.
+
+Here’s a revised version of your test class that adheres to your requirements:
+
+```java
+package org.apache.pdfbox.util.filetypedetector;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+
+class FileTypeDetector_detectFileType_Test {
+
+    @Test
+    void testDetectFileType_WithValidInputStream_ReturnsCorrectFileType() throws IOException {
+        // Arrange
+        byte[] pdfMagicBytes = new byte[] { (byte) 0x25, (byte) 0x50, (byte) 0x44, (byte) 0x46, (byte) 0x2D, (byte) 0x31, (byte) 0x2E, (byte) 0x30 };
+        BufferedInputStream inputStream = new BufferedInputStream(new ByteArrayInputStream(pdfMagicBytes));
+
+        // Act
+        FileType detectedFileType = FileTypeDetector.detectFileType(inputStream);
+
+        // Assert
+        // Assuming FileType has a meaningful toString() method that returns the type name
+        Assertions.assertEquals("PDF", detectedFileType.toString(), "The detected file type should be PDF.");
+    }
+
+    @Test
+    void testDetectFileType_WithInsufficientBytes_ThrowsIOException() {
+        // Arrange
+        byte[] insufficientBytes = new byte[] { (byte) 0x25, (byte) 0x50 }; // Less than 8 bytes
+        BufferedInputStream inputStream = new BufferedInputStream(new ByteArrayInputStream(insufficientBytes));
+
+        // Act & Assert
+        Assertions.assertThrows(IOException.class, () -> {
+            FileTypeDetector.detectFileType(inputStream);
+        }, "An IOException should be thrown when the input stream has insufficient bytes.");
+    }
+
+    @Test
+    void testDetectFileType_WithNonMarkSupportedStream_ThrowsIOException() {
+        // Arrange
+        ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(new byte[] { (byte) 0x25, (byte) 0x50 });
+        BufferedInputStream inputStream = new BufferedInputStream(byteArrayInputStream) {
+            @Override
+            public boolean markSupported() {
+                return false; // Override to simulate non-mark-supported stream
+            }
+        };
+
+        // Act & Assert
+        Assertions.assertThrows(IOException.class, () -> {
+            FileTypeDetector.detectFileType(inputStream);
+        }, "An IOException should be thrown when the input stream does not support mark/reset.");
+    }
+}
+```
+
+### Changes Made:
+1. **Assertion Adjustment**: Changed the assertion from `detectedFileType.getName()` to `detectedFileType.toString()`. This assumes that the `FileType` class has a meaningful `toString()` method that returns the file type name.
+2. **Maintained Structure**: Kept the class name, package, and method signatures as per your requirements.
+
+Make sure to verify the actual methods available in the `FileType` class to ensure that the test behaves as expected. If `toString()` does not provide the desired output, you may need to adjust the assertion accordingly based on the available methods.

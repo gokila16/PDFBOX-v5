@@ -1,0 +1,78 @@
+You are a Java unit test generator. Generate a JUnit 5 test for the following method.
+Your test should:
+- Verify the functional correctness of the method.
+- Use meaningful variable names.
+- Include at least one meaningful assertion (not just assert(true) or assertNotNull alone).
+- Cover typical usage scenarios.
+- Be compilable and runnable as a standalone JUnit 5 test.
+
+IMPORTANT: The test class MUST be named exactly: FontMapperImpl_getCIDFont_Test
+IMPORTANT: The package MUST be: org.apache.pdfbox.pdmodel.font
+
+// Method Signature:
+public CIDFontMapping getCIDFont(String baseFont, PDFontDescriptor fontDescriptor,
+                                            PDCIDSystemInfo cidSystemInfo)
+
+// Method Implementation:
+{
+        // try name match or substitute with OTF
+        OpenTypeFont otf1 = (OpenTypeFont)findFont(FontFormat.OTF, baseFont);
+        if (otf1 != null)
+        {
+            return new CIDFontMapping(otf1, null, false);
+        }
+
+        // try name match or substitute with TTF
+        TrueTypeFont ttf = (TrueTypeFont)findFont(FontFormat.TTF, baseFont);
+        if (ttf != null)
+        {
+            return new CIDFontMapping(null, ttf, false);
+        }
+
+        if (cidSystemInfo != null)
+        {
+            // "In Acrobat 3.0.1 and later, Type 0 fonts that use a CMap whose CIDSystemInfo
+            // dictionary defines the Adobe-GB1, Adobe-CNS1 Adobe-Japan1, or Adobe-Korea1 character
+            // collection can also be substituted." - Adobe Supplement to the ISO 32000
+
+            String collection = cidSystemInfo.getRegistry() + "-" + cidSystemInfo.getOrdering();
+
+            if (collection.equals("Adobe-GB1") || collection.equals("Adobe-CNS1") ||
+                collection.equals("Adobe-Japan1") || collection.equals("Adobe-Korea1"))
+            {
+                // try automatic substitutes via character collection
+                PriorityQueue<FontMatch> queue = getFontMatches(fontDescriptor, cidSystemInfo);
+                FontMatch bestMatch = queue.poll();
+                if (bestMatch != null)
+                {
+                    if (LOG.isDebugEnabled())
+                    {
+                        LOG.debug("Best match for '" + baseFont + "': " + bestMatch.info);
+                    }
+                    FontBoxFont font = bestMatch.info.getFont();
+                    if (font instanceof OpenTypeFont)
+                    {
+                        return new CIDFontMapping((OpenTypeFont)font, null, true);
+                    }
+                    else if (font != null)
+                    {
+                        return new CIDFontMapping(null, font, true);
+                    }
+                }
+            }
+        }
+
+        // last-resort fallback
+        return new CIDFontMapping(null, lastResortFont, true);
+    }
+
+// Documentation Comment:
+/**
+     * Finds a CFF CID-Keyed font with the given PostScript name, or a suitable substitute, or null.
+     * This method can also map CJK fonts via their CIDSystemInfo (ROS).
+     *
+     * @param fontDescriptor FontDescriptor
+     * @param cidSystemInfo the CID system info, e.g. "Adobe-Japan1", if any.
+     */
+
+Now generate the JUnit 5 test:

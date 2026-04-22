@@ -1,0 +1,159 @@
+```java
+package org.apache.pdfbox.cos;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+// Note: This test class assumes the COSDocument class (and its dependencies like COSDictionary, COSObject, etc.)
+// provides public methods for setting its internal state (e.g., setXrefTable, setObjectInPool, COSDictionary.setItem)
+// to allow for testing without using mocking frameworks or reflection, as per the strict constraints of the test plan.
+// If these methods are not public in the actual PDFBox library, this test will not compile or function correctly.
+public class COSDocument_getLinearizedDictionary_Test {
+
+    @Test
+    void getLinearizedDictionary_foundFirstObject() {
+        // Setup:
+        COSDocument cosDocument = new COSDocument();
+        Map<COSObjectKey, Long> xrefTable = new java.util.HashMap<>();
+        COSObjectKey key = new COSObjectKey(1, 0);
+        xrefTable.put(key, 100L);
+        // Assuming COSDocument has a public setter for xrefTable
+        cosDocument.setXrefTable(xrefTable);
+
+        COSDictionary expectedLinearizedDictionary = new COSDictionary();
+        // Assuming COSDictionary has a public setItem method
+        expectedLinearizedDictionary.setItem(COSName.LINEARIZED, new COSString("anyValue"));
+
+        // Assuming COSObject has a public constructor that takes a COSBase
+        COSObject cosObject = new COSObject(expectedLinearizedDictionary);
+        // Assuming COSDocument has a public method to pre-populate its object pool
+        cosDocument.setObjectInPool(key, cosObject);
+
+        // Method calls:
+        COSDictionary result = cosDocument.getLinearizedDictionary();
+
+        // Assertions:
+        assertEquals(expectedLinearizedDictionary, result);
+    }
+
+    @Test
+    void getLinearizedDictionary_notFound_emptyXrefTable() {
+        // Setup:
+        COSDocument cosDocument = new COSDocument();
+        Map<COSObjectKey, Long> xrefTable = new java.util.HashMap<>();
+        // Assuming COSDocument has a public setter for xrefTable
+        cosDocument.setXrefTable(xrefTable);
+
+        // Method calls:
+        COSDictionary result = cosDocument.getLinearizedDictionary();
+
+        // Assertions:
+        assertEquals(null, result);
+    }
+
+    @Test
+    void getLinearizedDictionary_notFound_noPositiveOffsets() {
+        // Setup:
+        COSDocument cosDocument = new COSDocument();
+        Map<COSObjectKey, Long> xrefTable = new java.util.HashMap<>();
+        xrefTable.put(new COSObjectKey(1, 0), 0L);
+        // Assuming COSDocument has a public setter for xrefTable
+        cosDocument.setXrefTable(xrefTable);
+
+        // Method calls:
+        COSDictionary result = cosDocument.getLinearizedDictionary();
+
+        // Assertions:
+        assertEquals(null, result);
+    }
+
+    @Test
+    void getLinearizedDictionary_notFound_objectsNotDictionaries() {
+        // Setup:
+        COSDocument cosDocument = new COSDocument();
+        Map<COSObjectKey, Long> xrefTable = new java.util.HashMap<>();
+        COSObjectKey key = new COSObjectKey(1, 0);
+        xrefTable.put(key, 100L);
+        // Assuming COSDocument has a public setter for xrefTable
+        cosDocument.setXrefTable(xrefTable);
+
+        COSString nonDictionaryObject = new COSString("notADictionary");
+        // Assuming COSObject has a public constructor that takes a COSBase
+        COSObject cosObject = new COSObject(nonDictionaryObject);
+        // Assuming COSDocument has a public method to pre-populate its object pool
+        cosDocument.setObjectInPool(key, cosObject);
+
+        // Method calls:
+        COSDictionary result = cosDocument.getLinearizedDictionary();
+
+        // Assertions:
+        assertEquals(null, result);
+    }
+
+    @Test
+    void getLinearizedDictionary_notFound_dictionariesWithoutLinearizedKey() {
+        // Setup:
+        COSDocument cosDocument = new COSDocument();
+        Map<COSObjectKey, Long> xrefTable = new java.util.HashMap<>();
+        COSObjectKey key = new COSObjectKey(1, 0);
+        xrefTable.put(key, 100L);
+        // Assuming COSDocument has a public setter for xrefTable
+        cosDocument.setXrefTable(xrefTable);
+
+        COSDictionary dictionaryWithoutLinearized = new COSDictionary();
+        // Do not set COSName.LINEARIZED, so getItem(COSName.LINEARIZED) will return null
+
+        // Assuming COSObject has a public constructor that takes a COSBase
+        COSObject cosObject = new COSObject(dictionaryWithoutLinearized);
+        // Assuming COSDocument has a public method to pre-populate its object pool
+        cosDocument.setObjectInPool(key, cosObject);
+
+        // Method calls:
+        COSDictionary result = cosDocument.getLinearizedDictionary();
+
+        // Assertions:
+        assertEquals(null, result);
+    }
+
+    @Test
+    void getLinearizedDictionary_foundAfterSkippingOtherObjects() {
+        // Setup:
+        COSDocument cosDocument = new COSDocument();
+        Map<COSObjectKey, Long> xrefTable = new java.util.HashMap<>();
+        COSObjectKey key1 = new COSObjectKey(1, 0);
+        COSObjectKey key2 = new COSObjectKey(2, 0);
+        COSObjectKey key3 = new COSObjectKey(3, 0);
+        xrefTable.put(key1, 100L);
+        xrefTable.put(key2, 200L);
+        xrefTable.put(key3, 300L);
+        // Assuming COSDocument has a public setter for xrefTable
+        cosDocument.setXrefTable(xrefTable);
+
+        // For key1: returns a COSString (not a dictionary)
+        COSString nonDictionaryObject = new COSString("notADictionary");
+        COSObject cosObject1 = new COSObject(nonDictionaryObject);
+        cosDocument.setObjectInPool(key1, cosObject1);
+
+        // For key2: returns a COSDictionary without COSName.LINEARIZED
+        COSDictionary dictionaryWithoutLinearized = new COSDictionary();
+        COSObject cosObject2 = new COSObject(dictionaryWithoutLinearized);
+        cosDocument.setObjectInPool(key2, cosObject2);
+
+        // For key3: returns the expected COSDictionary with COSName.LINEARIZED
+        COSDictionary expectedLinearizedDictionary = new COSDictionary();
+        expectedLinearizedDictionary.setItem(COSName.LINEARIZED, new COSString("anyValue"));
+        COSObject cosObject3 = new COSObject(expectedLinearizedDictionary);
+        cosDocument.setObjectInPool(key3, cosObject3);
+
+        // Method calls:
+        COSDictionary result = cosDocument.getLinearizedDictionary();
+
+        // Assertions:
+        assertEquals(expectedLinearizedDictionary, result);
+    }
+}
+```

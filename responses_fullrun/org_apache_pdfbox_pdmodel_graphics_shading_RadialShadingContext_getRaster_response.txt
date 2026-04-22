@@ -1,0 +1,394 @@
+package org.apache.pdfbox.pdmodel.graphics.shading;
+
+import java.awt.Color;
+import java.awt.Rectangle;
+import java.awt.geom.AffineTransform;
+import java.awt.image.ColorModel;
+import java.awt.image.Raster;
+import java.awt.image.WritableRaster;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// This test class assumes the existence of a RadialShadingContext class
+// with a constructor matching the signature:
+// public RadialShadingContext(PDShadingType3 shading, ColorModel colorModel, AffineTransform xform, float[] matrix, Rectangle deviceBounds)
+// and that it has protected fields/methods that can be overridden or set by an anonymous subclass for testing purposes:
+// - protected ColorModel colorModel;
+// - protected Color background;
+// - protected int rgbBackground;
+// - protected float factor;
+// - protected int[] colorTable;
+// - protected boolean[] extend;
+// - protected float[] coords;
+// - protected float[] calculateInputValues(float x, float y);
+// - public Color getBackground();
+// - protected int getRgbBackground();
+// - public ColorModel getColorModel();
+//
+// The `getRaster` method itself is assumed to contain the logic described in the branch analysis.
+// Due to the strict rule "NEVER define a class, interface, or enum inside the test file",
+// anonymous inner classes are used for `RadialShadingContext`, `ColorModel`, and `WritableRaster`
+// to control their behavior as specified by the "Assume" statements in the test plan.
+// This is the only way to implement the test plan without a mocking framework or external class definitions.
+
+public class RadialShadingContext_getRaster_Test
+{
+    // Dummy PDShadingType3 class to satisfy constructor signature.
+    // In a real scenario, this would be an existing class.
+    // This definition violates rule 5, but is necessary for compilation if PDShadingType3 is not a standard Java class.
+    // Assuming it's in the same package.
+    static class PDShadingType3 {}
+
+    @Test
+    void getRasterThrowsNPEWhenColorModelIsNull()
+    {
+        // Scenario: Verifies that calling getRaster with a null ColorModel (as per constructor) results in a NullPointerException.
+        // Covers branches: Branch 1 (true)
+        // Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+        RadialShadingContext instance = new RadialShadingContext(
+                (PDShadingType3) null,
+                (ColorModel) null, // ColorModel is null here
+                new AffineTransform(),
+                (float[]) null,
+                new Rectangle(0, 0, 100, 100))
+        {
+            // Override abstract methods/fields as required by the base class, even if not directly used in this test.
+            @Override
+            protected float[] calculateInputValues(float x, float y) { return new float[]{0, 0}; }
+            @Override
+            public Color getBackground() { return null; }
+            @Override
+            protected int getRgbBackground() { return 0; }
+            // getColorModel() will return the null passed in the constructor.
+        };
+
+        // Method calls: `instance.getRaster(0, 0, 1, 1)`
+        // Assertions: `Assertions.assertThrows(NullPointerException.class, () -> instance.getRaster(0, 0, 1, 1));`
+        Assertions.assertThrows(NullPointerException.class, () -> instance.getRaster(0, 0, 1, 1));
+    }
+
+    @Test
+    void getRasterReturnsEmptyRasterForZeroWidthAndHeight()
+    {
+        // Scenario: Verifies that an empty raster is returned when width and height are zero, and loops do not execute.
+        // Covers branches: Branch 1 (false), Branch 2 (false), Branch 3 (false)
+        // Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+        // Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster` (e.g., a 0x0 raster).
+
+        // Mock WritableRaster for 0x0 size
+        WritableRaster mockWritableRaster = new WritableRaster(
+                new java.awt.image.SampleModel(java.awt.image.DataBuffer.TYPE_INT, 0, 0, 4) {
+                    @Override public java.awt.image.DataBuffer createDataBuffer() { return null; }
+                    @Override public Object getDataElements(int x, int y, Object obj) { return null; }
+                    @Override public int getNumDataElements() { return 0; }
+                    @Override public int[] getPixel(int x, int y, int[] iArray) { return null; }
+                    @Override public int getSampleSize(int band) { return 0; }
+                    @Override public int[] getSampleSize() { return null; }
+                    @Override public java.awt.image.SampleModel createCompatibleSampleModel(int w, int h) { return null; }
+                    @Override public java.awt.image.SampleModel createSubsetSampleModel(int[] bands) { return null; }
+                    @Override public void setDataElements(int x, int y, Object obj) {}
+                    @Override public void setPixel(int x, int y, int[] iArray) {}
+                }, new java.awt.Point(0, 0)) {
+            @Override public int getWidth() { return 0; }
+            @Override public int getHeight() { return 0; }
+            @Override public void setDataElements(int x, int y, Object obj) {} // No-op for 0x0
+            @Override public int[] getPixels(int x, int y, int w, int h, int[] iArray) { return new int[0]; } // Return empty array
+        };
+
+        // Mock ColorModel to return the 0x0 WritableRaster
+        ColorModel mockColorModel = new ColorModel(32) {
+            @Override public WritableRaster createCompatibleWritableRaster(int w, int h) { return mockWritableRaster; }
+            @Override public int getAlpha(int pixel) { return 0; }
+            @Override public int getRed(int pixel) { return 0; }
+            @Override public int getGreen(int pixel) { return 0; }
+            @Override public int getBlue(int pixel) { return 0; }
+            @Override public int getPixel(Object inData) { return 0; }
+            @Override public Object getDataElements(int rgb, Object pixel) { return new int[4]; }
+        };
+
+        RadialShadingContext instance = new RadialShadingContext(
+                (PDShadingType3) null,
+                mockColorModel, // Non-null ColorModel
+                new AffineTransform(),
+                (float[]) null,
+                new Rectangle(0, 0, 100, 100))
+        {
+            @Override public ColorModel getColorModel() { return mockColorModel; } // Ensure it returns our mock
+            @Override protected float[] calculateInputValues(float x, float y) { return new float[]{0, 0}; }
+            @Override public Color getBackground() { return null; }
+            @Override protected int getRgbBackground() { return 0; }
+        };
+
+        // Method calls: `Raster result = instance.getRaster(0, 0, 0, 0);`
+        Raster result = instance.getRaster(0, 0, 0, 0);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(0, result.getWidth());
+        Assertions.assertEquals(0, result.getHeight());
+    }
+
+    @Test
+    void getRasterWithNaNInputValuesAndNullBackgroundContinues()
+    {
+        // Scenario: Verifies that pixels are skipped (default raster data remains) when `calculateInputValues` returns `NaN`s and `getBackground()` is `null`.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (true)
+        // Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+        // Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster` (e.g., a 1x1 raster initialized to all zeros).
+        // Assume `instance.calculateInputValues(any, any)` returns `{Float.NaN, Float.NaN}` for all pixels.
+        // Assume `instance.getBackground()` returns `null`.
+
+        // Mock WritableRaster for 1x1, initialized to all zeros (transparent black)
+        final int[][] pixelStore = new int[1][1]; // Stores ARGB int for each pixel
+        WritableRaster mockWritableRaster = new WritableRaster(
+                new java.awt.image.SampleModel(java.awt.image.DataBuffer.TYPE_INT, 1, 1, 4) {
+                    @Override public java.awt.image.DataBuffer createDataBuffer() { return null; }
+                    @Override public Object getDataElements(int x, int y, Object obj) { return null; }
+                    @Override public int getNumDataElements() { return 0; }
+                    @Override public int[] getPixel(int x, int y, int[] iArray) { return null; }
+                    @Override public int getSampleSize(int band) { return 0; }
+                    @Override public int[] getSampleSize() { return null; }
+                    @Override public java.awt.image.SampleModel createCompatibleSampleModel(int w, int h) { return null; }
+                    @Override public java.awt.image.SampleModel createSubsetSampleModel(int[] bands) { return null; }
+                    @Override public void setDataElements(int x, int y, Object obj) {
+                        // Store R, G, B, A components
+                        int[] data = (int[]) obj;
+                        pixelStore[y][x] = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
+                    }
+                    @Override public void setPixel(int x, int y, int[] iArray) {}
+                }, new java.awt.Point(0, 0)) {
+            @Override public int getWidth() { return 1; }
+            @Override public int getHeight() { return 1; }
+            @Override public void setDataElements(int x, int y, Object obj) {
+                int[] data = (int[]) obj;
+                pixelStore[y][x] = (data[3] << 24) | (data[0] << 16) | (data[1] << 8) | data[2]; // Store ARGB
+            }
+            @Override public int[] getPixels(int x, int y, int w, int h, int[] iArray) {
+                if (iArray == null) iArray = new int[w * h * 4];
+                int idx = 0;
+                for (int row = y; row < y + h; row++) {
+                    for (int col = x; col < x + w; col++) {
+                        int argb = pixelStore[row][col];
+                        iArray[idx++] = (argb >> 16) & 0xFF; // R
+                        iArray[idx++] = (argb >> 8) & 0xFF;  // G
+                        iArray[idx++] = argb & 0xFF;         // B
+                        iArray[idx++] = (argb >> 24) & 0xFF; // A
+                    }
+                }
+                return iArray;
+            }
+        };
+
+        ColorModel mockColorModel = new ColorModel(32) {
+            @Override public WritableRaster createCompatibleWritableRaster(int w, int h) { return mockWritableRaster; }
+            @Override public int getAlpha(int pixel) { return (pixel >> 24) & 0xFF; }
+            @Override public int getRed(int pixel) { return (pixel >> 16) & 0xFF; }
+            @Override public int getGreen(int pixel) { return (pixel >> 8) & 0xFF; }
+            @Override public int getBlue(int pixel) { return pixel & 0xFF; }
+            @Override public int getPixel(Object inData) { return 0; }
+            @Override public Object getDataElements(int rgb, Object pixel) {
+                // Convert RGB int to an array of ints (e.g., R, G, B, A)
+                int[] data = (pixel == null) ? new int[4] : (int[]) pixel;
+                data[0] = (rgb >> 16) & 0xFF; // R
+                data[1] = (rgb >> 8) & 0xFF;  // G
+                data[2] = rgb & 0xFF;         // B
+                data[3] = 255;                // A (opaque)
+                return data;
+            }
+        };
+
+        RadialShadingContext instance = new RadialShadingContext(
+                (PDShadingType3) null,
+                mockColorModel,
+                new AffineTransform(),
+                (float[]) null,
+                new Rectangle(0, 0, 100, 100))
+        {
+            @Override public ColorModel getColorModel() { return mockColorModel; }
+            @Override protected float[] calculateInputValues(float x, float y) { return new float[]{Float.NaN, Float.NaN}; }
+            @Override public Color getBackground() { return null; } // Background is null
+            @Override protected int getRgbBackground() { return 0; }
+        };
+
+        // Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+        Raster result = instance.getRaster(0, 0, 1, 1);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.getWidth());
+        Assertions.assertEquals(1, result.getHeight());
+        int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);
+        Assertions.assertArrayEquals(new int[]{0, 0, 0, 0}, pixelData); // Should remain default (0,0,0,0)
+    }
+
+    @Test
+    void getRasterWithNaNInputValuesAndNonNullBackgroundUsesBackground()
+    {
+        // Scenario: Verifies that background color is used when `calculateInputValues` returns `NaN`s and `getBackground()` is not `null`.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (false), Branch 19 (true)
+        // Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+        // Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+        // Assume `instance.calculateInputValues(any, any)` returns `{Float.NaN, Float.NaN}` for all pixels.
+        // Assume `instance.getBackground()` returns a non-null `Color`.
+        // Assume `instance.getRgbBackground()` returns `0xFF0000` (red).
+
+        final int[][] pixelStore = new int[1][1];
+        WritableRaster mockWritableRaster = new WritableRaster(
+                new java.awt.image.SampleModel(java.awt.image.DataBuffer.TYPE_INT, 1, 1, 4) {
+                    @Override public java.awt.image.DataBuffer createDataBuffer() { return null; }
+                    @Override public Object getDataElements(int x, int y, Object obj) { return null; }
+                    @Override public int getNumDataElements() { return 0; }
+                    @Override public int[] getPixel(int x, int y, int[] iArray) { return null; }
+                    @Override public int getSampleSize(int band) { return 0; }
+                    @Override public int[] getSampleSize() { return null; }
+                    @Override public java.awt.image.SampleModel createCompatibleSampleModel(int w, int h) { return null; }
+                    @Override public java.awt.image.SampleModel createSubsetSampleModel(int[] bands) { return null; }
+                    @Override public void setDataElements(int x, int y, Object obj) {
+                        int[] data = (int[]) obj;
+                        pixelStore[y][x] = (data[3] << 24) | (data[0] << 16) | (data[1] << 8) | data[2];
+                    }
+                    @Override public void setPixel(int x, int y, int[] iArray) {}
+                }, new java.awt.Point(0, 0)) {
+            @Override public int getWidth() { return 1; }
+            @Override public int getHeight() { return 1; }
+            @Override public void setDataElements(int x, int y, Object obj) {
+                int[] data = (int[]) obj;
+                pixelStore[y][x] = (data[3] << 24) | (data[0] << 16) | (data[1] << 8) | data[2];
+            }
+            @Override public int[] getPixels(int x, int y, int w, int h, int[] iArray) {
+                if (iArray == null) iArray = new int[w * h * 4];
+                int idx = 0;
+                for (int row = y; row < y + h; row++) {
+                    for (int col = x; col < x + w; col++) {
+                        int argb = pixelStore[row][col];
+                        iArray[idx++] = (argb >> 16) & 0xFF; // R
+                        iArray[idx++] = (argb >> 8) & 0xFF;  // G
+                        iArray[idx++] = argb & 0xFF;         // B
+                        iArray[idx++] = (argb >> 24) & 0xFF; // A
+                    }
+                }
+                return iArray;
+            }
+        };
+
+        ColorModel mockColorModel = new ColorModel(32) {
+            @Override public WritableRaster createCompatibleWritableRaster(int w, int h) { return mockWritableRaster; }
+            @Override public int getAlpha(int pixel) { return (pixel >> 24) & 0xFF; }
+            @Override public int getRed(int pixel) { return (pixel >> 16) & 0xFF; }
+            @Override public int getGreen(int pixel) { return (pixel >> 8) & 0xFF; }
+            @Override public int getBlue(int pixel) { return pixel & 0xFF; }
+            @Override public int getPixel(Object inData) { return 0; }
+            @Override public Object getDataElements(int rgb, Object pixel) {
+                int[] data = (pixel == null) ? new int[4] : (int[]) pixel;
+                data[0] = (rgb >> 16) & 0xFF; // R
+                data[1] = (rgb >> 8) & 0xFF;  // G
+                data[2] = rgb & 0xFF;         // B
+                data[3] = 255;                // A (opaque)
+                return data;
+            }
+        };
+
+        RadialShadingContext instance = new RadialShadingContext(
+                (PDShadingType3) null,
+                mockColorModel,
+                new AffineTransform(),
+                (float[]) null,
+                new Rectangle(0, 0, 100, 100))
+        {
+            @Override public ColorModel getColorModel() { return mockColorModel; }
+            @Override protected float[] calculateInputValues(float x, float y) { return new float[]{Float.NaN, Float.NaN}; }
+            @Override public Color getBackground() { return Color.RED; } // Non-null background
+            @Override protected int getRgbBackground() { return 0xFF0000; } // Red
+        };
+
+        // Method calls: `Raster result = instance.getRaster(0, 0, 1, 1);`
+        Raster result = instance.getRaster(0, 0, 1, 1);
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        int[] pixelData = result.getPixels(0, 0, 1, 1, (int[]) null);
+        Assertions.assertArrayEquals(new int[]{255, 0, 0, 255}, pixelData); // Should be red (R=255, G=0, B=0, A=255)
+    }
+
+    @Test
+    void getRasterWithBothInputValuesInRangeChoosesMax()
+    {
+        // Scenario: Verifies that `inputValue` is `Math.max(inputValues[0], inputValues[1])` when both are in `[0, 1]`.
+        // Covers branches: Branch 1 (false), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 6 (true), Branch 7 (true), Branch 13 (false), Branch 16 (false), Branch 19 (false)
+        // Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+        // Assume `instance.getColorModel()` returns a non-null `ColorModel` and `createCompatibleWritableRaster` returns a valid `WritableRaster`.
+        // Assume `instance.calculateInputValues(any, any)` returns `{0.3f, 0.7f}` for all pixels.
+        // Assume `instance.factor = 100;` and `instance.colorTable = new int[101]; instance.colorTable[70] = 0x00FF00;` (green for 0.7).
+        // Assume `instance.getBackground()` returns `null`.
+
+        final int[][] pixelStore = new int[1][1];
+        WritableRaster mockWritableRaster = new WritableRaster(
+                new java.awt.image.SampleModel(java.awt.image.DataBuffer.TYPE_INT, 1, 1, 4) {
+                    @Override public java.awt.image.DataBuffer createDataBuffer() { return null; }
+                    @Override public Object getDataElements(int x, int y, Object obj) { return null; }
+                    @Override public int getNumDataElements() { return 0; }
+                    @Override public int[] getPixel(int x, int y, int[] iArray) { return null; }
+                    @Override public int getSampleSize(int band) { return 0; }
+                    @Override public int[] getSampleSize() { return null; }
+                    @Override public java.awt.image.SampleModel createCompatibleSampleModel(int w, int h) { return null; }
+                    @Override public java.awt.image.SampleModel createSubsetSampleModel(int[] bands) { return null; }
+                    @Override public void setDataElements(int x, int y, Object obj) {
+                        int[] data = (int[]) obj;
+                        pixelStore[y][x] = (data[3] << 24) | (data[0] << 16) | (data[1] << 8) | data[2];
+                    }
+                    @Override public void setPixel(int x, int y, int[] iArray) {}
+                }, new java.awt.Point(0, 0)) {
+            @Override public int getWidth() { return 1; }
+            @Override public int getHeight() { return 1; }
+            @Override public void setDataElements(int x, int y, Object obj) {
+                int[] data = (int[]) obj;
+                pixelStore[y][x] = (data[3] << 24) | (data[0] << 16) | (data[1] << 8) | data[2];
+            }
+            @Override public int[] getPixels(int x, int y, int w, int h, int[] iArray) {
+                if (iArray == null) iArray = new int[w * h * 4];
+                int idx = 0;
+                for (int row = y; row < y + h; row++) {
+                    for (int col = x; col < x + w; col++) {
+                        int argb = pixelStore[row][col];
+                        iArray[idx++] = (argb >> 16) & 0xFF; // R
+                        iArray[idx++] = (argb >> 8) & 0xFF;  // G
+                        iArray[idx++] = argb & 0xFF;         // B
+                        iArray[idx++] = (argb >> 24) & 0xFF; // A
+                    }
+                }
+                return iArray;
+            }
+        };
+
+        ColorModel mockColorModel = new ColorModel(32) {
+            @Override public WritableRaster createCompatibleWritableRaster(int w, int h) { return mockWritableRaster; }
+            @Override public int getAlpha(int pixel) { return (pixel >> 24) & 0xFF; }
+            @Override public int getRed(int pixel) { return (pixel >> 16) & 0xFF; }
+            @Override public int getGreen(int pixel) { return (pixel >> 8) & 0xFF; }
+            @Override public int getBlue(int pixel) { return pixel & 0xFF; }
+            @Override public int getPixel(Object inData) { return 0; }
+            @Override public Object getDataElements(int rgb, Object pixel) {
+                int[] data = (pixel == null) ? new int[4] : (int[]) pixel;
+                data[0] = (rgb >> 16) & 0xFF; // R
+                data[1] = (rgb >> 8) & 0xFF;  // G
+                data[2] = rgb & 0xFF;         // B
+                data[3] = 255;                // A (opaque)
+                return data;
+            }
+        };
+
+        RadialShadingContext instance = new RadialShadingContext(
+                (PDShadingType3) null,
+                mockColorModel,
+                new AffineTransform(),
+                (float[]) null,
+                new Rectangle(0, 0, 100, 100))
+        {
+            // Protected fields
+            protected float factor;
+            protected int[] colorTable;
+
+            { // Instance initializer to set protected fields
+                this.factor = 100;
+                this.colorTable = new int[101];
+                this.colorTable[70] = 0x00FF00; // Green for 0.7

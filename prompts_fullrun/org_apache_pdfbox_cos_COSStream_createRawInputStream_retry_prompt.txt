@@ -1,0 +1,205 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] COMPILATION ERROR : 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/cos/COSStream_createRawInputStream_Test.java:[72,45] incompatible types: org.apache.pdfbox.io.RandomAccessReadView cannot be converted to org.apache.pdfbox.io.RandomAccessStreamCache
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/cos/COSStream_createRawInputStream_Test.java:[96,45] incompatible types: org.apache.pdfbox.io.RandomAccessReadBuffer cannot be converted to org.apache.pdfbox.io.RandomAccessStreamCache
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.14.0:testCompile (default-cli) on project pdfbox: Compilation failure: Compilation failure: 
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/cos/COSStream_createRawInputStream_Test.java:[72,45] incompatible types: org.apache.pdfbox.io.RandomAccessReadView cannot be converted to org.apache.pdfbox.io.RandomAccessStreamCache
+[ERROR] /C:/Users/Harini/Documents/thesis_research/PDFBOX-v5/pdfbox/src/test/java/org/apache/pdfbox/cos/COSStream_createRawInputStream_Test.java:[96,45] incompatible types: org.apache.pdfbox.io.RandomAccessReadBuffer cannot be converted to org.apache.pdfbox.io.RandomAccessStreamCache
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.cos;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.IllegalStateException;
+import org.apache.pdfbox.io.RandomAccess;
+import org.apache.pdfbox.io.RandomAccessInputStream;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.apache.pdfbox.io.RandomAccessReadView;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class COSStream_createRawInputStream_Test {
+
+    @Test
+    @DisplayName("createRawInputStreamThrowsIfClosed")
+    void createRawInputStreamThrowsIfClosed() throws Exception {
+        // Scenario: Verify that calling createRawInputStream() on a closed COSStream object throws an IllegalStateException.
+        // Covers branches: Branch 1 (IllegalStateException thrown)
+        // Setup:
+        COSStream cosStream = new COSStream();
+        // Assume COSStream has a public close() method that sets its internal 'closed' state.
+        cosStream.close();
+        // Method calls:
+        // cosStream.createRawInputStream()
+        // Assertions:
+        Assertions.assertThrows(IllegalStateException.class, () -> cosStream.createRawInputStream());
+    }
+
+    @Test
+    @DisplayName("createRawInputStreamThrowsIfWriting")
+    void createRawInputStreamThrowsIfWriting() throws Exception {
+        // Scenario: Verify that calling createRawInputStream() when the stream is in writing mode throws an IllegalStateException.
+        // Covers branches: Branch 1 (No exception thrown), Branch 2 (isWriting is true)
+        // Setup:
+        COSStream cosStream = new COSStream();
+        // Assume COSStream has a public createOutputStream() method that sets its internal 'isWriting' state to true.
+        cosStream.createOutputStream();
+        // Method calls:
+        // cosStream.createRawInputStream()
+        // Assertions:
+        Assertions.assertThrows(IllegalStateException.class, () -> cosStream.createRawInputStream());
+    }
+
+    @Test
+    @DisplayName("createRawInputStreamThrowsIfNoDataWritten")
+    void createRawInputStreamThrowsIfNoDataWritten() throws Exception {
+        // Scenario: Verify that calling createRawInputStream() when no data has been written (i.e., both randomAccess and randomAccessReadView are null) throws an IOException.
+        // Covers branches: Branch 1 (No exception thrown), Branch 2 (isWriting is false), Branch 3 (randomAccess is null), Branch 4 (randomAccessReadView is null)
+        // Setup:
+        COSStream cosStream = new COSStream(); // Default state: isWriting=false, randomAccess=null, randomAccessReadView=null
+        // Method calls:
+        // cosStream.createRawInputStream()
+        // Assertions:
+        IOException thrownException = Assertions.assertThrows(IOException.class, () -> cosStream.createRawInputStream());
+        Assertions.assertEquals("Create InputStream called without data being written before to stream.", thrownException.getMessage());
+    }
+
+    @Test
+    @DisplayName("createRawInputStreamReturnsFromRandomAccessReadView")
+    void createRawInputStreamReturnsFromRandomAccessReadView() throws IOException {
+        // Scenario: Verify that createRawInputStream() returns a RandomAccessInputStream wrapping randomAccessReadView when randomAccess is null and randomAccessReadView is not null.
+        // Covers branches: Branch 1 (No exception thrown), Branch 2 (isWriting is false), Branch 3 (randomAccess is null), Branch 4 (randomAccessReadView is not null)
+        // Setup:
+        byte[] testData = "Hello RandomAccessReadView".getBytes();
+        ByteArrayInputStream bais = new ByteArrayInputStream(testData);
+        RandomAccessReadBuffer buffer = new RandomAccessReadBuffer(bais);
+        RandomAccessReadView randomAccessReadView = new RandomAccessReadView(buffer, 0, testData.length);
+        // Assume COSStream has a public method to set its internal randomAccessReadView for testing.
+        COSStream cosStream = new COSStream(randomAccessReadView);
+        // Method calls:
+        InputStream resultStream = cosStream.createRawInputStream();
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof RandomAccessInputStream);
+        // Verify content by reading from the stream
+        byte[] readBytes = new byte[testData.length];
+        int bytesRead = resultStream.read(readBytes);
+        Assertions.assertEquals(testData.length, bytesRead);
+        Assertions.assertArrayEquals(testData, readBytes);
+        resultStream.close();
+    }
+
+    @Test
+    @DisplayName("createRawInputStreamReturnsFromRandomAccess")
+    void createRawInputStreamReturnsFromRandomAccess() throws IOException {
+        // Scenario: Verify that createRawInputStream() returns a RandomAccessInputStream wrapping randomAccess when randomAccess is not null.
+        // Covers branches: Branch 1 (No exception thrown), Branch 2 (isWriting is false), Branch 3 (randomAccess is not null), Branch 5 (return RandomAccessInputStream(randomAccess))
+        // Setup:
+        byte[] testData = "Hello RandomAccess".getBytes();
+        ByteArrayInputStream bais = new ByteArrayInputStream(testData);
+        RandomAccessReadBuffer randomAccess = new RandomAccessReadBuffer(bais);
+        // Assume COSStream has a public method to set its internal randomAccess for testing.
+        COSStream cosStream = new COSStream(randomAccess);
+        // Method calls:
+        InputStream resultStream = cosStream.createRawInputStream();
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof RandomAccessInputStream);
+        // Verify content by reading from the stream
+        byte[] readBytes = new byte[testData.length];
+        int bytesRead = resultStream.read(readBytes);
+        Assertions.assertEquals(testData.length, bytesRead);
+        Assertions.assertArrayEquals(testData, readBytes);
+        resultStream.close();
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public InputStream createRawInputStream() throws IOException
+
+// Implementation:
+{
+        checkClosed();
+        if (isWriting)
+        {
+            throw new IllegalStateException("Cannot read while there is an open stream writer");
+        }
+        if (randomAccess == null)
+        {
+            if (randomAccessReadView != null)
+            {
+                randomAccessReadView.seek(0);
+                return new RandomAccessInputStream(randomAccessReadView);
+            }
+            else
+            {
+                throw new IOException(
+                        "Create InputStream called without data being written before to stream.");
+            }
+        }
+        else
+        {
+            return new RandomAccessInputStream(randomAccess);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: COSStream_createRawInputStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. For classes in ALLOWED DEPENDENCY SIGNATURES: only call methods listed there. For classes in AVAILABLE PROJECT CLASSES: only call methods shown in their "methods" list. Do not invent method names.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a specific assertion cannot be written due to access constraints, omit that test method entirely. NEVER write assertTrue(true) or leave a test body empty — a test that always passes regardless of production code is worse than no test.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.Closeable
+//   import java.io.FilterOutputStream
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.io.OutputStream
+//   import java.util.ArrayList
+//   import java.util.List
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.filter.DecodeOptions
+//   import org.apache.pdfbox.filter.Filter
+//   import org.apache.pdfbox.filter.FilterFactory
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.io.RandomAccess
+//   import org.apache.pdfbox.io.RandomAccessInputStream
+//   import org.apache.pdfbox.io.RandomAccessOutputStream
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.io.RandomAccessReadBuffer
+//   import org.apache.pdfbox.io.RandomAccessReadView
+//   import org.apache.pdfbox.io.RandomAccessStreamCache
+
+
+Generate the corrected test class now:

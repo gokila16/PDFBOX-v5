@@ -1,0 +1,182 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `checkArray(iccArray)` → `checkArray` throws IOException (invalid array) | `checkArray` proceeds (valid array)
+Branch 2: `if (base instanceof COSObject && resources != null)` → `base` is COSObject AND `resources` is not null | `base` is not COSObject OR `resources` is null
+Branch 3: `if (resourceCache != null)` → `resourceCache` is not null | `resourceCache` is null
+Branch 4: `if (space instanceof PDICCBased)` → `space` is PDICCBased | `space` is not PDICCBased
+Branch 5: `else` (for `if (space instanceof PDICCBased)`) → `newSpace` created and put into cache | (covered by Branch 4 true path)
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import org.apache.pdfbox.cos.COSArray
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.cos.COSObject
+- import org.apache.pdfbox.cos.COSStream
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+- import org.junit.jupiter.api.Assertions.assertNotNull
+- import org.junit.jupiter.api.Assertions.assertNotSame
+- import org.junit.jupiter.api.Assertions.assertSame
+- import org.junit.jupiter.api.Assertions.assertThrows
+- import org.junit.jupiter.api.Assertions.assertTrue
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. createWithNullIccArrayThrowsIOException
+   Scenario: The input `iccArray` is null, causing `checkArray` to throw an `IOException`.
+   Covers branches: Branch 1 (taken)
+   Setup:
+     COSArray iccArray = (COSArray) null;
+     PDResources resources = (PDResources) null;
+   Method calls:
+     PDICCBased.create(iccArray, resources)
+   Assertions:
+     assertThrows(IOException.class, () -> PDICCBased.create(iccArray, resources));
+
+2. createWithIccArrayTooSmallThrowsIOException
+   Scenario: The input `iccArray` has fewer than two elements, causing `checkArray` to throw an `IOException` or `iccArray.get(1)` to fail.
+   Covers branches: Branch 1 (taken)
+   Setup:
+     COSArray iccArray = new COSArray();
+     iccArray.add(COSName.ICCBASED); // Only one element
+     PDResources resources = (PDResources) null;
+   Method calls:
+     PDICCBased.create(iccArray, resources)
+   Assertions:
+     assertThrows(IOException.class, () -> PDICCBased.create(iccArray, resources));
+
+3. createWithoutResourcesReturnsNewInstance
+   Scenario: The `resources` parameter is null, bypassing the caching logic and returning a new `PDICCBased` instance.
+   Covers branches: Branch 1 (not taken), Branch 2 (false - `resources` is null)
+   Setup:
+     COSArray iccArray = new COSArray();
+     iccArray.add(COSName.ICCBASED);
+     COSStream cosStream = new COSStream();
+     iccArray.add(cosStream);
+     PDResources resources = (PDResources) null;
+   Method calls:
+     PDICCBased result = PDICCBased.create(iccArray, resources);
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof PDICCBased);
+
+4. createWithNonCOSObjectBaseReturnsNewInstance
+   Scenario: The second element of `iccArray` is not a `COSObject`, bypassing the caching logic and returning a new `PDICCBased` instance.
+   Covers branches: Branch 1 (not taken), Branch 2 (false - `base instanceof COSObject` is false)
+   Setup:
+     COSArray iccArray = new COSArray();
+     iccArray.add(COSName.ICCBASED);
+     iccArray.add(COSName.DEFAULT); // COSName is not a COSObject
+     PDResources resources = new PDResources();
+   Method calls:
+     PDICCBased result = PDICCBased.create(iccArray, resources);
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof PDICCBased);
+
+5. createWithResourcesAndNullResourceCacheReturnsNewInstance
+   Scenario: `resources` is provided and `iccArray.get(1)` is a `COSObject`, but `resources.getResourceCache()` returns null, bypassing the cache lookup/store.
+   Covers branches: Branch 1 (not taken), Branch 2 (true), Branch 3 (false)
+   Setup:
+     COSArray iccArray = new COSArray();
+     iccArray.add(COSName.ICCBASED);
+     COSStream cosStream = new COSStream();
+     COSObject indirect = new COSObject(cosStream);
+     iccArray.add(indirect);
+     PDResources resources = new PDResources();
+     // TODO: Ensure PDResources is configured such that getResourceCache() returns null.
+     // (Assuming default PDResources() constructor results in null ResourceCache or no public way to set it)
+   Method calls:
+     PDICCBased result = PDICCBased.create(iccArray, resources);
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof PDICCBased);
+
+6. createWithCachedPDICCBasedReturnsCachedInstance
+   Scenario: An existing `PDICCBased` instance is found in the `ResourceCache`, which is then returned.
+   Covers branches: Branch 1 (not taken), Branch 2 (true), Branch 3 (true), Branch 4 (true)
+   Setup:
+     COSArray iccArray = new COSArray();
+     iccArray.add(COSName.ICCBASED);
+     COSStream cosStream = new COSStream();
+     COSObject indirect = new COSObject(cosStream);
+     iccArray.add(indirect);
+     PDICCBased cachedSpace = new PDICCBased(iccArray); // Assume this constructor works for valid iccArray
+     PDResources resources = new PDResources();
+     // TODO: Configure PDResources to have a non-null ResourceCache.
+     // TODO: Configure ResourceCache to return 'cachedSpace' when getColorSpace(indirect) is called.
+     // (This requires simulating internal behavior of PDResources and ResourceCache not directly exposed by dependency signatures)
+   Method calls:
+     PDICCBased result = PDICCBased.create(iccArray, resources);
+   Assertions:
+     assertNotNull(result);
+     assertSame(cachedSpace, result);
+
+7. createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache
+   Scenario: A `PDColorSpace` (but not `PDICCBased`) is found in the `ResourceCache`, so a new `PDICCBased` instance is created and then put into the cache.
+   Covers branches: Branch 1 (not taken), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 5 (taken)
+   Setup:
+     COSArray iccArray = new COSArray();
+     iccArray.add(COSName.ICCBASED);
+     COSStream cosStream = new COSStream();
+     COSObject indirect = new COSObject(cosStream);
+     iccArray.add(indirect);
+     PDColorSpace nonIccSpace = PDColorSpace.create(COSName.DEVICERGB, (PDResources) null, false); // Example non-ICC PDColorSpace
+     PDResources resources = new PDResources();
+     // TODO: Configure PDResources to have a non-null ResourceCache.
+     // TODO: Configure ResourceCache to return 'nonIccSpace' (or null) when getColorSpace(indirect) is called.
+     // TODO: Capture arguments passed to ResourceCache.put(COSObject, PDICCBased) for verification.
+     // (This requires simulating internal behavior of PDResources and ResourceCache not directly exposed by dependency signatures)
+   Method calls:
+     PDICCBased result = PDICCBased.create(iccArray, resources);
+   Assertions:
+     assertNotNull(result);
+     assertTrue(result instanceof PDICCBased);
+     assertNotSame(nonIccSpace, result);
+     // TODO: Verify ResourceCache.put was called with 'indirect' and 'result'.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test createWithNullIccArrayThrowsIOException, createWithIccArrayTooSmallThrowsIOException, createWithoutResourcesReturnsNewInstance, createWithNonCOSObjectBaseReturnsNewInstance, createWithResourcesAndNullResourceCacheReturnsNewInstance, createWithCachedPDICCBasedReturnsCachedInstance, createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache
+- Branch 2: covered by test createWithoutResourcesReturnsNewInstance, createWithNonCOSObjectBaseReturnsNewInstance, createWithResourcesAndNullResourceCacheReturnsNewInstance, createWithCachedPDICCBasedReturnsCachedInstance, createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache
+- Branch 3: covered by test createWithResourcesAndNullResourceCacheReturnsNewInstance, createWithCachedPDICCBasedReturnsCachedInstance, createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache
+- Branch 4: covered by test createWithCachedPDICCBasedReturnsCachedInstance, createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache
+- Branch 5: covered by test createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache
+
+=== METHOD UNDER TEST ===
+Signature: public static PDICCBased create(COSArray iccArray, PDResources resources) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDICCBased_create_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDICCBased_create_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDICCBased`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDICCBased` (e.g. `PDICCBased obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

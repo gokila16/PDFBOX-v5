@@ -1,0 +1,275 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `!document.isClosed()` → `true` (document is open, proceed with closing resources) | `false` (document is already closed, do nothing)
+Branch 2: `signingSupport != null` → `true` (signingSupport exists, attempt to close it) | `false` (signingSupport is null, skip closing it)
+Branch 3: `pdfSource != null` → `true` (pdfSource exists, attempt to close it) | `false` (pdfSource is null, skip closing it)
+Branch 4: `for (TrueTypeFont ttf : fontsToClose)` loop → `true` (fontsToClose is not empty, iterate and close fonts) | `false` (fontsToClose is empty, skip font closing loop)
+Branch 5: `firstException != null` → `true` (at least one resource failed to close, rethrow the first exception) | `false` (all resources closed successfully, return normally)
+
+PLANNED IMPORTS:
+- import java.io.Closeable
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.fontbox.ttf.TrueTypeFont
+- import org.apache.pdfbox.cos.COSDocument
+- import org.apache.pdfbox.io.RandomAccessRead
+- import org.apache.pdfbox.pdmodel.PDDocument
+- import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SigningSupport
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. closeSuccessfully
+   Scenario: Verifies that all resources are closed successfully and no exception is thrown when the document is open and all dependencies close without error.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (false)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(false);` (won't throw)
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf1 = new TestTrueTypeFont(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf2 = new TestTrueTypeFont(false);` (won't throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf1);`
+     - `fontsToClose.add(testTtf2);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - pdDocument.close()
+   Assertions:
+     - Assertions.assertFalse(testCOSDocument.isClosed()); // Should be true after close, but isClosed() is for initial state.
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+     - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+     - Assertions.assertTrue(testTtf1.wasCloseCalled());
+     - Assertions.assertTrue(testTtf2.wasCloseCalled());
+
+2. closeDoesNothingWhenAlreadyClosed
+   Scenario: Verifies that the method does nothing if the underlying COSDocument is already marked as closed.
+   Covers branches: Branch 1 (false)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(true, false);` (isClosed() returns true, won't throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(false);` (won't throw)
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf = new TestTrueTypeFont(false);` (won't throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - pdDocument.close()
+   Assertions:
+     - Assertions.assertTrue(testCOSDocument.isClosed());
+     - Assertions.assertFalse(testCOSDocument.wasCloseCalled());
+     - Assertions.assertFalse(testSigningSupport.wasCloseCalled());
+     - Assertions.assertFalse(testPdfSource.wasCloseCalled());
+     - Assertions.assertFalse(testTtf.wasCloseCalled());
+
+3. closeThrowsIOExceptionWhenSigningSupportFails
+   Scenario: Verifies that an IOException from signingSupport.close() is caught and rethrown, and subsequent resources are still attempted to be closed.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (true)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(true);` (will throw)
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf = new TestTrueTypeFont(false);` (won't throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - `IOException thrown = Assertions.assertThrows(IOException.class, () -> pdDocument.close());`
+   Assertions:
+     - Assertions.assertEquals("SigningSupport close error", thrown.getMessage());
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+     - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+     - Assertions.assertTrue(testTtf.wasCloseCalled());
+
+4. closeThrowsIOExceptionWhenCOSDocumentFails
+   Scenario: Verifies that an IOException from document.close() is caught and rethrown, and subsequent resources are still attempted to be closed.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (true)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, true);` (not closed, will throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(false);` (won't throw)
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf = new TestTrueTypeFont(false);` (won't throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - `IOException thrown = Assertions.assertThrows(IOException.class, () -> pdDocument.close());`
+   Assertions:
+     - Assertions.assertEquals("COSDocument close error", thrown.getMessage());
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+     - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+     - Assertions.assertTrue(testTtf.wasCloseCalled());
+
+5. closeThrowsIOExceptionWhenPdfSourceFails
+   Scenario: Verifies that an IOException from pdfSource.close() is caught and rethrown, and subsequent resources are still attempted to be closed.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (true)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(false);` (won't throw)
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(true);` (will throw)
+     - Create `TestTrueTypeFont testTtf = new TestTrueTypeFont(false);` (won't throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - `IOException thrown = Assertions.assertThrows(IOException.class, () -> pdDocument.close());`
+   Assertions:
+     - Assertions.assertEquals("RandomAccessRead pdfSource close error", thrown.getMessage());
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+     - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+     - Assertions.assertTrue(testTtf.wasCloseCalled());
+
+6. closeThrowsIOExceptionWhenTrueTypeFontFails
+   Scenario: Verifies that an IOException from a TrueTypeFont.close() is caught and rethrown, and other resources are still attempted to be closed.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (true)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(false);` (won't throw)
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf1 = new TestTrueTypeFont(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf2 = new TestTrueTypeFont(true);` (will throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf1);`
+     - `fontsToClose.add(testTtf2);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - `IOException thrown = Assertions.assertThrows(IOException.class, () -> pdDocument.close());`
+   Assertions:
+     - Assertions.assertEquals("TrueTypeFont close error", thrown.getMessage());
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+     - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+     - Assertions.assertTrue(testTtf1.wasCloseCalled());
+     - Assertions.assertTrue(testTtf2.wasCloseCalled());
+
+7. closeThrowsFirstExceptionWhenMultipleFail
+   Scenario: Verifies that if multiple resources fail to close, only the first encountered IOException is rethrown.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (true), Branch 5 (true)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(true);` (will throw "SigningSupport error")
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(true);` (will throw "PdfSource error")
+     - Create `TestTrueTypeFont testTtf = new TestTrueTypeFont(true);` (will throw "TrueTypeFont error")
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - `IOException thrown = Assertions.assertThrows(IOException.class, () -> pdDocument.close());`
+   Assertions:
+     - Assertions.assertEquals("SigningSupport close error", thrown.getMessage()); // Expecting the first exception
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+     - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+     - Assertions.assertTrue(testTtf.wasCloseCalled());
+
+8. closeSuccessfullyWithNullSigningSupport
+   Scenario: Verifies that the method handles a null signingSupport gracefully and closes other resources.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 3 (true), Branch 4 (true), Branch 5 (false)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+     - `SigningSupport testSigningSupport = null;`
+     - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(false);` (won't throw)
+     - Create `TestTrueTypeFont testTtf = new TestTrueTypeFont(false);` (won't throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - pdDocument.close()
+   Assertions:
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+     - Assertions.assertTrue(testTtf.wasCloseCalled());
+
+9. closeSuccessfullyWithNullPdfSource
+   Scenario: Verifies that the method handles a null pdfSource gracefully and closes other resources.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 4 (true), Branch 5 (false)
+   Setup:
+     - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+     - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(false);` (won't throw)
+     - `RandomAccessRead testPdfSource = null;`
+     - Create `TestTrueTypeFont testTtf = new TestTrueTypeFont(false);` (won't throw)
+     - Create `List<TrueTypeFont> fontsToClose = new ArrayList<>();`
+     - `fontsToClose.add(testTtf);`
+     - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+     - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+   Method calls:
+     - pdDocument.close()
+   Assertions:
+     - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+     - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+     - Assertions.assertTrue(testTtf.wasCloseCalled());
+
+10. closeSuccessfullyWithEmptyFontsToClose
+    Scenario: Verifies that the method handles an empty fontsToClose list gracefully and closes other resources.
+    Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4 (false), Branch 5 (false)
+    Setup:
+      - Create `TestCOSDocument testCOSDocument = new TestCOSDocument(false, false);` (not closed, won't throw)
+      - Create `TestSigningSupport testSigningSupport = new TestSigningSupport(false);` (won't throw)
+      - Create `TestRandomAccessRead testPdfSource = new TestRandomAccessRead(false);` (won't throw)
+      - `List<TrueTypeFont> fontsToClose = new ArrayList<>();` (empty list)
+      - Assume a test-specific constructor or public setters exist for PDDocument to inject these dependencies.
+      - `PDDocument pdDocument = new PDDocument(testCOSDocument, testSigningSupport, testPdfSource, fontsToClose);` (Conceptual constructor for test setup)
+    Method calls:
+      - pdDocument.close()
+    Assertions:
+      - Assertions.assertTrue(testCOSDocument.wasCloseCalled());
+      - Assertions.assertTrue(testSigningSupport.wasCloseCalled());
+      - Assertions.assertTrue(testPdfSource.wasCloseCalled());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test closeSuccessfully, closeDoesNothingWhenAlreadyClosed
+- Branch 2: covered by test closeSuccessfully, closeThrowsIOExceptionWhenSigningSupportFails, closeSuccessfullyWithNullSigningSupport
+- Branch 3: covered by test closeSuccessfully, closeThrowsIOExceptionWhenPdfSourceFails, closeSuccessfullyWithNullPdfSource
+- Branch 4: covered by test closeSuccessfully, closeThrowsIOExceptionWhenTrueTypeFontFails, closeSuccessfullyWithEmptyFontsToClose
+- Branch 5: covered by test closeSuccessfully, closeThrowsIOExceptionWhenSigningSupportFails
+
+=== METHOD UNDER TEST ===
+Signature: public void close() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDDocument_close_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDDocument_close_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDDocument`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDDocument` (e.g. `PDDocument obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

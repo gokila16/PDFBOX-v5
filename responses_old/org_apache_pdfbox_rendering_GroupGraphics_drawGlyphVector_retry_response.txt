@@ -1,0 +1,57 @@
+The error you're encountering is due to the fact that `createGraphics()` returns a `Graphics2D` object, but you're trying to mock a `BufferedImage` directly, which is not compatible with the expected types. To fix the test, we need to create a real `BufferedImage` instead of mocking it, and then call `createGraphics()` on that real image.
+
+Here’s the corrected version of your test:
+
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.font.GlyphVector;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+
+class GroupGraphics_drawGlyphVector_Test {
+
+    private GroupGraphics groupGraphics;
+    private BufferedImage mockImage;
+    private Graphics2D mockGroupG2D;
+    private Graphics2D mockAlphaG2D;
+    private GlyphVector mockGlyphVector;
+
+    @BeforeEach
+    void setUp() {
+        // Create a real BufferedImage to pass to GroupGraphics
+        mockImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        mockGroupG2D = mockImage.createGraphics(); // Create Graphics2D from BufferedImage
+        mockAlphaG2D = Mockito.mock(Graphics2D.class);
+        mockGlyphVector = Mockito.mock(GlyphVector.class);
+        
+        groupGraphics = new GroupGraphics(mockGroupG2D, mockAlphaG2D);
+    }
+
+    @Test
+    void testDrawGlyphVector_CallsDrawMethodsWithCorrectParameters() {
+        float xPosition = 100.0f;
+        float yPosition = 200.0f;
+
+        // Act
+        groupGraphics.drawGlyphVector(mockGlyphVector, xPosition, yPosition);
+
+        // Assert
+        verify(mockGroupG2D, times(1)).drawGlyphVector(mockGlyphVector, xPosition, yPosition);
+        verify(mockAlphaG2D, times(1)).drawGlyphVector(mockGlyphVector, xPosition, yPosition);
+    }
+}
+```
+
+### Changes Made:
+1. **BufferedImage Creation**: Instead of mocking `BufferedImage`, I created a real instance of `BufferedImage` using `new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)`. This allows us to call `createGraphics()` without any issues.
+2. **Retained Mocking for Graphics2D**: The `mockAlphaG2D` remains a mock, as it is not necessary to create a real instance for the purpose of this test.
+
+This should resolve the compilation error and allow the test to run correctly.

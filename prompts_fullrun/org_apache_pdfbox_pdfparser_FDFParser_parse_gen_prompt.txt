@@ -1,0 +1,98 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (!parseFDFHeader())` → `IOException` thrown | `initialParse()` called
+Branch 2: `initialParse()` completes successfully → `exceptionOccurred = false`, `return new FDFDocument(...)` | `initialParse()` throws `IOException`
+Branch 3: `finally` block's `if (exceptionOccurred && document != null)` → `IOUtils.closeQuietly(document)` and `document = null` | skip `IOUtils.closeQuietly(document)` and `document = null`
+
+PLANNED IMPORTS:
+- import java.io.ByteArrayInputStream
+- import java.io.IOException
+- import org.apache.pdfbox.io.RandomAccessReadBuffer
+- import org.apache.pdfbox.pdmodel.fdf.FDFDocument
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. parseValidFDFDocumentReturnsFDFDocument
+   Scenario: Verifies that parsing a valid FDF document successfully returns an FDFDocument object.
+   Covers branches: Branch 1 (false path), Branch 2 (success path), Branch 3 (false path)
+   Setup:
+     byte[] validFDFBytes = "%FDF-1.2\n1 0 obj<</Type/FDF/FDF<</Fields[]>>>>endobj\nxref\n0 2\n0000000000 65535 f\n0000000009 00000 n\ntrailer<</Size 2/Root 1 0 R>>\nstartxref\n100\n%%EOF".getBytes();
+     ByteArrayInputStream bais = new ByteArrayInputStream(validFDFBytes);
+     RandomAccessReadBuffer randomAccessRead = new RandomAccessReadBuffer(bais);
+     FDFParser parser = new FDFParser(randomAccessRead);
+   Method calls:
+     FDFDocument result = parser.parse();
+   Assertions:
+     Assertions.assertNotNull(result);
+     Assertions.assertNotNull(result.getCatalog());
+
+2. parseFailsOnInvalidHeaderThrowsIOException
+   Scenario: Verifies that parsing fails with an IOException when the FDF header is invalid.
+   Covers branches: Branch 1 (true path), Branch 3 (true path)
+   Setup:
+     byte[] invalidHeaderBytes = "This is not an FDF header.".getBytes();
+     ByteArrayInputStream bais = new ByteArrayInputStream(invalidHeaderBytes);
+     RandomAccessReadBuffer randomAccessRead = new RandomAccessReadBuffer(bais);
+     FDFParser parser = new FDFParser(randomAccessRead);
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> parser.parse());
+   Assertions:
+     IOException is thrown.
+
+3. parseFailsOnCorruptBodyThrowsIOException
+   Scenario: Verifies that parsing fails with an IOException when the FDF body is corrupt, even with a valid header.
+   Covers branches: Branch 1 (false path), Branch 2 (exception path), Branch 3 (true path)
+   Setup:
+     byte[] corruptBodyBytes = "%FDF-1.2\n1 0 obj<</Type/FDF/FDF<</Fields[]>>>>endobj\nCorrupt data here".getBytes();
+     ByteArrayInputStream bais = new ByteArrayInputStream(corruptBodyBytes);
+     RandomAccessReadBuffer randomAccessRead = new RandomAccessReadBuffer(bais);
+     FDFParser parser = new FDFParser(randomAccessRead);
+   Method calls:
+     Assertions.assertThrows(IOException.class, () -> parser.parse());
+   Assertions:
+     IOException is thrown.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test parseValidFDFDocumentReturnsFDFDocument, parseFailsOnInvalidHeaderThrowsIOException, parseFailsOnCorruptBodyThrowsIOException
+- Branch 2: covered by test parseValidFDFDocumentReturnsFDFDocument, parseFailsOnCorruptBodyThrowsIOException
+- Branch 3: covered by test parseValidFDFDocumentReturnsFDFDocument, parseFailsOnInvalidHeaderThrowsIOException, parseFailsOnCorruptBodyThrowsIOException
+
+=== METHOD UNDER TEST ===
+Signature: public FDFDocument parse() throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: FDFParser_parse_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfparser
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `FDFParser_parse_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `FDFParser`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `FDFParser` (e.g. `FDFParser obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,89 @@
+The compilation errors you're encountering suggest that the `PDNameTreeNode` class is a generic class, and the type parameter `T` is not constrained to `String`. This means that you cannot directly use `PDNameTreeNode<String>` unless `T` is defined to be a subtype of `String` or `String` itself.
+
+To fix the test, we need to ensure that we are using the correct type for the mock and that the methods we are calling on the mock return the expected types. Since we don't have the full implementation of `PDNameTreeNode`, we will assume it has methods `getNames()` and `getKids()` that return a `Map` and a `List` of `PDNameTreeNode<T>`, respectively.
+
+Here’s the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel.common;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class PDNameTreeNode_getValue_Test {
+
+    private PDNameTreeNode<String> nameTreeNode;
+
+    @BeforeEach
+    void setUp() {
+        nameTreeNode = Mockito.mock(PDNameTreeNode.class);
+    }
+
+    @Test
+    void testGetValue_WithNamesMap_ReturnsCorrectValue() throws IOException {
+        // Arrange
+        String expectedValue = "ExpectedValue";
+        String nameToRetrieve = "TestName";
+        Map<String, String> namesMap = new HashMap<>();
+        namesMap.put(nameToRetrieve, expectedValue);
+
+        Mockito.when(nameTreeNode.getNames()).thenReturn(namesMap);
+        
+        // Act
+        String actualValue = nameTreeNode.getValue(nameToRetrieve);
+
+        // Assert
+        assertEquals(expectedValue, actualValue, "The value retrieved from the names map should match the expected value.");
+    }
+
+    @Test
+    void testGetValue_WithKids_ReturnsCorrectValue() throws IOException {
+        // Arrange
+        String nameToRetrieve = "ChildName";
+        String expectedValue = "ChildValue";
+        
+        PDNameTreeNode<String> childNode = Mockito.mock(PDNameTreeNode.class);
+        Mockito.when(childNode.getUpperLimit()).thenReturn("Z");
+        Mockito.when(childNode.getLowerLimit()).thenReturn("A");
+        Mockito.when(childNode.getValue(nameToRetrieve)).thenReturn(expectedValue);
+        
+        Mockito.when(nameTreeNode.getNames()).thenReturn(null);
+        Mockito.when(nameTreeNode.getKids()).thenReturn(List.of(childNode));
+
+        // Act
+        String actualValue = nameTreeNode.getValue(nameToRetrieve);
+
+        // Assert
+        assertEquals(expectedValue, actualValue, "The value retrieved from the child node should match the expected value.");
+    }
+
+    @Test
+    void testGetValue_WithNoNamesOrKids_ReturnsNull() throws IOException {
+        // Arrange
+        Mockito.when(nameTreeNode.getNames()).thenReturn(null);
+        Mockito.when(nameTreeNode.getKids()).thenReturn(null);
+
+        // Act
+        String actualValue = nameTreeNode.getValue("NonExistentName");
+
+        // Assert
+        assertNull(actualValue, "The value should be null when there are no names or kids.");
+    }
+}
+```
+
+### Key Changes:
+1. **Mocking the Generic Type**: The mock for `PDNameTreeNode` is still created with `String` as the type parameter, which is valid if `PDNameTreeNode` is defined to accept `String`.
+2. **Return Types**: The return types for `getNames()` and `getKids()` are assumed to be `Map<String, String>` and `List<PDNameTreeNode<String>>`, respectively. Ensure that these assumptions align with the actual implementation of `PDNameTreeNode`.
+3. **Test Logic**: The logic in the tests remains the same, ensuring that the tests are meaningful and check the expected behavior of the `getValue` method.
+
+Make sure to adjust the return types in the mocks if the actual implementation of `PDNameTreeNode` differs from these assumptions.

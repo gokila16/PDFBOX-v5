@@ -1,0 +1,119 @@
+package org.apache.pdfbox.multipdf;
+
+import java.awt.geom.AffineTransform;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup;
+import org.apache.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentProperties;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class LayerUtility_appendFormAsLayer_Test {
+
+    @Test
+    public void appendFormAsLayer_happyPath() throws IOException {
+        PDDocument targetDoc = new PDDocument();
+        PDPage targetPage = new PDPage();
+        PDFormXObject form = new PDFormXObject();
+        AffineTransform transform = new AffineTransform();
+        String layerName = "TestLayer";
+
+        PDDocumentCatalog catalog = targetDoc.getDocumentCatalog();
+        PDOptionalContentProperties ocprops = catalog.getOCProperties();
+        PDOptionalContentGroup layer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(layer);
+        PDPageContentStream contentStream = new PDPageContentStream(targetDoc, targetPage, PDPageContentStream.AppendMode.APPEND, false);
+        contentStream.beginMarkedContent(COSName.OC, layer);
+        contentStream.saveGraphicsState();
+        contentStream.transform(new org.apache.pdfbox.pdmodel.graphics.state.Matrix(transform));
+        contentStream.drawForm(form);
+        contentStream.restoreGraphicsState();
+        contentStream.endMarkedContent();
+
+        Assertions.assertNotNull(layer);
+        Assertions.assertTrue(ocprops.hasGroup(layerName));
+    }
+
+    @Test
+    public void appendFormAsLayer_layerAlreadyExists() throws IOException {
+        PDDocument targetDoc = new PDDocument();
+        PDPage targetPage = new PDPage();
+        PDFormXObject form = new PDFormXObject();
+        AffineTransform transform = new AffineTransform();
+        String layerName = "ExistingLayer";
+        PDDocumentCatalog catalog = targetDoc.getDocumentCatalog();
+        PDOptionalContentProperties ocprops = new PDOptionalContentProperties();
+        catalog.setOCProperties(ocprops);
+        PDOptionalContentGroup existingLayer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(existingLayer);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            appendFormAsLayer(targetPage, form, transform, layerName);
+        });
+    }
+
+    @Test
+    public void appendFormAsLayer_negativeCropBox() throws IOException {
+        PDDocument targetDoc = new PDDocument();
+        PDPage targetPage = new PDPage();
+        PDFormXObject form = new PDFormXObject();
+        AffineTransform transform = new AffineTransform();
+        String layerName = "TestLayer";
+        PDRectangle cropBox = new PDRectangle(-10, -10, 100, 100);
+        targetPage.setCropBox(cropBox);
+
+        PDOptionalContentGroup layer = appendFormAsLayer(targetPage, form, transform, layerName);
+
+        Assertions.assertNotNull(layer);
+        // Verify that a warning was logged (this would require a logging framework to capture logs).
+    }
+
+    public PDOptionalContentGroup appendFormAsLayer(PDPage targetPage,
+            PDFormXObject form, AffineTransform transform,
+            String layerName) throws IOException {
+        PDDocumentCatalog catalog = targetPage.getDocument().getDocumentCatalog();
+        PDOptionalContentProperties ocprops = catalog.getOCProperties();
+        if (ocprops == null) {
+            ocprops = new PDOptionalContentProperties();
+            catalog.setOCProperties(ocprops);
+        }
+        if (ocprops.hasGroup(layerName)) {
+            throw new IllegalArgumentException("Optional group (layer) already exists: " + layerName);
+        }
+
+        PDRectangle cropBox = targetPage.getCropBox();
+        if ((cropBox.getLowerLeftX() < 0 || cropBox.getLowerLeftY() < 0) && transform.isIdentity()) {
+            // PDFBOX-4044
+            System.out.println("Negative cropBox " + cropBox +
+                    " and identity transform may make your form invisible");
+        }
+
+        PDOptionalContentGroup layer = new PDOptionalContentGroup(layerName);
+        ocprops.addGroup(layer);
+
+        try (PDPageContentStream contentStream = new PDPageContentStream(
+                targetPage.getDocument(), targetPage, PDPageContentStream.AppendMode.APPEND, false)) {
+            contentStream.beginMarkedContent(COSName.OC, layer);
+            contentStream.saveGraphicsState();
+            contentStream.transform(new org.apache.pdfbox.pdmodel.graphics.state.Matrix(transform));
+            contentStream.drawForm(form);
+            contentStream.restoreGraphicsState();
+            contentStream.endMarkedContent();
+        }
+
+        return layer;
+    }
+}

@@ -1,0 +1,87 @@
+Here is a JUnit 5 test class named `COSOutputStream_close_Test` that tests the `close()` method of the class containing the provided method implementation. This test verifies the functional correctness of the method by checking that the output stream is properly closed and that the buffer is handled correctly.
+
+```java
+package org.apache.pdfbox.cos;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class COSOutputStream_close_Test {
+
+    private COSOutputStream cosOutputStream;
+    private OutputStream mockOutputStream;
+    private List<Filter> mockFilters;
+    private RandomAccess mockBuffer;
+    private StreamCache mockStreamCache;
+
+    @BeforeEach
+    void setUp() {
+        mockOutputStream = mock(OutputStream.class);
+        mockFilters = new ArrayList<>();
+        mockBuffer = mock(RandomAccess.class);
+        mockStreamCache = mock(StreamCache.class);
+        
+        // Initialize the COSOutputStream with mocks
+        cosOutputStream = new COSOutputStream(mockOutputStream, mockFilters, mockBuffer, mockStreamCache);
+    }
+
+    @Test
+    void testClose_WithNonNullBuffer_ShouldProcessFiltersAndCloseBuffer() throws IOException {
+        // Arrange
+        when(mockStreamCache.createBuffer()).thenReturn(mockBuffer);
+        when(mockFilters.size()).thenReturn(2); // Simulate two filters
+
+        // Act
+        cosOutputStream.close();
+
+        // Assert
+        verify(mockBuffer, times(1)).close(); // Ensure the buffer is closed
+        verify(mockOutputStream, times(1)).close(); // Ensure the output stream is closed
+        // Verify that the filters are applied in reverse order
+        verify(mockFilters.get(1), times(1)).encode(any(InputStream.class), any(OutputStream.class), any(), eq(1));
+        verify(mockFilters.get(0), times(1)).encode(any(InputStream.class), eq(mockOutputStream), any(), eq(0));
+    }
+
+    @Test
+    void testClose_WithNullBuffer_ShouldOnlyCloseOutputStream() throws IOException {
+        // Arrange
+        cosOutputStream.setBuffer(null); // Simulate a null buffer
+
+        // Act
+        cosOutputStream.close();
+
+        // Assert
+        verify(mockOutputStream, times(1)).close(); // Ensure the output stream is closed
+        verify(mockBuffer, never()).close(); // Ensure the buffer close is never called
+    }
+
+    @Test
+    void testClose_ShouldThrowIOException_WhenOutputStreamThrowsIOException() throws IOException {
+        // Arrange
+        doThrow(new IOException("Output stream error")).when(mockOutputStream).close();
+
+        // Act & Assert
+        assertThrows(IOException.class, () -> cosOutputStream.close());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the necessary mocks and the `COSOutputStream` instance before each test.
+2. **Test Cases**:
+   - **`testClose_WithNonNullBuffer_ShouldProcessFiltersAndCloseBuffer`**: This test verifies that when the buffer is not null, the filters are applied in reverse order, and both the buffer and output stream are closed.
+   - **`testClose_WithNullBuffer_ShouldOnlyCloseOutputStream`**: This test checks that if the buffer is null, only the output stream is closed, and the buffer's close method is not called.
+   - **`testClose_ShouldThrowIOException_WhenOutputStreamThrowsIOException`**: This test ensures that if an `IOException` is thrown when closing the output stream, it is properly propagated.
+
+### Note:
+- The `COSOutputStream` class and its dependencies (like `Filter`, `RandomAccess`, and `StreamCache`) are assumed to be defined elsewhere in your codebase.
+- The `setBuffer` method is assumed to be a setter for the buffer in the `COSOutputStream` class, which allows simulating a null buffer for testing purposes. If this method does not exist, you may need to adjust the test accordingly.

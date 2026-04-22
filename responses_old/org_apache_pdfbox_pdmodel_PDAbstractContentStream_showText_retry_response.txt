@@ -1,0 +1,79 @@
+The error you're encountering indicates that the `Mockito` class is not recognized in your test class. This typically happens when the Mockito library is not included in your project's dependencies. To fix the test, you need to ensure that the Mockito library is available in your project.
+
+Here’s how you can fix the test:
+
+1. **Add Mockito Dependency**: If you are using Maven, you need to add the Mockito dependency to your `pom.xml` file. Here’s the dependency you should add:
+
+   ```xml
+   <dependency>
+       <groupId>org.mockito</groupId>
+       <artifactId>mockito-core</artifactId>
+       <version>4.0.0</version> <!-- Use the latest version available -->
+       <scope>test</scope>
+   </dependency>
+   ```
+
+2. **Fix the Test Class**: Ensure that you are importing the correct classes from Mockito. Here’s the corrected test class:
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PDAbstractContentStream_showText_Test {
+
+    private PDAbstractContentStream contentStream;
+
+    @BeforeEach
+    void setUp() {
+        contentStream = mock(PDAbstractContentStream.class); // Use static import for mock
+    }
+
+    @Test
+    void testShowText_withValidText_shouldCallShowTextInternalAndWriteOperator() throws IOException {
+        // Arrange
+        String inputText = "Hello, PDF!";
+        doNothing().when(contentStream).showTextInternal(inputText);
+        doNothing().when(contentStream).write(anyString());
+        doNothing().when(contentStream).writeOperator(anyString());
+
+        // Act
+        contentStream.showText(inputText);
+
+        // Assert
+        verify(contentStream, times(1)).showTextInternal(inputText);
+        verify(contentStream, times(1)).write(" ");
+        verify(contentStream, times(1)).writeOperator("Tj"); // Use "Tj" as the operator name
+    }
+
+    @Test
+    void testShowText_withNullText_shouldThrowIllegalArgumentException() {
+        // Arrange
+        String inputText = null;
+
+        // Act & Assert
+        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+            contentStream.showText(inputText);
+        });
+
+        String expectedMessage = "Text cannot be null";
+        String actualMessage = exception.getMessage();
+
+        assertTrue(actualMessage.contains(expectedMessage));
+    }
+
+    // Additional tests can be added here for other scenarios
+}
+```
+
+### Summary of Changes:
+- Ensure that the Mockito dependency is included in your `pom.xml`.
+- Use `mock(PDAbstractContentStream.class)` instead of `Mockito.mock(PDAbstractContentStream.class)` since you have a static import for Mockito methods.
+
+After making these changes, try to compile and run your tests again. If you still encounter issues, ensure that your IDE or build tool is correctly configured to recognize the added dependencies.

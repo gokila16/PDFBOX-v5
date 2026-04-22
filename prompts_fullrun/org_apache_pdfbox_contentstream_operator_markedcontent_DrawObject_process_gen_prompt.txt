@@ -1,0 +1,231 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: arguments.isEmpty() → true (arguments is empty) | false (arguments is not empty)
+Branch 2: throw new MissingOperandException(operator, arguments); → thrown | not thrown
+Branch 3: !(base0 instanceof COSName) → true (base0 is not COSName) | false (base0 is COSName)
+Branch 4: return; → returned | continued
+Branch 5: ((PDFMarkedContentExtractor) context).xobject(xobject); → executed | skipped
+Branch 6: xobject instanceof PDFormXObject → true (xobject is PDFormXObject) | false (xobject is not PDFormXObject)
+Branch 7: try block entry → entered | skipped
+Branch 8: context.increaseLevel(); → executed | skipped
+Branch 9: context.getLevel() > 50 → true (level > 50) | false (level <= 50)
+Branch 10: LOG.error("recursion is too deep, skipping form XObject"); → executed | skipped
+Branch 11: return; → returned | continued
+Branch 12: xobject instanceof PDTransparencyGroup → true (xobject is PDTransparencyGroup) | false (xobject is PDFormXObject but not PDTransparencyGroup)
+Branch 13: context.showTransparencyGroup((PDTransparencyGroup) xobject); → executed | skipped
+Branch 14: context.showForm((PDFormXObject) xobject); → executed | skipped
+Branch 15: context.decreaseLevel(); → executed | skipped
+
+PLANNED IMPORTS:
+- import java.io.IOException
+- import java.util.ArrayList
+- import java.util.List
+- import org.apache.pdfbox.contentstream.PDFStreamEngine
+- import org.apache.pdfbox.contentstream.operator.MissingOperandException
+- import org.apache.pdfbox.contentstream.operator.Operator
+- import org.apache.pdfbox.cos.COSBase
+- import org.apache.pdfbox.cos.COSDictionary
+- import org.apache.pdfbox.cos.COSInteger
+- import org.apache.pdfbox.cos.COSName
+- import org.apache.pdfbox.pdmodel.PDResources
+- import org.apache.pdfbox.pdmodel.graphics.PDXObject
+- import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+- import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
+- import org.apache.pdfbox.text.PDFMarkedContentExtractor
+- import org.junit.jupiter.api.Assertions
+- import org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. process_emptyArguments_throwsMissingOperandException
+   Scenario: Verifies that calling process with an empty arguments list throws a MissingOperandException.
+   Covers branches: Branch 1, Branch 2
+   Setup:
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+     // PDFStreamEngine context is not used in this path, a minimal instance is sufficient.
+     PDFStreamEngine mockContext = new PDFStreamEngine();
+     DrawObject instance = new DrawObject(mockContext);
+   Method calls:
+     // The method call is wrapped in a lambda for assertThrows
+   Assertions:
+     Assertions.assertThrows(MissingOperandException.class, () -> instance.process(operator, arguments));
+
+2. process_firstArgumentNotCOSName_returnsEarly
+   Scenario: Verifies that calling process with a first argument that is not a COSName returns early without further processing.
+   Covers branches: Branch 1, Branch 3, Branch 4
+   Setup:
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+     COSInteger cosInteger = COSInteger.get(123);
+     arguments.add(cosInteger);
+     // Custom PDFStreamEngine to verify no further calls are made.
+     class TestPDFStreamEngine extends PDFStreamEngine implements PDFMarkedContentExtractor {
+         public boolean xobjectCalled = false;
+         @Override public PDResources getResources() { return null; } // Not called in this path
+         @Override public void xobject(PDXObject xobject) { xobjectCalled = true; }
+         @Override public void beginMarkedContentSequence(COSName tag, COSDictionary properties) {}
+         @Override public void endMarkedContentSequence() {}
+         @Override public void markedContentPoint(COSName tag, COSDictionary properties) {}
+     }
+     TestPDFStreamEngine testContext = new TestPDFStreamEngine();
+     DrawObject instance = new DrawObject(testContext);
+   Method calls:
+     instance.process(operator, arguments);
+   Assertions:
+     Assertions.assertFalse(testContext.xobjectCalled, "xobject() should not be called");
+
+3. process_xobjectNotPDFormXObject_callsXObjectAndReturns
+   Scenario: Verifies that when the first argument is a COSName but the resolved XObject is not a PDFormXObject, xobject() is called on the context and the method returns.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 6
+   Setup:
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+     COSName cosName = COSName.getPDFName("TestXObject");
+     arguments.add(cosName);
+
+     // Custom PDXObject that is not a PDFormXObject
+     class TestPDXObject extends PDXObject {
+         public TestPDXObject() { super(new COSDictionary()); }
+     }
+     TestPDXObject nonFormXObject = new TestPDXObject();
+
+     // Custom PDResources to return the specific PDXObject
+     class TestPDResources extends PDResources {
+         private PDXObject xobjectToReturn;
+         public TestPDResources(PDXObject xobject) { super(new COSDictionary()); this.xobjectToReturn = xobject; }
+         @Override public PDXObject getXObject(COSName name) throws IOException { return xobjectToReturn; }
+     }
+     TestPDResources testResources = new TestPDResources(nonFormXObject);
+
+     // Custom PDFStreamEngine to control behavior and record calls
+     class TestPDFStreamEngine extends PDFStreamEngine implements PDFMarkedContentExtractor {
+         public boolean xobjectCalled = false;
+         public boolean increaseLevelCalled = false;
+         public PDResources resources;
+         public TestPDFStreamEngine(PDResources resources) { this.resources = resources; }
+         @Override public PDResources getResources() { return resources; }
+         @Override public void xobject(PDXObject xobject) { xobjectCalled = true; }
+         @Override public void increaseLevel() { increaseLevelCalled = true; }
+         @Override public void decreaseLevel() {}
+         @Override public void showTransparencyGroup(PDTransparencyGroup group) {}
+         @Override public void showForm(PDFormXObject form) {}
+         @Override public void beginMarkedContentSequence(COSName tag, COSDictionary properties) {}
+         @Override public void endMarkedContentSequence() {}
+         @Override public void markedContentPoint(COSName tag, COSDictionary properties) {}
+         @Override public int getLevel() { return 0; } // Not called in this path
+     }
+     TestPDFStreamEngine testContext = new TestPDFStreamEngine(testResources);
+     DrawObject instance = new DrawObject(testContext);
+   Method calls:
+     instance.process(operator, arguments);
+   Assertions:
+     Assertions.assertTrue(testContext.xobjectCalled, "xobject() should be called");
+     Assertions.assertFalse(testContext.increaseLevelCalled, "increaseLevel() should not be called");
+
+4. process_pdFormXObjectNotTransparencyGroup_callsShowForm
+   Scenario: Verifies that when the XObject is a PDFormXObject but not a PDTransparencyGroup and recursion level is normal, showForm() is called.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 6, Branch 7, Branch 8, Branch 9, Branch 12, Branch 14, Branch 15
+   Setup:
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+     COSName cosName = COSName.getPDFName("TestFormXObject");
+     arguments.add(cosName);
+
+     // Custom PDFormXObject that is not a PDTransparencyGroup
+     class TestPDFormXObject extends PDFormXObject {
+         public TestPDFormXObject() { super(new COSDictionary()); }
+     }
+     TestPDFormXObject formXObject = new TestPDFormXObject();
+
+     // Custom PDResources
+     class TestPDResources extends PDResources {
+         private PDXObject xobjectToReturn;
+         public TestPDResources(PDXObject xobject) { super(new COSDictionary()); this.xobjectToReturn = xobject; }
+         @Override public PDXObject getXObject(COSName name) throws IOException { return xobjectToReturn; }
+     }
+     TestPDResources testResources = new TestPDResources(formXObject);
+
+     // Custom PDFStreamEngine
+     class TestPDFStreamEngine extends PDFStreamEngine implements PDFMarkedContentExtractor {
+         public boolean xobjectCalled = false;
+         public boolean increaseLevelCalled = false;
+         public boolean decreaseLevelCalled = false;
+         public boolean showFormCalled = false;
+         public PDResources resources;
+         private int currentLevel = 0;
+         public TestPDFStreamEngine(PDResources resources) { this.resources = resources; }
+         @Override public PDResources getResources() { return resources; }
+         @Override public void xobject(PDXObject xobject) { xobjectCalled = true; }
+         @Override public void increaseLevel() { increaseLevelCalled = true; currentLevel++; }
+         @Override public void decreaseLevel() { decreaseLevelCalled = true; currentLevel--; }
+         @Override public void showForm(PDFormXObject form) throws IOException { showFormCalled = true; }
+         @Override public int getLevel() { return currentLevel; }
+         @Override public void beginMarkedContentSequence(COSName tag, COSDictionary properties) {}
+         @Override public void endMarkedContentSequence() {}
+         @Override public void markedContentPoint(COSName tag, COSDictionary properties) {}
+         @Override public void showTransparencyGroup(PDTransparencyGroup group) {} // Should not be called
+     }
+     TestPDFStreamEngine testContext = new TestPDFStreamEngine(testResources);
+     DrawObject instance = new DrawObject(testContext);
+   Method calls:
+     instance.process(operator, arguments);
+   Assertions:
+     Assertions.assertTrue(testContext.xobjectCalled, "xobject() should be called");
+     Assertions.assertTrue(testContext.increaseLevelCalled, "increaseLevel() should be called");
+     Assertions.assertTrue(testContext.showFormCalled, "showForm() should be called");
+     Assertions.assertTrue(testContext.decreaseLevelCalled, "decreaseLevel() should be called");
+     Assertions.assertEquals(0, testContext.currentLevel, "Level should be reset to 0");
+
+5. process_pdTransparencyGroup_callsShowTransparencyGroup
+   Scenario: Verifies that when the XObject is a PDTransparencyGroup and recursion level is normal, showTransparencyGroup() is called.
+   Covers branches: Branch 1, Branch 3, Branch 5, Branch 6, Branch 7, Branch 8, Branch 9, Branch 12, Branch 13, Branch 15
+   Setup:
+     Operator operator = Operator.getOperator("test");
+     List arguments = new ArrayList<>();
+     COSName cosName = COSName.getPDFName("TestTransparencyGroup");
+     arguments.add(cosName);
+
+     // Custom PDTransparencyGroup
+     class TestPDTransparencyGroup extends PDTransparencyGroup {
+         public TestPDTransparencyGroup() { super(new COSDictionary()); }
+     }
+     TestPDTransparencyGroup transparency
+
+=== METHOD UNDER TEST ===
+Signature: public void process(Operator operator, List<COSBase> arguments) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: DrawObject_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator.markedcontent
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `DrawObject_process_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `DrawObject`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `DrawObject` (e.g. `DrawObject obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

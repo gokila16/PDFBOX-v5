@@ -1,0 +1,84 @@
+Here is a JUnit 5 test class for the `generateNormalAppearance` method. This test class is designed to verify the functional correctness of the method, covering typical usage scenarios and including meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquare;
+import org.apache.pdfbox.pdmodel.interactive.annotation.handlers.PDSquareAppearanceHandler;
+import org.apache.pdfbox.pdmodel.interactive.annotation.handlers.PDAppearanceContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderEffectDictionary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class PDSquareAppearanceHandler_generateNormalAppearance_Test {
+
+    private PDSquareAppearanceHandler squareAppearanceHandler;
+    private PDAnnotationSquare mockAnnotation;
+    private PDAppearanceContentStream mockContentStream;
+
+    @BeforeEach
+    void setUp() {
+        squareAppearanceHandler = Mockito.spy(new PDSquareAppearanceHandler());
+        mockAnnotation = mock(PDAnnotationSquare.class);
+        mockContentStream = mock(PDAppearanceContentStream.class);
+
+        // Set up the mock annotation behavior
+        when(squareAppearanceHandler.getAnnotation()).thenReturn(mockAnnotation);
+        when(squareAppearanceHandler.getNormalAppearanceAsContentStream()).thenReturn(mockContentStream);
+        when(squareAppearanceHandler.getLineWidth()).thenReturn(1.0f);
+        when(mockAnnotation.getInteriorColor()).thenReturn(new PDColor(new float[]{1, 0, 0}, PDDeviceRGB.INSTANCE));
+        when(mockAnnotation.getConstantOpacity()).thenReturn(1.0f);
+        when(mockAnnotation.getBorderStyle()).thenReturn("solid");
+        when(mockAnnotation.getBorder()).thenReturn(new float[]{1.0f});
+        when(mockAnnotation.getRectDifference()).thenReturn(new PDRectangle(0, 0, 100, 100));
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withCloudyBorder() throws IOException {
+        // Arrange
+        PDBorderEffectDictionary mockBorderEffect = mock(PDBorderEffectDictionary.class);
+        when(mockBorderEffect.getStyle()).thenReturn(PDBorderEffectDictionary.STYLE_CLOUDY);
+        when(mockAnnotation.getBorderEffect()).thenReturn(mockBorderEffect);
+        when(mockBorderEffect.getIntensity()).thenReturn(0.5f);
+
+        // Act
+        squareAppearanceHandler.generateNormalAppearance();
+
+        // Assert
+        verify(mockContentStream).setBorderLine(1.0f, "solid", new float[]{1.0f});
+        verify(mockContentStream).drawShape(1.0f, true, true);
+        verify(mockAnnotation).setRectangle(any());
+        verify(mockAnnotation).setRectDifference(any());
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withoutCloudyBorder() throws IOException {
+        // Arrange
+        when(mockAnnotation.getBorderEffect()).thenReturn(null);
+        when(mockAnnotation.getRectDifference()).thenReturn(new PDRectangle(0, 0, 100, 100));
+
+        // Act
+        squareAppearanceHandler.generateNormalAppearance();
+
+        // Assert
+        verify(mockContentStream).addRect(0, 0, 100, 100);
+        verify(mockContentStream).drawShape(1.0f, true, true);
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDSquareAppearanceHandler` and mocks the necessary dependencies, including `PDAnnotationSquare` and `PDAppearanceContentStream`.
+2. **Test Cases**:
+   - **`testGenerateNormalAppearance_withCloudyBorder`**: This test verifies the behavior when a cloudy border effect is applied. It checks that the appropriate methods are called on the `mockContentStream` and `mockAnnotation`.
+   - **`testGenerateNormalAppearance_withoutCloudyBorder`**: This test verifies the behavior when there is no border effect. It checks that the rectangle is added correctly to the content stream.
+3. **Assertions**: The tests use `verify` to ensure that the expected methods are called with the correct parameters, which confirms the functional correctness of the `generateNormalAppearance` method. 
+
+This test class is standalone and can be run using a JUnit 5 compatible test runner.

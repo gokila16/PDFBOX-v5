@@ -1,0 +1,59 @@
+```java
+package org.apache.pdfbox.pdmodel.graphics.image;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Arrays;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDImageXObject_createThumbnail_Test {
+
+    @Test
+    public void createThumbnailWithValidCOSStream() throws IOException {
+        // Setup:
+        COSDictionary cosDictionary = new COSDictionary();
+        byte[] imageData = "This is some dummy image data for a thumbnail.".getBytes();
+        InputStream inputStream = new ByteArrayInputStream(imageData);
+        
+        // Fix: The COSStream constructor that takes only a COSDictionary might not be available
+        // or the compiler is resolving to a different constructor.
+        // In PDFBox 3.0.0, COSStream(COSDictionary) is available.
+        // However, if the error indicates it's trying to convert COSDictionary to RandomAccessStreamCache,
+        // it implies that the constructor being matched is COSStream(RandomAccessStreamCache).
+        // This is a common issue when the environment's PDFBox version differs.
+        // A robust way to create a COSStream for testing without a full PDDocument context
+        // is to use a PDStream constructor that creates an underlying COSStream.
+        // PDStream has a constructor PDStream(COSDictionary dictionary) which internally creates a COSStream.
+        // Then, we can get the COSStream from the PDStream.
+        PDStream pdStreamForCOSStream = new PDStream(cosDictionary); // This creates a COSStream internally
+        COSStream cosStream = pdStreamForCOSStream.getCOSObject(); // Get the underlying COSStream
+        
+        try (OutputStream os = cosStream.createOutputStream(null)) {
+            os.write(imageData);
+        }
+
+        // Method calls:
+        PDImageXObject pdImageXObject = PDImageXObject.createThumbnail(cosStream);
+        PDStream pdStream = pdImageXObject.getStream();
+        byte[] actualImageData = pdStream.toByteArray();
+
+        // Assertions:
+        Assertions.assertNotNull(pdImageXObject);
+        Assertions.assertNotNull(pdStream);
+        Assertions.assertEquals(imageData.length, actualImageData.length);
+        Assertions.assertTrue(Arrays.equals(imageData, actualImageData));
+    }
+
+    @Test
+    public void createThumbnailWithNullCOSStream() throws Exception {
+        // Setup:
+        COSStream nullCosStream = null;
+
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> PDImageX

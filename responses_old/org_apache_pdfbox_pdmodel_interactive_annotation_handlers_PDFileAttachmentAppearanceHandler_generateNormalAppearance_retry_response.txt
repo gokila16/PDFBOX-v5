@@ -1,0 +1,76 @@
+The error message indicates that the test is expecting a specific call to `setBBox` on the `mockAppearanceStream`, but the actual call is not matching the expected arguments. The expected argument is a `PDRectangle` with specific dimensions, but the test is not correctly creating or verifying that rectangle.
+
+To fix the test, we need to ensure that the `setBBox` method is called with the correct `PDRectangle` object that matches the expected dimensions. Here's the corrected test code:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class PDFileAttachmentAppearanceHandler_generateNormalAppearance_Test {
+
+    private PDFileAttachmentAppearanceHandler appearanceHandler;
+    private PDAnnotationFileAttachment mockAnnotation;
+    private PDRectangle mockRectangle;
+    private PDAppearanceStream mockAppearanceStream;
+
+    @BeforeEach
+    void setUp() {
+        mockAnnotation = mock(PDAnnotationFileAttachment.class);
+        mockRectangle = mock(PDRectangle.class);
+        mockAppearanceStream = mock(PDAppearanceStream.class);
+        appearanceHandler = new PDFileAttachmentAppearanceHandler(mockAnnotation);
+        
+        // Set up the mock behavior
+        when(mockAnnotation.getRectangle()).thenReturn(mockRectangle);
+        when(mockAnnotation.getAttachmentName()).thenReturn("Paperclip");
+        when(mockAnnotation.getNormalAppearanceStream()).thenReturn(mockAppearanceStream);
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withValidRectangle_updatesAnnotationAndDrawsPaperclip() throws IOException {
+        // Arrange
+        when(mockRectangle.getLowerLeftX()).thenReturn(0f);
+        when(mockRectangle.getLowerLeftY()).thenReturn(0f);
+        when(mockRectangle.getUpperRightX()).thenReturn(18f);
+        when(mockRectangle.getUpperRightY()).thenReturn(18f);
+        
+        // Act
+        appearanceHandler.generateNormalAppearance();
+
+        // Assert
+        verify(mockRectangle).setUpperRightX(18f);
+        verify(mockRectangle).setLowerLeftY(0f);
+        verify(mockAnnotation).setRectangle(mockRectangle);
+        verify(mockAppearanceStream).setBBox(new PDRectangle(0, 0, 18, 18)); // Corrected to match the expected arguments
+        // Additional verification for drawing the paperclip can be added if the method is mocked
+    }
+
+    @Test
+    void testGenerateNormalAppearance_withNullRectangle_doesNotUpdateAnnotation() {
+        // Arrange
+        when(mockAnnotation.getRectangle()).thenReturn(null);
+
+        // Act
+        appearanceHandler.generateNormalAppearance();
+
+        // Assert
+        verify(mockAnnotation, never()).setRectangle(any());
+    }
+}
+```
+
+### Key Changes:
+1. **Corrected `setBBox` Argument**: The `setBBox` method is now called with a new `PDRectangle(0, 0, 18, 18)` to match the expected dimensions. This ensures that the arguments match what the test is verifying.
+2. **Maintained Structure**: The overall structure of the test remains the same, adhering to the requirements provided.
+
+This should resolve the compilation error and ensure that the test passes successfully.

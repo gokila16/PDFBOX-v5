@@ -1,0 +1,81 @@
+package org.apache.pdfbox.pdmodel.common.filespecification;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
+
+public class PDComplexFileSpecification_getEmbeddedFileUnix_Test {
+
+    @Test
+    public void getEmbeddedFileUnixReturnsPDEmbeddedFileWhenCOSStreamPresent() throws Exception {
+        // Setup:
+        // The PDComplexFileSpecification's internal dictionary (fsDictionary) is expected to contain
+        // an /EF entry, which is itself a dictionary (efDictionary) containing the embedded file streams.
+        // The original setup incorrectly passed the efDictionary directly as the fsDictionary.
+
+        // 1. Create the COSStream that will be embedded.
+        COSStream cosStream = new COSStream(); 
+        
+        // 2. Create the inner dictionary for the /EF entry (Embedded Files dictionary).
+        COSDictionary embeddedFilesDict = new COSDictionary();
+        embeddedFilesDict.setItem(COSName.UNIX, cosStream); // Put the stream under /Unix
+        
+        // 3. Create the main dictionary for the PDComplexFileSpecification.
+        // This dictionary should contain the embeddedFilesDict under COSName.EF.
+        COSDictionary fileSpecDictionary = new COSDictionary();
+        fileSpecDictionary.setItem(COSName.EF, embeddedFilesDict); // Put the embedded files dictionary under /EF
+        
+        // 4. Initialize PDComplexFileSpecification with the correctly structured dictionary.
+        PDComplexFileSpecification instance = new PDComplexFileSpecification(fileSpecDictionary);
+
+        // Method calls:
+        PDEmbeddedFile result = instance.getEmbeddedFileUnix();
+
+        // Assertions:
+        // The assertion failed because the method under test returned null due to incorrect dictionary setup.
+        // With the corrected setup, it should now return a non-null PDEmbeddedFile.
+        assertNotNull(result);
+        // Cannot assert specific properties of PDEmbeddedFile as its methods are not listed for assertion,
+        // and we cannot construct an expected PDEmbeddedFile instance.
+    }
+
+    @Test
+    public void getEmbeddedFileUnixReturnsNullWhenNoEmbeddedFile() throws Exception {
+        // Setup:
+        // Assume instance's internal state is configured such that getObjectFromEFDictionary(COSName.UNIX)
+        // returns null (i.e., no entry exists for COSName.UNIX).
+        COSDictionary efDictionary = new COSDictionary(); // Empty dictionary
+        PDComplexFileSpecification instance = new PDComplexFileSpecification(efDictionary);
+
+        // Method calls:
+        PDEmbeddedFile result = instance.getEmbeddedFileUnix();
+
+        // Assertions:
+        assertNull(result);
+    }
+
+    @Test
+    public void getEmbeddedFileUnixReturnsNullWhenNonCOSStreamObjectPresent() throws Exception {
+        // Setup:
+        // Assume instance's internal state is configured such that getObjectFromEFDictionary(COSName.UNIX)
+        // returns a COSDictionary (which is a COSBase but not a COSStream).
+        // Since COSDictionary cannot be constructed directly per rules,
+        // we assume a valid COSDictionary object is returned by the internal method.
+        COSDictionary efDictionary = new COSDictionary();
+        COSDictionary nonStreamObject = new COSDictionary(); // A non-COSStream COSBase
+        efDictionary.setItem(COSName.UNIX, nonStreamObject);
+        PDComplexFileSpecification instance = new PDComplexFileSpecification(efDictionary);
+
+        // Method calls:
+        PDEmbeddedFile result = instance.getEmbeddedFileUnix();
+
+        // Assertions:
+        assertNull(result);
+    }
+}

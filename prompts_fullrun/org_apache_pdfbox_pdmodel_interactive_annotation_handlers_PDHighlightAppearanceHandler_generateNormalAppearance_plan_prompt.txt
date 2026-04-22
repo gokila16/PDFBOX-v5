@@ -1,0 +1,324 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public void generateNormalAppearance()
+
+Implementation:
+{
+        PDAnnotationHighlight annotation = (PDAnnotationHighlight) getAnnotation();
+
+        float[] pathsArray = annotation.getQuadPoints();
+        if (pathsArray == null)
+        {
+            return;
+        }
+        PDColor color = annotation.getColor();
+        if (color == null || color.getComponents().length == 0)
+        {
+            return;
+        }
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null)
+        {
+            return;
+        }
+        AnnotationBorder ab = AnnotationBorder.getAnnotationBorder(annotation, annotation.getBorderStyle());
+
+        // Adjust rectangle even if not empty, see PLPDF.com-MarkupAnnotations.pdf
+        //TODO in a class structure this should be overridable
+        // this is similar to polyline but different data type
+        //TODO padding should consider the curves too; needs to know in advance where the curve is
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = Float.MIN_VALUE;
+        float maxY = Float.MIN_VALUE;
+        for (int i = 0; i < pathsArray.length / 2; ++i)
+        {
+            float x = pathsArray[i * 2];
+            float y = pathsArray[i * 2 + 1];
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+        }
+
+        // get the delta used for curves and use it for padding
+        float maxDelta = 0;
+        for (int i = 0; i < pathsArray.length / 8; ++i)
+        {
+            // one of the two is 0, depending whether the rectangle is
+            // horizontal or vertical
+            // if it is diagonal then... uh...
+            float delta = Math.max((pathsArray[i + 0] - pathsArray[i + 4]) / 4,
+                                   (pathsArray[i + 1] - pathsArray[i + 5]) / 4);
+            maxDelta = Math.max(delta, maxDelta);
+        }
+
+        rect.setLowerLeftX(Math.min(minX - ab.width / 2 - maxDelta, rect.getLowerLeftX()));
+        rect.setLowerLeftY(Math.min(minY - ab.width / 2 - maxDelta, rect.getLowerLeftY()));
+        rect.setUpperRightX(Math.max(maxX + ab.width + maxDelta, rect.getUpperRightX()));
+        rect.setUpperRightY(Math.max(maxY + ab.width + maxDelta, rect.getUpperRightY()));
+        annotation.setRectangle(rect);
+
+        try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream())
+        {
+            PDExtendedGraphicsState r0 = new PDExtendedGraphicsState();
+            PDExtendedGraphicsState r1 = new PDExtendedGraphicsState();
+            r0.setAlphaSourceFlag(false);
+            r0.setStrokingAlphaConstant(annotation.getConstantOpacity());
+            r0.setNonStrokingAlphaConstant(annotation.getConstantOpacity());
+            r1.setAlphaSourceFlag(false);
+            r1.setBlendMode(BlendMode.MULTIPLY);
+            cs.setGraphicsStateParameters(r0);
+            cs.setGraphicsStateParameters(r1);
+            PDFormXObject frm1 = new PDFormXObject(createCOSStream());
+            PDFormXObject frm2 = new PDFormXObject(createCOSStream());
+            frm1.setResources(new PDResources());
+            try (PDFormContentStream mwfofrmCS = new PDFormContentStream(frm1))
+            {
+                mwfofrmCS.drawForm(frm2);
+            }
+            frm1.setBBox(annotation.getRectangle());
+            frm1.setGroup(new PDTransparencyGroupAttributes());
+            cs.drawForm(frm1);
+            frm2.setBBox(annotation.getRectangle());
+            try (PDFormContentStream frm2CS = new PDFormContentStream(frm2))
+            {
+                frm2CS.setNonStrokingColor(color);
+                int of = 0;
+                while (of + 7 < pathsArray.length)
+                {
+                    // quadpoints spec sequence is incorrect, correct one is (4,5 0,1 2,3 6,7)
+                    // https://stackoverflow.com/questions/9855814/pdf-spec-vs-acrobat-creation-quadpoints
+
+                    // for "curvy" highlighting, two Bézier control points are used that seem to have a
+                    // distance of about 1/4 of the height.
+                    // note that curves won't appear if outside of the rectangle
+                    float delta = 0;
+                    if (Float.compare(pathsArray[of + 0], pathsArray[of + 4]) == 0 &&
+                        Float.compare(pathsArray[of + 1], pathsArray[of + 3]) == 0 &&
+                        Float.compare(pathsArray[of + 2], pathsArray[of + 6]) == 0 &&
+                        Float.compare(pathsArray[of + 5], pathsArray[of + 7]) == 0)
+                    {
+                        // horizontal highlight
+                        delta = (pathsArray[of + 1] - pathsArray[of + 5]) / 4;
+                    }
+                    else if (Float.compare(pathsArray[of + 1], pathsArray[of + 5]) == 0 &&
+                             Float.compare(pathsArray[of + 0], pathsArray[of + 2]) == 0 &&
+                             Float.compare(pathsArray[of + 3], pathsArray[of + 7]) == 0 &&
+                             Float.compare(pathsArray[of + 4], pathsArray[of + 6]) == 0)
+                    {
+                        // vertical highlight
+                        delta = (pathsArray[of + 0] - pathsArray[of + 4]) / 4;
+                    }
+
+                    frm2CS.moveTo(pathsArray[of + 4], pathsArray[of + 5]);
+
+                    if (Float.compare(pathsArray[of + 0], pathsArray[of + 4]) == 0)
+                    {
+                        // horizontal highlight
+                        frm2CS.curveTo(pathsArray[of + 4] - delta, pathsArray[of + 5] + delta,
+                                       pathsArray[of + 0] - delta, pathsArray[of + 1] - delta,
+                                       pathsArray[of + 0], pathsArray[of + 1]);
+                    }
+                    else if (Float.compare(pathsArray[of + 5], pathsArray[of + 1]) == 0)
+                    {
+                        // vertical highlight
+                        frm2CS.curveTo(pathsArray[of + 4] + delta, pathsArray[of + 5] + delta,
+                                       pathsArray[of + 0] - delta, pathsArray[of + 1] + delta,
+                                       pathsArray[of + 0], pathsArray[of + 1]);
+                    }
+                    else
+                    {
+                        frm2CS.lineTo(pathsArray[of + 0], pathsArray[of + 1]);
+                    }
+                    frm2CS.lineTo(pathsArray[of + 2], pathsArray[of + 3]);
+                    if (Float.compare(pathsArray[of + 2], pathsArray[of + 6]) == 0)
+                    {
+                        // horizontal highlight
+                        frm2CS.curveTo(pathsArray[of + 2] + delta, pathsArray[of + 3] - delta,
+                                       pathsArray[of + 6] + delta, pathsArray[of + 7] + delta,
+                                       pathsArray[of + 6], pathsArray[of + 7]);
+                    }
+                    else if (Float.compare(pathsArray[of + 3], pathsArray[of + 7]) == 0)
+                    {
+                        // vertical highlight
+                        frm2CS.curveTo(pathsArray[of + 2] - delta, pathsArray[of + 3] - delta,
+                                       pathsArray[of + 6] + delta, pathsArray[of + 7] - delta,
+                                       pathsArray[of + 6], pathsArray[of + 7]);
+                    }
+                    else
+                    {
+                        frm2CS.lineTo(pathsArray[of + 6], pathsArray[of + 7]);
+                    }
+
+                    frm2CS.fill();
+                    of += 8;
+                }
+            }
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex);
+        }
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.pdmodel.PDFormContentStream
+//   import org.apache.pdfbox.pdmodel.PDResources
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.graphics.blend.BlendMode
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject
+//   import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationHighlight
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroupAttributes
+
+DEPENDENCY SIGNATURES (for these classes, ONLY the listed methods may be called — see AVAILABLE PROJECT CLASSES for additional callable classes):
+  Class: BlendMode
+    [Public Static Method] public static BlendMode getInstance(COSBase cosBlendMode)
+  Class: PDAnnotationHighlight
+    [Public Method] public void constructAppearances(PDDocument document)
+  Class: PDAppearanceContentStream
+    [Public Method] public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException
+    [Public Method] public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs,
+                                               COSArray border) throws IOException
+    [Public Method] public void setLineWidthOnDemand(float lineWidth) throws IOException
+    [Public Method] public void setNonStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setNonStrokingColorOnDemand(PDColor color) throws IOException
+    [Public Method] public void setStrokingColor(float[] components) throws IOException
+    [Public Method] public boolean setStrokingColorOnDemand(PDColor color) throws IOException
+  Class: PDColor
+    [Public Method] public float[] getComponents()
+    [Public Method] public COSArray toCOSArray()
+    [Public Method] public int toRGB() throws IOException
+  Class: PDExtendedGraphicsState
+    [Public Method] public void copyIntoGraphicsState( PDGraphicsState gs ) throws IOException
+    [Public Method] public PDLineDashPattern getLineDashPattern()
+    [Public Method] public RenderingIntent getRenderingIntent()
+    [Public Method] public COSBase getTransfer()
+    [Public Method] public COSBase getTransfer2()
+    [Public Method] public void setOverprintMode(Integer overprintMode)
+  Class: PDFormXObject
+    [Public Method] public PDTransparencyGroupAttributes getGroup()
+    [Public Method] public PDResources getResources()
+    [Public Method] public void setBBox(PDRectangle bbox)
+    [Public Method] public void setMatrix(AffineTransform transform)
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+  Class: PDResources
+    [Public Method] public COSName add(PDPropertyList properties)
+    [Public Method] public PDColorSpace getColorSpace(COSName name, boolean wasDefault) throws IOException
+    [Public Method] public PDExtendedGraphicsState getExtGState(COSName name)
+    [Public Method] public PDFont getFont(COSName name) throws IOException
+    [Public Method] public PDAbstractPattern getPattern(COSName name) throws IOException
+    [Public Method] public PDPropertyList getProperties(COSName name)
+    [Public Method] public PDShading getShading(COSName name) throws IOException
+    [Public Method] public PDXObject getXObject(COSName name) throws IOException
+    [Public Method] public boolean isImageXObject(COSName name)
+    [Public Method] private void put(COSName kind, COSName name, COSObjectable object)
+  Class: PDTransparencyGroupAttributes
+    [Public Method] public PDColorSpace getColorSpace(PDResources resources) throws IOException
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PDHighlightAppearanceHandler instance = new PDHighlightAppearanceHandler(/* PDAnnotation */null);
+
+
+=== BRANCH ANALYSIS (complete this before planning tests) ===
+Before listing test methods, you MUST enumerate every branch in the implementation above.
+A branch is any point where execution can take two or more different paths:
+  - if / else if / else blocks
+  - switch cases (including default)
+  - ternary expressions (condition ? a : b)
+  - try / catch / finally blocks (the normal path AND each catch block)
+  - loops where the body may or may not execute (empty collection / null guard)
+  - early return or throw statements guarded by a condition
+
+For each branch write one line:
+  Branch N: <condition or construct> → <true/taken path summary> | <false/not-taken path summary>
+
+Every branch you list MUST have at least one test method mapped to it in TEST METHODS below.
+Every test method MUST state which branch(es) it covers in a "Covers branches:" field.
+
+=== HARD RULES ===
+--- Method calling ---
+1a. For classes in DEPENDENCY SIGNATURES: ONLY call the methods listed verbatim there. No other methods on those classes.
+1b. For classes in AVAILABLE PROJECT CLASSES (not in DEPENDENCY SIGNATURES): you may call any method shown in their "public methods" list. Do not invent method names not listed there.
+1c. For any other class: do not call instance or static methods on it at all.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+
+--- Imports ---
+3. For PLANNED IMPORTS, ONLY list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL.
+4. Do NOT plan to use Mockito or any mocking framework.
+
+--- Object construction ---
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+8. NEVER use null as a substitute for a required object. Null is only acceptable when testing explicit null-handling behaviour documented by the method. If an object cannot be constructed, write a TODO comment — do not substitute null.
+9. The class under test is `PDHighlightAppearanceHandler`. NEVER substitute a different class as the receiver. If it is abstract, use a concrete subclass from RECEIVER CONSTRUCTION NOTE or AVAILABLE PROJECT CLASSES, but declare the variable as type `PDHighlightAppearanceHandler`. If it cannot be constructed at all, omit the test entirely.
+
+--- Test design ---
+10. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+11. Every branch listed in BRANCH ANALYSIS must be covered by at least one test method. Do not omit any branch.
+12. Plan meaningful assertions: use assertEquals/assertSame to check exact return values, assertThrows to check exceptions, assertTrue/assertFalse only for boolean results. assertNotNull alone is not a meaningful assertion — always additionally verify the content or state of the returned object.
+13. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception.
+
+--- Files ---
+14. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES.
+15. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+16. If AVAILABLE TEST RESOURCE FILES lists any files, at least one happy-path test MUST load a real resource file from that list.
+
+--- Output hygiene ---
+17. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+18. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: the test class. Do NOT recreate any production class from scratch.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+BRANCH ANALYSIS:
+Branch 1: <condition> → <taken path> | <not-taken path>
+Branch 2: ...
+(list every branch)
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Covers branches: <Branch N, Branch M, ...>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Covers branches: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(one test method per branch minimum; consolidate only when two branches are exercised by identical setup)
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test <name>
+- Branch 2: covered by test <name>
+...
+(every branch from BRANCH ANALYSIS must appear here)
+
+Output the plan now:

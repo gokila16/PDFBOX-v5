@@ -1,0 +1,128 @@
+package org.apache.pdfbox.pdmodel.common;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.PDNameTreeNode;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class PDNameTreeNode_getKids_Test {
+
+    // Inner class for testing purposes, assuming PDNameTreeNode has a protected createChildNode method
+    // and a constructor PDNameTreeNode(COSDictionary dictionary) that sets its internal 'node' field.
+    static class TestPDNameTreeNode<T> extends PDNameTreeNode<T> {
+        private final COSDictionary internalDictionary;
+        private final List<COSDictionary> dictionariesPassedToCreateChildNode = new ArrayList<>();
+
+        public TestPDNameTreeNode(COSDictionary dictionary) {
+            super(dictionary);
+            this.internalDictionary = dictionary;
+        }
+
+        @Override
+        protected PDNameTreeNode<T> createChildNode(COSDictionary cosDictionary) {
+            dictionariesPassedToCreateChildNode.add(cosDictionary);
+            return new TestPDNameTreeNode<>(cosDictionary);
+        }
+
+        public COSDictionary getInternalDictionary() {
+            return internalDictionary;
+        }
+
+        public List<COSDictionary> getDictionariesPassedToCreateChildNode() {
+            return dictionariesPassedToCreateChildNode;
+        }
+    }
+
+    @Test
+    void getKidsReturnsNullWhenNoKidsArray() {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDNameTreeNode<String> node = new TestPDNameTreeNode<>(dictionary);
+
+        // Method calls:
+        List<PDNameTreeNode<String>> result = node.getKids();
+
+        // Assertions:
+        assertNull(result);
+    }
+
+    @Test
+    void getKidsReturnsEmptyListWhenKidsArrayIsEmpty() {
+        // Setup:
+        COSDictionary dictionary = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        dictionary.setItem(COSName.KIDS, kidsArray);
+        TestPDNameTreeNode<String> node = new TestPDNameTreeNode<>(dictionary);
+
+        // Method calls:
+        List<PDNameTreeNode<String>> result = node.getKids();
+
+        // Assertions:
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+        assertTrue(result instanceof org.apache.pdfbox.pdmodel.common.COSArrayList); // Verify the specific return type
+        assertEquals(0, node.getDictionariesPassedToCreateChildNode().size()); // Verify createChildNode was not called
+    }
+
+    @Test
+    void getKidsReturnsListOfOneChildWhenKidsArrayHasOneElement() {
+        // Setup:
+        COSDictionary childDict = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        kidsArray.add((COSBase) childDict);
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.KIDS, kidsArray);
+        TestPDNameTreeNode<String> node = new TestPDNameTreeNode<>(dictionary);
+
+        // Method calls:
+        List<PDNameTreeNode<String>> result = node.getKids();
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertTrue(result instanceof org.apache.pdfbox.pdmodel.common.COSArrayList);
+        PDNameTreeNode<String> childNode = result.get(0);
+        assertNotNull(childNode);
+        assertTrue(childNode instanceof TestPDNameTreeNode);
+        assertEquals(childDict, ((TestPDNameTreeNode<String>) childNode).getInternalDictionary());
+        assertEquals(1, node.getDictionariesPassedToCreateChildNode().size());
+        assertSame(childDict, node.getDictionariesPassedToCreateChildNode().get(0));
+    }
+
+    @Test
+    void getKidsReturnsListOfMultipleChildrenWhenKidsArrayHasMultipleElements() {
+        // Setup:
+        COSDictionary childDict1 = new COSDictionary();
+        COSDictionary childDict2 = new COSDictionary();
+        COSArray kidsArray = new COSArray();
+        kidsArray.add((COSBase) childDict1);
+        kidsArray.add((COSBase) childDict2);
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.KIDS, kidsArray);
+        TestPDNameTreeNode<String> node = new TestPDNameTreeNode<>(dictionary);
+
+        // Method calls:
+        List<PDNameTreeNode<String>> result = node.getKids();
+
+        // Assertions:
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertTrue(result instanceof org.apache.pdfbox.pdmodel.common.COSArrayList);
+        PDNameTreeNode<String> childNode1 = result.get(0);
+        PDNameTreeNode<String> childNode2 = result.get(1);
+        assertNotNull(childNode1);
+        assertNotNull(childNode2);
+        assertTrue(childNode1 instanceof TestPDNameTreeNode);
+        assertTrue(childNode2 instanceof TestPDNameTreeNode);
+        assertEquals(childDict1, ((TestPDNameTreeNode<String>) childNode1).getInternalDictionary());
+        assertEquals(childDict2, ((TestPDNameTreeNode<String>) childNode2).getInternalDictionary());
+        assertEquals(2, node.getDictionariesPassedToCreateChildNode().size());
+        assertSame(childDict1, node.getDictionariesPassedToCreateChildNode().get(0));
+        assertSame(childDict2, node.getDictionariesPassedToCreateChildNode().get(1));
+    }
+}

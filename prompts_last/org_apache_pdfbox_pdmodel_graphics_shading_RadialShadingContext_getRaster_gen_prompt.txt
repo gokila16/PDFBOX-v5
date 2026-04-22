@@ -1,0 +1,188 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.awt.Rectangle
+- java.awt.geom.AffineTransform
+- java.awt.image.Raster
+- java.awt.image.WritableRaster
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+
+TEST METHODS:
+1. happyPathTest
+   Scenario: Verifies that the method returns a valid Raster when provided with valid parameters.
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+   Method calls: instance.getRaster(int x, int y, int w, int h)
+   Assertions: Assertions.assertNotNull(raster)
+
+2. edgeCaseTestWithZeroDimensions
+   Scenario: Verifies that the method handles zero width and height correctly.
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+   Method calls: instance.getRaster(int x, int y, int w, int h)
+   Assertions: Assertions.assertNotNull(raster)
+
+3. exceptionTestWithNullBackground
+   Scenario: Verifies that the method handles the case where the background is null and input values are NaN.
+   Setup: RadialShadingContext instance = new RadialShadingContext(/* PDShadingType3 */null, /* ColorModel */null, new AffineTransform(), /* Matrix */null, new Rectangle(0, 0, 100, 100));
+   Method calls: instance.getRaster(int x, int y, int w, int h)
+   Assertions: Assertions.assertThrows(NullPointerException.class, () -> instance.getRaster(0, 0, 10, 10))
+
+=== METHOD UNDER TEST ===
+Signature: public Raster getRaster(int x, int y, int w, int h)
+
+Implementation:
+{
+        // create writable raster
+        WritableRaster raster = getColorModel().createCompatibleWritableRaster(w, h);
+        float inputValue = -1;
+        boolean useBackground;
+        int[] data = new int[w * h * 4];
+        float[] values = new float[2];
+        for (int j = 0; j < h; j++)
+        {
+            for (int i = 0; i < w; i++)
+            {
+                values[0] = x + i;
+                values[1] = y + j;
+                rat.transform(values, 0, values, 0, 1);
+                useBackground = false;
+                float[] inputValues = calculateInputValues(values[0], values[1]);
+                if (Float.isNaN(inputValues[0]) && Float.isNaN(inputValues[1]))
+                {
+                    if (getBackground() == null)
+                    {
+                        continue;
+                    }
+                    useBackground = true;
+                }
+                else
+                {
+                    // choose 1 of the 2 values
+                    if (inputValues[0] >= 0 && inputValues[0] <= 1)
+                    {
+                        // both values are in the range -> choose the larger one
+                        if (inputValues[1] >= 0 && inputValues[1] <= 1)
+                        {
+                            inputValue = Math.max(inputValues[0], inputValues[1]);
+                        }
+                        // first value is in the range, the second not -> choose first value
+                        else
+                        {
+                            inputValue = inputValues[0];
+                        }
+                    }
+                    else
+                    {
+                        // first value is not in the range,
+                        // but the second -> choose second value
+                        if (inputValues[1] >= 0 && inputValues[1] <= 1)
+                        {
+                            inputValue = inputValues[1];
+                        }
+                        // both are not in the range
+                        else
+                        {
+                            if (extend[0] && extend[1])
+                            {
+                                inputValue = Math.max(inputValues[0], inputValues[1]);
+                            }
+                            else if (extend[0])
+                            {
+                                inputValue = inputValues[0];
+                            }
+                            else if (extend[1])
+                            {
+                                inputValue = inputValues[1];
+                            }
+                            else if (getBackground() != null)
+                            {
+                                useBackground = true;
+                            }
+                            else
+                            {
+                                continue;
+                            }
+                        }
+                    }
+                    // input value is out of range
+                    if (inputValue > 1)
+                    {
+                        // extend shading if extend[1] is true and nonzero radius
+                        if (extend[1] && coords[5] > 0)
+                        {
+                            inputValue = 1;
+                        }
+                        else
+                        {
+                            if (getBackground() == null)
+                            {
+                                continue;
+                            }
+                            useBackground = true;
+                        }
+                    }
+                    // input value is out of range
+                    else if (inputValue < 0)
+                    {
+                        // extend shading if extend[0] is true and nonzero radius
+                        if (extend[0] && coords[2] > 0)
+                        {
+                            inputValue = 0;
+                        }
+                        else
+                        {
+                            if (getBackground() == null)
+                            {
+                                continue;
+                            }
+                            useBackground = true;
+                        }
+                    }
+                }
+                int value;
+                if (useBackground)
+                {
+                    // use the given background color values
+                    value = getRgbBackground();
+                }
+                else
+                {
+                    int key = (int) (inputValue * factor);
+                    value = colorTable[key];
+                }
+                int index = (j * w + i) * 4;
+                data[index] = value & 255;
+                value >>= 8;
+                data[index + 1] = value & 255;
+                value >>= 8;
+                data[index + 2] = value & 255;
+                data[index + 3] = 255;
+            }
+        }
+        raster.setPixels(0, 0, w, h, data);
+        return raster;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: RadialShadingContext_getRaster_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.shading
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

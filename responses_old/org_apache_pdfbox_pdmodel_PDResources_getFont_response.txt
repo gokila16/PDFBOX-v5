@@ -1,0 +1,105 @@
+Here is a JUnit 5 test class named `PDResources_getFont_Test` that tests the `getFont` method. The test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDFontFactory;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.font.FontCache;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.lang.ref.SoftReference;
+
+class PDResources_getFont_Test {
+
+    private PDResources pdResources;
+    private FontCache mockCache;
+    private COSName fontName;
+
+    @BeforeEach
+    void setUp() {
+        pdResources = new PDResources();
+        mockCache = mock(FontCache.class);
+        pdResources.setCache(mockCache); // Assuming there's a method to set the cache
+        fontName = COSName.getPDFName("Helvetica");
+    }
+
+    @Test
+    void testGetFont_WhenFontExistsInCache_ShouldReturnFont() throws IOException {
+        // Arrange
+        PDFont mockFont = mock(PDFont.class);
+        when(mockCache.getFont(any())).thenReturn(mockFont);
+        when(pdResources.get(any(), any())).thenReturn(new COSDictionary());
+
+        // Act
+        PDFont resultFont = pdResources.getFont(fontName);
+
+        // Assert
+        assertNotNull(resultFont, "Expected to retrieve a font from the cache.");
+    }
+
+    @Test
+    void testGetFont_WhenFontDoesNotExist_ShouldReturnNull() throws IOException {
+        // Arrange
+        when(mockCache.getFont(any())).thenReturn(null);
+        when(pdResources.get(any(), any())).thenReturn(null);
+
+        // Act
+        PDFont resultFont = pdResources.getFont(fontName);
+
+        // Assert
+        assertNull(resultFont, "Expected to return null when the font does not exist.");
+    }
+
+    @Test
+    void testGetFont_WhenFontExistsInDirectCache_ShouldReturnFont() throws IOException {
+        // Arrange
+        PDFont mockFont = mock(PDFont.class);
+        SoftReference<PDFont> softReference = new SoftReference<>(mockFont);
+        pdResources.getDirectFontCache().put(fontName, softReference); // Assuming there's a method to access the direct cache
+
+        // Act
+        PDFont resultFont = pdResources.getFont(fontName);
+
+        // Assert
+        assertNotNull(resultFont, "Expected to retrieve a font from the direct cache.");
+    }
+
+    @Test
+    void testGetFont_WhenFontIsCreated_ShouldCacheFont() throws IOException {
+        // Arrange
+        when(mockCache.getFont(any())).thenReturn(null);
+        COSDictionary fontDictionary = new COSDictionary();
+        when(pdResources.get(any(), any())).thenReturn(fontDictionary);
+        when(PDFontFactory.createFont(fontDictionary, mockCache)).thenReturn(new PDFont());
+
+        // Act
+        PDFont resultFont = pdResources.getFont(fontName);
+
+        // Assert
+        assertNotNull(resultFont, "Expected to create and return a new font.");
+        verify(mockCache).put(any(), any()); // Verify that the font was cached
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDResources` instance and a mock cache before each test.
+2. **Test Cases**:
+   - **testGetFont_WhenFontExistsInCache_ShouldReturnFont**: Verifies that if a font exists in the cache, it is returned.
+   - **testGetFont_WhenFontDoesNotExist_ShouldReturnNull**: Checks that if no font exists, the method returns `null`.
+   - **testGetFont_WhenFontExistsInDirectCache_ShouldReturnFont**: Tests that if a font exists in the direct cache, it is returned.
+   - **testGetFont_WhenFontIsCreated_ShouldCacheFont**: Ensures that if a font is created, it is cached properly.
+
+### Note:
+- The test uses Mockito to mock dependencies and verify interactions.
+- The assertions are meaningful and check for expected outcomes based on the method's behavior.

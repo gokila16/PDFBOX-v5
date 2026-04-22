@@ -1,0 +1,66 @@
+The error you're encountering is due to the fact that the `getRoleMap()` method in the `PDStructureTreeRoot` class is not designed to throw a checked exception like `IOException`. In your test, you're trying to simulate an `IOException` being thrown from `getRoleMap()`, which is not valid according to the method's contract.
+
+To fix the test, we need to ensure that we are not throwing an `IOException` from the `getRoleMap()` method. Instead, we can simulate the behavior of the method when it encounters an issue internally (like when the role map does not exist) without throwing an exception.
+
+Here’s the corrected version of your test:
+
+```java
+package org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure;
+
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class PDStructureTreeRoot_getRoleMap_Test {
+
+    private PDStructureTreeRoot pdStructureTreeRoot;
+    private COSDictionary mockCOSDictionary;
+
+    @BeforeEach
+    void setUp() {
+        pdStructureTreeRoot = mock(PDStructureTreeRoot.class);
+        mockCOSDictionary = mock(COSDictionary.class);
+        
+        // Mocking the behavior of getCOSObject().getCOSDictionary(COSName.ROLE_MAP)
+        when(pdStructureTreeRoot.getCOSObject()).thenReturn(mockCOSDictionary);
+    }
+
+    @Test
+    void testGetRoleMap_ReturnsEmptyMap_WhenRoleMapDoesNotExist() {
+        // Arrange
+        when(mockCOSDictionary.getCOSDictionary(COSName.ROLE_MAP)).thenReturn(null);
+
+        // Act
+        Map<String, Object> actualRoleMap = pdStructureTreeRoot.getRoleMap();
+
+        // Assert
+        assertEquals(new HashMap<>(), actualRoleMap, "The role map should be empty when no role map exists.");
+    }
+
+    @Test
+    void testGetRoleMap_ReturnsEmptyMap_WhenRoleMapIsEmpty() {
+        // Arrange
+        when(mockCOSDictionary.getCOSDictionary(COSName.ROLE_MAP)).thenReturn(mockCOSDictionary);
+        when(mockCOSDictionary.isEmpty()).thenReturn(true); // Simulate an empty role map
+
+        // Act
+        Map<String, Object> actualRoleMap = pdStructureTreeRoot.getRoleMap();
+
+        // Assert
+        assertEquals(new HashMap<>(), actualRoleMap, "The role map should be empty when the role map is empty.");
+    }
+}
+```
+
+### Changes Made:
+1. **Removed the IOException Simulation**: The test that attempted to throw an `IOException` was removed since it is not valid for the `getRoleMap()` method.
+2. **Added a New Test for Empty Role Map**: Instead of simulating an exception, I added a test that checks the behavior when the role map is empty. This is done by mocking the `isEmpty()` method of the `COSDictionary` to return `true`.
+
+This should resolve the compilation error and ensure that the tests are meaningful and valid according to the method's contract.

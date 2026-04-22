@@ -1,0 +1,114 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- org.apache.pdfbox.pdmodel.common.PDRange
+- org.apache.pdfbox.pdmodel.common.function.type4.ExecutionContext
+- org.apache.pdfbox.pdmodel.common.function.type4.Operators
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.io.IOException
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. happyPathEvalTest
+   Scenario: Verifies that the eval method returns correct output for valid input values.
+   Setup: 
+     - float[] input = new float[]{1.0f, 2.0f, 3.0f}; // Example valid input
+     - PDRange range1 = new PDRange(0.0f, 5.0f); // Example range for output 1
+     - PDRange range2 = new PDRange(0.0f, 5.0f); // Example range for output 2
+     - PDRange range3 = new PDRange(0.0f, 5.0f); // Example range for output 3
+   Method calls: 
+     - ExecutionContext context = new ExecutionContext(Operators);
+     - PDRange domain1 = getDomainForInput(0);
+     - PDRange domain2 = getDomainForInput(1);
+     - PDRange domain3 = getDomainForInput(2);
+     - float value1 = clipToRange(input[0], domain1.getMin(), domain1.getMax());
+     - float value2 = clipToRange(input[1], domain2.getMin(), domain2.getMax());
+     - float value3 = clipToRange(input[2], domain3.getMin(), domain3.getMax());
+     - context.getStack().push(value1);
+     - context.getStack().push(value2);
+     - context.getStack().push(value3);
+     - float[] output = eval(input);
+   Assertions: 
+     - Assertions.assertArrayEquals(new float[]{expectedValue1, expectedValue2, expectedValue3}, output);
+
+2. edgeCaseEvalTest
+   Scenario: Verifies that the eval method handles an empty input array correctly.
+   Setup: 
+     - float[] input = new float[]{}; // Empty input
+   Method calls: 
+     - float[] output = eval(input);
+   Assertions: 
+     - Assertions.assertArrayEquals(new float[]{}, output);
+
+3. exceptionEvalTest
+   Scenario: Verifies that the eval method throws an IllegalStateException when the output values are fewer than expected.
+   Setup: 
+     - float[] input = new float[]{1.0f}; // Example input that leads to fewer output values
+   Method calls: 
+     - assertThrows(IllegalStateException.class, () -> eval(input));
+   Assertions: 
+     - No assertions needed as the exception is expected.
+
+=== METHOD UNDER TEST ===
+Signature: public float[] eval(float[] input) throws IOException
+
+Implementation:
+{
+        //Setup the input values
+        ExecutionContext context = new ExecutionContext(OPERATORS);
+        for (int i = 0; i < input.length; i++)
+        {
+            PDRange domain = getDomainForInput(i);
+            float value = clipToRange(input[i], domain.getMin(), domain.getMax());
+            context.getStack().push(value);
+        }
+
+        //Execute the type 4 function.
+        instructions.execute(context);
+
+        //Extract the output values
+        int numberOfOutputValues = getNumberOfOutputParameters();
+        int numberOfActualOutputValues = context.getStack().size();
+        if (numberOfActualOutputValues < numberOfOutputValues)
+        {
+            throw new IllegalStateException("The type 4 function returned "
+                    + numberOfActualOutputValues
+                    + " values but the Range entry indicates that "
+                    + numberOfOutputValues + " values be returned.");
+        }
+        float[] outputValues = new float[numberOfOutputValues];
+        for (int i = numberOfOutputValues - 1; i >= 0; i--)
+        {
+            PDRange range = getRangeForOutput(i);
+            outputValues[i] = context.popReal();
+            outputValues[i] = clipToRange(outputValues[i], range.getMin(), range.getMax());
+        }
+
+        //Return the resulting array
+        return outputValues;
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDFunctionType4_eval_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common.function
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

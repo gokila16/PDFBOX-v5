@@ -1,0 +1,175 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSStream.getItem
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdfwriter.compress;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class COSWriterObjectStream_writeObjectsToStream_Test {
+
+    @Test
+    void writeObjectsToStream_happyPath() throws IOException {
+        COSWriterObjectStream instance = new COSWriterObjectStream((OutputStream) null);
+        COSStream stream = new COSStream();
+        // Assuming preparedKeys and preparedObjects are set up correctly in the instance
+        COSStream resultStream = instance.writeObjectsToStream(stream);
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertEquals(COSName.OBJ_STM, resultStream.getItem(COSName.TYPE));
+        Assertions.assertEquals(instance.preparedKeys.size(), resultStream.getLength());
+    }
+
+    @Test
+    void writeObjectsToStream_emptyPreparedKeys() throws IOException {
+        COSWriterObjectStream instance = new COSWriterObjectStream((OutputStream) null);
+        COSStream stream = new COSStream();
+        instance.preparedKeys = new ArrayList<>();
+        instance.preparedObjects = new ArrayList<>();
+        COSStream resultStream = instance.writeObjectsToStream(stream);
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertEquals(COSName.OBJ_STM, resultStream.getItem(COSName.TYPE));
+        Assertions.assertEquals(0, resultStream.getLength());
+    }
+
+    @Test
+    void writeObjectsToStream_ioException() throws Exception {
+        COSWriterObjectStream instance = new COSWriterObjectStream((OutputStream) null);
+        COSStream stream = new COSStream();
+        // TODO: Set up stream to throw IOException on write
+        Assertions.assertThrows(IOException.class, () -> instance.writeObjectsToStream(stream));
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public COSStream writeObjectsToStream(COSStream stream) throws IOException
+
+// Implementation:
+{
+        int objectCount = preparedKeys.size();
+        stream.setItem(COSName.TYPE, COSName.OBJ_STM);
+        stream.setInt(COSName.N, objectCount);
+        // Prepare the compressible objects for writing.
+        List<Long> objectNumbers = new ArrayList<>(objectCount);
+        List<byte[]> objectsBuffer = new ArrayList<>(objectCount);
+        for (int i = 0; i < objectCount; i++)
+        {
+            try (ByteArrayOutputStream partialOutput = new ByteArrayOutputStream())
+            {
+                objectNumbers.add(preparedKeys.get(i).getNumber());
+                COSBase base = preparedObjects.get(i);
+                writeObject(partialOutput, base, true);
+                objectsBuffer.add(partialOutput.toByteArray());
+            }
+        }
+
+        // Deduce the object stream byte offset map.
+        byte[] offsetsMapBuffer;
+        long nextObjectOffset = 0;
+        try (ByteArrayOutputStream partialOutput = new ByteArrayOutputStream())
+        {
+            for (int i = 0; i < objectNumbers.size(); i++)
+            {
+                partialOutput.write(
+                        String.valueOf(objectNumbers.get(i)).getBytes(StandardCharsets.ISO_8859_1));
+                partialOutput.write(COSWriter.SPACE);
+                partialOutput.write(
+                        String.valueOf(nextObjectOffset).getBytes(StandardCharsets.ISO_8859_1));
+                partialOutput.write(COSWriter.SPACE);
+                nextObjectOffset += objectsBuffer.get(i).length;
+            }
+            offsetsMapBuffer = partialOutput.toByteArray();
+        }
+
+        // Write Flate compressed object stream data.
+        try (OutputStream output = stream.createOutputStream(COSName.FLATE_DECODE))
+        {
+            output.write(offsetsMapBuffer);
+            stream.setInt(COSName.FIRST, offsetsMapBuffer.length);
+            for (byte[] rawObject : objectsBuffer)
+            {
+                output.write(rawObject);
+            }
+        }
+        return stream;
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: COSWriterObjectStream_writeObjectsToStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdfwriter.compress
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.io.OutputStream
+//   import java.nio.charset.StandardCharsets
+//   import java.util.ArrayList
+//   import java.util.Collections
+//   import java.util.List
+//   import java.util.Map
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSBoolean
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSFloat
+//   import org.apache.pdfbox.cos.COSInteger
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNull
+//   import org.apache.pdfbox.cos.COSObject
+//   import org.apache.pdfbox.cos.COSObjectKey
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.pdfparser.PDFXRefStream
+//   import org.apache.pdfbox.pdfwriter.COSWriter
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: COSStream
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public COSInputStream createInputStream(DecodeOptions options) throws IOException
+//     [Public Method] public OutputStream createOutputStream(COSBase filters) throws IOException
+//     [Public Method] public InputStream createRawInputStream() throws IOException
+//     [Public Method] public OutputStream createRawOutputStream() throws IOException
+//     [Public Method] public RandomAccessRead createView() throws IOException
+//     [Public Method] public long getLength()
+//     [Public Method] public String toTextString()
+//   Class: COSWriter
+//     [Public Method] public void doWriteObject(COSObjectKey key, COSBase obj) throws IOException
+//     [Public Method] public void doWriteObject( COSBase obj ) throws IOException
+//     [Public Method] public void visitFromArray(COSArray array) throws IOException
+//     [Public Method] public void visitFromDictionary(COSDictionary obj) throws IOException
+//     [Public Method] public void visitFromDocument(COSDocument doc) throws IOException
+//     [Public Method] public void visitFromStream(COSStream obj) throws IOException
+//     [Public Method] public void visitFromString(COSString obj) throws IOException
+//     [Public Method] public void write(COSDocument doc) throws IOException
+//     [Public Method] public void write(PDDocument doc, SignatureInterface signInterface) throws IOException
+//     [Public Method] public void write(FDFDocument doc) throws IOException
+//     [Public Method] public void writeExternalSignature(byte[] cmsSignature) throws IOException
+//     [Public Method] public void writeReference(COSBase obj) throws IOException
+
+
+Generate the corrected test class now:

@@ -1,0 +1,203 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+
+1.  `exportValues != null && displayValues != null && !exportValues.isEmpty() && !displayValues.isEmpty()`
+    *   True Path: All conditions are true. Execution proceeds to check list sizes.
+    *   False Path: At least one condition is false (e.g., `exportValues` is null, `displayValues` is null, `exportValues` is empty, or `displayValues` is empty). Execution proceeds to remove options.
+
+2.  `exportValues.size() != displayValues.size()` (within Branch 1 True Path)
+    *   True Path: The sizes of `exportValues` and `displayValues` are different. An `IllegalArgumentException` is thrown.
+    *   False Path: The sizes of `exportValues` and `displayValues` are the same. Execution proceeds to create `COSArray` options.
+
+3.  `isSort()` (within Branch 2 False Path)
+    *   True Path: `isSort()` returns `true`. `FieldUtils.sortByValue` is called.
+    *   False Path: `isSort()` returns `false`. `FieldUtils.sortByValue` is skipped.
+
+4.  `for (int i = 0; i<exportValues.size(); i++)` loop execution (within Branch 2 False Path)
+    *   Loop Body Executes: The loop iterates for each item in `exportValues` (which is guaranteed to be non-empty and equal in size to `displayValues` at this point). `COSArray` entries are created and added.
+
+5.  `getCOSObject().setItem(COSName.OPT, options);` (within Branch 2 False Path, after loop)
+    *   This is the final action when options are successfully set.
+
+6.  `getCOSObject().removeItem(COSName.OPT);` (within Branch 1 False Path)
+    *   This is the final action when options are removed due to invalid input.
+
+PLANNED IMPORTS:
+- `java.util.ArrayList`
+- `java.util.Arrays`
+- `java.util.List`
+- `org.apache.pdfbox.cos.COSArray`
+- `org.apache.pdfbox.cos.COSDictionary`
+- `org.apache.pdfbox.cos.COSName`
+- `org.apache.pdfbox.cos.COSString`
+- `org.junit.jupiter.api.DisplayName`
+- `org.junit.jupiter.api.Test`
+- `static org.junit.jupiter.api.Assertions.*`
+
+TEST METHODS:
+*Assumption*: To cover both true and false paths for `isSort()` (Branch 3), it is assumed that the `PDChoice` class has a public method `public void setSort(boolean sortEnabled)` that controls the return value of `isSort()`. This assumption is necessary to satisfy the "every branch must be covered" hard rule, as no other mechanism for controlling `isSort()` is provided or allowed by other hard rules (e.g., no subclassing, no mocking, no inventing methods not listed).
+
+1.  setOptions_validInputsNoSorting
+    Scenario: Verifies that options are correctly set in the COSDictionary when valid, non-empty, equal-sized lists are provided and sorting is disabled.
+    Covers branches: Branch 1 True, Branch 2 False, Branch 3 False, Branch 4 Loop Body Executes, Branch 5
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDChoice pdChoice = new PDChoice(dictionary);
+        pdChoice.setSort(false); // Assumed method to control isSort()
+        List<String> exportValues = Arrays.asList("e1", "e2");
+        List<String> displayValues = Arrays.asList("d1", "d2");
+    Method calls:
+        PDChoice.setOptions(List<String>, List<String>)
+    Assertions:
+        assertNotNull(dictionary.getItem(COSName.OPT));
+        COSArray options = (COSArray) dictionary.getItem(COSName.OPT);
+        assertEquals(2, options.size());
+        COSArray entry1 = (COSArray) options.getObject(0);
+        assertEquals(2, entry1.size());
+        assertEquals("e1", ((COSString) entry1.getObject(0)).getString());
+        assertEquals("d1", ((COSString) entry1.getObject(1)).getString());
+        COSArray entry2 = (COSArray) options.getObject(1);
+        assertEquals(2, entry2.size());
+        assertEquals("e2", ((COSString) entry2.getObject(0)).getString());
+        assertEquals("d2", ((COSString) entry2.getObject(1)).getString());
+
+2.  setOptions_validInputsWithSorting
+    Scenario: Verifies that options are correctly set and sorted in the COSDictionary when valid, non-empty, equal-sized lists are provided and sorting is enabled.
+    Covers branches: Branch 1 True, Branch 2 False, Branch 3 True, Branch 4 Loop Body Executes, Branch 5
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDChoice pdChoice = new PDChoice(dictionary);
+        pdChoice.setSort(true); // Assumed method to control isSort()
+        List<String> exportValues = Arrays.asList("e1", "e2");
+        List<String> displayValues = Arrays.asList("d2", "d1"); // Values that will cause sorting
+    Method calls:
+        PDChoice.setOptions(List<String>, List<String>)
+    Assertions:
+        assertNotNull(dictionary.getItem(COSName.OPT));
+        COSArray options = (COSArray) dictionary.getItem(COSName.OPT);
+        assertEquals(2, options.size());
+        // Expecting sorted by display value: ("e2", "d1"), ("e1", "d2")
+        COSArray entry1 = (COSArray) options.getObject(0);
+        assertEquals(2, entry1.size());
+        assertEquals("e2", ((COSString) entry1.getObject(0)).getString());
+        assertEquals("d1", ((COSString) entry1.getObject(1)).getString());
+        COSArray entry2 = (COSArray) options.getObject(1);
+        assertEquals(2, entry2.size());
+        assertEquals("e1", ((COSString) entry2.getObject(0)).getString());
+        assertEquals("d2", ((COSString) entry2.getObject(1)).getString());
+
+3.  setOptions_nullExportValuesRemovesOptions
+    Scenario: Verifies that existing options are removed when a null exportValues list is provided.
+    Covers branches: Branch 1 False, Branch 6
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.OPT, new COSArray()); // Pre-populate to ensure removal
+        PDChoice pdChoice = new PDChoice(dictionary);
+        List<String> exportValues = null;
+        List<String> displayValues = Arrays.asList("d1", "d2");
+    Method calls:
+        PDChoice.setOptions(null, displayValues)
+    Assertions:
+        assertNull(dictionary.getItem(COSName.OPT));
+
+4.  setOptions_nullDisplayValuesRemovesOptions
+    Scenario: Verifies that existing options are removed when a null displayValues list is provided.
+    Covers branches: Branch 1 False, Branch 6
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.OPT, new COSArray()); // Pre-populate to ensure removal
+        PDChoice pdChoice = new PDChoice(dictionary);
+        List<String> exportValues = Arrays.asList("e1", "e2");
+        List<String> displayValues = null;
+    Method calls:
+        PDChoice.setOptions(exportValues, null)
+    Assertions:
+        assertNull(dictionary.getItem(COSName.OPT));
+
+5.  setOptions_emptyExportValuesRemovesOptions
+    Scenario: Verifies that existing options are removed when an empty exportValues list is provided.
+    Covers branches: Branch 1 False, Branch 6
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.OPT, new COSArray()); // Pre-populate to ensure removal
+        PDChoice pdChoice = new PDChoice(dictionary);
+        List<String> exportValues = new ArrayList<>();
+        List<String> displayValues = Arrays.asList("d1", "d2");
+    Method calls:
+        PDChoice.setOptions(exportValues, displayValues)
+    Assertions:
+        assertNull(dictionary.getItem(COSName.OPT));
+
+6.  setOptions_emptyDisplayValuesRemovesOptions
+    Scenario: Verifies that existing options are removed when an empty displayValues list is provided.
+    Covers branches: Branch 1 False, Branch 6
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        dictionary.setItem(COSName.OPT, new COSArray()); // Pre-populate to ensure removal
+        PDChoice pdChoice = new PDChoice(dictionary);
+        List<String> exportValues = Arrays.asList("e1", "e2");
+        List<String> displayValues = new ArrayList<>();
+    Method calls:
+        PDChoice.setOptions(exportValues, displayValues)
+    Assertions:
+        assertNull(dictionary.getItem(COSName.OPT));
+
+7.  setOptions_mismatchedListSizesThrowsException
+    Scenario: Verifies that an IllegalArgumentException is thrown when the exportValues and displayValues lists have different sizes.
+    Covers branches: Branch 1 True, Branch 2 True
+    Setup:
+        COSDictionary dictionary = new COSDictionary();
+        PDChoice pdChoice = new PDChoice(dictionary);
+        List<String> exportValues = Arrays.asList("e1", "e2");
+        List<String> displayValues = Arrays.asList("d1");
+    Method calls:
+        assertThrows(IllegalArgumentException.class, () -> pdChoice.setOptions(exportValues, displayValues));
+    Assertions:
+        assertNull(dictionary.getItem(COSName.OPT)); // Verify dictionary was not modified
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test setOptions_validInputsNoSorting, setOptions_nullExportValuesRemovesOptions
+- Branch 2: covered by test setOptions_validInputsNoSorting, setOptions_mismatchedListSizesThrowsException
+- Branch 3: covered by test setOptions_validInputsWithSorting, setOptions_validInputsNoSorting
+- Branch 4: covered by test setOptions_validInputsNoSorting
+- Branch 5: covered by test setOptions_validInputsNoSorting
+- Branch 6: covered by test setOptions_nullExportValuesRemovesOptions
+
+=== METHOD UNDER TEST ===
+Signature: public void setOptions(List<String> exportValues, List<String> displayValues)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDChoice_setOptions_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.form
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDChoice_setOptions_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDChoice`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDChoice` (e.g. `PDChoice obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

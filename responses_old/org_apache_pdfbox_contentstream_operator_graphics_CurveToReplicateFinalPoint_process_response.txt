@@ -1,0 +1,95 @@
+Here is a JUnit 5 test class named `CurveToReplicateFinalPoint_process_Test` that tests the `process` method of the specified class. This test covers typical usage scenarios, verifies functional correctness, and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.contentstream.operator.graphics;
+
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSNumber;
+import org.apache.pdfbox.exceptions.MissingOperandException;
+import org.apache.pdfbox.pdmodel.graphics.PDFGraphicsStreamEngine;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.geom.Point2D;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class CurveToReplicateFinalPoint_process_Test {
+
+    private CurveToReplicateFinalPoint curveToReplicateFinalPoint;
+    private PDFGraphicsStreamEngine mockGraphicsStreamEngine;
+
+    @BeforeEach
+    void setUp() {
+        curveToReplicateFinalPoint = new CurveToReplicateFinalPoint();
+        mockGraphicsStreamEngine = Mockito.mock(PDFGraphicsStreamEngine.class);
+        // Assuming there's a way to set the graphics context in the class
+        curveToReplicateFinalPoint.setGraphicsContext(mockGraphicsStreamEngine);
+    }
+
+    @Test
+    void testProcess_withValidOperands_callsCurveTo() throws IOException {
+        // Arrange
+        Operator mockOperator = new Operator("curveTo");
+        List<COSBase> operands = Arrays.asList(
+                new COSNumber(10), new COSNumber(20),
+                new COSNumber(30), new COSNumber(40)
+        );
+
+        // Mock the transformedPoint method
+        when(mockGraphicsStreamEngine.transformedPoint(10f, 20f)).thenReturn(new Point2D.Float(10f, 20f));
+        when(mockGraphicsStreamEngine.transformedPoint(30f, 40f)).thenReturn(new Point2D.Float(30f, 40f));
+
+        // Act
+        curveToReplicateFinalPoint.process(mockOperator, operands);
+
+        // Assert
+        verify(mockGraphicsStreamEngine).curveTo(10f, 20f, 30f, 40f, 30f, 40f);
+    }
+
+    @Test
+    void testProcess_withInsufficientOperands_throwsMissingOperandException() {
+        // Arrange
+        Operator mockOperator = new Operator("curveTo");
+        List<COSBase> operands = Arrays.asList(new COSNumber(10), new COSNumber(20));
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            curveToReplicateFinalPoint.process(mockOperator, operands);
+        });
+    }
+
+    @Test
+    void testProcess_withInvalidOperandTypes_doesNotCallCurveTo() throws IOException {
+        // Arrange
+        Operator mockOperator = new Operator("curveTo");
+        List<COSBase> operands = Arrays.asList(
+                new COSNumber(10), new COSNumber(20),
+                new COSNumber(30), new COSNumber(40)
+        );
+
+        // Mock the checkArrayTypesClass to return false
+        when(curveToReplicateFinalPoint.checkArrayTypesClass(operands, COSNumber.class)).thenReturn(false);
+
+        // Act
+        curveToReplicateFinalPoint.process(mockOperator, operands);
+
+        // Assert
+        verify(mockGraphicsStreamEngine, never()).curveTo(anyFloat(), anyFloat(), anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `CurveToReplicateFinalPoint` instance and mocks the `PDFGraphicsStreamEngine`.
+2. **Test for Valid Operands**: The `testProcess_withValidOperands_callsCurveTo` method verifies that the `curveTo` method is called with the correct parameters when valid operands are provided.
+3. **Test for Insufficient Operands**: The `testProcess_withInsufficientOperands_throwsMissingOperandException` method checks that a `MissingOperandException` is thrown when there are not enough operands.
+4. **Test for Invalid Operand Types**: The `testProcess_withInvalidOperandTypes_doesNotCallCurveTo` method ensures that if the operand types are invalid, the `curveTo` method is not called.
+
+This test class is designed to be compilable and runnable as a standalone JUnit 5 test.

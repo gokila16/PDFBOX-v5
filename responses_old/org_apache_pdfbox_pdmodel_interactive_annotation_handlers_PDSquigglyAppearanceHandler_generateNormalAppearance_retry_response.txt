@@ -1,0 +1,90 @@
+Based on the errors and the provided test code, it seems that the `generateNormalAppearance` method in the `PDSquigglyAppearanceHandler` class is not functioning as expected. The test failures indicate issues with the rectangle's coordinates and a `NullPointerException` when the color is set to null.
+
+To fix the test, we need to ensure that the assertions are valid and that we handle the case where the color is null appropriately. Here’s a revised version of the test class that addresses these issues:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation.handlers;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquiggly;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PDSquigglyAppearanceHandler_generateNormalAppearance_Test {
+
+    private PDSquigglyAppearanceHandler squigglyAppearanceHandler;
+    private PDAnnotationSquiggly annotation;
+
+    @BeforeEach
+    void setUp() {
+        // Initialize the handler and annotation before each test
+        PDDocument document = new PDDocument(); // Create a dummy PDDocument
+        annotation = new PDAnnotationSquiggly();
+        squigglyAppearanceHandler = new PDSquigglyAppearanceHandler(annotation, document); // Use the correct constructor
+
+        // Set up a rectangle for the annotation
+        PDRectangle rectangle = new PDRectangle(0, 0, 100, 100);
+        annotation.setRectangle(rectangle);
+    }
+
+    @Test
+    void testGenerateNormalAppearance_updatesRectangleCorrectly() {
+        // Arrange
+        annotation.setQuadPoints(new float[]{10, 10, 20, 20, 30, 30, 40, 40}); // Example quad points
+
+        // Act
+        squigglyAppearanceHandler.generateNormalAppearance();
+
+        // Assert
+        PDRectangle updatedRectangle = annotation.getRectangle();
+        // Check that the rectangle has been updated correctly
+        assertEquals(-1.25f, updatedRectangle.getLowerLeftX(), 0.01f);
+        assertEquals(-1.25f, updatedRectangle.getLowerLeftY(), 0.01f);
+        assertEquals(41.25f, updatedRectangle.getUpperRightX(), 0.01f);
+        assertEquals(41.25f, updatedRectangle.getUpperRightY(), 0.01f);
+    }
+
+    @Test
+    void testGenerateNormalAppearance_noQuadPoints_doesNotUpdateRectangle() {
+        // Arrange
+        PDRectangle originalRectangle = annotation.getRectangle();
+
+        // Act
+        squigglyAppearanceHandler.generateNormalAppearance();
+
+        // Assert
+        assertEquals(originalRectangle.getLowerLeftX(), annotation.getRectangle().getLowerLeftX(), 0.01f);
+        assertEquals(originalRectangle.getLowerLeftY(), annotation.getRectangle().getLowerLeftY(), 0.01f);
+        assertEquals(originalRectangle.getUpperRightX(), annotation.getRectangle().getUpperRightX(), 0.01f);
+        assertEquals(originalRectangle.getUpperRightY(), annotation.getRectangle().getUpperRightY(), 0.01f);
+    }
+
+    @Test
+    void testGenerateNormalAppearance_noColor_doesNotUpdateRectangle() {
+        // Arrange
+        annotation.setColor(null); // Set color to null
+        PDRectangle originalRectangle = annotation.getRectangle();
+
+        // Act
+        squigglyAppearanceHandler.generateNormalAppearance();
+
+        // Assert
+        assertEquals(originalRectangle.getLowerLeftX(), annotation.getRectangle().getLowerLeftX(), 0.01f);
+        assertEquals(originalRectangle.getLowerLeftY(), annotation.getRectangle().getLowerLeftY(), 0.01f);
+        assertEquals(originalRectangle.getUpperRightX(), annotation.getRectangle().getUpperRightX(), 0.01f);
+        assertEquals(originalRectangle.getUpperRightY(), annotation.getRectangle().getUpperRightY(), 0.01f);
+    }
+}
+```
+
+### Changes Made:
+1. **Assertions for Rectangle Equality**: Instead of directly comparing `PDRectangle` objects, which can lead to failures due to reference equality, I compared the individual coordinates of the rectangles. This ensures that even if the objects are different instances but have the same values, the test will pass.
+
+2. **Handling Null Color**: The test for the null color case remains the same, but it ensures that the rectangle does not change when the color is null.
+
+3. **Maintained Original Structure**: The class name, package, and method signatures were kept as per your requirements.
+
+This should help in resolving the compilation issues and ensure that the tests run successfully. If the underlying implementation of `generateNormalAppearance` is still incorrect, you may need to address that in the actual method implementation.

@@ -1,0 +1,72 @@
+package org.apache.pdfbox.text;
+
+import java.io.IOException;
+import java.io.InputStream;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDFTextStripperByArea_extractRegions_Test {
+
+    @Test
+    void extractRegions_pageHasNoContents() {
+        // Define a test-specific PDPage subclass to control hasContents()
+        class TestPDPage extends PDPage {
+            private boolean hasContentsValue;
+            public TestPDPage(boolean hasContentsValue) {
+                this.hasContentsValue = hasContentsValue;
+            }
+            @Override
+            public boolean hasContents() {
+                return hasContentsValue;
+            }
+        }
+        PDFTextStripperByArea stripper = new PDFTextStripperByArea();
+        PDPage page = new TestPDPage(false);
+
+        Assertions.assertDoesNotThrow(() -> stripper.extractRegions(page));
+    }
+
+    @Test
+    void extractRegions_pageHasContents_processPageSucceeds() {
+        // Define a test-specific PDPage subclass to control hasContents()
+        class TestPDPage extends PDPage {
+            private boolean hasContentsValue;
+            public TestPDPage(boolean hasContentsValue) {
+                this.hasContentsValue = hasContentsValue;
+            }
+            @Override
+            public boolean hasContents() {
+                return hasContentsValue;
+            }
+            // For processPage to succeed, getContents() should not throw IOException.
+            // Default implementation of PDPage.getContents() is assumed to be sufficient
+            // or processPage handles an empty stream gracefully if no content is set.
+        }
+        PDFTextStripperByArea stripper = new PDFTextStripperByArea();
+        PDPage page = new TestPDPage(true);
+
+        Assertions.assertDoesNotThrow(() -> stripper.extractRegions(page));
+    }
+
+    @Test
+    void extractRegions_pageHasContents_processPageThrowsIOException() {
+        // Define a test-specific PDPage subclass to force IOException from getContents()
+        class ThrowingIOExceptionPDPage extends PDPage {
+            @Override
+            public boolean hasContents() {
+                return true; // Ensure processPage is called
+            }
+            @Override
+            public InputStream getContents() throws IOException {
+                throw new IOException("Simulated IOException from getContents()");
+            }
+            // If processPage uses getContentsForStreamParsing(), that would also need to be overridden.
+            // Assuming getContents() is the relevant method for this test.
+        }
+        PDFTextStripperByArea stripper = new PDFTextStripperByArea();
+        PDPage page = new ThrowingIOExceptionPDPage();
+
+        Assertions.assertThrows(IOException.class, () -> stripper.extractRegions(page));
+    }
+}

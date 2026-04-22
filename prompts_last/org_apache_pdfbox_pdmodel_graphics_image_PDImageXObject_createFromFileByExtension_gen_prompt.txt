@@ -1,0 +1,111 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.io.File
+- java.io.IOException
+- java.awt.image.BufferedImage
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+- org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory
+- org.apache.pdfbox.pdmodel.graphics.image.CCITTFactory
+- org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory
+- org.junit.jupiter.api.Test
+- org.junit.jupiter.api.Assertions
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. createFromFileByExtension_validJpgFile_createsPDImageXObject
+   Scenario: Verifies that a valid JPG file creates a PDImageXObject successfully.
+   Setup: 
+     - PDDocument doc = new PDDocument();
+     - File file = new File(getClass().getClassLoader().getResource("org/apache/pdfbox/pdmodel/graphics/image/jpeg.jpg").toURI());
+   Method calls: 
+     - PDImageXObject imageXObject = PDImageXObject.createFromFileByExtension(file, doc);
+   Assertions: 
+     - Assertions.assertNotNull(imageXObject);
+
+2. createFromFileByExtension_invalidFileType_throwsIllegalArgumentException
+   Scenario: Verifies that an unsupported file type throws an IllegalArgumentException.
+   Setup: 
+     - PDDocument doc = new PDDocument();
+     - File file = new File(getClass().getClassLoader().getResource("org/apache/pdfbox/pdmodel/graphics/image/gif.gif").toURI());
+   Method calls: 
+     - Assertions.assertThrows(IllegalArgumentException.class, () -> PDImageXObject.createFromFileByExtension(new File("invalidFile.txt"), doc));
+   Assertions: 
+     - Assertions.assertThrows(IllegalArgumentException.class, () -> PDImageXObject.createFromFileByExtension(file, doc));
+
+3. createFromFileByExtension_emptyFile_throwsIOException
+   Scenario: Verifies that an empty file throws an IOException.
+   Setup: 
+     - PDDocument doc = new PDDocument();
+     - File file = File.createTempFile("emptyFile", ".jpg");
+   Method calls: 
+     - Assertions.assertThrows(IOException.class, () -> PDImageXObject.createFromFileByExtension(file, doc));
+   Assertions: 
+     - Assertions.assertThrows(IOException.class, () -> PDImageXObject.createFromFileByExtension(file, doc));
+
+=== METHOD UNDER TEST ===
+Signature: public static PDImageXObject createFromFileByExtension(File file, PDDocument doc) throws IOException
+
+Implementation:
+{
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        if (dot == -1)
+        {
+            throw new IllegalArgumentException("Image type not supported: " + name);
+        }
+        String ext = name.substring(dot + 1).toLowerCase();
+        if ("jpg".equals(ext) || "jpeg".equals(ext))
+        {
+            try (FileInputStream fis = new FileInputStream(file))
+            {
+                return JPEGFactory.createFromStream(doc, fis);
+            }
+        }
+        if ("tif".equals(ext) || "tiff".equals(ext))
+        {
+            try
+            {
+                return CCITTFactory.createFromFile(doc, file);
+            }
+            catch (IOException ex)
+            {
+                LOG.debug("Reading as TIFF failed, setting fileType to PNG", ex);
+                // Plan B: try reading with ImageIO
+                // common exception:
+                // First image in tiff is not CCITT T4 or T6 compressed
+                ext = "png";
+            }
+        }
+        if ("gif".equals(ext) || "bmp".equals(ext) || "png".equals(ext))
+        {
+            BufferedImage bim = ImageIO.read(file);
+            return LosslessFactory.createFromImage(doc, bim);
+        }
+        throw new IllegalArgumentException("Image type not supported: " + name);
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDImageXObject_createFromFileByExtension_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.image
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

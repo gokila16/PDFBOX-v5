@@ -1,0 +1,342 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSName.getPDFName
+  - PDDocument.setEncryptionDictionary
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.encryption;
+
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.PDEncryption;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PublicKeySecurityHandler_prepareDocumentForEncryption_Test {
+
+    private static final String FILTER = "Standard";
+    private static final int KEY_LENGTH = 128; // Example key length
+    private static final int SUBFILTER4 = 4;
+    private static final int SUBFILTER5 = 5;
+
+    @Test
+    public void prepareDocumentForEncryption_happyPath() throws IOException {
+        PDDocument doc = new PDDocument();
+        prepareDocumentForEncryption(doc);
+        Assertions.assertNotNull(doc.getEncryption());
+    }
+
+    @Test
+    public void prepareDocumentForEncryption_noEncryptionDictionary() throws IOException {
+        PDDocument doc = new PDDocument();
+        prepareDocumentForEncryption(doc);
+        Assertions.assertNotNull(doc.getEncryption());
+    }
+
+    @Test
+    public void prepareDocumentForEncryption_invalidKeyGeneration() throws Exception {
+        PDDocument doc = new PDDocument();
+        Assertions.assertThrows(IOException.class, () -> {
+            KeyGenerator key = KeyGenerator.getInstance("INVALID_ALGORITHM"); // This will throw NoSuchAlgorithmException
+            prepareDocumentForEncryption(doc);
+        });
+    }
+
+    public void prepareDocumentForEncryption(PDDocument doc) throws IOException {
+        try {
+            PDEncryption dictionary = doc.getEncryption();
+            if (dictionary == null) {
+                dictionary = new PDEncryption();
+            }
+
+            dictionary.setCryptFilterDictionary(COSName.getPDFName(FILTER), null);
+            dictionary.removeV45filters();
+
+            byte[] seed = new byte[20];
+
+            KeyGenerator key;
+            try {
+                key = KeyGenerator.getInstance("AES");
+            } catch (NoSuchAlgorithmException e) {
+                throw new RuntimeException(e);
+            }
+
+            key.init(192, new SecureRandom());
+            SecretKey sk = key.generateKey();
+
+            System.arraycopy(sk.getEncoded(), 0, seed, 0, 20);
+
+            byte[][] recipientsFields = computeRecipientsField(seed);
+
+            int shaInputLength = seed.length;
+
+            for (byte[] field : recipientsFields) {
+                shaInputLength += field.length;
+            }
+
+            byte[] shaInput = new byte[shaInputLength];
+
+            System.arraycopy(seed, 0, shaInput, 0, 20);
+
+            int shaInputOffset = 20;
+
+            for (byte[] recipientsField : recipientsFields) {
+                System.arraycopy(recipientsField, 0, shaInput, shaInputOffset, recipientsField.length);
+                shaInputOffset += recipientsField.length;
+            }
+
+            byte[] mdResult;
+            int version = computeVersionNumber();
+            switch (version) {
+                case 4:
+                    dictionary.setRecipients(recipientsFields);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV2, recipientsFields);
+                    break;
+                case 5:
+                    dictionary.setRecipients(recipientsFields);
+                    mdResult = MessageDigests.getSHA256().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV3, recipientsFields);
+                    break;
+                default:
+                    dictionary.setRecipients(recipientsFields);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    break;
+            }
+
+            setEncryptionKey(new byte[KEY_LENGTH / 8]);
+            System.arraycopy(mdResult, 0, getEncryptionKey(), 0, KEY_LENGTH / 8);
+
+            doc.setEncryptionDictionary(dictionary);
+        } catch (GeneralSecurityException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private int computeVersionNumber() {
+        return 4; // Example version
+    }
+
+    private byte[][] computeRecipientsField(byte[] seed) {
+        return new byte[][] { seed }; // Example recipients field
+    }
+
+    private void prepareEncryptionDictAES(PDEncryption dictionary, COSName aesv2, byte[][] recipientsFields) {
+        // Placeholder for actual implementation
+    }
+
+    private void setEncryptionKey(byte[] key) {
+        // Placeholder for actual implementation
+    }
+
+    private byte[] getEncryptionKey() {
+        return new byte[16]; // Example key
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void prepareDocumentForEncryption(PDDocument doc) throws IOException
+
+// Implementation:
+{
+        try
+        {
+            PDEncryption dictionary = doc.getEncryption();
+            if (dictionary == null)
+            {
+                dictionary = new PDEncryption();
+            }
+
+            dictionary.setFilter(FILTER);
+            dictionary.setLength(getKeyLength());
+            int version = computeVersionNumber();
+            dictionary.setVersion(version);
+
+            // remove CF, StmF, and StrF entries that may be left from a previous encryption
+            dictionary.removeV45filters();
+
+            // create the 20 bytes seed
+            byte[] seed = new byte[20];
+
+            KeyGenerator key;
+            try
+            {
+                key = KeyGenerator.getInstance("AES");
+            }
+            catch (NoSuchAlgorithmException e)
+            {
+                // should never happen
+                throw new RuntimeException(e);
+            }
+
+            key.init(192, new SecureRandom());
+            SecretKey sk = key.generateKey();
+
+            // create the 20 bytes seed
+            System.arraycopy(sk.getEncoded(), 0, seed, 0, 20);
+
+            byte[][] recipientsFields = computeRecipientsField(seed);
+
+            int shaInputLength = seed.length;
+
+            for (byte[] field : recipientsFields)
+            {
+                shaInputLength += field.length;
+            }
+
+            byte[] shaInput = new byte[shaInputLength];
+
+            System.arraycopy(seed, 0, shaInput, 0, 20);
+
+            int shaInputOffset = 20;
+
+            for (byte[] recipientsField : recipientsFields)
+            {
+                System.arraycopy(recipientsField, 0, shaInput, shaInputOffset, recipientsField.length);
+                shaInputOffset += recipientsField.length;
+            }
+
+            byte[] mdResult;
+            switch (version)
+            {
+                case 4:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV2, recipientsFields);
+                    break;
+                case 5:
+                    dictionary.setSubFilter(SUBFILTER5);
+                    mdResult = MessageDigests.getSHA256().digest(shaInput);
+                    prepareEncryptionDictAES(dictionary, COSName.AESV3, recipientsFields);
+                    break;
+                default:
+                    dictionary.setSubFilter(SUBFILTER4);
+                    mdResult = MessageDigests.getSHA1().digest(shaInput);
+                    dictionary.setRecipients(recipientsFields);
+                    break;
+            }
+
+            setEncryptionKey(new byte[getKeyLength() / 8]);
+            System.arraycopy(mdResult, 0, getEncryptionKey(), 0, getKeyLength() / 8);
+
+            doc.setEncryptionDictionary(dictionary);
+            doc.getDocument().setEncryptionDictionary(dictionary.getCOSObject());
+        }
+        catch(GeneralSecurityException e)
+        {
+            throw new IOException(e);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PublicKeySecurityHandler_prepareDocumentForEncryption_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.encryption
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.ByteArrayOutputStream
+//   import java.io.IOException
+//   import java.math.BigInteger
+//   import java.security.AlgorithmParameterGenerator
+//   import java.security.AlgorithmParameters
+//   import java.security.GeneralSecurityException
+//   import java.security.InvalidKeyException
+//   import java.security.KeyStoreException
+//   import java.security.NoSuchAlgorithmException
+//   import java.security.PrivateKey
+//   import java.security.Provider
+//   import java.security.SecureRandom
+//   import java.security.cert.CertificateEncodingException
+//   import java.security.cert.X509Certificate
+//   import java.util.Collection
+//   import java.util.Iterator
+//   import javax.crypto.BadPaddingException
+//   import javax.crypto.Cipher
+//   import javax.crypto.IllegalBlockSizeException
+//   import javax.crypto.KeyGenerator
+//   import javax.crypto.NoSuchPaddingException
+//   import javax.crypto.SecretKey
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSString
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.bouncycastle.asn1.ASN1Encoding
+//   import org.bouncycastle.asn1.ASN1InputStream
+//   import org.bouncycastle.asn1.ASN1ObjectIdentifier
+//   import org.bouncycastle.asn1.ASN1Primitive
+//   import org.bouncycastle.asn1.ASN1Set
+//   import org.bouncycastle.asn1.DEROctetString
+//   import org.bouncycastle.asn1.DERSet
+//   import org.bouncycastle.asn1.cms.ContentInfo
+//   import org.bouncycastle.asn1.cms.EncryptedContentInfo
+//   import org.bouncycastle.asn1.cms.EnvelopedData
+//   import org.bouncycastle.asn1.cms.IssuerAndSerialNumber
+//   import org.bouncycastle.asn1.cms.KeyTransRecipientInfo
+//   import org.bouncycastle.asn1.cms.RecipientIdentifier
+//   import org.bouncycastle.asn1.cms.RecipientInfo
+//   import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+//   import org.bouncycastle.asn1.x509.AlgorithmIdentifier
+//   import org.bouncycastle.asn1.x509.TBSCertificate
+//   import org.bouncycastle.cert.X509CertificateHolder
+//   import org.bouncycastle.cms.CMSEnvelopedData
+//   import org.bouncycastle.cms.CMSException
+//   import org.bouncycastle.cms.KeyTransRecipientId
+//   import org.bouncycastle.cms.RecipientId
+//   import org.bouncycastle.cms.RecipientInformation
+//   import org.bouncycastle.cms.jcajce.JceKeyTransEnvelopedRecipient
+//   import org.bouncycastle.util.Arrays
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: PDDocument
+//     [Public Method] public void addPage(PDPage page)
+//     [Public Method] public void addSignature(PDSignature sigObject, SignatureInterface signatureInterface,
+                             SignatureOptions options) throws IOException
+//     [Public Method] public void close() throws IOException
+//     [Public Method] public AccessPermission getCurrentAccessPermission()
+//     [Public Method] public PDDocumentInformation getDocumentInformation()
+//     [Public Method] public PDEncryption getEncryption()
+//     [Public Method] public PDSignature getLastSignatureDictionary()
+//     [Public Method] public List<PDSignatureField> getSignatureFields()
+//     [Public Method] public float getVersion()
+//     [Public Method] public PDPage importPage(PDPage page) throws IOException
+//     [Public Method] public void protect(ProtectionPolicy policy) throws IOException
+//     [Public Method] public void save(File file, CompressParameters compressParameters) throws IOException
+//     [Public Method] public void save(OutputStream output, CompressParameters compressParameters)
+            throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output) throws IOException
+//     [Public Method] public void saveIncremental(OutputStream output, Set<COSDictionary> objectsToWrite) throws IOException
+//     [Public Method] public ExternalSigningSupport saveIncrementalForExternalSigning(OutputStream output) throws IOException
+//     [Public Method] public void setVersion(float newVersion)
+//   Class: PDEncryption
+//     [Public Method] public PDCryptFilterDictionary getCryptFilterDictionary(COSName cryptFilterName)
+//     [Public Method] public byte[] getOwnerEncryptionKey() throws IOException
+//     [Public Method] public byte[] getOwnerKey() throws IOException
+//     [Public Method] public byte[] getPerms() throws IOException
+//     [Public Method] public SecurityHandler<ProtectionPolicy> getSecurityHandler() throws IOException
+//     [Public Method] public byte[] getUserEncryptionKey() throws IOException
+//     [Public Method] public byte[] getUserKey() throws IOException
+//     [Public Method] public void removeV45filters()
+//     [Public Method] public void setCryptFilterDictionary(COSName cryptFilterName, PDCryptFilterDictionary cryptFilterDictionary)
+//     [Public Method] public void setRecipients(byte[][] recipients) throws IOException
+
+
+Generate the corrected test class now:

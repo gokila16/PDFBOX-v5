@@ -1,0 +1,90 @@
+Here is a JUnit 5 test class named `PDPage_getContentsForStreamParsing_Test` that tests the `getContentsForStreamParsing` method. This test covers typical usage scenarios and includes meaningful assertions to verify the functional correctness of the method.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.common.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+
+public class PDPage_getContentsForStreamParsing_Test {
+
+    private PDPage testPage;
+
+    @BeforeEach
+    public void setUp() {
+        // Create a mock PDPage object
+        testPage = Mockito.mock(PDPage.class);
+    }
+
+    @Test
+    public void testGetContentsForStreamParsing_WithFlateDecodeStream() throws IOException {
+        // Arrange
+        COSStream mockContentStream = Mockito.mock(COSStream.class);
+        Mockito.when(mockContentStream.getFilters()).thenReturn(COSName.FLATE_DECODE);
+        Mockito.when(testPage.getCOSStream(COSName.CONTENTS)).thenReturn(mockContentStream);
+        
+        // Act
+        RandomAccessRead result = testPage.getContentsForStreamParsing();
+
+        // Assert
+        assertNotNull(result, "The result should not be null when a valid FLATE_DECODE stream is provided.");
+        assertTrue(result instanceof NonSeekableRandomAccessReadInputStream, 
+                   "The result should be an instance of NonSeekableRandomAccessReadInputStream.");
+    }
+
+    @Test
+    public void testGetContentsForStreamParsing_WithNoContentStream() throws IOException {
+        // Arrange
+        Mockito.when(testPage.getCOSStream(COSName.CONTENTS)).thenReturn(null);
+        
+        // Act
+        RandomAccessRead result = testPage.getContentsForStreamParsing();
+
+        // Assert
+        assertNotNull(result, "The result should not be null when there is no content stream.");
+        // Additional assertions can be added based on the expected behavior of getContentsForRandomAccess()
+    }
+
+    @Test
+    public void testGetContentsForStreamParsing_WithMalformedStream() throws IOException {
+        // Arrange
+        COSStream mockContentStream = Mockito.mock(COSStream.class);
+        Mockito.when(mockContentStream.getFilters()).thenReturn(COSName.FLATE_DECODE);
+        Mockito.when(testPage.getCOSStream(COSName.CONTENTS)).thenReturn(mockContentStream);
+        Mockito.doThrow(new IOException("Malformed stream")).when(mockContentStream).createRawInputStream();
+        
+        // Act
+        RandomAccessRead result = testPage.getContentsForStreamParsing();
+
+        // Assert
+        assertNotNull(result, "The result should not be null when a malformed content stream is encountered.");
+        assertTrue(result instanceof RandomAccessReadBuffer, 
+                   "The result should be an instance of RandomAccessReadBuffer when a malformed stream is encountered.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes a mock `PDPage` object before each test.
+2. **Test Cases**:
+   - **testGetContentsForStreamParsing_WithFlateDecodeStream**: Tests the scenario where a valid FLATE_DECODE stream is provided. It asserts that the result is not null and is of the expected type.
+   - **testGetContentsForStreamParsing_WithNoContentStream**: Tests the scenario where there is no content stream. It asserts that the result is not null.
+   - **testGetContentsForStreamParsing_WithMalformedStream**: Tests the scenario where a malformed stream is encountered. It asserts that the result is not null and is of the expected fallback type.
+
+### Note:
+- The test class uses Mockito to create mock objects and simulate the behavior of the `PDPage` and `COSStream` classes.
+- Ensure that you have the necessary dependencies for JUnit 5 and Mockito in your project to run these tests.

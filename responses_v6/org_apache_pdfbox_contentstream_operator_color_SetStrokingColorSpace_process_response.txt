@@ -1,0 +1,123 @@
+package org.apache.pdfbox.contentstream.operator.color;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.ArrayList;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+// Dummy classes to make the test compilable.
+// These are minimal implementations required by the SetStrokingColorSpace.process method
+// and its dependencies, as per the test plan's context.
+
+class PDFStreamEngine {
+    public boolean isShouldProcessColorOperators() {
+        // Default to true to allow execution flow to reach context.getResources() etc.
+        return true;
+    }
+    public PDResources getResources() {
+        return new PDResources();
+    }
+    public PDGraphicsState getGraphicsState() {
+        return new PDGraphicsState();
+    }
+}
+
+class PDResources {
+    public PDColorSpace getColorSpace(COSName name) {
+        return new PDColorSpace();
+    }
+}
+
+class PDColorSpace {
+    public PDColor getInitialColor() {
+        return new PDColor();
+    }
+}
+
+class PDGraphicsState {
+    public void setStrokingColorSpace(PDColorSpace cs) {
+        // Dummy implementation
+    }
+    public void setStrokingColor(PDColor color) {
+        // Dummy implementation
+    }
+}
+
+class PDColor {
+    // Dummy class
+}
+
+// The class under test, with the provided process method and a minimal constructor/getContext
+class SetStrokingColorSpace {
+    private PDFStreamEngine context;
+
+    public SetStrokingColorSpace(PDFStreamEngine context) {
+        this.context = context;
+    }
+
+    protected PDFStreamEngine getContext() {
+        return context;
+    }
+
+    public void process(Operator operator, List<COSBase> arguments) throws IOException {
+        if (arguments.isEmpty()) {
+            return;
+        }
+        COSBase base = arguments.get(0);
+        if (!(base instanceof COSName)) {
+            return;
+        }
+        PDFStreamEngine context = getContext();
+        // The NullPointerException will occur here if context is null and we proceed
+        if (!context.isShouldProcessColorOperators()) {
+            return;
+        }
+        PDColorSpace cs = context.getResources().getColorSpace((COSName) base);
+        context.getGraphicsState().setStrokingColorSpace(cs);
+        context.getGraphicsState().setStrokingColor(cs.getInitialColor());
+    }
+}
+
+public class SetStrokingColorSpace_process_Test {
+
+    @Test
+    public void processWithEmptyArgumentsList() throws IOException {
+        // Setup:
+        SetStrokingColorSpace instance = new SetStrokingColorSpace(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, arguments));
+    }
+
+    @Test
+    public void processWithNonCOSNameFirstArgument() throws IOException {
+        // Setup:
+        SetStrokingColorSpace instance = new SetStrokingColorSpace(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSBase nonCOSName = new COSBase() {}; // Anonymous inner class for a concrete COSBase
+        arguments.add(nonCOSName);
+
+        // Assertions:
+        Assertions.assertDoesNotThrow(() -> instance.process(operator, arguments));
+    }
+
+    @Test
+    public void processThrowsNPEWhenContextIsNull() throws IOException {
+        // Setup:
+        SetStrokingColorSpace instance = new SetStrokingColorSpace(/* PDFStreamEngine */null);
+        Operator operator = Operator.getOperator("test");
+        List arguments = new ArrayList<>();
+        COSName cosName = new COSName("CS1"); // A valid COSName to pass the type check
+        arguments.add(cosName);
+
+        // Assertions:
+        Assertions.assertThrows(NullPointerException.class, () -> instance.process(operator, arguments));
+    }
+}

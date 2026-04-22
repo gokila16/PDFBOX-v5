@@ -1,0 +1,217 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - PDAnnotationUnderline.setRectangle
+  - PDAnnotationUnderline.setColor
+  - PDAnnotationUnderline.setQuadPoints
+  - PDAnnotationUnderline.setBorderStyle
+  - PDAnnotationUnderline.getRectangle
+
+=== GENERATED TEST (contains hallucinated calls) ===
+import java.io.IOException;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationUnderline;
+import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import java.net.URISyntaxException;
+
+public class PDUnderlineAppearanceHandler_generateNormalAppearance_Test {
+
+    private static final Log LOG = LogFactory.getLog(PDUnderlineAppearanceHandler_generateNormalAppearance_Test.class);
+
+    @Test
+    public void generateNormalAppearance_happyPath() throws IOException {
+        PDUnderlineAppearanceHandler instance = new PDUnderlineAppearanceHandler((PDAnnotation) null);
+        PDAnnotationUnderline annotation = new PDAnnotationUnderline();
+        PDRectangle rect = new PDRectangle();
+        float[] pathsArray = new float[]{0, 0, 10, 10, 20, 20, 30, 30}; // Example quad points
+        PDColor color = new PDColor(new float[]{0, 0, 0}); // Black color
+        AnnotationBorder ab = new AnnotationBorder(); // Assuming a constructor exists
+
+        annotation.setRectangle(rect);
+        annotation.setColor(color);
+        annotation.setQuadPoints(pathsArray);
+        annotation.setBorderStyle(ab);
+
+        instance.generateNormalAppearance();
+
+        Assertions.assertEquals(rect, annotation.getRectangle()); // Check if rectangle is updated correctly
+    }
+
+    @Test
+    public void generateNormalAppearance_nullRectangle() throws Exception {
+        PDUnderlineAppearanceHandler instance = new PDUnderlineAppearanceHandler((PDAnnotation) null);
+        PDAnnotationUnderline annotation = new PDAnnotationUnderline();
+        annotation.setRectangle(null); // Set rectangle to null
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance()); // Ensure no exception is thrown
+    }
+
+    @Test
+    public void generateNormalAppearance_nullColor() throws Exception {
+        PDUnderlineAppearanceHandler instance = new PDUnderlineAppearanceHandler((PDAnnotation) null);
+        PDAnnotationUnderline annotation = new PDAnnotationUnderline();
+        PDRectangle rect = new PDRectangle();
+        float[] pathsArray = new float[]{0, 0, 10, 10}; // Example quad points
+        annotation.setColor(null); // Set color to null
+        annotation.setRectangle(rect);
+        annotation.setQuadPoints(pathsArray);
+
+        Assertions.assertDoesNotThrow(() -> instance.generateNormalAppearance()); // Ensure no exception is thrown
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void generateNormalAppearance()
+
+// Implementation:
+{
+        PDAnnotationUnderline annotation = (PDAnnotationUnderline) getAnnotation();
+        PDRectangle rect = annotation.getRectangle();
+        if (rect == null)
+        {
+            return;
+        }
+        float[] pathsArray = annotation.getQuadPoints();
+        if (pathsArray == null)
+        {
+            return;
+        }
+        AnnotationBorder ab = AnnotationBorder.getAnnotationBorder(annotation, annotation.getBorderStyle());
+        PDColor color = annotation.getColor();
+        if (color == null || color.getComponents().length == 0)
+        {
+            return;
+        }
+        if (Float.compare(ab.width, 0) == 0)
+        {
+            // value found in adobe reader
+            ab.width = 1.5f;
+        }
+
+        // Adjust rectangle even if not empty, see PLPDF.com-MarkupAnnotations.pdf
+        //TODO in a class structure this should be overridable
+        // this is similar to polyline but different data type
+        // all coordinates (unlike painting) are used because I'm lazy
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = Float.MIN_VALUE;
+        float maxY = Float.MIN_VALUE;
+        for (int i = 0; i < pathsArray.length / 2; ++i)
+        {
+            float x = pathsArray[i * 2];
+            float y = pathsArray[i * 2 + 1];
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+        }
+        rect.setLowerLeftX(Math.min(minX - ab.width / 2, rect.getLowerLeftX()));
+        rect.setLowerLeftY(Math.min(minY - ab.width / 2, rect.getLowerLeftY()));
+        rect.setUpperRightX(Math.max(maxX + ab.width / 2, rect.getUpperRightX()));
+        rect.setUpperRightY(Math.max(maxY + ab.width / 2, rect.getUpperRightY()));
+        annotation.setRectangle(rect);
+
+        try (PDAppearanceContentStream cs = getNormalAppearanceAsContentStream())
+        {
+            setOpacity(cs, annotation.getConstantOpacity());
+
+            cs.setStrokingColor(color);
+            if (ab.dashArray != null)
+            {
+                cs.setLineDashPattern(ab.dashArray, 0);
+            }
+            cs.setLineWidth(ab.width);
+
+            // spec is incorrect
+            // https://stackoverflow.com/questions/9855814/pdf-spec-vs-acrobat-creation-quadpoints
+            for (int i = 0; i < pathsArray.length / 8; ++i)
+            {
+                // Adobe doesn't use the lower coordinate for the line, it uses lower + delta / 7.
+                // do the math for diagonal annotations with this weird old trick:
+                // https://stackoverflow.com/questions/7740507/extend-a-line-segment-a-specific-distance
+                float len0 = (float) (Math.sqrt(Math.pow(pathsArray[i * 8] - pathsArray[i * 8 + 4], 2) +
+                                      Math.pow(pathsArray[i * 8 + 1] - pathsArray[i * 8 + 5], 2)));
+                float x0 = pathsArray[i * 8 + 4];
+                float y0 = pathsArray[i * 8 + 5];
+                if (Float.compare(len0, 0) != 0)
+                {
+                    // only if both coordinates are not identical to avoid divide by zero
+                    x0 += (pathsArray[i * 8] - pathsArray[i * 8 + 4]) / len0 * len0 / 7;
+                    y0 += (pathsArray[i * 8 + 1] - pathsArray[i * 8 + 5]) / len0 * (len0 / 7);
+                }
+                float len1 = (float) (Math.sqrt(Math.pow(pathsArray[i * 8 + 2] - pathsArray[i * 8 + 6], 2) +
+                                      Math.pow(pathsArray[i * 8 + 3] - pathsArray[i * 8 + 7], 2)));
+                float x1 = pathsArray[i * 8 + 6];
+                float y1 = pathsArray[i * 8 + 7];
+                if (Float.compare(len1, 0) != 0)
+                {
+                    // only if both coordinates are not identical to avoid divide by zero
+                    x1 += (pathsArray[i * 8 + 2] - pathsArray[i * 8 + 6]) / len1 * len1 / 7;
+                    y1 += (pathsArray[i * 8 + 3] - pathsArray[i * 8 + 7]) / len1 * len1 / 7;
+                }
+                cs.moveTo(x0, y0);
+                cs.lineTo(x1, y1);
+            }
+            cs.stroke();
+        }
+        catch (IOException ex)
+        {
+            LOG.error(ex);
+        }
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDUnderlineAppearanceHandler_generateNormalAppearance_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.annotation.handlers
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColor
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+//   import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationUnderline
+//   import org.apache.pdfbox.pdmodel.PDAppearanceContentStream
+//   import org.apache.pdfbox.pdmodel.PDDocument
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: PDAnnotationUnderline
+//     [Public Method] public void constructAppearances(PDDocument document)
+//   Class: PDAppearanceContentStream
+//     [Public Method] public void drawShape(float lineWidth, boolean hasStroke, boolean hasFill) throws IOException
+//     [Public Method] public void setBorderLine(float lineWidth, PDBorderStyleDictionary bs,
+                                               COSArray border) throws IOException
+//     [Public Method] public void setLineWidthOnDemand(float lineWidth) throws IOException
+//     [Public Method] public void setNonStrokingColor(float[] components) throws IOException
+//     [Public Method] public boolean setNonStrokingColorOnDemand(PDColor color) throws IOException
+//     [Public Method] public void setStrokingColor(float[] components) throws IOException
+//     [Public Method] public boolean setStrokingColorOnDemand(PDColor color) throws IOException
+//   Class: PDColor
+//     [Public Method] public float[] getComponents()
+//     [Public Method] public COSArray toCOSArray()
+//     [Public Method] public int toRGB() throws IOException
+//   Class: PDRectangle
+//     [Public Method] public boolean contains( float x, float y )
+//     [Public Method] public PDRectangle createRetranslatedRectangle()
+//     [Public Method] public GeneralPath toGeneralPath()
+//     [Public Method] public GeneralPath transform(Matrix matrix)
+
+
+Generate the corrected test class now:

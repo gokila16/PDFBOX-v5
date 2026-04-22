@@ -1,0 +1,120 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (d instanceof PDPageDestination)` → `d` is an instance of `PDPageDestination` | `d` is not an instance of `PDPageDestination`
+Branch 2: `if (destArray.size() >= 1)` → `destArray` has at least one element | `destArray` is empty
+Branch 3: `if (!(page instanceof COSInteger))` → `page` is not a `COSInteger` | `page` is a `COSInteger`
+Branch 4: `throw new IllegalArgumentException(...)` → `IllegalArgumentException` is thrown | no exception is thrown
+Branch 5: `getCOSObject().setItem(COSName.D, d)` → `setItem` is called on the receiver's COSObject | `setItem` is called on the receiver's COSObject (always executed)
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSInteger
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination
+- org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
+- java.util.List
+- java.lang.IllegalArgumentException
+
+TEST METHODS:
+1. setDestinationWithNonPageDestination
+   Scenario: Verify that the destination is set correctly when the provided PDDestination is not a PDPageDestination.
+   Covers branches: Branch 1 (false), Branch 5
+   Setup:
+     PDActionEmbeddedGoTo instance = new PDActionEmbeddedGoTo();
+     PDDestination d = new PDNamedDestination();
+     COSDictionary cosDictionary = instance.getCOSObject(); // Assuming getCOSObject() returns COSDictionary
+   Method calls:
+     instance.setDestination(PDDestination)
+   Assertions:
+     Assertions.assertNotNull(cosDictionary.getItem(COSName.D));
+     Assertions.assertSame(d, PDDestination.create(cosDictionary.getItem(COSName.D))); // Assuming PDDestination.create can reconstruct the original PDDestination
+
+2. setDestinationWithPageDestinationAndEmptyArray
+   Scenario: Verify that the destination is set correctly when the provided PDPageDestination wraps an empty COSArray.
+   Covers branches: Branch 1 (true), Branch 2 (false), Branch 5
+   Setup:
+     PDActionEmbeddedGoTo instance = new PDActionEmbeddedGoTo();
+     COSArray emptyArray = new COSArray();
+     PDDestination d = PDDestination.create(emptyArray); // Assuming this creates a PDPageDestination wrapping emptyArray
+     COSDictionary cosDictionary = instance.getCOSObject();
+   Method calls:
+     instance.setDestination(PDDestination)
+   Assertions:
+     Assertions.assertNotNull(cosDictionary.getItem(COSName.D));
+     Assertions.assertSame(d, PDDestination.create(cosDictionary.getItem(COSName.D)));
+
+3. setDestinationWithPageDestinationAndNonIntegerPage
+   Scenario: Verify that an IllegalArgumentException is thrown when the PDPageDestination's COSArray contains a non-COSInteger at index 0.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (true), Branch 4
+   Setup:
+     PDActionEmbeddedGoTo instance = new PDActionEmbeddedGoTo();
+     COSArray arrayWithNonInteger = COSArray.ofCOSNames(List.of("PageName")); // COSName is not COSInteger
+     PDDestination d = PDDestination.create(arrayWithNonInteger); // Assuming this creates a PDPageDestination
+   Method calls:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.setDestination(PDDestination))
+   Assertions:
+     Assertions.assertThrows(IllegalArgumentException.class, () -> instance.setDestination(d));
+
+4. setDestinationWithPageDestinationAndIntegerPage
+   Scenario: Verify that the destination is set correctly when the PDPageDestination's COSArray contains a COSInteger at index 0.
+   Covers branches: Branch 1 (true), Branch 2 (true), Branch 3 (false), Branch 5
+   Setup:
+     PDActionEmbeddedGoTo instance = new PDActionEmbeddedGoTo();
+     COSArray arrayWithInteger = COSArray.ofCOSIntegers(List.of(10)); // COSInteger at index 0
+     PDDestination d = PDDestination.create(arrayWithInteger); // Assuming this creates a PDPageDestination
+     COSDictionary cosDictionary = instance.getCOSObject();
+   Method calls:
+     instance.setDestination(PDDestination)
+   Assertions:
+     Assertions.assertNotNull(cosDictionary.getItem(COSName.D));
+     Assertions.assertSame(d, PDDestination.create(cosDictionary.getItem(COSName.D)));
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test setDestinationWithNonPageDestination, setDestinationWithPageDestinationAndEmptyArray, setDestinationWithPageDestinationAndNonIntegerPage, setDestinationWithPageDestinationAndIntegerPage
+- Branch 2: covered by test setDestinationWithPageDestinationAndEmptyArray, setDestinationWithPageDestinationAndNonIntegerPage, setDestinationWithPageDestinationAndIntegerPage
+- Branch 3: covered by test setDestinationWithPageDestinationAndNonIntegerPage, setDestinationWithPageDestinationAndIntegerPage
+- Branch 4: covered by test setDestinationWithPageDestinationAndNonIntegerPage
+- Branch 5: covered by test setDestinationWithNonPageDestination, setDestinationWithPageDestinationAndEmptyArray, setDestinationWithPageDestinationAndIntegerPage
+
+=== METHOD UNDER TEST ===
+Signature: public void setDestination(PDDestination d)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDActionEmbeddedGoTo_setDestination_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.interactive.action
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDActionEmbeddedGoTo_setDestination_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDActionEmbeddedGoTo`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDActionEmbeddedGoTo` (e.g. `PDActionEmbeddedGoTo obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

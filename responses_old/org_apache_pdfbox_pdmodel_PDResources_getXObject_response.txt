@@ -1,0 +1,84 @@
+Here is a JUnit 5 test class named `PDResources_getXObject_Test` that tests the `getXObject` method. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdmodel;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+class PDResources_getXObject_Test {
+
+    private PDResources pdResources;
+    private COSName xObjectName;
+    private COSObject mockCOSObject;
+    private PDXObject mockPDXObject;
+
+    @BeforeEach
+    void setUp() {
+        pdResources = new PDResources();
+        xObjectName = COSName.getPDFName("SampleXObject");
+        mockCOSObject = mock(COSObject.class);
+        mockPDXObject = mock(PDXObject.class);
+    }
+
+    @Test
+    void testGetXObject_ReturnsXObject_WhenExists() throws IOException {
+        // Arrange
+        when(pdResources.get(COSName.XOBJECT, xObjectName)).thenReturn(mockCOSObject);
+        when(mockCOSObject.getObject()).thenReturn(mockCOSObject);
+        when(PDXObject.createXObject(mockCOSObject.getObject(), pdResources)).thenReturn(mockPDXObject);
+
+        // Act
+        PDXObject result = pdResources.getXObject(xObjectName);
+
+        // Assert
+        assertEquals(mockPDXObject, result, "Expected to return the correct PDXObject when it exists.");
+    }
+
+    @Test
+    void testGetXObject_ReturnsNull_WhenXObjectDoesNotExist() throws IOException {
+        // Arrange
+        when(pdResources.get(COSName.XOBJECT, xObjectName)).thenReturn(null);
+
+        // Act
+        PDXObject result = pdResources.getXObject(xObjectName);
+
+        // Assert
+        assertNull(result, "Expected to return null when the XObject does not exist.");
+    }
+
+    @Test
+    void testGetXObject_CachesXObject_WhenCacheIsEnabled() throws IOException {
+        // Arrange
+        pdResources.setCache(mock(Cache.class)); // Assuming there's a method to set cache
+        when(pdResources.get(COSName.XOBJECT, xObjectName)).thenReturn(mockCOSObject);
+        when(mockCOSObject.getObject()).thenReturn(mockCOSObject);
+        when(PDXObject.createXObject(mockCOSObject.getObject(), pdResources)).thenReturn(mockPDXObject);
+        when(pdResources.isAllowedCache(mockPDXObject)).thenReturn(true);
+
+        // Act
+        PDXObject result = pdResources.getXObject(xObjectName);
+
+        // Assert
+        verify(pdResources.getCache()).put(mockCOSObject, mockPDXObject);
+        assertEquals(mockPDXObject, result, "Expected to return the correct PDXObject and cache it.");
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PDResources` instance and mocks necessary objects.
+2. **Test Cases**:
+   - `testGetXObject_ReturnsXObject_WhenExists`: Tests that the method returns the correct `PDXObject` when it exists.
+   - `testGetXObject_ReturnsNull_WhenXObjectDoesNotExist`: Tests that the method returns `null` when the `XObject` does not exist.
+   - `testGetXObject_CachesXObject_WhenCacheIsEnabled`: Tests that the method caches the `PDXObject` when caching is enabled and the object is allowed to be cached.
+3. **Assertions**: Each test includes meaningful assertions to verify the expected outcomes.

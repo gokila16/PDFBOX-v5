@@ -1,0 +1,111 @@
+package org.apache.pdfbox.pdmodel.graphics.color;
+
+import java.io.IOException;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.ResourceCache;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDICCBased_create_Test {
+
+    @Test
+    public void createWithNullIccArrayThrowsIOException() {
+        COSArray iccArray = (COSArray) null;
+        PDResources resources = (PDResources) null;
+        Assertions.assertThrows(IOException.class, () -> PDICCBased.create(iccArray, resources));
+    }
+
+    @Test
+    public void createWithIccArrayTooSmallThrowsIOException() {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED); // Only one element
+        PDResources resources = (PDResources) null;
+        Assertions.assertThrows(IOException.class, () -> PDICCBased.create(iccArray, resources));
+    }
+
+    @Test
+    public void createWithoutResourcesReturnsNewInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        iccArray.add(cosStream);
+        PDResources resources = (PDResources) null;
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+    }
+
+    @Test
+    public void createWithNonCOSObjectBaseReturnsNewInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        iccArray.add(COSName.DEFAULT); // COSName is not a COSObject
+        PDResources resources = new PDResources();
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+    }
+
+    @Test
+    public void createWithResourcesAndNullResourceCacheReturnsNewInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        COSObject indirect = new COSObject(cosStream);
+        iccArray.add(indirect);
+        PDResources resources = new PDResources();
+        // PDResources constructor initializes resourceCache to null by default,
+        // so getResourceCache() will return null.
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+    }
+
+    @Test
+    public void createWithCachedPDICCBasedReturnsCachedInstance() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        COSObject indirect = new COSObject(cosStream);
+        iccArray.add(indirect);
+        PDICCBased cachedSpace = new PDICCBased(iccArray); // Accessible because test class is in same package
+        
+        ResourceCache resourceCache = new ResourceCache();
+        resourceCache.put(indirect, cachedSpace);
+        
+        PDResources resources = new PDResources();
+        resources.setResourceCache(resourceCache);
+        
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertSame(cachedSpace, result);
+    }
+
+    @Test
+    public void createWithCachedNonPDICCBasedReturnsNewInstanceAndPutsInCache() throws IOException {
+        COSArray iccArray = new COSArray();
+        iccArray.add(COSName.ICCBASED);
+        COSStream cosStream = new COSStream();
+        COSObject indirect = new COSObject(cosStream);
+        iccArray.add(indirect);
+        PDColorSpace nonIccSpace = PDColorSpace.create(COSName.DEVICERGB, (PDResources) null, false); // Example non-ICC PDColorSpace
+        
+        ResourceCache resourceCache = new ResourceCache();
+        resourceCache.put(indirect, nonIccSpace); // Put a non-ICCBased instance into the cache
+        
+        PDResources resources = new PDResources();
+        resources.setResourceCache(resourceCache);
+        
+        PDICCBased result = PDICCBased.create(iccArray, resources);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result instanceof PDICCBased);
+        Assertions.assertNotSame(nonIccSpace, result);
+        // Verify ResourceCache.put was called with 'indirect' and 'result'
+        Assertions.assertSame(result, resourceCache.getColorSpace(indirect));
+    }
+}

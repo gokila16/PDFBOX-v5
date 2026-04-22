@@ -1,0 +1,83 @@
+Here is a JUnit 5 test class named `PageDrawer_showForm_Test` that tests the `showForm` method. The test covers typical usage scenarios and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.rendering;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.awt.geom.GeneralPath;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+class PageDrawer_showForm_Test {
+
+    private PageDrawer pageDrawer;
+    private PDFormXObject mockForm;
+
+    @BeforeEach
+    void setUp() {
+        pageDrawer = new PageDrawer();
+        mockForm = Mockito.mock(PDFormXObject.class);
+    }
+
+    @Test
+    void testShowForm_whenFormIsVisible_rendersContent() throws IOException {
+        // Arrange
+        when(mockForm.getOptionalContent()).thenReturn(new OptionalContentGroup()); // Assuming this is a valid return
+        when(pageDrawer.isHiddenOCG(any())).thenReturn(false);
+        when(pageDrawer.isContentRendered()).thenReturn(true);
+        
+        GeneralPath initialLinePath = new GeneralPath();
+        pageDrawer.setLinePath(initialLinePath); // Assuming there's a setter for linePath
+
+        // Act
+        pageDrawer.showForm(mockForm);
+
+        // Assert
+        assertEquals(initialLinePath, pageDrawer.getLinePath(), "Line path should be restored after rendering.");
+        verify(pageDrawer, times(1)).showForm(mockForm); // Verify that showForm was called once
+    }
+
+    @Test
+    void testShowForm_whenFormIsHidden_doesNotRenderContent() throws IOException {
+        // Arrange
+        when(mockForm.getOptionalContent()).thenReturn(new OptionalContentGroup()); // Assuming this is a valid return
+        when(pageDrawer.isHiddenOCG(any())).thenReturn(true);
+        
+        // Act
+        pageDrawer.showForm(mockForm);
+
+        // Assert
+        verify(pageDrawer, never()).showForm(mockForm); // Verify that showForm was not called
+    }
+
+    @Test
+    void testShowForm_whenContentAlreadyRendered_doesNotRenderAgain() throws IOException {
+        // Arrange
+        when(mockForm.getOptionalContent()).thenReturn(new OptionalContentGroup()); // Assuming this is a valid return
+        when(pageDrawer.isHiddenOCG(any())).thenReturn(false);
+        when(pageDrawer.isContentRendered()).thenReturn(false); // Simulate that content is not rendered
+
+        // Act
+        pageDrawer.showForm(mockForm);
+
+        // Assert
+        verify(pageDrawer, times(1)).showForm(mockForm); // Verify that showForm was called once
+    }
+}
+```
+
+### Explanation:
+1. **Setup**: The `setUp` method initializes the `PageDrawer` instance and a mock `PDFormXObject` before each test.
+2. **Test Cases**:
+   - **testShowForm_whenFormIsVisible_rendersContent**: Tests that when the form is visible and content is rendered, the `showForm` method is called and the line path is restored correctly.
+   - **testShowForm_whenFormIsHidden_doesNotRenderContent**: Tests that when the form is hidden, the `showForm` method is not called.
+   - **testShowForm_whenContentAlreadyRendered_doesNotRenderAgain**: Tests that if the content is already rendered, the `showForm` method is called only once.
+
+### Note:
+- The `OptionalContentGroup` is assumed to be a valid return type for the `getOptionalContent()` method. You may need to adjust this based on your actual implementation.
+- The `setLinePath` and `getLinePath` methods are assumed to exist for setting and getting the `linePath` variable. Adjust these as necessary based on your actual class implementation.

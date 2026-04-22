@@ -1,0 +1,234 @@
+package org.apache.pdfbox.filter;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Assertions.assertArrayEquals;
+import org.junit.jupiter.api.Assertions.assertThrows;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
+
+// This test class assumes the existence of a FlateFilterDecoderStream class in the
+// org.apache.pdfbox.filter package, which extends FilterInputStream.
+// It is also assumed that FlateFilterDecoderStream has protected fields
+// 'isEOF', 'decodedData', 'currentDataIndex', 'bytesDecoded' and a protected method 'fetch()'
+// that can be accessed and overridden by a subclass for testing purposes,
+// as implied by the test plan's requirement to "internally configure" the instance
+// without using mocking frameworks or accessing private members.
+
+public class FlateFilterDecoderStream_read_Test {
+
+    // Private static nested class to allow internal configuration for testing
+    private static class TestFlateFilterDecoderStream extends FlateFilterDecoderStream {
+        // Enum to control the behavior of the overridden fetch() method
+        enum FetchBehavior {
+            RETURNS_TRUE_POPULATES_DATA,
+            RETURNS_FALSE,
+            THROWS_IO_EXCEPTION
+        }
+
+        private FetchBehavior _fetchBehavior = FetchBehavior.RETURNS_FALSE;
+        private byte[] _fetchData = new byte[0]; // Data to be "fetched" into decodedData
+        private int _fetchCallCount = 0; // To track if fetch was called
+
+        public TestFlateFilterDecoderStream(InputStream in) {
+            super(in);
+            // Initialize protected fields to a known state, as the super constructor might not.
+            // These are the fields that the *actual* read method would use.
+            this.isEOF = false;
+            this.decodedData = new byte[0];
+            this.currentDataIndex = 0;
+            this.bytesDecoded = 0;
+        }
+
+        // Public setters to configure the protected internal state of FlateFilterDecoderStream
+        public void setEOF(boolean eof) {
+            this.isEOF = eof;
+        }
+
+        public void setDecodedData(byte[] data, int currentIdx, int bytesDec) {
+            // Make a copy to avoid external modification
+            this.decodedData = data != null ? Arrays.copyOf(data, data.length) : new byte[0];
+            this.currentDataIndex = currentIdx;
+            this.bytesDecoded = bytesDec;
+        }
+
+        // Method to configure the behavior of the overridden fetch()
+        public void configureFetch(FetchBehavior behavior, byte[] dataToFetch) {
+            this._fetchBehavior = behavior;
+            this._fetchData = dataToFetch != null ? Arrays.copyOf(dataToFetch, dataToFetch.length) : new byte[0];
+            this._fetchCallCount = 0; // Reset call count for new configuration
+        }
+
+        @Override
+        protected boolean fetch() throws IOException {
+            _fetchCallCount++;
+            switch (_fetchBehavior) {
+                case RETURNS_TRUE_POPULATES_DATA:
+                    // Simulate populating the buffer with fetched data
+                    this.decodedData = Arrays.copyOf(_fetchData, _fetchData.length);
+                    this.currentDataIndex = 0;
+                    this.bytesDecoded = _fetchData.length;
+                    return true;
+                case RETURNS_FALSE:
+                    // Ensure buffer is empty if fetch returns false
+                    this.decodedData = new byte[0];
+                    this.currentDataIndex = 0;
+                    this.bytesDecoded = 0;
+                    return false;
+                case THROWS_IO_EXCEPTION:
+                    throw new IOException("Simulated IOException from fetch()");
+                default:
+                    return false;
+            }
+        }
+
+        // Helper to check if fetch was called
+        public int getFetchCallCount() {
+            return _fetchCallCount;
+        }
+    }
+
+    // --- Test Methods ---
+
+    @Test
+    public void readWhenEOFIsSet() throws IOException {
+        // Scenario: The stream is at its end (EOF), so `read` should return -1.
+        // Covers branches: Branch 1 (taken)
+        // Setup:
+        TestFlateFilterDecoderStream instance = new TestFlateFilterDecoderStream((InputStream) null);
+        // Assume `instance` is internally configured such that `isEOF` is true.
+        instance.setEOF(true);
+        byte[] data = new byte[10];
+        int offset = 0;
+        int length = 5;
+        // Method calls:
+        int result = instance.read(data, offset, length);
+        // Assertions:
+        assertEquals(-1, result);
+    }
+
+    @Test
+    public void readWithZeroLength() throws IOException {
+        // Scenario: A read operation is requested with a length of 0. No bytes should be read, and 0 should be returned.
+        // Covers branches: Branch 2 (not taken), Branch 6
+        // Setup:
+        TestFlateFilterDecoderStream instance = new TestFlateFilterDecoderStream((InputStream) null);
+        byte[] data = new byte[10];
+        int offset = 0;
+        int length = 0;
+        // Method calls:
+        int result = instance.read(data, offset, length);
+        // Assertions:
+        assertEquals(0, result);
+    }
+
+    @Test
+    public void readWhenAvailableDataLimitsRead() throws IOException {
+        // Scenario: The internal buffer (`decodedData`) has some data, but less than the requested `length`.
+        // `read` should return the number of available bytes.
+        // Covers branches: Branch 2 (taken), Branch 3 (taken), Branch 4b, Branch 6
+        // Setup:
+        TestFlateFilterDecoderStream instance = new TestFlateFilterDecoderStream((InputStream) null);
+        // Assume `instance` is internally configured such that `decodedData` contains 5 bytes (e.g., {1,2,3,4,5}),
+        // `currentDataIndex` is 0, and `bytesDecoded` is 5.
+        byte[] initialDecodedData = {1, 2, 3, 4, 5};
+        instance.setDecodedData(initialDecodedData, 0, initialDecodedData.length);
+        byte[] data = new byte[10];
+        int offset = 0;
+        int length = 10; // Request more than 5 available bytes
+        byte[] expectedData = {1, 2, 3, 4, 5, 0, 0, 0, 0, 0}; // Assuming data is initialized to 0s
+        // Method calls:
+        int result = instance.read(data, offset, length);
+        // Assertions:
+        assertEquals(5, result);
+        assertArrayEquals(expectedData, data);
+    }
+
+    @Test
+    public void readWhenRequestedLengthLimitsRead() throws IOException {
+        // Scenario: The internal buffer (`decodedData`) has more data than the requested `length`.
+        // `read` should return exactly `length` bytes.
+        // Covers branches: Branch 2 (taken), Branch 3 (taken), Branch 4a, Branch 6
+        // Setup:
+        TestFlateFilterDecoderStream instance = new TestFlateFilterDecoderStream((InputStream) null);
+        // Assume `instance` is internally configured such that `decodedData` contains 10 bytes (e.g., {1,2,3,4,5,6,7,8,9,10}),
+        // `currentDataIndex` is 0, and `bytesDecoded` is 10.
+        byte[] initialDecodedData = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+        instance.setDecodedData(initialDecodedData, 0, initialDecodedData.length);
+        byte[] data = new byte[10];
+        int offset = 0;
+        int length = 5; // Request less than 10 available bytes
+        byte[] expectedData = {1, 2, 3, 4, 5, 0, 0, 0, 0, 0}; // Assuming data is initialized to 0s
+        // Method calls:
+        int result = instance.read(data, offset, length);
+        // Assertions:
+        assertEquals(5, result);
+        assertArrayEquals(expectedData, data);
+    }
+
+    @Test
+    public void readWhenNoAvailableDataAndFetchReturnsFalse() throws IOException {
+        // Scenario: The internal buffer is empty, and the `fetch()` method indicates no more data can be obtained.
+        // `read` should return 0.
+        // Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken), Branch 6
+        // Setup:
+        TestFlateFilterDecoderStream instance = new TestFlateFilterDecoderStream((InputStream) null);
+        // Assume `instance` is internally configured such that `decodedData` is empty
+        // (`bytesDecoded == currentDataIndex`), and `fetch()` will return `false`.
+        instance.setDecodedData(new byte[0], 0, 0); // Ensure buffer is empty
+        instance.configureFetch(TestFlateFilterDecoderStream.FetchBehavior.RETURNS_FALSE, null);
+        byte[] data = new byte[10];
+        int offset = 0;
+        int length = 5;
+        // Method calls:
+        int result = instance.read(data, offset, length);
+        // Assertions:
+        assertEquals(0, result);
+    }
+
+    @Test
+    public void readWhenNoAvailableDataAndFetchReturnsTrueThenReads() throws IOException {
+        // Scenario: The internal buffer is empty, but `fetch()` successfully retrieves more data.
+        // The loop should continue and read from the newly available data.
+        // Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (not taken),
+        // Branch 3 (taken, subsequent iteration), Branch 4a or 4b, Branch 6
+        // Setup:
+        TestFlateFilterDecoderStream instance = new TestFlateFilterDecoderStream((InputStream) null);
+        // Assume `instance` is internally configured such that `decodedData` is initially empty,
+        // but the first call to `fetch()` will return `true` and populate `decodedData` with 5 bytes (e.g., {6,7,8,9,10}).
+        instance.setDecodedData(new byte[0], 0, 0); // Initially empty
+        byte[] fetchedData = {6, 7, 8, 9, 10};
+        instance.configureFetch(TestFlateFilterDecoderStream.FetchBehavior.RETURNS_TRUE_POPULATES_DATA, fetchedData);
+        byte[] data = new byte[10];
+        int offset = 0;
+        int length = 5;
+        byte[] expectedData = {6, 7, 8, 9, 10, 0, 0, 0, 0, 0}; // Assuming data is initialized to 0s
+        // Method calls:
+        int result = instance.read(data, offset, length);
+        // Assertions:
+        assertEquals(5, result);
+        assertArrayEquals(expectedData, data);
+    }
+
+    @Test
+    public void readWhenFetchThrowsIOException() {
+        // Scenario: The internal buffer is empty, and the `fetch()` method throws an `IOException`.
+        // `read` should propagate this `IOException`.
+        // Covers branches: Branch 2 (taken), Branch 3 (not taken), Branch 5 (taken, via exception)
+        // Setup:
+        TestFlateFilterDecoderStream instance = new TestFlateFilterDecoderStream((InputStream) null);
+        // Assume `instance` is internally configured such that `decodedData` is empty,
+        // and `fetch()` will throw an `IOException`.
+        instance.setDecodedData(new byte[0], 0, 0); // Ensure buffer is empty
+        instance.configureFetch(TestFlateFilterDecoderStream.FetchBehavior.THROWS_IO_EXCEPTION, null);
+        byte[] data = new byte[10];
+        int offset = 0;
+        int length = 5;
+        // Method calls:
+        assertThrows(IOException.class, () -> instance.read(data, offset, length));
+        // Assertions:
+        // assertThrows verifies that an `IOException` is thrown.
+    }
+}

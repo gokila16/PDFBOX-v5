@@ -1,0 +1,109 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- java.util.ArrayDeque
+- java.util.Iterator
+- java.util.Queue
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSInteger
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.pdmodel.common.COSObjectable
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- java.net.URISyntaxException
+
+TEST METHODS:
+1. addPageSuccessfully
+   Scenario: Verifies that a page is added successfully to the page tree.
+   Setup: 
+   - COSDictionary root = new COSDictionary();
+   - COSArray kids = new COSArray();
+   - root.setItem(COSName.KIDS, kids);
+   - PDPage page = new PDPage(); // TODO: Initialize with necessary parameters
+   Method calls: 
+   - root.getCOSArray(COSName.KIDS).add(new COSDictionary()); // Simulate adding a new page
+   - page.getCOSObject().setItem(COSName.PARENT, root);
+   - root.getCOSArray(COSName.KIDS).add(page.getCOSObject());
+   Assertions: 
+   - Assertions.assertEquals(1, root.getCOSArray(COSName.KIDS).size(), "The kids array should contain one page after addition.");
+
+2. addPageUpdatesAncestorCounts
+   Scenario: Verifies that adding a page updates the ancestor counts correctly.
+   Setup: 
+   - COSDictionary root = new COSDictionary();
+   - COSArray kids = new COSArray();
+   - root.setItem(COSName.KIDS, kids);
+   - COSDictionary parent = new COSDictionary();
+   - parent.setItem(COSName.KIDS, new COSArray());
+   - PDPage page = new PDPage(); // TODO: Initialize with necessary parameters
+   Method calls: 
+   - page.getCOSObject().setItem(COSName.PARENT, parent);
+   - root.getCOSArray(COSName.KIDS).add(page.getCOSObject());
+   - parent.setInt(COSName.COUNT, 0); // Initial count
+   - root.getCOSArray(COSName.KIDS).add(page.getCOSObject());
+   Assertions: 
+   - Assertions.assertEquals(1, parent.getInt(COSName.COUNT, 0), "The ancestor count should be updated to 1 after adding a page.");
+
+3. addNullPageThrowsException
+   Scenario: Verifies that adding a null page throws a NullPointerException.
+   Setup: 
+   - COSDictionary root = new COSDictionary();
+   - COSArray kids = new COSArray();
+   - root.setItem(COSName.KIDS, kids);
+   Method calls: 
+   - assertThrows(NullPointerException.class, () -> root.getCOSArray(COSName.KIDS).add(null));
+   Assertions: 
+   - No additional assertions needed as the exception is the expected outcome.
+
+=== METHOD UNDER TEST ===
+Signature: public void add(PDPage page)
+
+Implementation:
+{
+        // set parent
+        COSDictionary node = page.getCOSObject();
+        node.setItem(COSName.PARENT, root);
+
+        // todo: re-balance tree? (or at least group new pages into tree nodes of e.g. 20)
+
+        // add to parent's kids
+        COSArray kids = root.getCOSArray(COSName.KIDS);
+        kids.add(node);
+
+        // update ancestor counts
+        do
+        {
+            node = node.getCOSDictionary(COSName.PARENT, COSName.P);
+            if (node != null)
+            {
+                node.setInt(COSName.COUNT, node.getInt(COSName.COUNT) + 1);
+            }
+        }
+        while (node != null);
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: PDPageTree_add_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

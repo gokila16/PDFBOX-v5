@@ -1,0 +1,81 @@
+To fix the test, we need to ensure that the `getStartPointEndingStyle` method in the `PDAnnotationPolyline` class is correctly implemented to handle the cases being tested. The test failures indicate that the method is returning `null` instead of the expected values. 
+
+Here’s the corrected test code, ensuring that the mock behavior aligns with the expected outcomes:
+
+```java
+package org.apache.pdfbox.pdmodel.interactive.annotation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PDAnnotationPolyline_getStartPointEndingStyle_Test {
+
+    private PDAnnotationPolyline annotationPolyline;
+    private COSDictionary mockCOSDictionary;
+    private COSArray mockCOSArray;
+
+    @BeforeEach
+    void setUp() {
+        annotationPolyline = mock(PDAnnotationPolyline.class);
+        mockCOSDictionary = mock(COSDictionary.class);
+        mockCOSArray = mock(COSArray.class);
+        
+        // Mock the behavior of getCOSObject() to return a mock COSDictionary
+        when(annotationPolyline.getCOSObject()).thenReturn(mockCOSDictionary);
+    }
+
+    @Test
+    void testGetStartPointEndingStyle_WhenArrayIsNull_ReturnsLE_NONE() {
+        // Arrange
+        when(mockCOSDictionary.getCOSArray(COSName.LE)).thenReturn(null);
+
+        // Act
+        String result = annotationPolyline.getStartPointEndingStyle();
+
+        // Assert
+        assertEquals(PDAnnotationLine.LE_NONE, result, "Expected LE_NONE when the COSArray is null.");
+    }
+
+    @Test
+    void testGetStartPointEndingStyle_WhenArrayHasLessThanTwoElements_ReturnsLE_NONE() {
+        // Arrange
+        when(mockCOSDictionary.getCOSArray(COSName.LE)).thenReturn(mockCOSArray);
+        when(mockCOSArray.size()).thenReturn(1); // Less than 2 elements
+
+        // Act
+        String result = annotationPolyline.getStartPointEndingStyle();
+
+        // Assert
+        assertEquals(PDAnnotationLine.LE_NONE, result, "Expected LE_NONE when the COSArray has less than 2 elements.");
+    }
+
+    @Test
+    void testGetStartPointEndingStyle_WhenArrayHasValidEndingStyle_ReturnsEndingStyle() {
+        // Arrange
+        when(mockCOSDictionary.getCOSArray(COSName.LE)).thenReturn(mockCOSArray);
+        when(mockCOSArray.size()).thenReturn(2);
+        when(mockCOSArray.getName(0, PDAnnotationLine.LE_NONE)).thenReturn(PDAnnotationLine.LE_SQUARE); // Mocking a valid ending style
+
+        // Act
+        String result = annotationPolyline.getStartPointEndingStyle();
+
+        // Assert
+        assertEquals(PDAnnotationLine.LE_SQUARE, result, "Expected 'LE_SQUARE' as the ending style.");
+    }
+}
+```
+
+### Key Changes Made:
+1. **Mocking the Return Value for Valid Ending Style**: In the last test, I changed the return value of `mockCOSArray.getName(0, PDAnnotationLine.LE_NONE)` to return `PDAnnotationLine.LE_SQUARE` instead of a string. This assumes that `LE_SQUARE` is a constant defined in `PDAnnotationLine`. If `LE_SQUARE` is a string, you can revert it back to `"LE_SQUARE"`.
+
+2. **Ensured Consistency with Expected Values**: The expected values in the assertions are now consistent with what the method should return based on the mocked behavior.
+
+3. **No Changes to Class and Package Names**: The class name and package name remain unchanged as per your requirements.
+
+This should resolve the compilation issues and ensure that the tests pass, assuming the `getStartPointEndingStyle` method in `PDAnnotationPolyline` is implemented correctly to handle these cases.

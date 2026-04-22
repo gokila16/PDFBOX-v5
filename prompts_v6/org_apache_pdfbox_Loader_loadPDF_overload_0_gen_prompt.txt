@@ -1,0 +1,104 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+PLANNED IMPORTS:
+- `java.io.File`
+- `java.io.IOException`
+- `java.io.InputStream`
+- `java.net.URISyntaxException`
+- `java.nio.file.Files`
+- `org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction`
+- `org.apache.pdfbox.pdmodel.PDDocument`
+- `org.apache.pdfbox.pdmodel.PDDocumentInformation`
+- `org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException`
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.Test`
+
+TEST METHODS:
+1. loadUnencryptedPdfSuccessfully
+   Scenario: This test verifies that a valid, unencrypted PDF document can be successfully loaded from a byte array.
+   Setup:
+     - `File pdfFile = new File(getClass().getClassLoader().getResource("input/cweb.pdf").toURI());`
+     - `byte[] input = Files.readAllBytes(pdfFile.toPath());`
+     - `String password = null;`
+     - `InputStream keyStore = null;`
+     - `String alias = null;`
+     - `StreamCacheCreateFunction streamCacheCreateFunction = null;`
+   Method calls:
+     - `PDDocument document = PDDocument.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction);`
+     - `PDDocumentInformation info = document.getDocumentInformation();`
+     - `document.close();`
+   Assertions:
+     - `Assertions.assertNotNull(document, "The loaded document should not be null.");`
+     - `Assertions.assertNotNull(info, "The document information should not be null.");`
+
+2. loadEncryptedPdfWithWrongPasswordThrowsInvalidPasswordException
+   Scenario: This test verifies that attempting to load a password-protected PDF with an incorrect password throws an `InvalidPasswordException`.
+   Setup:
+     - `File pdfFile = new File(getClass().getClassLoader().getResource("org/apache/pdfbox/encryption/PasswordSample-40bit.pdf").toURI());`
+     - `byte[] input = Files.readAllBytes(pdfFile.toPath());`
+     - `String password = "wrong_password";`
+     - `InputStream keyStore = null;`
+     - `String alias = null;`
+     - `StreamCacheCreateFunction streamCacheCreateFunction = null;`
+   Method calls:
+     - The executable passed to `Assertions.assertThrows` will call `PDDocument.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction)`.
+   Assertions:
+     - `Assertions.assertThrows(InvalidPasswordException.class, ...);`
+
+3. loadCorruptPdfThrowsIOException
+   Scenario: This test verifies that attempting to load a corrupt (in this case, empty) byte array throws an `IOException` due to a parsing error.
+   Setup:
+     - `byte[] input = new byte[0];`
+     - `String password = null;`
+     - `InputStream keyStore = null;`
+     - `String alias = null;`
+     - `StreamCacheCreateFunction streamCacheCreateFunction = null;`
+   Method calls:
+     - The executable passed to `Assertions.assertThrows` will call `PDDocument.loadPDF(input, password, keyStore, alias, streamCacheCreateFunction)`.
+   Assertions:
+     - `Assertions.assertThrows(IOException.class, ...);`
+
+=== METHOD UNDER TEST ===
+Signature: public static PDDocument loadPDF(byte[] input, String password, InputStream keyStore, String alias,
+            StreamCacheCreateFunction streamCacheCreateFunction) throws IOException
+
+Implementation:
+{
+        RandomAccessRead source = null;
+        try
+        {
+            // RandomAccessRead is not closed here, may be needed for signing
+            source = new RandomAccessReadBuffer(input);
+            PDFParser parser = new PDFParser(source, password, keyStore, alias, streamCacheCreateFunction);
+            return parser.parse();
+        }
+        catch (IOException ioe)
+        {
+            IOUtils.closeQuietly(source);
+            throw ioe;
+        }
+    }
+
+=== HARD RULES ===
+1. Test class name MUST be exactly: Loader_loadPDF_Test
+2. Package MUST be exactly: org.apache.pdfbox
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements that are listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import that is not in that list.
+5. Do NOT use any class, method, or constructor that is not in the plan.
+6. NEVER pass bare null to an overloaded method — cast it as specified in the plan (e.g. (File) null).
+7. Do NOT access private fields or methods.
+8. Do NOT use Mockito or any mocking framework.
+9. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+10. Never chain method calls. Always assign return values to named variables before calling methods on them.
+11. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+12. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+13. Never pass a raw InputStream or FileInputStream where a RandomAccessRead is required. Wrap it using RandomAccessReadBuffer or RandomAccessReadBufferedFile as appropriate.
+14. Never write assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Test null inputs with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+15. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace object construction code. The setup code was pre-verified — copying it exactly is required.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

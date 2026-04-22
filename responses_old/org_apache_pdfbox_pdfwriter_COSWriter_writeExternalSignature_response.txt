@@ -1,0 +1,100 @@
+Here is a JUnit 5 test class named `COSWriter_writeExternalSignature_Test` that tests the `writeExternalSignature` method. This test covers typical usage scenarios, verifies functional correctness, and includes meaningful assertions.
+
+```java
+package org.apache.pdfbox.pdfwriter;
+
+import org.apache.pdfbox.pdfwriter.COSWriter; // Assuming COSWriter is the class containing the method
+import org.apache.pdfbox.io.RandomAccessInputStream;
+import org.apache.pdfbox.io.IOUtils;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class COSWriter_writeExternalSignature_Test {
+
+    private COSWriter cosWriter;
+    private byte[] incrementPart;
+    private byte[] incrementalInput;
+    private ByteArrayOutputStream incrementalOutput;
+    private int signatureOffset;
+    private int signatureLength;
+
+    @BeforeEach
+    void setUp() {
+        cosWriter = new COSWriter();
+        incrementPart = new byte[100]; // Example size
+        incrementalInput = "Sample input data".getBytes();
+        incrementalOutput = new ByteArrayOutputStream();
+        signatureOffset = 50; // Example offset
+        signatureLength = 80; // Example length
+    }
+
+    @Test
+    void testWriteExternalSignature_validSignature() throws IOException {
+        // Prepare a valid CMS signature
+        byte[] cmsSignature = "<valid_signature>".getBytes();
+
+        // Set the internal state of the COSWriter for the test
+        cosWriter.setIncrementPart(incrementPart);
+        cosWriter.setIncrementalInput(new RandomAccessInputStream(incrementalInput));
+        cosWriter.setIncrementalOutput(incrementalOutput);
+        cosWriter.setSignatureOffset(signatureOffset);
+        cosWriter.setSignatureLength(signatureLength);
+
+        // Call the method under test
+        cosWriter.writeExternalSignature(cmsSignature);
+
+        // Verify that the signature was written correctly
+        byte[] expectedOutput = new byte[100];
+        System.arraycopy(cmsSignature, 0, expectedOutput, signatureOffset - incrementalInput.length() + 1, cmsSignature.length);
+        System.arraycopy(incrementalInput, 0, expectedOutput, 0, incrementalInput.length);
+        
+        assertArrayEquals(expectedOutput, incrementalOutput.toByteArray());
+    }
+
+    @Test
+    void testWriteExternalSignature_signatureTooLarge() {
+        // Prepare a CMS signature that is too large
+        byte[] cmsSignature = new byte[signatureLength]; // Fill with dummy data
+
+        // Set the internal state of the COSWriter for the test
+        cosWriter.setIncrementPart(incrementPart);
+        cosWriter.setIncrementalInput(new RandomAccessInputStream(incrementalInput));
+        cosWriter.setIncrementalOutput(incrementalOutput);
+        cosWriter.setSignatureOffset(signatureOffset);
+        cosWriter.setSignatureLength(signatureLength);
+
+        // Expect an IOException due to signature size
+        Exception exception = assertThrows(IOException.class, () -> {
+            cosWriter.writeExternalSignature(cmsSignature);
+        });
+
+        assertEquals("Can't write signature, not enough space; adjust it with SignatureOptions.setPreferredSignatureSize", exception.getMessage());
+    }
+
+    @Test
+    void testWriteExternalSignature_pdfNotPrepared() {
+        // Prepare a valid CMS signature
+        byte[] cmsSignature = "<valid_signature>".getBytes();
+
+        // Expect an IllegalStateException due to unprepared PDF
+        Exception exception = assertThrows(IllegalStateException.class, () -> {
+            cosWriter.writeExternalSignature(cmsSignature);
+        });
+
+        assertEquals("PDF not prepared for setting signature", exception.getMessage());
+    }
+}
+```
+
+### Explanation:
+1. **Setup Method**: The `setUp` method initializes the necessary objects and variables before each test.
+2. **Test for Valid Signature**: The `testWriteExternalSignature_validSignature` method tests the successful writing of a valid CMS signature and verifies that the output matches the expected byte array.
+3. **Test for Signature Too Large**: The `testWriteExternalSignature_signatureTooLarge` method checks that an `IOException` is thrown when the signature is too large for the available space.
+4. **Test for Unprepared PDF**: The `testWriteExternalSignature_pdfNotPrepared` method ensures that an `IllegalStateException` is thrown when the PDF is not prepared for signing.
+
+Make sure to adjust the `COSWriter` class and its methods (`setIncrementPart`, `setIncrementalInput`, `setIncrementalOutput`, `setSignatureOffset`, `setSignatureLength`) according to your actual implementation, as these methods are assumed for the purpose of this test.

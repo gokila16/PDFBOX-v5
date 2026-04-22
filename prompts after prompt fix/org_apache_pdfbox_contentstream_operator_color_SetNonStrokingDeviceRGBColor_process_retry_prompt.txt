@@ -1,0 +1,200 @@
+The JUnit 5 test you generated previously failed. Carefully read the error, identify the root cause, and produce a fully corrected version.
+
+=== COMPILE / RUNTIME ERROR ===
+[ERROR] Tests run: 2, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 0.313 s <<< FAILURE! -- in org.apache.pdfbox.contentstream.operator.color.SetNonStrokingDeviceRGBColor_process_Test
+[ERROR] org.apache.pdfbox.contentstream.operator.color.SetNonStrokingDeviceRGBColor_process_Test.testProcess -- Time elapsed: 0.288 s <<< ERROR!
+java.lang.NullPointerException: Cannot invoke "org.apache.pdfbox.pdmodel.PDResources.getColorSpace(org.apache.pdfbox.cos.COSName)" because the return value of "org.apache.pdfbox.contentstream.PDFStreamEngine.getResources()" is null
+	at org.apache.pdfbox.contentstream.operator.color.SetNonStrokingDeviceRGBColor.process(SetNonStrokingDeviceRGBColor.java:50)
+	at org.apache.pdfbox.contentstream.operator.color.SetNonStrokingDeviceRGBColor_process_Test.testProcess(SetNonStrokingDeviceRGBColor_process_Test.java:67)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+
+[ERROR] Errors: 
+[ERROR]   SetNonStrokingDeviceRGBColor_process_Test.testProcess:67 » NullPointer Cannot invoke "org.apache.pdfbox.pdmodel.PDResources.getColorSpace(org.apache.pdfbox.cos.COSName)" because the return value of "org.apache.pdfbox.contentstream.PDFStreamEngine.getResources()" is null
+[ERROR] Tests run: 2, Failures: 0, Errors: 1, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-cli) on project pdfbox: 
+[ERROR] 
+[ERROR] See C:\Users\Harini\Documents\thesis_research\PDFBOX-v5\pdfbox\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+
+=== FAILING TEST ===
+package org.apache.pdfbox.contentstream.operator.color;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace;
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+// Conceptual subclass of PDFStreamEngine to control its behavior without a mocking framework.
+// This class would override isShouldProcessColorOperators() to return false.
+// It would also track if processOperator() was called.
+class TestPDFStreamEngine extends PDFStreamEngine {
+    private boolean shouldProcessColorOperatorsValue = true;
+    private boolean processOperatorCalled = false;
+
+    // PDFStreamEngine has a protected default constructor.
+    // We need to call it.
+    public TestPDFStreamEngine() throws IOException {
+        super();
+    }
+
+    @Override
+    public boolean isShouldProcessColorOperators() {
+        return shouldProcessColorOperatorsValue;
+    }
+
+    public void setShouldProcessColorOperatorsValue(boolean value) {
+        this.shouldProcessColorOperatorsValue = value;
+    }
+
+    @Override
+    protected void processOperator(Operator operator, List<COSBase> arguments) throws IOException {
+        this.processOperatorCalled = true;
+        // No need to call super.processOperator for this test's purpose of tracking.
+        // If the original behavior was needed, it would be super.processOperator(operator, arguments);
+    }
+
+    public boolean isProcessOperatorCalled() {
+        return processOperatorCalled;
+    }
+}
+
+public class SetNonStrokingDeviceRGBColor_process_Test {
+
+    @Test
+    void testProcess() throws IOException {
+        // Create a mock/test PDFStreamEngine context
+        TestPDFStreamEngine context = new TestPDFStreamEngine();
+        
+        // Create an instance of the operator processor under test
+        // SetNonStrokingDeviceRGBColor extends OperatorProcessor, which takes PDFStreamEngine in its constructor
+        SetNonStrokingDeviceRGBColor operatorProcessor = new SetNonStrokingDeviceRGBColor(context);
+
+        // Create a dummy Operator for the process method
+        // The operator name for SetNonStrokingDeviceRGBColor is "rg"
+        Operator operator = Operator.getOperator("rg");
+
+        // Create an empty list of arguments
+        List<COSBase> arguments = new ArrayList<>();
+
+        // Call the method under test
+        operatorProcessor.process(operator, arguments);
+
+        // Assertions
+        // The method under test calls super.process(operator, arguments);
+        // The OperatorProcessor's process method then calls context.processOperator(operator, arguments);
+        Assertions.assertTrue(context.isProcessOperatorCalled(), "context.processOperator should have been called");
+    }
+
+    @Test
+    void testProcessWhenShouldNotProcessColorOperators() throws IOException {
+        // Create a mock/test PDFStreamEngine context
+        TestPDFStreamEngine context = new TestPDFStreamEngine();
+        context.setShouldProcessColorOperatorsValue(false); // Set to false to skip processing
+
+        // Create an instance of the operator processor under test
+        SetNonStrokingDeviceRGBColor operatorProcessor = new SetNonStrokingDeviceRGBColor(context);
+
+        // Create a dummy Operator for the process method
+        Operator operator = Operator.getOperator("rg");
+
+        // Create an empty list of arguments
+        List<COSBase> arguments = new ArrayList<>();
+
+        // Call the method under test
+        operatorProcessor.process(operator, arguments);
+
+        // Assertions
+        // If isShouldProcessColorOperators() returns false, processOperator should NOT be called.
+        Assertions.assertFalse(context.isProcessOperatorCalled(), "context.processOperator should NOT have been called");
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public void process(Operator operator, List<COSBase> arguments) throws IOException
+
+// Implementation:
+{
+        PDFStreamEngine context = getContext();
+        if (!context.isShouldProcessColorOperators())
+        {
+            return;
+        }
+        PDColorSpace cs = context.getResources().getColorSpace(COSName.DEVICERGB);
+        context.getGraphicsState().setNonStrokingColorSpace(cs);
+        super.process(operator, arguments);
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: SetNonStrokingDeviceRGBColor_process_Test
+2. Package MUST be exactly: org.apache.pdfbox.contentstream.operator.color
+3. Fix ONLY the specific line the error points to. Do NOT rewrite parts that were correct. Do NOT introduce any new class or method that is not already present in the failing test.
+4. You MUST ONLY call methods listed in ALLOWED DEPENDENCY SIGNATURES below. Do NOT call any method not in that list.
+5. For every non-java.lang class you reference, add an explicit import. Copy the exact import line from SOURCE FILE IMPORTS. If a class is not listed there and is not a JUnit 5 / Java SE class, remove it from the test.
+6. Do NOT use internal implementation classes — only use public API types needed to call the method and verify its return value.
+7. NEVER pass bare null to any overloaded method. Always cast: `(File) null`, `(InputStream) null`, `(String) null`.
+8. Do NOT access private fields or methods of any class.
+9. Never chain method calls. Always assign return values to named variables before calling methods on them.
+10. If a meaningful test cannot be written, produce the simplest test that compiles and passes.
+
+=== ERROR DIAGNOSIS GUIDE ===
+- "reference to X is ambiguous" → you passed uncast null to an overloaded method. Cast it: (ExpectedType) null.
+- "cannot find symbol: method X" → that method does not exist on that class. Check ALLOWED DEPENDENCY SIGNATURES.
+- "cannot find symbol: class X" → missing import or class does not exist. Check SOURCE FILE IMPORTS.
+- "cannot be instantiated" → the class is abstract. Do not instantiate it directly.
+- "has private access" → you accessed a private member. Only use the public API.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.pdmodel.graphics.color.PDColorSpace
+//   import org.apache.pdfbox.contentstream.PDFStreamEngine
+//   import org.apache.pdfbox.contentstream.operator.Operator
+//   import org.apache.pdfbox.contentstream.operator.OperatorName
+//   import java.io.IOException
+//   import java.util.List
+
+=== ALLOWED DEPENDENCY SIGNATURES ===
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: COSName
+    [Public Static Method] public static void clearResources()
+    [Public Method] public void writePDF(OutputStream output) throws IOException
+  Class: Operator
+    [Public Static Method] public static Operator getOperator( String operator )
+  Class: PDColorSpace
+    [Public Static Method] public static PDColorSpace create(COSBase colorSpace,
+                                      PDResources resources,
+                                      boolean wasDefault)
+                                      throws IOException
+  Class: PDFStreamEngine
+    [Public Method] public void decreaseLevel()
+    [Public Method] public void processOperator(String operation, List<COSBase> arguments) throws IOException
+    [Public Method] public void processPage(PDPage page) throws IOException
+    [Public Method] public void showAnnotation(PDAnnotation annotation) throws IOException
+    [Public Method] public void showForm(PDFormXObject form) throws IOException
+    [Public Method] public void showTextStrings(COSArray array) throws IOException
+    [Public Method] public Point2D.Float transformedPoint(float x, float y)
+
+
+Generate the corrected test class now:

@@ -1,0 +1,303 @@
+The test you generated calls methods that do NOT exist in the allowed dependency signatures. These hallucinated methods will cause compilation or runtime failures.
+
+=== HALLUCINATED METHODS (these do not exist — remove or replace them) ===
+  - COSName.getPDFName
+
+=== GENERATED TEST (contains hallucinated calls) ===
+package org.apache.pdfbox.pdmodel.common;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSInputStream;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.io.IOUtils;
+import org.apache.pdfbox.io.RandomAccessInputStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+public class PDStream_createInputStream_Test
+{
+    @Test
+    public void createInputStream_noFilters_stopFiltersNull_returnsRawStream() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        COSDocument cosDoc = document.getDocument();
+        COSStream cosStream = new COSStream(cosDoc);
+        String rawContent = "This is raw data.";
+        OutputStream os = cosStream.createOutputStream();
+        os.write(rawContent.getBytes());
+        os.close();
+        PDStream pdStream = new PDStream(document, cosStream);
+        List<String> stopFilters = null;
+
+        // Method calls:
+        InputStream resultStream = pdStream.createInputStream(stopFilters);
+        InputStream rawInputStream = cosStream.createInputStream();
+
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof COSInputStream);
+        Assertions.assertEquals(rawContent, new String(IOUtils.toByteArray(resultStream)));
+        Assertions.assertEquals(rawContent, new String(IOUtils.toByteArray(rawInputStream)));
+        document.close();
+    }
+
+    @Test
+    public void createInputStream_filtersPresent_stopFiltersNull_returnsDecodedStream() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        COSDocument cosDoc = document.getDocument();
+        COSStream cosStream = new COSStream(cosDoc);
+        COSArray filterArray = new COSArray();
+        filterArray.add(COSName.FLATE_DECODE);
+        cosStream.setItem(COSName.FILTER, filterArray);
+        // Placeholder for actual flate-encoded data that decodes to "Decoded content"
+        byte[] encodedData = new byte[] { 120, -100, 74, 77, 77, 11, -49, 48, 4, 0, 16, 10, 2, 107 }; // "Decoded content" flate-encoded
+        OutputStream os = cosStream.createOutputStream();
+        os.write(encodedData);
+        os.close();
+        PDStream pdStream = new PDStream(document, cosStream);
+        List<String> stopFilters = null;
+
+        // Method calls:
+        InputStream resultStream = pdStream.createInputStream(stopFilters);
+
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof RandomAccessInputStream);
+        byte[] readBytes = IOUtils.toByteArray(resultStream);
+        Assertions.assertTrue(readBytes.length > 0); // Cannot assert content without Filter.decode in test
+        document.close();
+    }
+
+    @Test
+    public void createInputStream_filtersPresent_stopFiltersEmptyList_returnsDecodedStream() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        COSDocument cosDoc = document.getDocument();
+        COSStream cosStream = new COSStream(cosDoc);
+        COSArray filterArray = new COSArray();
+        filterArray.add(COSName.FLATE_DECODE);
+        cosStream.setItem(COSName.FILTER, filterArray);
+        byte[] encodedData = new byte[] { 120, -100, 74, 77, 77, 11, -49, 48, 4, 0, 16, 10, 2, 107 };
+        OutputStream os = cosStream.createOutputStream();
+        os.write(encodedData);
+        os.close();
+        PDStream pdStream = new PDStream(document, cosStream);
+        List<String> stopFilters = new ArrayList<>();
+
+        // Method calls:
+        InputStream resultStream = pdStream.createInputStream(stopFilters);
+
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof RandomAccessInputStream);
+        byte[] readBytes = IOUtils.toByteArray(resultStream);
+        Assertions.assertTrue(readBytes.length > 0);
+        document.close();
+    }
+
+    @Test
+    public void createInputStream_filtersPresent_stopFiltersContainsFirstFilter_returnsRawStream() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        COSDocument cosDoc = document.getDocument();
+        COSStream cosStream = new COSStream(cosDoc);
+        COSArray filterArray = new COSArray();
+        filterArray.add(COSName.FLATE_DECODE);
+        filterArray.add(COSName.DCT_DECODE);
+        cosStream.setItem(COSName.FILTER, filterArray);
+        String rawContent = "This is raw data.";
+        OutputStream os = cosStream.createOutputStream();
+        os.write(rawContent.getBytes());
+        os.close();
+        PDStream pdStream = new PDStream(document, cosDoc); // This will cause ClassCastException at runtime
+        List<String> stopFilters = new ArrayList<>();
+        stopFilters.add(COSName.FLATE_DECODE.getName());
+
+        // Method calls:
+        InputStream resultStream = pdStream.createInputStream(stopFilters);
+        InputStream rawInputStream = cosStream.createInputStream();
+
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof COSInputStream);
+        Assertions.assertEquals(rawContent, new String(IOUtils.toByteArray(resultStream)));
+        Assertions.assertEquals(rawContent, new String(IOUtils.toByteArray(rawInputStream)));
+        document.close();
+    }
+
+    @Test
+    public void createInputStream_filtersPresent_stopFiltersContainsMiddleFilter_returnsPartiallyDecodedStream() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        COSDocument cosDoc = document.getDocument();
+        COSStream cosStream = new COSStream(cosDoc);
+        COSArray filterArray = new COSArray();
+        filterArray.add(COSName.ASCII_HEX_DECODE);
+        filterArray.add(COSName.FLATE_DECODE);
+        filterArray.add(COSName.DCT_DECODE);
+        cosStream.setItem(COSName.FILTER, filterArray);
+        String hexEncoded = "48656C6C6F"; // "Hello"
+        OutputStream os = cosStream.createOutputStream();
+        os.write(hexEncoded.getBytes());
+        os.close();
+        PDStream pdStream = new PDStream(document, cosStream);
+        List<String> stopFilters = new ArrayList<>();
+        stopFilters.add(COSName.FLATE_DECODE.getName());
+
+        // Method calls:
+        InputStream resultStream = pdStream.createInputStream(stopFilters);
+
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof RandomAccessInputStream);
+        byte[] readBytes = IOUtils.toByteArray(resultStream);
+        Assertions.assertTrue(readBytes.length > 0); // Cannot assert content without Filter.decode in test
+        document.close();
+    }
+
+    @Test
+    public void createInputStream_filtersPresent_stopFiltersNoMatch_returnsFullyDecodedStream() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        COSDocument cosDoc = document.getDocument();
+        COSStream cosStream = new COSStream(cosDoc);
+        COSArray filterArray = new COSArray();
+        filterArray.add(COSName.FLATE_DECODE);
+        cosStream.setItem(COSName.FILTER, filterArray);
+        byte[] encodedData = new byte[] { 120, -100, 74, 77, 77, 11, -49, 48, 4, 0, 16, 10, 2, 107 };
+        OutputStream os = cosStream.createOutputStream();
+        os.write(encodedData);
+        os.close();
+        PDStream pdStream = new PDStream(document, cosDoc); // This will cause ClassCastException at runtime
+        List<String> stopFilters = new ArrayList<>();
+        stopFilters.add(COSName.LZW_DECODE.getName()); // Non-matching filter
+
+        // Method calls:
+        InputStream resultStream = pdStream.createInputStream(stopFilters);
+
+        // Assertions:
+        Assertions.assertNotNull(resultStream);
+        Assertions.assertTrue(resultStream instanceof RandomAccessInputStream);
+        byte[] readBytes = IOUtils.toByteArray(resultStream);
+        Assertions.assertTrue(readBytes.length > 0);
+        document.close();
+    }
+
+    @Test
+    public void createInputStream_unknownFilterName_throwsIOException() throws IOException
+    {
+        // Setup:
+        PDDocument document = new PDDocument();
+        COSDocument cosDoc = document.getDocument();
+        COSStream cosStream = new COSStream(cosDoc);
+        COSArray filterArray = new COSArray();
+        filterArray.add(COSName.getPDFName("UnknownFilter")); // An unknown filter name
+        cosStream.setItem(COSName.FILTER, filterArray);
+        OutputStream os = cosStream.createOutputStream();
+        os.write("some data".getBytes());
+        os.close();
+        PDStream pdStream = new PDStream(document, cosStream);
+        List<String> stopFilters = null;
+
+        // Method calls:
+        Assertions.assertThrows(IOException.class, () -> pdStream.createInputStream(stopFilters));
+        document.close();
+    }
+}
+
+=== METHOD UNDER TEST ===
+// Signature:
+public InputStream createInputStream(List<String> stopFilters) throws IOException
+
+// Implementation:
+{
+        InputStream is = stream.createRawInputStream();
+        List<Filter> someFilters = new ArrayList<>();
+        List<COSName> filters = getFilters();
+        for (COSName nextFilter : filters)
+        {
+            if (stopFilters != null && stopFilters.contains(nextFilter.getName()))
+            {
+                break;
+            }
+            someFilters.add(FilterFactory.INSTANCE.getFilter(nextFilter));
+        }
+        if (someFilters.isEmpty())
+        {
+            return is;
+        }
+        RandomAccessRead decoded = Filter.decode(is, someFilters, getCOSObject(),
+                DecodeOptions.DEFAULT, null);
+        return new RandomAccessInputStream(decoded);
+    }
+
+=== STRICT CONSTRAINTS ===
+1. Class name MUST be exactly: PDStream_createInputStream_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.common
+3. You MUST NOT call any method listed under HALLUCINATED METHODS above.
+4. You MUST ONLY call methods explicitly listed in ALLOWED DEPENDENCY SIGNATURES below.
+5. Do NOT invent method names, parameter types, or constructors — use only what is in the allowlist.
+6. For every non-java.lang class you reference, add an explicit import from SOURCE FILE IMPORTS.
+7. NEVER pass bare null to any overloaded method — always cast it (e.g. (File) null).
+8. Do NOT access private fields or methods.
+
+=== OUTPUT FORMAT ===
+Output ONLY the corrected raw Java source code, starting with the package declaration. No explanations.
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.io.IOException
+//   import java.io.InputStream
+//   import java.io.OutputStream
+//   import java.util.ArrayList
+//   import java.util.Collections
+//   import java.util.List
+//   import java.util.Map
+//   import org.apache.commons.logging.Log
+//   import org.apache.commons.logging.LogFactory
+//   import org.apache.pdfbox.cos.COSArray
+//   import org.apache.pdfbox.cos.COSBase
+//   import org.apache.pdfbox.cos.COSDictionary
+//   import org.apache.pdfbox.cos.COSDocument
+//   import org.apache.pdfbox.cos.COSInputStream
+//   import org.apache.pdfbox.cos.COSName
+//   import org.apache.pdfbox.cos.COSNull
+//   import org.apache.pdfbox.cos.COSStream
+//   import org.apache.pdfbox.filter.DecodeOptions
+//   import org.apache.pdfbox.filter.Filter
+//   import org.apache.pdfbox.filter.FilterFactory
+//   import org.apache.pdfbox.io.IOUtils
+//   import org.apache.pdfbox.io.RandomAccessInputStream
+//   import org.apache.pdfbox.io.RandomAccessRead
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.common.filespecification.PDFileSpecification
+
+// ALLOWED DEPENDENCY SIGNATURES (use ONLY these — no other methods):
+//   Class: COSName
+//     [Public Static Method] public static void clearResources()
+//     [Public Method] public void writePDF(OutputStream output) throws IOException
+//   Class: Filter
+//     [Public Static Final Method] public static final ImageReader findImageReader(String formatName, String errorCause)
+            throws MissingImageReaderException
+//     [Public Static Final Method] public static final ImageReader findRasterReader(String formatName, String errorCause)
+            throws MissingImageReaderException
+//     [Public Static Method] public static int getCompressionLevel()
+//   Class: FilterFactory
+//     [Public Method] public Filter getFilter(COSName filterName) throws IOException
+
+
+Generate the corrected test class now:

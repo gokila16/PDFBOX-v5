@@ -1,0 +1,154 @@
+You are an expert Java software engineer. Your task is to produce a structured TEST PLAN for a JUnit 5 test class. Do NOT write any Java code — output only the plan as described below.
+
+=== METHOD UNDER TEST ===
+Signature: public PageFormat getPageFormat(int pageIndex)
+Javadoc: /**
+     * {@inheritDoc}
+     *
+     * Returns the actual physical size of the pages in the PDF file. May not fit the local printer.
+     */
+
+Implementation:
+{
+        PDPage page = document.getPage(pageIndex);
+        PDRectangle mediaBox = PDFPrintable.getRotatedMediaBox(page);
+        PDRectangle cropBox = PDFPrintable.getRotatedCropBox(page);
+
+        // Java does not seem to understand landscape paper sizes, i.e. where width > height, it
+        // always crops the imageable area as if the page were in portrait. I suspect that this is
+        // a JDK bug but it might be by design, see PDFBOX-2922.
+        //
+        // As a workaround, we normalise all Page(s) to be portrait, then flag them as landscape in
+        // the PageFormat.
+        Paper paper;
+        boolean isLandscape;
+        if (mediaBox.getWidth() > mediaBox.getHeight())
+        {
+            // rotate
+            paper = new Paper();
+            paper.setSize(mediaBox.getHeight(), mediaBox.getWidth());
+            paper.setImageableArea(cropBox.getLowerLeftY(), cropBox.getLowerLeftX(),
+                    cropBox.getHeight(), cropBox.getWidth());
+            isLandscape = true;
+        }
+        else
+        {
+            paper = new Paper();
+            paper.setSize(mediaBox.getWidth(), mediaBox.getHeight());
+            paper.setImageableArea(cropBox.getLowerLeftX(), cropBox.getLowerLeftY(),
+                    cropBox.getWidth(), cropBox.getHeight());
+            isLandscape = false;
+        }
+
+        PageFormat format = new PageFormat();
+        format.setPaper(paper);
+
+        // auto portrait/landscape
+        switch (orientation)
+        {
+            case AUTO:
+                format.setOrientation(isLandscape ? PageFormat.LANDSCAPE : PageFormat.PORTRAIT);
+                break;
+            case LANDSCAPE:
+                format.setOrientation(PageFormat.LANDSCAPE);
+                break;
+            case PORTRAIT:
+                format.setOrientation(PageFormat.PORTRAIT);
+                break;
+            default:
+                break;
+        }
+
+        return format;
+    }
+
+// SOURCE FILE IMPORTS (use these when adding imports — do NOT add imports for unlisted classes):
+//   import java.awt.RenderingHints
+//   import java.awt.print.Book
+//   import java.awt.print.PageFormat
+//   import java.awt.print.Paper
+//   import java.awt.print.Printable
+//   import org.apache.pdfbox.pdmodel.PDDocument
+//   import org.apache.pdfbox.pdmodel.PDPage
+//   import org.apache.pdfbox.pdmodel.common.PDRectangle
+
+DEPENDENCY SIGNATURES (only these methods may be called on dependency objects):
+  Class: PDFPrintable
+    [Public Method] public int print(Graphics graphics, PageFormat pageFormat, int pageIndex)
+            throws PrinterException
+  Class: PDPage
+    [Public Method] public PDPageAdditionalActions getActions()
+    [Public Method] public List<PDAnnotation> getAnnotations(AnnotationFilter annotationFilter) throws IOException
+    [Public Method] public Iterator<PDStream> getContentStreams()
+    [Public Method] public InputStream getContents() throws IOException
+    [Public Method] public RandomAccessRead getContentsForStreamParsing() throws IOException
+    [Public Method] public PDRectangle getCropBox()
+    [Public Method] public PDRectangle getMediaBox()
+    [Public Method] public PDResources getResources()
+    [Public Method] public int getRotation()
+    [Public Method] public List<PDThreadBead> getThreadBeads()
+    [Public Method] public List<PDViewportDictionary> getViewports()
+    [Public Method] public boolean hasContents()
+    [Public Method] public void removePageResourceFromCache()
+    [Public Method] public void setArtBox(PDRectangle artBox)
+    [Public Method] public void setBleedBox(PDRectangle bleedBox)
+    [Public Method] public void setCropBox(PDRectangle cropBox)
+    [Public Method] public void setMediaBox(PDRectangle mediaBox)
+    [Public Method] public void setResources(PDResources resources)
+    [Public Method] public void setTrimBox(PDRectangle trimBox)
+    [Public Method] public void setUserUnit(float userUnit)
+    [Public Method] public void setViewports(List<PDViewportDictionary> viewports)
+  Class: PDRectangle
+    [Public Method] public boolean contains( float x, float y )
+    [Public Method] public PDRectangle createRetranslatedRectangle()
+    [Public Method] public GeneralPath toGeneralPath()
+    [Public Method] public GeneralPath transform(Matrix matrix)
+
+## HOW TO CONSTRUCT EACH INPUT
+Use these exact construction statements in your plan. Do not invent alternatives.
+
+Receiver (declaring class instance):
+  PDFPageable instance = new PDFPageable(/* PDDocument */null);
+
+Parameter 1: int pageIndex
+  Strategy: primitive
+  Construction: int pageIndex = 0;
+
+
+=== HARD RULES ===
+1. You MUST NOT reference any method that is not listed in DEPENDENCY SIGNATURES. Every method call you plan must appear verbatim in that list under the correct class.
+2. Write each planned method call as ClassName.methodName(ParamType1, ParamType2) so it is unambiguous.
+3. For PLANNED IMPORTS, you MUST only list imports that appear in SOURCE FILE IMPORTS, plus JUnit 5 (org.junit.jupiter.api.*) and Java SE (java.*) classes. Do NOT invent or add any other import. Always include java.net.URISyntaxException when using getResource(). Never include java.net.URL — it is not needed.
+4. Do NOT plan to use Mockito or any mocking framework.
+5. Do NOT plan to access private fields or methods.
+6. NEVER plan to pass bare null to an overloaded method — always plan to cast it (e.g. (File) null).
+7. Never plan chained method calls. Every method return value must be assigned to a named variable before calling methods on it.
+8. Never use File.createTempFile() for happy path tests. Always use a real resource file from AVAILABLE TEST RESOURCE FILES above for valid-input tests.
+9. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from AVAILABLE TEST RESOURCE FILES.
+10. Never plan assertThrows(IOException.class, () -> method(null)). Passing null to a method that dereferences it throws NullPointerException, not a checked exception. Plan null input tests with assertThrows(NullPointerException.class, ...) or avoid null input tests entirely.
+11. You MUST use the exact construction statements provided in HOW TO CONSTRUCT EACH INPUT. Do not invent, simplify, or replace them. If a parameter has no construction provided, write a TODO comment for it and do not guess.
+
+=== REQUIRED OUTPUT FORMAT ===
+Output exactly the following structure. Fill in each section — do not skip any.
+
+PLANNED IMPORTS:
+- <exact import statement>
+- <exact import statement>
+...
+
+TEST METHODS:
+1. <camelCase test method name>
+   Scenario: <one sentence describing what this test verifies>
+   Setup: <objects to instantiate and how, or "none">
+   Method calls: <ClassName.methodName(ParamType), ...>
+   Assertions: <exact assertion type and what is being checked>
+
+2. <camelCase test method name>
+   Scenario: ...
+   Setup: ...
+   Method calls: ...
+   Assertions: ...
+
+(2-3 test methods total covering: happy path, edge case, and expected exception if the method declares throws)
+
+Output the plan now:

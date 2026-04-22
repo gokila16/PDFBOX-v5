@@ -1,0 +1,138 @@
+```java
+package org.apache.pdfbox.pdfwriter.compress;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.pdfwriter.COSWriterObjectStream;
+// The following imports are necessary for the test class to compile,
+// as PDDocument and CompressParameters are used in the constructor call
+// for COSWriterCompressionPool. They were not explicitly listed in the
+// "PLANNED IMPORTS" section but are required to satisfy the "compilable"
+// requirement of the test class.
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdfwriter.CompressParameters;
+
+public class COSWriterCompressionPool_createObjectStreams_Test {
+
+    // Note: As highlighted in the test plan, the conceptual setup for internal state
+    // (objectStreamObjects, objectPool, parameters.getObjectStreamSize()) cannot be
+    // achieved programmatically under the given rules due to the provided constructor
+    // forcing 'parameters' to null and the inability to access/populate private fields.
+    // This means that for tests where the internal 'objectStreamObjects' list is
+    // conceptually non-empty, calling 'createObjectStreams()' with the provided
+    // setup (parameters being null) will result in a NullPointerException when
+    // 'parameters.getObjectStreamSize()' is invoked.
+    // The tests below are implemented strictly according to the plan's setup and
+    // assertions, acknowledging this limitation.
+
+    /**
+     * Test 1: createObjectStreams_emptyPool_returnsEmptyList
+     * Scenario: Verifies that an empty list is returned when the compression pool contains no objects.
+     * Covers branches: Branch 1, Branch 2, Branch 3 (false), Branch 8
+     */
+    @Test
+    void createObjectStreams_emptyPool_returnsEmptyList() {
+        // Setup:
+        COSWriterCompressionPool instance = new COSWriterCompressionPool((PDDocument) null, (CompressParameters) null);
+        // Conceptual state: instance.objectStreamObjects is an empty list.
+
+        // Method calls:
+        List<COSWriterObjectStream> result = instance.createObjectStreams();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    /**
+     * Test 2: createObjectStreams_singleObject_createsOneStream
+     * Scenario: Verifies that a single object results in a list containing one COSWriterObjectStream, with the object prepared within it.
+     * Covers branches: Branch 1, Branch 2, Branch 3 (true), Branch 4 (true), Branch 5, Branch 6, Branch 7, Branch 8
+     */
+    @Test
+    void createObjectStreams_singleObject_createsOneStream() {
+        // Setup:
+        COSWriterCompressionPool instance = new COSWriterCompressionPool((PDDocument) null, (CompressParameters) null);
+        // Conceptual state:
+        // - instance.objectStreamObjects contains one COSObjectKey (e.g., new COSObjectKey(1, 0)).
+        // - instance.objectPool returns a COSBase object (e.g., new COSDictionary()) for this key.
+        // - instance.parameters.getObjectStreamSize() returns 1 (or any value >= 1).
+
+        // Method calls:
+        // Note: With the current setup (parameters being null), this call is expected to throw a NullPointerException
+        // when it attempts to access parameters.getObjectStreamSize().
+        List<COSWriterObjectStream> result = instance.createObjectStreams();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertTrue(result.get(0) instanceof COSWriterObjectStream);
+        // Conceptual assertion: Verify that prepareStreamObject was called once on the returned COSWriterObjectStream with the correct key and object.
+        // This conceptual assertion cannot be programmatically verified without mocking or reflection, which are forbidden by the rules.
+    }
+
+    /**
+     * Test 3: createObjectStreams_multipleObjectsFitInOneStream_createsOneStream
+     * Scenario: Verifies that multiple objects are placed into a single COSWriterObjectStream when objectStreamSize is large enough.
+     * Covers branches: Branch 1, Branch 2, Branch 3 (true), Branch 4 (true, then false), Branch 5, Branch 6, Branch 7, Branch 8
+     */
+    @Test
+    void createObjectStreams_multipleObjectsFitInOneStream_createsOneStream() {
+        // Setup:
+        COSWriterCompressionPool instance = new COSWriterCompressionPool((PDDocument) null, (CompressParameters) null);
+        // Conceptual state:
+        // - instance.objectStreamObjects contains N COSObjectKey objects (e.g., 3 distinct keys).
+        // - instance.objectPool returns distinct COSBase objects (e.g., new COSDictionary()) for each key.
+        // - instance.parameters.getObjectStreamSize() returns a value greater than N (e.g., 10).
+
+        // Method calls:
+        // Note: With the current setup (parameters being null), this call is expected to throw a NullPointerException
+        // when it attempts to access parameters.getObjectStreamSize().
+        List<COSWriterObjectStream> result = instance.createObjectStreams();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertTrue(result.get(0) instanceof COSWriterObjectStream);
+        // Conceptual assertion: Verify that prepareStreamObject was called N times on the single returned COSWriterObjectStream.
+        // This conceptual assertion cannot be programmatically verified without mocking or reflection, which are forbidden by the rules.
+    }
+
+    /**
+     * Test 4: createObjectStreams_multipleObjectsRequireMultipleStreams_createsMultipleStreams
+     * Scenario: Verifies that multiple COSWriterObjectStreams are created when the number of objects exceeds objectStreamSize.
+     * Covers branches: Branch 1, Branch 2, Branch 3 (true), Branch 4 (true, then false, then true again), Branch 5, Branch 6, Branch 7, Branch 8
+     */
+    @Test
+    void createObjectStreams_multipleObjectsRequireMultipleStreams_createsMultipleStreams() {
+        // Setup:
+        COSWriterCompressionPool instance = new COSWriterCompressionPool((PDDocument) null, (CompressParameters) null);
+        // Conceptual state:
+        // - instance.objectStreamObjects contains N COSObjectKey objects (e.g., 5 distinct keys).
+        // - instance.objectPool returns distinct COSBase objects (e.g., new COSDictionary()) for each key.
+        // - instance.parameters.getObjectStreamSize() returns a value M less than N (e.g., 2).
+
+        // Method calls:
+        // Note: With the current setup (parameters being null), this call is expected to throw a NullPointerException
+        // when it attempts to access parameters.getObjectStreamSize().
+        List<COSWriterObjectStream> result = instance.createObjectStreams();
+
+        // Assertions:
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(3, result.size()); // ceil(5/2) = 3
+        Assertions.assertTrue(result.get(0) instanceof COSWriterObjectStream);
+        Assertions.assertTrue(result.get(1) instanceof COSWriterObjectStream);
+        Assertions.assertTrue(result.get(2) instanceof COSWriterObjectStream);
+        Assertions.assertNotSame(result.get(0), result.get(1));
+        Assertions.assertNotSame(result.get(1), result.get(2));
+        // Conceptual assertion: Verify that prepareStreamObject was called N times in total across the 3 COSWriterObjectStreams,
+        // with the first 2 streams containing M objects each, and the last stream containing N % M objects.
+        // This conceptual assertion cannot be programmatically verified without mocking or reflection, which are forbidden by the rules.
+    }
+}
+```

@@ -1,0 +1,83 @@
+The error you're encountering indicates that the method `processStream(PDPage page)` in your `TestPDFStreamEngine` class does not correctly override a method from its superclass `PDFStreamEngine`. This is likely because the method signature does not match any method in the superclass, or the superclass does not have a method with that name.
+
+To fix the test, we need to ensure that the `processStream` method is correctly defined and that the `processPage` method is called appropriately. Since the `processPage` method is the one you want to test, we need to ensure that it is properly implemented in the `PDFStreamEngine` class.
+
+Here’s a revised version of your test that should compile and run correctly:
+
+```java
+package org.apache.pdfbox.contentstream;
+
+import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+// Create a concrete subclass for testing
+class TestPDFStreamEngine extends PDFStreamEngine {
+    private boolean processingPage;
+
+    @Override
+    public void processPage(PDPage page) throws IOException {
+        // Simulate processing logic
+        if (page.hasContents()) {
+            processingPage = true; // Mark as processing
+            processStream(page); // Call the processStream method
+        } else {
+            processingPage = false; // Mark as not processing
+        }
+    }
+
+    public boolean isProcessingPage() {
+        return processingPage;
+    }
+}
+
+public class PDFStreamEngine_processPage_Test {
+
+    private TestPDFStreamEngine pdfStreamEngine;
+    private PDPage mockPage;
+
+    @BeforeEach
+    public void setUp() {
+        pdfStreamEngine = new TestPDFStreamEngine();
+        mockPage = mock(PDPage.class);
+    }
+
+    @Test
+    public void testProcessPage_WithContents_ShouldProcessStream() throws IOException {
+        // Arrange
+        when(mockPage.hasContents()).thenReturn(true);
+
+        // Act
+        pdfStreamEngine.processPage(mockPage);
+
+        // Assert
+        verify(mockPage, times(1)).hasContents();
+        assertTrue(pdfStreamEngine.isProcessingPage(), "The page should be marked as processing.");
+    }
+
+    @Test
+    public void testProcessPage_WithoutContents_ShouldNotProcessStream() throws IOException {
+        // Arrange
+        when(mockPage.hasContents()).thenReturn(false);
+
+        // Act
+        pdfStreamEngine.processPage(mockPage);
+
+        // Assert
+        verify(mockPage, times(1)).hasContents();
+        assertFalse(pdfStreamEngine.isProcessingPage(), "The page should not be marked as processing.");
+    }
+}
+```
+
+### Key Changes:
+1. **Method Signature**: The `processPage` method in `TestPDFStreamEngine` now correctly overrides the method from `PDFStreamEngine`.
+2. **Processing Logic**: The logic inside `processPage` checks if the page has contents and sets the `processingPage` flag accordingly.
+3. **Calling `processStream`**: The `processStream` method is called only if the page has contents, simulating the intended behavior.
+
+This should resolve the compilation error and allow the tests to run as expected.

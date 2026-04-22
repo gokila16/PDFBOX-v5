@@ -1,0 +1,105 @@
+Here is a JUnit 5 test class named `DrawObject_process_Test` that tests the `process` method as specified:
+
+```java
+package org.apache.pdfbox.contentstream.operator.markedcontent;
+
+import org.apache.pdfbox.contentstream.PDFStreamEngine;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDTransparencyGroup;
+import org.apache.pdfbox.pdmodel.graphics.xobject.PDXObject;
+import org.apache.pdfbox.pdmodel.common.COSBase;
+import org.apache.pdfbox.pdmodel.common.COSName;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+class DrawObject_process_Test {
+
+    @Test
+    void testProcessThrowsExceptionWhenArgumentsAreEmpty() {
+        // Arrange
+        DrawObject drawObject = new DrawObject();
+        Operator operator = new Operator("test");
+        List<COSBase> emptyArguments = Collections.emptyList();
+
+        // Act & Assert
+        assertThrows(MissingOperandException.class, () -> {
+            drawObject.process(operator, emptyArguments);
+        });
+    }
+
+    @Test
+    void testProcessHandlesNonCOSNameArgument() throws IOException {
+        // Arrange
+        DrawObject drawObject = new DrawObject();
+        Operator operator = new Operator("test");
+        COSBase nonCOSNameArgument = mock(COSBase.class);
+        List<COSBase> arguments = Collections.singletonList(nonCOSNameArgument);
+
+        // Act
+        drawObject.process(operator, arguments);
+
+        // Assert
+        // No exception should be thrown and no further actions should be taken
+        // This test verifies that the method completes without throwing an exception
+    }
+
+    @Test
+    void testProcessHandlesCOSNameAndPDFormXObject() throws IOException {
+        // Arrange
+        DrawObject drawObject = new DrawObject();
+        Operator operator = new Operator("test");
+        COSName cosNameArgument = COSName.getPDFName("testForm");
+        List<COSBase> arguments = Collections.singletonList(cosNameArgument);
+
+        PDFStreamEngine mockContext = mock(PDFStreamEngine.class);
+        PDXObject mockXObject = mock(PDFormXObject.class);
+        when(mockContext.getResources().getXObject(cosNameArgument)).thenReturn(mockXObject);
+        when(drawObject.getContext()).thenReturn(mockContext);
+
+        // Act
+        drawObject.process(operator, arguments);
+
+        // Assert
+        verify(mockContext).showForm((PDFormXObject) mockXObject);
+    }
+
+    @Test
+    void testProcessHandlesCOSNameAndPDTransparencyGroup() throws IOException {
+        // Arrange
+        DrawObject drawObject = new DrawObject();
+        Operator operator = new Operator("test");
+        COSName cosNameArgument = COSName.getPDFName("testTransparencyGroup");
+        List<COSBase> arguments = Collections.singletonList(cosNameArgument);
+
+        PDFStreamEngine mockContext = mock(PDFStreamEngine.class);
+        PDXObject mockXObject = mock(PDTransparencyGroup.class);
+        when(mockContext.getResources().getXObject(cosNameArgument)).thenReturn(mockXObject);
+        when(drawObject.getContext()).thenReturn(mockContext);
+
+        // Act
+        drawObject.process(operator, arguments);
+
+        // Assert
+        verify(mockContext).showTransparencyGroup((PDTransparencyGroup) mockXObject);
+    }
+}
+```
+
+### Explanation:
+1. **Test for Empty Arguments**: The first test checks that the method throws a `MissingOperandException` when the arguments list is empty.
+2. **Test for Non-COSName Argument**: The second test verifies that if the first argument is not a `COSName`, the method completes without throwing an exception.
+3. **Test for COSName with PDFormXObject**: The third test checks that when a `COSName` is provided and it corresponds to a `PDFormXObject`, the `showForm` method is called on the context.
+4. **Test for COSName with PDTransparencyGroup**: The fourth test checks that when a `COSName` is provided and it corresponds to a `PDTransparencyGroup`, the `showTransparencyGroup` method is called on the context.
+
+### Note:
+- The `DrawObject` class is assumed to be the class containing the `process` method.
+- The `getContext()` method is assumed to be a method in the `DrawObject` class that returns a `PDFStreamEngine` instance.
+- Mockito is used to create mock objects for testing. Make sure to include the Mockito dependency in your project to run these tests.

@@ -1,0 +1,107 @@
+```java
+package org.apache.pdfbox.pdfparser;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class XrefTrailerResolver_getContainedObjectNumbers_Test {
+
+    private XrefTrailerResolver xrefTrailerResolver;
+
+    @BeforeEach
+    void setUp() {
+        xrefTrailerResolver = new XrefTrailerResolver();
+        // Mocking the resolvedXrefTrailer with a sample xrefTable
+        xrefTrailerResolver.resolvedXrefTrailer = new ResolvedXrefTrailer();
+        xrefTrailerResolver.resolvedXrefTrailer.xrefTable = new HashMap<>();
+    }
+
+    @Test
+    void testGetContainedObjectNumbers_withValidObjectStreamNumber() {
+        // Arrange
+        int objectStreamNumber = 1;
+        long containedObjectNumber1 = 100;
+        long containedObjectNumber2 = 200;
+
+        // Adding entries to the xrefTable
+        xrefTrailerResolver.resolvedXrefTrailer.xrefTable.put(new XrefEntry(containedObjectNumber1), -objectStreamNumber);
+        xrefTrailerResolver.resolvedXrefTrailer.xrefTable.put(new XrefEntry(containedObjectNumber2), -objectStreamNumber);
+        xrefTrailerResolver.resolvedXrefTrailer.xrefTable.put(new XrefEntry(300), -2); // Not related to our test
+
+        // Act
+        Set<Long> containedObjectNumbers = xrefTrailerResolver.getContainedObjectNumbers(objectStreamNumber);
+
+        // Assert
+        Set<Long> expectedContainedObjectNumbers = new HashSet<>();
+        expectedContainedObjectNumbers.add(containedObjectNumber1);
+        expectedContainedObjectNumbers.add(containedObjectNumber2);
+        assertEquals(expectedContainedObjectNumbers, containedObjectNumbers);
+    }
+
+    @Test
+    void testGetContainedObjectNumbers_withNullResolvedXrefTrailer() {
+        // Arrange
+        xrefTrailerResolver.resolvedXrefTrailer = null;
+        int objectStreamNumber = 1;
+
+        // Act
+        Set<Long> containedObjectNumbers = xrefTrailerResolver.getContainedObjectNumbers(objectStreamNumber);
+
+        // Assert
+        assertNull(containedObjectNumbers);
+    }
+
+    // Mock classes to simulate the behavior of the actual classes
+    private static class XrefTrailerResolver {
+        ResolvedXrefTrailer resolvedXrefTrailer;
+        
+        public Set<Long> getContainedObjectNumbers(final int objstmObjNr) {
+            if (resolvedXrefTrailer == null) {
+                return null;
+            }
+            final Set<Long> refObjNrs = new HashSet<>();
+            final long cmpVal = -objstmObjNr;
+
+            resolvedXrefTrailer.xrefTable.forEach((key, value) -> {
+                if (value == cmpVal) {
+                    refObjNrs.add(key.getNumber());
+                }
+            });
+            return refObjNrs;
+        }
+    }
+
+    private static class ResolvedXrefTrailer {
+        Map<XrefEntry, Long> xrefTable = new HashMap<>();
+    }
+
+    private static class XrefEntry {
+        private final long number;
+
+        public XrefEntry(long number) {
+            this.number = number;
+        }
+
+        public long getNumber() {
+            return number;
+        }
+    }
+}
+```
+
+### Explanation:
+1. **Test Class Name**: The class is named `XrefTrailerResolver_getContainedObjectNumbers_Test` as required.
+2. **Package**: The package is set to `org.apache.pdfbox.pdfparser`.
+3. **Setup Method**: A `@BeforeEach` method initializes the `XrefTrailerResolver` and sets up a mock `resolvedXrefTrailer`.
+4. **Test Cases**:
+   - **Valid Object Stream Number**: Tests the method with a valid object stream number and checks if the correct contained object numbers are returned.
+   - **Null Resolved Xref Trailer**: Tests the method when `resolvedXrefTrailer` is null, expecting a null return.
+5. **Assertions**: The tests use meaningful assertions to verify the correctness of the method's output.

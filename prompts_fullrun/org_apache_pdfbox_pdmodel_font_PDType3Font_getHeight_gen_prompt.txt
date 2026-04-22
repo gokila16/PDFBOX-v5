@@ -1,0 +1,165 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (desc != null)` → `desc` is not `null` (proceed to bbox check) | `desc` is `null` (return 0)
+Branch 2: `if (bbox != null)` → `bbox` is not `null` (calculate retval from bbox) | `bbox` is `null` (retval remains 0)
+Branch 3: `if (Float.compare(retval, 0) == 0)` (after bbox check) → `retval` is `0` (assign `desc.getCapHeight()`) | `retval` is not `0` (skip `getCapHeight()`)
+Branch 4: `if (Float.compare(retval, 0) == 0)` (after `getCapHeight()`) → `retval` is `0` (attempt to assign `desc.getAscent()`) | `retval` is not `0` (skip `getAscent()`)
+Branch 5: `if (Float.compare(retval, 0) == 0)` (after `getAscent()`) → `retval` is `0` (assign `desc.getXHeight()`) | `retval` is not `0` (skip `getXHeight()` block)
+Branch 6: `if (retval > 0)` (inside `getXHeight` block) → `retval` (from `getXHeight`) is `> 0` (attempt to subtract `desc.getDescent()`) | `retval` (from `getXHeight`) is not `> 0` (skip subtraction)
+
+PLANNED IMPORTS:
+- `org.junit.jupiter.api.Assertions`
+- `org.junit.jupiter.api.Test`
+- `java.io.IOException`
+- `org.apache.pdfbox.pdmodel.common.PDRectangle`
+
+TEST METHODS:
+1. getHeightReturnsZeroWhenFontDescriptorIsNull
+   Scenario: Verifies that getHeight returns 0 when getFontDescriptor() returns null.
+   Covers branches: Branch 1 (false path)
+   Setup: PDType3Font instance = new PDType3Font(/* COSDictionary */null);
+          // Assumption: With a null COSDictionary, getFontDescriptor() internally returns null.
+   Method calls: float result = instance.getHeight(code);
+   Assertions: Assertions.assertEquals(0f, result);
+
+2. getHeightReturnsHalfBboxHeightWhenBboxIsNotNullAndNonZero
+   Scenario: Verifies that getHeight returns half of the bounding box height when a non-null PDRectangle with a non-zero height is available.
+   Covers branches: Branch 1 (true path), Branch 2 (true path), Branch 3 (false path)
+   Setup: // Assumption: PDFontDescriptor and PDRectangle can be instantiated for testing purposes.
+          // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+          // Assumption: PDFontDescriptor can be configured to return a specific PDRectangle.
+          // Note: PDRectangle.getHeight() is used in the implementation but not listed in DEPENDENCY SIGNATURES.
+          //       This test assumes PDRectangle.getHeight() can be controlled or simulated to return a specific value.
+          PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+          int code = 0;
+          org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+          PDRectangle mockBbox = new PDRectangle(); // TODO: How to construct PDRectangle?
+          // Assume mockBbox.getHeight() would return 200f
+          // Assume mockDesc.getFontBoundingBox() would return mockBbox
+          // Assume instance.getFontDescriptor() would return mockDesc
+   Method calls: float result = instance.getHeight(code);
+   Assertions: Assertions.assertEquals(100f, result); // Expected: 200f / 2
+
+3. getHeightReturnsCapHeightWhenBboxIsNullAndCapHeightIsNonZero
+   Scenario: Verifies that getHeight returns the cap height when the bounding box is null and cap height is non-zero.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (false path)
+   Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+          // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+          // Note: This test assumes desc.getCapHeight() can be controlled or simulated to return a specific value.
+          PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+          int code = 0;
+          org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+          // Assume mockDesc.getFontBoundingBox() would return null
+          // Assume mockDesc.getCapHeight() would return 150f
+          // Assume instance.getFontDescriptor() would return mockDesc
+   Method calls: float result = instance.getHeight(code);
+   Assertions: Assertions.assertEquals(150f, result);
+
+4. getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroPositive
+   Scenario: Verifies that getHeight returns the x-height (potentially adjusted by descent) when bbox and cap height are zero, and x-height is non-zero positive.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (true path - condition only)
+   Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+          // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+          // Note: desc.getAscent() and desc.getDescent() are used in the implementation but not listed in DEPENDENCY SIGNATURES.
+          //       This test assumes desc.getXHeight() can be controlled or simulated to return a specific value.
+          PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+          int code = 0;
+          org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+          // Assume mockDesc.getFontBoundingBox() would return null
+          // Assume mockDesc.getCapHeight() would return 0f
+          // Assume mockDesc.getAscent() would return 0f (to reach XHeight block)
+          // Assume mockDesc.getXHeight() would return 120f
+          // Assume mockDesc.getDescent() would return 30f (for retval -= desc.getDescent())
+          // Assume instance.getFontDescriptor() would return mockDesc
+   Method calls: float result = instance.getHeight(code);
+   Assertions: Assertions.assertEquals(90f, result); // Expected: 120f - 30f (if getDescent() was callable)
+               // Due to getDescent() not being in DEPENDENCY SIGNATURES, the actual assertion would be 120f.
+               // This highlights an untestable part of the branch.
+               // For this plan, we assume the *intended* behavior if getDescent() was callable.
+               // If getDescent() cannot be called, the result would be 120f.
+               // Assertions.assertEquals(120f, result); // If getDescent() cannot be called/simulated.
+
+5. getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroNonPositive
+   Scenario: Verifies that getHeight returns the x-height when bbox and cap height are zero, and x-height is non-zero non-positive.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (false path)
+   Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+          // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+          // Note: desc.getAscent() is used in the implementation but not listed in DEPENDENCY SIGNATURES.
+          //       This test assumes desc.getXHeight() can be controlled or simulated to return a specific value.
+          PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+          int code = 0;
+          org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+          // Assume mockDesc.getFontBoundingBox() would return null
+          // Assume mockDesc.getCapHeight() would return 0f
+          // Assume mockDesc.getAscent() would return 0f (to reach XHeight block)
+          // Assume mockDesc.getXHeight() would return -50f
+          // Assume instance.getFontDescriptor() would return mockDesc
+   Method calls: float result = instance.getHeight(code);
+   Assertions: Assertions.assertEquals(-50f, result);
+
+6. getHeightReturnsZeroWhenAllDescriptorValuesAreZero
+   Scenario: Verifies that getHeight returns 0 when bounding box, cap height, ascent, and x-height are all zero.
+   Covers branches: Branch 1 (true path), Branch 2 (false path), Branch 3 (true path), Branch 4 (true path - condition only), Branch 5 (true path), Branch 6 (false path)
+   Setup: // Assumption: PDFontDescriptor can be instantiated and configured.
+          // Assumption: PDType3Font instance can be configured to return a specific PDFontDescriptor.
+          // Note: desc.getAscent() is used in the implementation but not listed in DEPENDENCY SIGNATURES.
+          //       This test assumes desc.getXHeight() can be controlled or simulated to return a specific value.
+          PDType3Font instance = new PDType3Font(/* COSDictionary */null); // See assumption above
+          int code = 0;
+          org.apache.pdfbox.pdmodel.font.PDFontDescriptor mockDesc = new org.apache.pdfbox.pdmodel.font.PDFontDescriptor(); // TODO: How to construct PDFontDescriptor?
+          // Assume mockDesc.getFontBoundingBox() would return null
+          // Assume mockDesc.getCapHeight() would return 0f
+          // Assume mockDesc.getAscent() would return 0f (to reach XHeight block)
+          // Assume mockDesc.getXHeight() would return 0f
+          // Assume instance.getFontDescriptor() would return mockDesc
+   Method calls: float result = instance.getHeight(code);
+   Assertions: Assertions.assertEquals(0f, result);
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test getHeightReturnsZeroWhenFontDescriptorIsNull, getHeightReturnsHalfBboxHeightWhenBboxIsNotNullAndNonZero
+- Branch 2: covered by test getHeightReturnsHalfBboxHeightWhenBboxIsNotNullAndNonZero, getHeightReturnsCapHeightWhenBboxIsNullAndCapHeightIsNonZero
+- Branch 3: covered by test getHeightReturnsHalfBboxHeightWhenBboxIsNotNullAndNonZero, getHeightReturnsCapHeightWhenBboxIsNullAndNonZero
+- Branch 4: covered by test getHeightReturnsCapHeightWhenBboxIsNullAndCapHeightIsNonZero, getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroPositive, getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroNonPositive, getHeightReturnsZeroWhenAllDescriptorValuesAreZero
+    *   *Note: The assignment `retval = desc.getAscent()` in the true path of Branch 4 cannot be fully tested/verified due to `getAscent()` not being in `DEPENDENCY SIGNATURES`.*
+- Branch 5: covered by test getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroPositive, getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroNonPositive, getHeightReturnsZeroWhenAllDescriptorValuesAreZero
+- Branch 6: covered by test getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroPositive, getHeightReturnsXHeightWhenBboxAndCapHeightAreZeroAndXHeightIsNonZeroNonPositive, getHeightReturnsZeroWhenAllDescriptorValuesAreZero
+    *   *Note: The subtraction `retval -= desc.getDescent()` in the true path of Branch 6 cannot be fully tested/verified due to `getDescent()` not being in `DEPENDENCY SIGNATURES`.*
+
+=== METHOD UNDER TEST ===
+Signature: public float getHeight(int code) throws IOException
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDType3Font_getHeight_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.font
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDType3Font_getHeight_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDType3Font`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDType3Font` (e.g. `PDType3Font obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

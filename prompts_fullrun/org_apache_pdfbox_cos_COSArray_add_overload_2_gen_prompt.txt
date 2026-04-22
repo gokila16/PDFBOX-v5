@@ -1,0 +1,202 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `(object instanceof COSDictionary || object instanceof COSArray) && !object.isDirect() && object.getKey() != null` → `COSObject` is created and added, `getUpdateState().update(cosObject)` is called. | `else` block is executed.
+Branch 2: `else` block (when Branch 1 condition is false) → `object` is added directly, `getUpdateState().update(object)` is called.
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSBase
+- org.apache.pdfbox.cos.COSDictionary
+- org.apache.pdfbox.cos.COSInteger
+- org.apache.pdfbox.cos.COSObject
+- org.apache.pdfbox.cos.COSObjectKey
+- org.apache.pdfbox.cos.COSString
+- java.lang.IndexOutOfBoundsException
+- java.lang.NullPointerException
+
+TEST METHODS:
+1. addIndirectCOSDictionaryAtStart
+   Scenario: Add an indirect COSDictionary (one with a non-null key) at the beginning of an empty COSArray, verifying it's wrapped in a COSObject.
+   Covers branches: Branch 1
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSDictionary indirectDict = new COSDictionary();
+     // TODO: To make indirectDict.getKey() return a non-null COSObjectKey and indirectDict.isDirect() return false,
+     // a COSObjectKey instance needs to be associated with indirectDict.
+     // Assuming COSObjectKey can be constructed: COSObjectKey key = new COSObjectKey(1, 0);
+     // And assuming there's a way to set this key on indirectDict (e.g., via a non-public constructor or reflection,
+     // which cannot be written here due to constraints).
+   Method calls:
+     cosArray.add(0, indirectDict);
+   Assertions:
+     Assertions.assertEquals(1, cosArray.size());
+     Assertions.assertTrue(cosArray.get(0) instanceof COSObject);
+     Assertions.assertSame(indirectDict, ((COSObject) cosArray.get(0)).getObject());
+
+2. addIndirectCOSArrayAtStart
+   Scenario: Add an indirect COSArray (one with a non-null key) at the beginning of an empty COSArray, verifying it's wrapped in a COSObject.
+   Covers branches: Branch 1
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSArray indirectInnerArray = new COSArray();
+     // TODO: To make indirectInnerArray.getKey() return a non-null COSObjectKey and indirectInnerArray.isDirect() return false,
+     // a COSObjectKey instance needs to be associated with indirectInnerArray.
+     // Assuming COSObjectKey can be constructed: COSObjectKey key = new COSObjectKey(2, 0);
+     // And assuming there's a way to set this key on indirectInnerArray.
+   Method calls:
+     cosArray.add(0, indirectInnerArray);
+   Assertions:
+     Assertions.assertEquals(1, cosArray.size());
+     Assertions.assertTrue(cosArray.get(0) instanceof COSObject);
+     Assertions.assertSame(indirectInnerArray, ((COSObject) cosArray.get(0)).getObject());
+
+3. addDirectCOSDictionaryAtStart
+   Scenario: Add a direct COSDictionary (one with a null key) at the beginning of an empty COSArray, verifying it's added directly.
+   Covers branches: Branch 2
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSDictionary directDict = new COSDictionary(); // Default COSDictionary has null key, so isDirect() is true.
+   Method calls:
+     cosArray.add(0, directDict);
+   Assertions:
+     Assertions.assertEquals(1, cosArray.size());
+     Assertions.assertSame(directDict, cosArray.get(0));
+
+4. addDirectCOSArrayAtStart
+   Scenario: Add a direct COSArray (one with a null key) at the beginning of an empty COSArray, verifying it's added directly.
+   Covers branches: Branch 2
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSArray directInnerArray = new COSArray(); // Default COSArray has null key, so isDirect() is true.
+   Method calls:
+     cosArray.add(0, directInnerArray);
+   Assertions:
+     Assertions.assertEquals(1, cosArray.size());
+     Assertions.assertSame(directInnerArray, cosArray.get(0));
+
+5. addCOSStringAtStart
+   Scenario: Add a COSString (not a COSDictionary or COSArray) at the beginning of an empty COSArray, verifying it's added directly.
+   Covers branches: Branch 2
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSString cosString = new COSString("Hello");
+   Method calls:
+     cosArray.add(0, cosString);
+   Assertions:
+     Assertions.assertEquals(1, cosArray.size());
+     Assertions.assertSame(cosString, cosArray.get(0));
+
+6. addCOSIntegerAtStart
+   Scenario: Add a COSInteger (not a COSDictionary or COSArray) at the beginning of an empty COSArray, verifying it's added directly.
+   Covers branches: Branch 2
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSInteger cosInteger = new COSInteger(123);
+   Method calls:
+     cosArray.add(0, cosInteger);
+   Assertions:
+     Assertions.assertEquals(1, cosArray.size());
+     Assertions.assertSame(cosInteger, cosArray.get(0));
+
+7. addNullObjectThrowsNPE
+   Scenario: Adding a null COSBase object should result in a NullPointerException when `getUpdateState().update(null)` is called.
+   Covers branches: Branch 2
+   Setup:
+     COSArray cosArray = new COSArray();
+   Method calls:
+     // The lambda expression ensures the exception is caught from the method call.
+   Assertions:
+     Assertions.assertThrows(NullPointerException.class, () -> cosArray.add(0, (COSBase) null));
+
+8. addAtIndexMiddleShiftsElements
+   Scenario: Add an object at a middle index, verifying existing elements are shifted to the right.
+   Covers branches: Branch 2
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSInteger int1 = new COSInteger(1);
+     COSInteger int2 = new COSInteger(2);
+     COSInteger int3 = new COSInteger(3);
+     cosArray.add(int1);
+     cosArray.add(int2);
+     cosArray.add(int3);
+     COSString newString = new COSString("middle");
+   Method calls:
+     cosArray.add(1, newString);
+   Assertions:
+     Assertions.assertEquals(4, cosArray.size());
+     Assertions.assertSame(int1, cosArray.get(0));
+     Assertions.assertSame(newString, cosArray.get(1));
+     Assertions.assertSame(int2, cosArray.get(2));
+     Assertions.assertSame(int3, cosArray.get(3));
+
+9. addAtIndexEnd
+   Scenario: Add an object at the end of a non-empty COSArray.
+   Covers branches: Branch 2
+   Setup:
+     COSArray cosArray = new COSArray();
+     COSInteger int1 = new COSInteger(1);
+     cosArray.add(int1);
+     COSString newString = new COSString("end");
+   Method calls:
+     cosArray.add(1, newString);
+   Assertions:
+     Assertions.assertEquals(2, cosArray.size());
+     Assertions.assertSame(int1, cosArray.get(0));
+     Assertions.assertSame(newString, cosArray.get(1));
+
+10. addInvalidIndexThrowsIndexOutOfBoundsException
+    Scenario: Adding an object at an invalid index (negative or greater than current size) should throw IndexOutOfBoundsException.
+    Covers branches: Branch 2
+    Setup:
+      COSArray cosArray = new COSArray();
+      COSString cosString = new COSString("test");
+    Method calls:
+      // The lambda expressions ensure the exception is caught from the method calls.
+    Assertions:
+      Assertions.assertThrows(IndexOutOfBoundsException.class, () -> cosArray.add(-1, cosString));
+      Assertions.assertThrows(IndexOutOfBoundsException.class, () -> cosArray.add(1, cosString)); // For an empty array, size is 0, so index 1 is invalid.
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1: covered by test addIndirectCOSDictionaryAtStart, addIndirectCOSArrayAtStart
+- Branch 2: covered by test addDirectCOSDictionaryAtStart, addDirectCOSArrayAtStart, addCOSStringAtStart, addCOSIntegerAtStart, addNullObjectThrowsNPE, addAtIndexMiddleShiftsElements, addAtIndexEnd, addInvalidIndexThrowsIndexOutOfBoundsException
+
+=== METHOD UNDER TEST ===
+Signature: public void add( int i, COSBase object)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: COSArray_add_Test
+2. Package MUST be exactly: org.apache.pdfbox.cos
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `COSArray_add_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `COSArray`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `COSArray` (e.g. `COSArray obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:

@@ -1,0 +1,239 @@
+You are an expert Java software engineer. Implement the following test plan as a complete, compilable JUnit 5 test class.
+
+=== TEST PLAN ===
+BRANCH ANALYSIS:
+Branch 1: `if (rangeArray == null)` → `rangeArray` is initialized and set on `COSStream` | `rangeArray` is used as-is
+Branch 2: `while (rangeArray.size() < (n + 1) * 2)` → `rangeArray.add` is called twice | `rangeArray.add` is not called
+
+PLANNED IMPORTS:
+- org.junit.jupiter.api.Assertions
+- org.junit.jupiter.api.Test
+- org.apache.pdfbox.cos.COSArray
+- org.apache.pdfbox.cos.COSFloat
+- org.apache.pdfbox.cos.COSName
+- org.apache.pdfbox.cos.COSStream
+- org.apache.pdfbox.pdmodel.PDDocument
+- org.apache.pdfbox.pdmodel.common.PDRange
+- org.apache.pdfbox.pdmodel.common.PDStream
+
+TEST METHODS:
+1. setRangeForComponent_noExistingRange_n0
+   Scenario: Verifies that a new `COSArray` is created and populated correctly when no `RANGE` array exists and `n=0`.
+   Covers branches: Branch 1 (true), Branch 2 (true)
+   Setup:
+     // Assumption: PDICCBased has a constructor PDICCBased(PDStream stream)
+     // Assumption: COSStream.getCOSArray(COSName) and COSStream.setItem(COSName, COSBase) are callable.
+     // Assumption: COSFloat can be constructed with new COSFloat(float) and has floatValue() for assertions.
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     PDICCBased instance = new PDICCBased(stream);
+     PDRange range = new PDRange(0.1f, 0.9f);
+     int n = 0;
+   Method calls:
+     COSStream cosStream = stream.getCOSObject();
+     COSArray initialRangeArray = cosStream.getCOSArray(COSName.RANGE); // Expects null
+     instance.setRangeForComponent(range, n);
+     COSArray resultRangeArray = cosStream.getCOSArray(COSName.RANGE);
+   Assertions:
+     Assertions.assertNotNull(resultRangeArray);
+     Assertions.assertEquals(2, resultRangeArray.size());
+     COSFloat firstElement = (COSFloat) resultRangeArray.getObject(0);
+     Assertions.assertEquals(0.1f, firstElement.floatValue());
+     COSFloat secondElement = (COSFloat) resultRangeArray.getObject(1);
+     Assertions.assertEquals(0.9f, secondElement.floatValue());
+
+2. setRangeForComponent_noExistingRange_n1
+   Scenario: Verifies that a new `COSArray` is created and extended with default values before setting the range for `n=1`.
+   Covers branches: Branch 1 (true), Branch 2 (true)
+   Setup:
+     // Assumption: PDICCBased has a constructor PDICCBased(PDStream stream)
+     // Assumption: COSStream.getCOSArray(COSName) and COSStream.setItem(COSName, COSBase) are callable.
+     // Assumption: COSFloat can be constructed with new COSFloat(float) and has floatValue() for assertions.
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     PDICCBased instance = new PDICCBased(stream);
+     PDRange range = new PDRange(0.2f, 0.8f);
+     int n = 1;
+   Method calls:
+     COSStream cosStream = stream.getCOSObject();
+     COSArray initialRangeArray = cosStream.getCOSArray(COSName.RANGE); // Expects null
+     instance.setRangeForComponent(range, n);
+     COSArray resultRangeArray = cosStream.getCOSArray(COSName.RANGE);
+   Assertions:
+     Assertions.assertNotNull(resultRangeArray);
+     Assertions.assertEquals(4, resultRangeArray.size());
+     COSFloat element0 = (COSFloat) resultRangeArray.getObject(0);
+     Assertions.assertEquals(COSFloat.ZERO.floatValue(), element0.floatValue());
+     COSFloat element1 = (COSFloat) resultRangeArray.getObject(1);
+     Assertions.assertEquals(COSFloat.ONE.floatValue(), element1.floatValue());
+     COSFloat element2 = (COSFloat) resultRangeArray.getObject(2);
+     Assertions.assertEquals(0.2f, element2.floatValue());
+     COSFloat element3 = (COSFloat) resultRangeArray.getObject(3);
+     Assertions.assertEquals(0.8f, element3.floatValue());
+
+3. setRangeForComponent_existingRange_n1_requiresExtension
+   Scenario: Verifies that an existing `COSArray` is extended with default values before setting the range for `n=1`.
+   Covers branches: Branch 1 (false), Branch 2 (true)
+   Setup:
+     // Assumption: PDICCBased has a constructor PDICCBased(PDStream stream)
+     // Assumption: COSStream.getCOSArray(COSName) and COSStream.setItem(COSName, COSBase) are callable.
+     // Assumption: COSFloat can be constructed with new COSFloat(float) and has floatValue() for assertions.
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSStream cosStream = stream.getCOSObject();
+     COSArray existingRangeArray = new COSArray();
+     existingRangeArray.add(COSFloat.ZERO);
+     existingRangeArray.add(COSFloat.ONE);
+     cosStream.setItem(COSName.RANGE, existingRangeArray);
+     PDICCBased instance = new PDICCBased(stream);
+     PDRange range = new PDRange(0.3f, 0.7f);
+     int n = 1;
+   Method calls:
+     instance.setRangeForComponent(range, n);
+     COSArray resultRangeArray = cosStream.getCOSArray(COSName.RANGE);
+   Assertions:
+     Assertions.assertSame(existingRangeArray, resultRangeArray);
+     Assertions.assertEquals(4, resultRangeArray.size());
+     COSFloat element0 = (COSFloat) resultRangeArray.getObject(0);
+     Assertions.assertEquals(COSFloat.ZERO.floatValue(), element0.floatValue());
+     COSFloat element1 = (COSFloat) resultRangeArray.getObject(1);
+     Assertions.assertEquals(COSFloat.ONE.floatValue(), element1.floatValue());
+     COSFloat element2 = (COSFloat) resultRangeArray.getObject(2);
+     Assertions.assertEquals(0.3f, element2.floatValue());
+     COSFloat element3 = (COSFloat) resultRangeArray.getObject(3);
+     Assertions.assertEquals(0.7f, element3.floatValue());
+
+4. setRangeForComponent_existingRange_n0_noExtensionNeeded
+   Scenario: Verifies that an existing `COSArray` is modified directly when `n=0` and no extension is needed.
+   Covers branches: Branch 1 (false), Branch 2 (false)
+   Setup:
+     // Assumption: PDICCBased has a constructor PDICCBased(PDStream stream)
+     // Assumption: COSStream.getCOSArray(COSName) and COSStream.setItem(COSName, COSBase) are callable.
+     // Assumption: COSFloat can be constructed with new COSFloat(float) and has floatValue() for assertions.
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSStream cosStream = stream.getCOSObject();
+     COSArray existingRangeArray = new COSArray();
+     existingRangeArray.add(COSFloat.ZERO);
+     existingRangeArray.add(COSFloat.ONE);
+     cosStream.setItem(COSName.RANGE, existingRangeArray);
+     PDICCBased instance = new PDICCBased(stream);
+     PDRange range = new PDRange(0.4f, 0.6f);
+     int n = 0;
+   Method calls:
+     instance.setRangeForComponent(range, n);
+     COSArray resultRangeArray = cosStream.getCOSArray(COSName.RANGE);
+   Assertions:
+     Assertions.assertSame(existingRangeArray, resultRangeArray);
+     Assertions.assertEquals(2, resultRangeArray.size());
+     COSFloat element0 = (COSFloat) resultRangeArray.getObject(0);
+     Assertions.assertEquals(0.4f, element0.floatValue());
+     COSFloat element1 = (COSFloat) resultRangeArray.getObject(1);
+     Assertions.assertEquals(0.6f, element1.floatValue());
+
+5. setRangeForComponent_existingRange_n0_oversizedArray
+   Scenario: Verifies that an existing `COSArray` is modified correctly when `n=0` and the array is already larger than needed.
+   Covers branches: Branch 1 (false), Branch 2 (false)
+   Setup:
+     // Assumption: PDICCBased has a constructor PDICCBased(PDStream stream)
+     // Assumption: COSStream.getCOSArray(COSName) and COSStream.setItem(COSName, COSBase) are callable.
+     // Assumption: COSFloat can be constructed with new COSFloat(float) and has floatValue() for assertions.
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     COSStream cosStream = stream.getCOSObject();
+     COSArray existingRangeArray = new COSArray();
+     existingRangeArray.add(COSFloat.ZERO);
+     existingRangeArray.add(COSFloat.ONE);
+     existingRangeArray.add(COSFloat.ZERO);
+     existingRangeArray.add(COSFloat.ONE);
+     cosStream.setItem(COSName.RANGE, existingRangeArray);
+     PDICCBased instance = new PDICCBased(stream);
+     PDRange range = new PDRange(0.05f, 0.95f);
+     int n = 0;
+   Method calls:
+     instance.setRangeForComponent(range, n);
+     COSArray resultRangeArray = cosStream.getCOSArray(COSName.RANGE);
+   Assertions:
+     Assertions.assertSame(existingRangeArray, resultRangeArray);
+     Assertions.assertEquals(4, resultRangeArray.size());
+     COSFloat element0 = (COSFloat) resultRangeArray.getObject(0);
+     Assertions.assertEquals(0.05f, element0.floatValue());
+     COSFloat element1 = (COSFloat) resultRangeArray.getObject(1);
+     Assertions.assertEquals(0.95f, element1.floatValue());
+     COSFloat element2 = (COSFloat) resultRangeArray.getObject(2);
+     Assertions.assertEquals(COSFloat.ZERO.floatValue(), element2.floatValue());
+     COSFloat element3 = (COSFloat) resultRangeArray.getObject(3);
+     Assertions.assertEquals(COSFloat.ONE.floatValue(), element3.floatValue());
+
+6. setRangeForComponent_largeN_noExistingRange
+   Scenario: Verifies correct behavior when `n` is a large value and no `RANGE` array exists, requiring significant extension.
+   Covers branches: Branch 1 (true), Branch 2 (true)
+   Setup:
+     // Assumption: PDICCBased has a constructor PDICCBased(PDStream stream)
+     // Assumption: COSStream.getCOSArray(COSName) and COSStream.setItem(COSName, COSBase) are callable.
+     // Assumption: COSFloat can be constructed with new COSFloat(float) and has floatValue() for assertions.
+     PDDocument document = new PDDocument();
+     PDStream stream = new PDStream(document);
+     PDICCBased instance = new PDICCBased(stream);
+     PDRange range = new PDRange(-1.0f, 1.0f);
+     int n = 5; // Requires size (5+1)*2 = 12
+   Method calls:
+     COSStream cosStream = stream.getCOSObject();
+     instance.setRangeForComponent(range, n);
+     COSArray resultRangeArray = cosStream.getCOSArray(COSName.RANGE);
+   Assertions:
+     Assertions.assertNotNull(resultRangeArray);
+     Assertions.assertEquals(12, resultRangeArray.size());
+     for (int i = 0; i < n; i++) {
+         COSFloat zero = (COSFloat) resultRangeArray.getObject(i * 2);
+         Assertions.assertEquals(COSFloat.ZERO.floatValue(), zero.floatValue());
+         COSFloat one = (COSFloat) resultRangeArray.getObject(i * 2 + 1);
+         Assertions.assertEquals(COSFloat.ONE.floatValue(), one.floatValue());
+     }
+     COSFloat minVal = (COSFloat) resultRangeArray.getObject(n * 2);
+     Assertions.assertEquals(-1.0f, minVal.floatValue());
+     COSFloat maxVal = (COSFloat) resultRangeArray.getObject(n * 2 + 1);
+     Assertions.assertEquals(1.0f, maxVal.floatValue());
+
+BRANCH COVERAGE SUMMARY:
+- Branch 1 (true): covered by test setRangeForComponent_noExistingRange_n0, setRangeForComponent_noExistingRange_n1, setRangeForComponent_largeN_noExistingRange
+- Branch 1 (false): covered by test setRangeForComponent_existingRange_n1_requiresExtension, setRangeForComponent_existingRange_n0_noExtensionNeeded, setRangeForComponent_existingRange_n0_oversizedArray
+- Branch 2 (true): covered by test setRangeForComponent_noExistingRange_n0, setRangeForComponent_noExistingRange_n1, setRangeForComponent_existingRange_n1_requiresExtension, setRangeForComponent_largeN_noExistingRange
+- Branch 2 (false): covered by test setRangeForComponent_existingRange_n0_noExtensionNeeded, setRangeForComponent_existingRange_n0_oversizedArray
+
+=== METHOD UNDER TEST ===
+Signature: public void setRangeForComponent(PDRange range, int n)
+
+=== HARD RULES ===
+--- Structure ---
+1. Test class name MUST be exactly: PDICCBased_setRangeForComponent_Test
+2. Package MUST be exactly: org.apache.pdfbox.pdmodel.graphics.color
+3. Implement EXACTLY the test methods listed in the plan — same names, same method calls, same assertions. Do NOT add, remove, or rename any test method.
+4. ONLY add import statements listed verbatim in the PLANNED IMPORTS section of the plan. Do NOT add any import not in that list.
+5. NEVER define a class, interface, or enum inside the test file. The file must contain exactly one type: `PDICCBased_setRangeForComponent_Test`. Do NOT recreate or redefine any production class.
+6. The class under test is `PDICCBased`. It MUST appear in the test code as a type, constructor call, or static reference. If the plan uses a concrete subclass, declare the variable as type `PDICCBased` (e.g. `PDICCBased obj = new ConcreteSubclass(...)`).
+
+--- Implementation ---
+7. Use the exact construction code from the plan setup section verbatim. Do not rewrite, simplify, or replace it.
+8. Never chain method calls. Always assign return values to named variables before calling methods on them.
+9. NEVER pass bare null to an overloaded method — cast it as specified in the plan.
+10. Do NOT access private fields or methods.
+11. Do NOT use Mockito or any mocking framework.
+12. If the method throws a checked exception, declare `throws <ExceptionType>` on the test method rather than wrapping in try-catch, unless the plan uses assertThrows.
+13. Never pass a raw InputStream or FileInputStream where a wrapper type is required.
+
+--- Assertions ---
+14. Write meaningful assertions: use assertEquals/assertSame for exact values, assertThrows for exceptions, assertTrue/assertFalse only for booleans. assertNotNull alone is not sufficient — also verify the content or state of the returned object.
+15. Never write assertThrows(IOException.class, () -> method(null)). Null dereferences throw NullPointerException, not checked exceptions.
+16. NEVER write assertTrue(true) or leave a @Test method body empty. If a test scenario cannot be implemented, omit that test method entirely.
+
+--- Files ---
+17. Never construct file content programmatically for happy path tests. Use the resource files specified in the plan.
+18. Never hardcode placeholder file paths. Use getClass().getClassLoader().getResource() as specified in the plan.
+19. If AVAILABLE TEST RESOURCE FILES is present, every file-input test MUST use getClass().getClassLoader().getResource("FILENAME").toURI() with a filename from that list.
+
+=== OUTPUT FORMAT ===
+Output ONLY the raw Java source code. No explanations, no markdown fences.
+The output must start with the package declaration.
+
+Generate the test class now:
